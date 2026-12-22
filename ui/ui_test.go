@@ -398,6 +398,58 @@ func TestOnClickOnAnyNode(t *testing.T) {
 	}
 }
 
+// rectColor returns the fill of the rect op at r, if the scene has one.
+func rectColor(s Scene, r Rect) (Color, bool) {
+	for _, op := range s.Ops {
+		if op.Kind == OpRect && op.Rect == r {
+			return op.Color, true
+		}
+	}
+	return Color{}, false
+}
+
+func TestClickableNodeHoverAndPressedColors(t *testing.T) {
+	view := func() {
+		Column().Fill().Children(func() {
+			Text("label").Key("label").OnClick(func() {})
+			Button("plain").Key("plain")
+		})
+	}
+	tt := NewTester(view, 200, 100)
+	n := tt.FindKey("label")
+	if n == nil {
+		t.Fatal("label not found")
+	}
+	x, y := n.abs.X+n.abs.W/2, n.abs.Y+n.abs.H/2
+	if c, ok := rectColor(tt.Scene(), n.abs); ok {
+		t.Fatalf("idle clickable node painted a background: %+v", c)
+	}
+	tt.Move(x, y)
+	if c, ok := rectColor(tt.Scene(), n.abs); !ok || c != DefaultTheme.Hover {
+		t.Fatalf("hover fill = %+v (painted %v), want Hover %+v", c, ok, DefaultTheme.Hover)
+	}
+	tt.e.HandleMouseDown(x, y, 0)
+	if c, ok := rectColor(tt.Scene(), n.abs); !ok || c != DefaultTheme.Pressed {
+		t.Fatalf("pressed fill = %+v (painted %v), want Pressed %+v", c, ok, DefaultTheme.Pressed)
+	}
+	tt.e.HandleMouseUp(x, y, 0)
+
+	// Buttons keep their own pair, and the accent pair stays primary-only.
+	b := tt.FindKey("plain")
+	tt.Move(b.abs.X+b.abs.W/2, b.abs.Y+b.abs.H/2)
+	if c, ok := rectColor(tt.Scene(), b.abs); !ok || c != DefaultTheme.Hover {
+		t.Fatalf("button hover fill = %+v (painted %v), want Hover %+v", c, ok, DefaultTheme.Hover)
+	}
+	tt2 := NewTester(func() {
+		Column().Fill().Children(func() { PrimaryButton("go").Key("go").OnClick(func() {}) })
+	}, 200, 100)
+	g := tt2.FindKey("go")
+	tt2.Move(g.abs.X+g.abs.W/2, g.abs.Y+g.abs.H/2)
+	if c, ok := rectColor(tt2.Scene(), g.abs); !ok || c != DefaultTheme.AccentHover {
+		t.Fatalf("primary hover fill = %+v (painted %v), want AccentHover %+v", c, ok, DefaultTheme.AccentHover)
+	}
+}
+
 // countingMeasurer reports a fixed width and counts how often it is asked.
 type countingMeasurer struct {
 	calls int
