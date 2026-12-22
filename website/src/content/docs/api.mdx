@@ -1,0 +1,108 @@
+---
+title: API 参考
+description: Kite 公开 Go API：应用与窗口、响应式、样式主题、组件入口、Tester 与 Engine。
+---
+
+Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更详细的行为约定见 [文档](/docs/)。
+
+## 应用与窗口
+
+包：`kite` · 根包负责创建 macOS 应用与窗口，并把窗口事件接到 ui.Engine。NewApp 与 Run 必须在主 goroutine 调用。
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| Config | `type Config struct { Title string; Width, Height int; Resizable bool; Background ui.Color }` | 窗口配置。Width/Height 为零时使用 720×480；Background 为零值时使用默认主题背景色。 |
+| NewApp | `func NewApp() *App` | 初始化 NSApplication、注册 AppKit 委托并锁定当前 goroutine 到主线程。 |
+| App.NewWindow | `func (a *App) NewWindow(cfg Config, view func()) (*Window, error)` | 创建原生窗口与 ui.Engine，安装 CoreText 度量与 AppKit 事件回调。 |
+| App.Run | `func (a *App) Run() error` | 显示已创建窗口并启动 AppKit 事件循环，阻塞直到应用退出。 |
+| App.Quit | `func (a *App) Quit()` | 请求终止应用；非主线程调用时会派发到主线程执行。 |
+| Run | `func Run(cfg Config, view func()) error` | 便捷函数：创建单窗口应用并运行。必须从主 goroutine 调用。 |
+| Window | `func (w *Window) Engine() *ui.Engine · Resize(width, height int) · SetTitle(title string) · Close()` | 窗口句柄：访问 UI 引擎、调整内容尺寸、修改标题或关闭窗口。 |
+
+## 状态与绑定
+
+包：`ui` · 视图只运行一次；状态保存在 Signal 中，派生值用 Memo，副作用用 Effect/Bind。写入在主线程同步刷新受影响的绑定。
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| NewSignal | `func NewSignal[T comparable](v T) *Signal[T]` | 创建信号；Set 相等值不会唤醒读者。 |
+| NewSignalFunc | `func NewSignalFunc[T any](v T, equal func(a, b T) bool) *Signal[T]` | 为非 comparable 值（切片、map 等）创建信号；equal 为 nil 时每次 Set 都通知。 |
+| Signal.Get / Peek | `func (s *Signal[T]) Get() T · Peek() T` | Get 读取并订阅当前计算；Peek 只读取不订阅。 |
+| Signal.Set / Update / Notify | `func (s *Signal[T]) Set(v T) · Update(fn func(T) T) · Notify()` | Set 写入并刷新；Update 基于当前值更新；Notify 用于原地修改后主动唤醒读者。 |
+| NewMemo / NewMemoFunc | `func NewMemo[T comparable](fn func() T) *Memo[T] · NewMemoFunc[T any](fn func() T, equal func(a, b T) bool) *Memo[T]` | 惰性派生值：依赖变化后按需重算，只有值变化时才继续唤醒下游。 |
+| Memo.Get / Peek | `func (m *Memo[T]) Get() T · Peek() T` | 读取派生值；Get 订阅当前计算，Peek 不订阅。 |
+| NewEffect | `func NewEffect(fn func()) *Effect · func (e *Effect) Stop()` | 立即运行 fn 并追踪其读取；依赖变化时重新运行；Stop 取消订阅并释放。 |
+| Bind | `func Bind[T comparable](read func() T, write func(T)) *Effect` | 把读取函数的变化写入目标：首次立即写入，之后仅在值变化时写入。 |
+| Batch | `func Batch(fn func())` | 合并批量写入，在 fn 返回后统一刷新队列。 |
+| 值约束 | `StringValue · BoolValue · NumberValue · ColorValue` | 组件属性可接受具体值、函数或 *Signal/*Memo：StringValue 含 string/string 函数；NumberValue 含 int、float64、func() float64、*Signal[float64]、*Memo[float64]；ColorValue 同理。 |
+
+## 样式、颜色与主题
+
+包：`ui` · 样式既可链式调用（Viva 风格），也可编译为可复用的 Style(attrs...)；所有默认颜色来自 ui.Theme。
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| Color | `func RGB(r, g, b uint8) Color · RGBA(r, g, b, a uint8) · Hex("#RRGGBB[AA]")` | sRGB 颜色构造；Color.WithAlpha(a) 返回替换透明度后的颜色。 |
+| Theme | `type Theme struct { Background, Surface, SurfaceAlt, Text, Muted, OnAccent, Accent, AccentHover, AccentPressed, Border, Hover, Pressed, Field, Track, Focus, CheckMark, Error Color }` | 语义颜色 token；包变量 DefaultTheme / DarkTheme 提供明暗两套，SetTheme(t) 替换全局默认。 |
+| Style | `func Style(attrs ...Attr) []Attr` | 组合样式属性用于复用：`page := ui.Style(ui.Padding(24), ui.Gap(12))`，用 `ui.Column().Style(page...)` 展开应用。 |
+| 尺寸属性 | `Width(v any) · Height(v any) · Fill() · FillWidth() · FillHeight()` | Width/Height 接受 float64、int、Dim 或 "fill"；Fill 系列设置 DimFill。 |
+| 盒模型属性 | `Padding(v) · PaddingXY(x, y) · PaddingLTRB(l, t, r, b) · Gap(v) · Radius(v) · Border(w, c) · BorderColor(c) · BorderWidth(w)` | 内边距、间距、圆角与边框。 |
+| 对齐属性 | `Align(a AlignMode) · Justify(j JustifyMode)` | 交叉轴对齐 AlignStart / AlignCenter / AlignEnd / AlignStretch；主轴分布 JustifyStart / JustifyCenter / JustifyEnd / JustifySpaceBetween。 |
+| 颜色与文本属性 | `Background(v) · Foreground(v) · FontSize(v) · FontWeightOf(w) · TextAlignment(a)` | 支持响应式值（ColorValue / NumberValue）；FontWeight 常量：WeightRegular、WeightMedium、WeightSemibold、WeightBold；TextAlign 常量：TextStart、TextCenter、TextEnd。 |
+| Dim | `type Dim struct { Mode DimMode; Value float64 } · Px(v) · FillDim` | DimMode：DimAuto、DimFixed、DimFill；Px(v) 构造固定尺寸，FillDim 表示填充。 |
+
+## 组件入口
+
+包：`ui` · 所有组件返回 *ui.Node；在 Children 回调中创建时自动追加到当前容器。
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| [Column](/components/column/) | `func Column() *Node` | 纵向容器。 |
+| [Row](/components/row/) | `func Row() *Node` | 横向容器。 |
+| [Stack](/components/stack/) | `func Stack() *Node` | 叠层容器。 |
+| [Text](/components/text/) | `func Text[V StringValue](v V) *Node` | 单行文本。 |
+| [Textf](/components/text/) | `func Textf(format string, args ...any) *Node` | 格式化响应式文本。 |
+| [Button / PrimaryButton](/components/button/) | `func Button[V StringValue](label V) *Node` | 普通 / 强调按钮。 |
+| [TextInput / TextField](/components/text-input/) | `func TextInput(value *Signal[string]) *Node` | 单行输入框。 |
+| [Checkbox](/components/checkbox/) | `func Checkbox[V StringValue](value *Signal[bool], label V) *Node` | 复选框。 |
+| [Slider](/components/slider/) | `func Slider(value *Signal[float64], min, max float64) *Node` | 水平滑块。 |
+| [Divider](/components/divider/) | `func Divider() *Node` | 1 pt 分隔线。 |
+| [Spacer](/components/spacer/) | `func Spacer() *Node` | 弹性留白。 |
+| [Show](/components/show/) | `func Show[V BoolValue](cond V, then func(), otherwise ...func()) *Node` | 条件渲染分支。 |
+
+## 通用节点方法
+
+包：`ui` · 所有组件返回的 *ui.Node 共享链式方法与事件绑定。
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| Children | `func (n *Node) Children(fn func()) *Node` | 把 fn 内创建的控件追加到当前容器，保持声明顺序。 |
+| Style | `func (n *Node) Style(attrs ...Attr) *Node` | 应用一个或多个样式属性；后面的属性覆盖前面。 |
+| Key | `func (n *Node) Key(k string) *Node` | 设置稳定查找键，供 Tester 与自动化定位节点。 |
+| OnClick / OnSubmit | `func (n *Node) OnClick(fn func()) *Node · OnSubmit(fn func()) *Node` | 设置按钮点击回调或输入框 Enter 提交回调。 |
+| 链式样式 | `Width · Height · Fill · FillWidth · FillHeight · Pad · PadXY · Gap · Align · Justify · Radius · Border · Background · Foreground · FontSize · Bold · TextAlign` | 与样式属性同名的便捷方法；颜色与字号方法接受具体值、函数、信号或 memo。 |
+
+## 无窗口测试
+
+包：`ui` · Tester 使用确定性的启发式文本度量，在无窗口环境运行真实布局、场景构建与事件分发。
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| NewTester | `func NewTester(view func(), width, height int) *Tester` | 构建视图、完成首次布局并返回 Tester。 |
+| ClickText / ClickKey | `func (t *Tester) ClickText(text string) bool · ClickKey(key string) bool` | 点击标签匹配的控件或指定 Key 控件的中心；找不到返回 false。 |
+| Click / Move / Drag | `Click(x, y float64) · Move(x, y float64) · Drag(x1, y1, x2, y2 float64)` | 派发指针移动、按下、释放与拖拽事件（用于滑块与悬停断言）。 |
+| Type / Press | `Type(text string) · Press(key string)` | 向聚焦输入框插入文本或发送命名按键（Backspace、Enter、Tab、Left、Right、Home、End、Escape）。 |
+| 断言辅助 | `Scene() Scene · Texts() []string · HasText(s string) bool · HasTextContaining(s string) bool · FindKey(k string) *Node · FindText(s string) *Node · FocusedKey() string` | 检查绘制列表、文本内容、节点定位与焦点状态；Resize(w, h) 改变视口并重算布局。 |
+
+## 引擎与场景
+
+包：`ui` · 后端接口：自定义窗口后端可驱动 ui.Engine 并消费 ui.Scene，不需要依赖 macOS 包。
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| NewEngine | `func NewEngine(view func(), width, height int) *Engine` | 创建平台无关引擎；view 在首次 Build/Scene 时运行一次。 |
+| Engine 配置 | `SetTextMeasurer(m TextMeasurer) · SetInvalidator(fn func()) · Build() · Root() *Node` | 安装文本度量与重绘回调；Root 返回合成根节点。 |
+| Engine 渲染 | `Scene(width, height, scale float64) Scene · LastScene() Scene` | 按需布局并生成绘制列表（OpRect / OpStrokeRect / OpLine / OpText）；Resize 更新视口。 |
+| Engine 输入 | `HandleMouseMove(x, y) · HandleMouseDown(x, y, button) · HandleMouseUp(x, y, button) · HandleMouseLeave() · HandleKey(KeyEvent) · HandleText(text)` | 把平台事件交给引擎做命中测试、焦点、拖拽与编辑；Focused() 返回当前聚焦节点。 |
+| KeyEvent | `type KeyEvent struct { Key, Text string; Mods Modifiers; Repeat bool }` | Key 为命名按键（Backspace、Enter、Tab、Left 等），Text 为可打印输入；Modifiers：ModShift、ModCtrl、ModAlt、ModCmd。 |
+| Scene / Op | `type Scene struct { Width, Height float64; Ops []Op } · type Op struct { Kind OpKind; Rect Rect; Radius float64; Color Color; Width float64; X, Y, X2, Y2 float64; Text string; FontSize float64; FontWeight FontWeight }` | 后端无关显示列表；macOS 后端用 CoreGraphics / CoreText 将 Scene 绘制到 NSView。 |

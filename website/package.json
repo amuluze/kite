@@ -1,0 +1,23 @@
+{
+  "name": "kite-website",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "check:links": "node scripts/check-links.mjs",
+    "doc:check": "astro check && astro build && node --test scripts/check-links.test.mjs && node scripts/check-links.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.40.0",
+    "astro": "^6.4.8"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/markdown-satteri": "0.2.0",
+    "typescript": "^6"
+  }
+}

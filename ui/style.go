@@ -1,0 +1,409 @@
+package ui
+
+// Dim is a width or height specification.
+type Dim struct {
+	Mode  DimMode
+	Value float64
+}
+
+// DimMode says how a dimension is resolved.
+type DimMode uint8
+
+const (
+	// Auto sizes to the widget's natural content.
+	DimAuto DimMode = iota
+	// Fixed uses the dimension's value in points.
+	DimFixed
+	// Fill expands to the parent's available space; in a linear container's
+	// main axis it shares leftover space with siblings.
+	DimFill
+)
+
+// Px returns a fixed dimension.
+func Px(v float64) Dim { return Dim{Mode: DimFixed, Value: v} }
+
+// FillDim is the fill dimension.
+var FillDim = Dim{Mode: DimFill}
+
+// Align is a cross-axis alignment.
+type AlignMode uint8
+
+const (
+	AlignStart AlignMode = iota
+	AlignCenter
+	AlignEnd
+	AlignStretch
+)
+
+// Justify is a main-axis alignment.
+type JustifyMode uint8
+
+const (
+	JustifyStart JustifyMode = iota
+	JustifyCenter
+	JustifyEnd
+	JustifySpaceBetween
+)
+
+// FontWeight selects a system font weight.
+type FontWeight uint8
+
+const (
+	WeightRegular FontWeight = iota
+	WeightMedium
+	WeightSemibold
+	WeightBold
+)
+
+// TextStyle selects horizontal text alignment inside a text box.
+type TextAlign uint8
+
+const (
+	TextStart TextAlign = iota
+	TextCenter
+	TextEnd
+)
+
+// Attr is one declarative style property. Attrs may carry signals, memos or
+// functions; the element binds to them.
+type Attr struct {
+	apply func(n *Node)
+}
+
+// Style combines attrs into a reusable value; later attrs override earlier
+// ones.
+func Style(attrs ...Attr) []Attr { return attrs }
+
+func (n *Node) applyAttrs(attrs ...Attr) {
+	for _, a := range attrs {
+		if a.apply != nil {
+			a.apply(n)
+		}
+	}
+}
+
+// Style applies attrs to the element and returns it for chaining.
+func (n *Node) Style(attrs ...Attr) *Node {
+	n.applyAttrs(attrs...)
+	return n
+}
+
+// styleState holds an element's resolved style.
+type styleState struct {
+	Width  Dim
+	Height Dim
+
+	PaddingTop, PaddingRight, PaddingBottom, PaddingLeft float64
+	Gap                                                  float64
+
+	Align   AlignMode
+	Justify JustifyMode
+
+	Background  Color
+	Foreground  Color
+	BorderColor Color
+	BorderWidth float64
+	Radius      float64
+
+	FontSize   float64
+	FontWeight FontWeight
+	TextAlign  TextAlign
+}
+
+func defaultStyle() styleState {
+	return styleState{
+		Foreground: DefaultTheme.Text,
+		Background: ColorClear,
+		FontSize:   14,
+	}
+}
+
+// --- style attributes ---
+
+// Width sets the element width. Accepts a Dim, a fixed number of points, or
+// the string "fill".
+func Width(v any) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Width = toDim(v)
+		n.styleChanged()
+	}}
+}
+
+// Height sets the element height.
+func Height(v any) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Height = toDim(v)
+		n.styleChanged()
+	}}
+}
+
+func toDim(v any) Dim {
+	switch x := v.(type) {
+	case Dim:
+		return x
+	case float64:
+		return Px(x)
+	case int:
+		return Px(float64(x))
+	case string:
+		if x == "fill" {
+			return FillDim
+		}
+	}
+	return Dim{}
+}
+
+// Fill sets both width and height to fill the parent.
+func Fill() Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Width = FillDim
+		n.st.Height = FillDim
+		n.styleChanged()
+	}}
+}
+
+// FillWidth sets width to fill the parent.
+func FillWidth() Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Width = FillDim
+		n.styleChanged()
+	}}
+}
+
+// FillHeight sets height to fill the parent.
+func FillHeight() Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Height = FillDim
+		n.styleChanged()
+	}}
+}
+
+// Padding sets padding on all sides, in points.
+func Padding(v float64) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.PaddingTop, n.st.PaddingRight, n.st.PaddingBottom, n.st.PaddingLeft = v, v, v, v
+		n.styleChanged()
+	}}
+}
+
+// PaddingXY sets horizontal and vertical padding.
+func PaddingXY(x, y float64) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.PaddingLeft, n.st.PaddingRight = x, x
+		n.st.PaddingTop, n.st.PaddingBottom = y, y
+		n.styleChanged()
+	}}
+}
+
+// PaddingLTRB sets padding on each side.
+func PaddingLTRB(l, t, r, b float64) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.PaddingLeft, n.st.PaddingTop, n.st.PaddingRight, n.st.PaddingBottom = l, t, r, b
+		n.styleChanged()
+	}}
+}
+
+// Gap sets spacing between linear children.
+func Gap(v float64) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Gap = v
+		n.styleChanged()
+	}}
+}
+
+// Align sets cross-axis alignment of children.
+func Align(a AlignMode) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Align = a
+		n.styleChanged()
+	}}
+}
+
+// Justify sets main-axis alignment of children.
+func Justify(j JustifyMode) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Justify = j
+		n.styleChanged()
+	}}
+}
+
+// Background sets the background color; accepts Color, func, signal or memo.
+func Background[V ColorValue](v V) Attr {
+	return Attr{apply: func(n *Node) {
+		bindColor(v, func(c Color) {
+			n.st.Background = c
+			n.styleChanged()
+		})
+	}}
+}
+
+// Foreground sets the text and icon color.
+func Foreground[V ColorValue](v V) Attr {
+	return Attr{apply: func(n *Node) {
+		bindColor(v, func(c Color) {
+			n.st.Foreground = c
+			n.styleChanged()
+		})
+	}}
+}
+
+// Border sets border width and color.
+func Border[V ColorValue](width float64, color V) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.BorderWidth = width
+		bindColor(color, func(c Color) {
+			n.st.BorderColor = c
+			n.styleChanged()
+		})
+		n.styleChanged()
+	}}
+}
+
+// BorderColor sets the border color.
+func BorderColor[V ColorValue](v V) Attr {
+	return Attr{apply: func(n *Node) {
+		bindColor(v, func(c Color) {
+			n.st.BorderColor = c
+			n.styleChanged()
+		})
+	}}
+}
+
+// BorderWidth sets the border width.
+func BorderWidth(w float64) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.BorderWidth = w
+		n.styleChanged()
+	}}
+}
+
+// Radius sets the corner radius.
+func Radius(v float64) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Radius = v
+		n.styleChanged()
+	}}
+}
+
+// FontSize sets the text size in points.
+func FontSize[V NumberValue](v V) Attr {
+	return Attr{apply: func(n *Node) {
+		bindNumber(v, func(x float64) {
+			n.st.FontSize = x
+			n.styleChanged()
+		})
+	}}
+}
+
+// FontWeight sets the text weight.
+func FontWeightOf(w FontWeight) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.FontWeight = w
+		n.styleChanged()
+	}}
+}
+
+// TextAlignment sets horizontal alignment of text inside its box.
+func TextAlignment(a TextAlign) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.TextAlign = a
+		n.styleChanged()
+	}}
+}
+
+// --- chaining helpers mirroring Viva's ergonomic widget API ---
+
+func (n *Node) Width(v any) *Node           { return n.Style(Width(v)) }
+func (n *Node) Height(v any) *Node          { return n.Style(Height(v)) }
+func (n *Node) Fill() *Node                 { return n.Style(Fill()) }
+func (n *Node) FillWidth() *Node            { return n.Style(FillWidth()) }
+func (n *Node) FillHeight() *Node           { return n.Style(FillHeight()) }
+func (n *Node) Pad(v float64) *Node         { return n.Style(Padding(v)) }
+func (n *Node) PadXY(x, y float64) *Node    { return n.Style(PaddingXY(x, y)) }
+func (n *Node) Gap(v float64) *Node         { return n.Style(Gap(v)) }
+func (n *Node) Align(a AlignMode) *Node     { return n.Style(Align(a)) }
+func (n *Node) Justify(j JustifyMode) *Node { return n.Style(Justify(j)) }
+func (n *Node) Radius(v float64) *Node      { return n.Style(Radius(v)) }
+func (n *Node) Border(w float64, v any) *Node {
+	return n.Style(borderAttr(w, v))
+}
+
+func borderAttr(width float64, v any) Attr {
+	var color Color
+	reactive := false
+	var fn func() Color
+	switch x := v.(type) {
+	case Color:
+		color = x
+	case func() Color:
+		fn = x
+		reactive = true
+	case *Signal[Color]:
+		fn = x.Get
+		reactive = true
+	case *Memo[Color]:
+		fn = x.Get
+		reactive = true
+	}
+	return Attr{apply: func(n *Node) {
+		n.st.BorderWidth = width
+		if reactive {
+			Bind(fn, func(c Color) {
+				n.st.BorderColor = c
+				n.styleChanged()
+			})
+		} else {
+			n.st.BorderColor = color
+		}
+		n.styleChanged()
+	}}
+}
+
+func (n *Node) Background(v any) *Node { return n.Style(colorAttr(v, true)) }
+func (n *Node) Foreground(v any) *Node { return n.Style(colorAttr(v, false)) }
+func (n *Node) FontSize(v any) *Node {
+	switch x := v.(type) {
+	case int:
+		return n.Style(FontSize(x))
+	case float64:
+		return n.Style(FontSize(x))
+	case func() float64:
+		return n.Style(FontSize(x))
+	case *Signal[float64]:
+		return n.Style(FontSize(x))
+	case *Memo[float64]:
+		return n.Style(FontSize(x))
+	}
+	return n
+}
+func (n *Node) Bold() *Node                 { return n.Style(FontWeightOf(WeightBold)) }
+func (n *Node) TextAlign(a TextAlign) *Node { return n.Style(TextAlignment(a)) }
+
+// colorAttr resolves a dynamically typed color value for ergonomic methods.
+func colorAttr(v any, background bool) Attr {
+	set := func(n *Node, c Color) {
+		if background {
+			n.st.Background = c
+		} else {
+			n.st.Foreground = c
+		}
+		n.styleChanged()
+	}
+	switch x := v.(type) {
+	case Color:
+		return Attr{apply: func(n *Node) { set(n, x) }}
+	case func() Color:
+		return Attr{apply: func(n *Node) {
+			Bind(x, func(c Color) { set(n, c) })
+		}}
+	case *Signal[Color]:
+		return Attr{apply: func(n *Node) {
+			Bind(x.Get, func(c Color) { set(n, c) })
+		}}
+	case *Memo[Color]:
+		return Attr{apply: func(n *Node) {
+			Bind(x.Get, func(c Color) { set(n, c) })
+		}}
+	}
+	return Attr{}
+}

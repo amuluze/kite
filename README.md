@@ -1,0 +1,191 @@
+# Kite
+
+纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它同时吸收 MyGo 1.0 原生 UI 与 Viva 的优点：视图只运行一次、状态用信号绑定；组件与样式类型化、无反射、无运行时样式解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
+
+```go
+count := ui.NewSignal(0)
+
+view := func() {
+	ui.Column().Fill().Pad(24).Gap(12).Children(func() {
+		ui.Textf("%d", count).FontSize(44).Bold()
+		ui.PrimaryButton("Increment").OnClick(func() {
+			count.Update(func(v int) int { return v + 1 })
+		})
+	})
+}
+
+kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
+```
+
+## 取向对照
+
+| 来源 | 吸收的优点 | 在 Kite 中的落点 |
+|---|---|---|
+| MyGo 1.0 | 视图只运行一次 + signals | `ui.Signal` / `ui.Memo` / `ui.Effect` / `Bind`、`Text`/`Background` 等属性自动跟随信号、`Show` 动态分支 |
+| MyGo 1.0 | 桌面端无 cgo、purego 调系统 API | `internal/macos` 用 purego + Objective-C runtime；`CGO_ENABLED=0` 可构建 |
+| MyGo 1.0 | 无窗口测试界面 | `ui.NewTester` 驱动真实布局、场景与事件，不需要打开窗口 |
+| Viva | 类型化组件与链式样式 | `ui.Column/Row/Stack/Text/Button/TextInput/Checkbox/Slider/Divider/Spacer`，`.Fill()/.Pad()/.Gap()/.Background(...)` |
+| Viva | 主题 token 与 CPU 渲染兜底 | `ui.Theme` 明暗 token 成对；CoreGraphics + CoreText 直接绘制，不依赖 GPU 特性或 WebView |
+| Viva | 低依赖面 | Go 侧唯一直接依赖是 `github.com/ebitengine/purego` |
+
+## 特性
+
+- **原生 macOS 窗口**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义。
+- **原生绘制**：CoreGraphics 画圆角矩形、描边与线段；CoreText 排版并绘制文字（含中文），布局与绘制共用同一套度量。
+- **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
+- **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`；写入相等值不触发；Memo 值未变时截断传播。
+- **控件集**：`Column`、`Row`、`Stack`、`Text`、`Textf`、`Button`、`PrimaryButton`、`TextInput`（别名 `TextField`）、`Checkbox`、`Slider`、`Divider`、`Spacer`、`Show`。
+- **样式**：`Style(attrs...)` 可复用；`Width/Height/Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`。
+- **布局**：列/行/覆盖；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`。
+- **输入**：鼠标悬停/按下/点击、滑块点击与拖拽、文本框聚焦与编辑（字符、Backspace、Delete、方向键、Home/End、Enter 提交、Tab 焦点切换、Escape 失焦）。
+- **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`。
+
+## 快速开始
+
+要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
+
+```bash
+CGO_ENABLED=0 go build ./...
+CGO_ENABLED=0 go test ./...
+CGO_ENABLED=0 go run ./examples/counter
+```
+
+验证产物确实没有 cgo：
+
+```bash
+CGO_ENABLED=0 go build -o /tmp/kite-counter ./examples/counter
+go version -m /tmp/kite-counter | grep CGO_ENABLED
+```
+
+## API 速览
+
+### 应用与窗口
+
+```go
+a := kite.NewApp()                       // 主 goroutine
+w, err := a.NewWindow(kite.Config{
+	Title:     "Counter",
+	Width:     480,
+	Height:    520,
+	Resizable: true,
+}, view)
+// w.Resize / w.SetTitle / w.Close / w.Engine()
+err = a.Run()                            // 阻塞直到退出
+// a.Quit()
+```
+
+也可以直接用 `kite.Run(cfg, view)` 创建单窗口应用。
+
+### 状态与绑定
+
+```go
+n := ui.NewSignal(0)
+doubled := ui.NewMemo(func() int { return n.Get() * 2 })
+
+ui.Textf("%d", n)       // 跟随参数中的信号
+ui.Textf("%d", doubled) // 跟随参数中的 memo
+ui.Column().Style(ui.Background(func() ui.Color { ... })) // 函数、信号、memo 都可绑定
+
+ui.Batch(func() { n.Set(1); n.Set(2) }) // 合并一次刷新
+```
+
+视图函数在窗口打开时只运行一次；`Set`/`Update` 只重跑读取了变化源的绑定，并请求重绘。
+
+### 组件与样式
+
+```go
+name := ui.NewSignal("Kite")
+enabled := ui.NewSignal(false)
+volume := ui.NewSignal(40.0)
+count := ui.NewSignal(0)
+
+ui.Column().Fill().Pad(24).Gap(14).Children(func() {
+	ui.Text("Name").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() { ... })
+	ui.Checkbox(enabled, "Enable extra option")
+	ui.Slider(volume, 0, 100).Width(260)
+	ui.Show(enabled, func() {
+		ui.Text("Extra option is enabled.")
+	}, func() {
+		ui.Text("Extra option is disabled.")
+	})
+	ui.Spacer()
+	ui.PrimaryButton("Increment").OnClick(func() { count.Update(func(v int) int { return v + 1 }) })
+})
+```
+
+样式既可链式调用（Viva 风格），也可复用：
+
+```go
+page := ui.Style(ui.Width("fill"), ui.Height("fill"), ui.Padding(24), ui.Gap(12))
+ui.Column().Style(page...).Children(...)
+```
+
+### 无窗口测试
+
+```go
+tt := ui.NewTester(view, 320, 240)
+tt.ClickText("Increment")   // 按标签点击控件
+tt.HasText("Count: 1")      // 断言绘制出的文本
+tt.Drag(x1, y1, x2, y2)     // 拖拽滑块
+tt.ClickKey("name")
+tt.Type("Ada")
+tt.Press("Backspace")
+tt.Press("Enter")
+```
+
+## 架构
+
+```text
+应用 main
+  ├─ kite（应用 / 窗口 / 配置）
+  ├─ ui（与平台无关）
+  │   ├─ reactive: Signal / Memo / Effect / Bind / Batch
+  │   ├─ element + widgets + style + theme
+  │   ├─ layout: 自然尺寸测量 → place 绝对布局
+  │   ├─ scene: 平台无关绘制列表（OpRect/OpStrokeRect/OpLine/OpText）
+  │   └─ engine: 命中测试、焦点、输入、Tester
+  └─ internal/macos（darwin && !ios）
+      ├─ purego + objc runtime：NSApplication / NSWindow / KiteView
+      ├─ CoreGraphics / CoreText：场景绘制与文字度量
+      └─ 回调：鼠标、键盘、缩放 → ui.Engine
+```
+
+`ui` 不依赖 macOS，平台后端只消费 `ui.Scene` 并把输入交回 `ui.Engine`。因此布局/交互/响应式可直接在 `go test` 中验证，原生层只负责窗口、事件与绘制。
+
+## 当前边界
+
+- 仅桌面 macOS（arm64 开发验证；`CGO_ENABLED=0`）；其它平台编译为明确报错的桩。
+- 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
+- 单行文本，暂不支持自动换行、富文本与选中文本。
+- 输入法组合输入（IME）与无障碍语义树尚未接入。
+- 无动画、滚动容器、代码编辑器、打包签名或自动更新；这些是后续增量，不影响已提供 API 的使用。
+
+## 文档站
+
+`website/` 包含基于 Astro 6 + Starlight 0.40 **默认预设**的中文文档站：指南、组件目录（参考 Viva 组件文档组织）、API 参考、Kite Counter 案例与内置 Pagefind 搜索。站点不自定义样式、颜色与布局，直接使用 Starlight 默认主题、组件、代码高亮和搜索。
+
+```sh
+cd website
+npm install          # 或 bun install
+npm run check        # 需要 TypeScript 6
+npm run build
+npm run doc:check    # 类型检查 + 构建 + 门禁自测 + 站内链接扫描
+npm run preview      # http://localhost:4321
+```
+
+文档站详情、内容维护与品牌标识约定见 [`website/README.md`](website/README.md)；需要容器化部署时使用 `website/Dockerfile`、`website/compose.yml` 与 `website/nginx.conf`（说明见该 README 的“容器镜像与部署”）。标识为一只展翅、叉尾、带钩喙的鸢（猛禽），不是纸鸢；logo 位于 `website/src/assets/logo.svg`，icon 位于 `website/public/favicon.svg` 与 `website/public/apple-touch-icon.png`。
+
+## 目录
+
+```text
+.
+├── kite.go / app_darwin.go / app_other.go   根 API 与平台装配
+├── ui/                                     响应式、组件、布局、场景、引擎、Tester
+├── internal/macos/                         AppKit/CoreGraphics/CoreText 后端（purego）
+├── examples/counter/                       参考应用（计数器/文本框/勾选/滑块/Show）
+├── website/                                Astro + Starlight 默认预设文档站（指南、组件、API、案例）
+├── AGENTS.md / DESIGN.md                   项目入口与设计意图
+├── DOCUMENT.md / TEST.md                   通用文档与测试规则
+└── .omp/skills/                            已安装的 Agent 技能集
+```

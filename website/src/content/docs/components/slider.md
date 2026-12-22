@@ -1,0 +1,66 @@
+---
+title: "Slider 滑块"
+description: "绑定浮点信号的水平滑块，点击轨道或拖动滑块更新数值。"
+---
+
+Slider(value, min, max) 绘制 4 pt 轨道与 16 pt 圆形滑块，数值线性映射到 [min, max]。点击轨道会立即跳转，按住拖动持续更新；外部 Set 也会立即反映到滑块位置与读数。
+
+[页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go)
+
+## 示例
+
+### 音量
+
+0–100 的整数读数由同一个信号驱动，滑块与文本保持同步。
+
+```go
+volume := ui.NewSignal(40.0)
+
+ui.Column().Gap(8).Width(260).Children(func() {
+	ui.Text("Volume").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Slider(volume, 0, 100).Key("volume").FillWidth()
+	ui.Textf("Volume: %.0f", volume).FontSize(12).Foreground(ui.DefaultTheme.Muted)
+})
+```
+
+### 自定义范围与小数
+
+min / max 可以是任意浮点范围；显示格式由 Textf 决定。
+
+```go
+zoom := ui.NewSignal(1.0)
+
+ui.Row().Gap(10).Align(ui.AlignCenter).Children(func() {
+	ui.Text("Zoom")
+	ui.Slider(zoom, 0.5, 2.0).Key("zoom").Width(180)
+	ui.Textf("%.2fx", zoom).Width(48)
+})
+```
+
+## 键盘与状态
+
+- 点击轨道立刻跳转到对应比例；按住滑块拖动时持续写入信号，释放后结束拖拽。
+- 写入与显示都会把值限制在 [min, max]；外部信号超界时显示被 clamp。
+- 当前仅支持水平方向，没有步进（Step）、刻度（Marks）、禁用与键盘步进 API（当前边界）。
+- 滑块区域高度 22 pt，轨道左右各留 8 pt 给圆形滑块；建议设置宽度（默认 180 pt）或使用 FillWidth()。
+
+## API
+
+### 函数
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| Slider | `func Slider(value *Signal[float64], min, max float64) *Node` | 创建绑定到 *Signal[float64] 的水平滑块。 |
+
+### 方法与样式
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| Key | `func (n *Node) Key(k string) *Node` | 设置查找键；Tester.Drag 可模拟拖动。 |
+| Width / FillWidth | `func (n *Node) Width(v any) *Node · FillWidth() *Node` | 设置滑块宽度；默认自然宽度 180 pt。 |
+
+## 相关组件
+
+- [Checkbox 复选框](/components/checkbox/)
+- [TextInput 输入框](/components/text-input/)
+- [Row 行](/components/row/)

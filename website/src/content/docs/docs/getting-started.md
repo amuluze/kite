@@ -1,0 +1,117 @@
+---
+title: 开始使用
+description: 准备环境，把 Kite 加入 Go 模块，打开第一个窗口。
+---
+
+准备环境，把 Kite 加入 Go 模块，打开第一个窗口。
+
+## 环境要求
+
+- **macOS 12 或更新版本。** 当前在 arm64 macOS 上开发与验证；窗口、事件循环与绘制使用 AppKit、CoreGraphics、CoreText。
+- **Go 1.25 或更新版本。** `kite` 模块声明 `go 1.25.0`，UI 层使用了泛型值约束。
+- **不需要 Xcode 命令行工具，也不需要 cgo。** 原生后端在运行时通过 `purego` 加载系统框架；`CGO_ENABLED=0` 可以直接构建。
+- **Node.js 22 以上（仅文档站）。** 本地预览 `website/` 使用 Astro 6，与框架本身无关。
+
+## 把 Kite 加入项目
+
+模块路径为 `github.com/amuluze/kite`：
+
+```sh
+mkdir hello && cd hello
+go mod init example.com/hello
+go get github.com/amuluze/kite
+```
+
+在 Kite 仓库内改框架本身，或者不想发布模块时，用 `replace` 指向本地检出：
+
+```sh
+go mod edit -require=github.com/amuluze/kite@v0.0.0 \
+  -replace=github.com/amuluze/kite=../kite
+```
+
+当前唯一的直接 Go 依赖是 `github.com/ebitengine/purego`（用于调用 Objective-C runtime 与系统 C 函数）。
+
+## 第一个窗口
+
+```go
+package main
+
+import (
+	"log"
+
+	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/ui"
+)
+
+func main() {
+	count := ui.NewSignal(0)
+
+	// view 只运行一次：创建控件，并把属性绑定到信号。
+	view := func() {
+		ui.Column().Fill().Pad(24).Gap(12).Children(func() {
+			ui.Text("Hello, Kite").FontSize(26).Bold()
+			ui.Textf("Clicked %d times", count)
+			ui.PrimaryButton("Increment").OnClick(func() {
+				count.Update(func(v int) int { return v + 1 })
+			})
+		})
+	}
+
+	if err := kite.Run(kite.Config{
+		Title:     "Hello",
+		Width:     420,
+		Height:    280,
+		Resizable: true,
+	}, view); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+运行 `CGO_ENABLED=0 go run .` 会打开一个原生窗口。这个程序展示了 Kite 的核心模型：
+
+- `view` 在窗口创建时只运行一次，创建一棵 `ui.Node` 树；重绘不会重新执行它。
+- `count` 是 `*ui.Signal[int]`。按钮的 `OnClick` 修改它，读取它的 `Textf` 绑定会在同一次事件处理中更新文本节点并请求重绘。
+- 布局由 `Column` 的 `Fill`、`Pad`、`Gap` 描述，不需要手动写坐标。
+- 没有点击或输入时，应用不运行帧循环、不轮询，也不请求重绘。
+
+## 运行与构建
+
+```sh
+# 运行
+CGO_ENABLED=0 go run .
+
+# 构建单个可执行文件
+CGO_ENABLED=0 go build -o /tmp/hello .
+
+# 确认产物没有启用 cgo
+go version -m /tmp/hello | grep CGO_ENABLED
+# build	CGO_ENABLED=0
+```
+
+源码中没有 `import "C"`。`go list -deps` 里出现的 `purego/internal/fakecgo` 是 purego 的纯 Go 兼容层名称，不是 cgo；构建时设置 `CGO_ENABLED=0` 即可确认。
+
+## 主线程要求
+
+AppKit 要求 UI 在主线程创建和驱动：
+
+- `kite.NewApp()`、`App.NewWindow`、`App.Run` 以及便捷函数 `kite.Run` 都必须在主 goroutine 调用。
+- `kite.NewApp()` 对应的原生实现会调用 `runtime.LockOSThread()` 把主 goroutine 锁定到主线程。
+- 当前的响应式写入与事件回调按主线程单线程模型设计；不要在后台 goroutine 直接 `Signal.Set` 或修改视图树。
+
+## 试试示例程序
+
+仓库自带参考应用，覆盖计数器、文本输入、勾选、条件渲染与滑块：
+
+```sh
+CGO_ENABLED=0 go run ./examples/counter
+```
+
+![Kite Counter 示例窗口](../../../assets/counter.png)
+
+## 接下来
+
+- [编程模型](/docs/programming-model/)：视图、信号、Memo、Effect、绑定与 Show。
+- [组件目录](/components/)：全部组件的示例、可交互预览与 API。
+- [无窗口测试](/docs/testing/)：用 `ui.NewTester` 在 `go test` 中验证交互与布局。
+- [架构与边界](/docs/architecture/)：purego 后端、场景绘制与当前限制。

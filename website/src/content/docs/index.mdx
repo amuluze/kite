@@ -1,0 +1,86 @@
+---
+title: 纯 Go 的 macOS 原生桌面框架
+description: 纯 Go、无 cgo 的 macOS 原生桌面框架。视图只运行一次，状态用信号绑定；类型化组件与 CoreGraphics/CoreText 原生绘制。
+template: splash
+hero:
+  title: Kite
+  tagline: 纯 Go、无 cgo 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽；视图只运行一次，状态用信号绑定，界面由 CoreGraphics 与 CoreText 原生绘制。
+  actions:
+    - text: 开始使用
+      link: /docs/getting-started/
+      icon: right-arrow
+      variant: primary
+    - text: 浏览组件
+      link: /components/
+      icon: open-book
+      variant: secondary
+---
+
+import { Card, CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
+
+Kite 同时吸收 MyGo 1.0 的“视图只运行一次 + 信号”模型与 Viva 的类型化组件、主题 token 和 CPU 兜底绘制——没有 WebView，没有 cgo，没有前端构建链。
+
+## 为什么是 Kite
+
+<CardGrid>
+  <Card title="视图只运行一次">
+    视图函数创建一次节点树，属性、文本与样式绑定到 Signal / Memo。状态变化只重跑受影响的绑定，不重建整棵树。
+  </Card>
+  <Card title="纯 Go · 无 cgo">
+    通过 purego 直调 Objective-C Runtime 与 AppKit，CoreGraphics 与 CoreText 原生绘制；CGO_ENABLED=0 产出单文件。
+  </Card>
+  <Card title="类型化组件与主题">
+    Column、Row、Stack、Button、TextInput、Checkbox、Slider 等组件零反射、零 CSS；明暗主题 token 成对定义。
+  </Card>
+  <Card title="无窗口测试">
+    ui.NewTester 用同一套引擎驱动布局、场景与输入事件；点击、输入、拖拽与文本断言都能在 go test 中完成。
+  </Card>
+</CardGrid>
+
+## 快速开始
+
+```go
+func main() {
+	count := ui.NewSignal(0)
+
+	view := func() {
+		ui.Column().Fill().Pad(24).Gap(12).Children(func() {
+			ui.Textf("Clicked %d times", count)
+			ui.PrimaryButton("Increment").OnClick(func() {
+				count.Update(func(v int) int { return v + 1 })
+			})
+		})
+	}
+
+	if err := kite.Run(kite.Config{
+		Title: "Hello", Width: 420, Height: 280,
+	}, view); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+```sh
+CGO_ENABLED=0 go build -o hello .
+CGO_ENABLED=0 go run ./examples/counter
+```
+
+<Aside type="tip" title="环境要求">
+只需 macOS 12+ 与 Go 1.25+，无需 Xcode 命令行工具；构建产物可用 `go version -m` 确认 `CGO_ENABLED=0`。
+</Aside>
+
+## 组件
+
+<CardGrid>
+  <LinkCard title="Column 列" href="/components/column/" description="纵向排列子元素，支持间距、对齐与填充。" />
+  <LinkCard title="Row 行" href="/components/row/" description="横向排列子元素，支持间距与两端对齐。" />
+  <LinkCard title="Stack 叠层" href="/components/stack/" description="子元素共享区域，按声明顺序重叠绘制。" />
+  <LinkCard title="Text 文本" href="/components/text/" description="单行文本与 Textf 响应式格式化文本。" />
+  <LinkCard title="Button 按钮" href="/components/button/" description="普通与强调按钮，支持悬停与按下状态。" />
+  <LinkCard title="TextInput 输入框" href="/components/text-input/" description="绑定字符串信号的单行输入框。" />
+  <LinkCard title="Checkbox 复选框" href="/components/checkbox/" description="绑定布尔信号，可点击方框或标签切换。" />
+  <LinkCard title="Slider 滑块" href="/components/slider/" description="绑定浮点信号，点击轨道或拖动更新。" />
+  <LinkCard title="Show 条件渲染" href="/components/show/" description="按布尔条件重建分支并释放旧绑定。" />
+</CardGrid>
+
+[查看全部组件 →](/components/)

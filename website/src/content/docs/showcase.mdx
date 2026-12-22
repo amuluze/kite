@@ -1,0 +1,66 @@
+---
+title: 案例：Kite Counter
+description: Kite 参考应用 Kite Counter 的截图、实现要点与源码说明。
+---
+
+`examples/counter` 是仓库自带的参考应用，覆盖计数、文本输入、复选框与 Show、滑块，以及原生窗口的 Retina 绘制与窗口缩放。
+
+![Kite Counter 原生窗口截图](../../assets/counter.png)
+
+## 实现要点
+
+- **视图只构建一次。** 四个信号在视图外创建，闭包直接修改；重绘不重新执行视图函数。
+- **输入与布局联动。** `TextInput` 编辑 `name`，`Textf("Hello, %s!", name)` 与输入框宽度自动更新。
+- **动态分支。** `Checkbox` 驱动 `Show` 分支；切换时重建说明文本并触发布局重算。
+- **滑块与数值同步。** `Slider` 绑定 `volume`；点击或拖动后，`Volume: %.0f` 与滑块位置保持一致。
+- **原生窗口。** AppKit 标题栏、可缩放窗口、CoreGraphics 圆角与 CoreText 文本；无 cgo 构建。
+
+## 核心视图代码
+
+```go
+count := ui.NewSignal(0)
+name := ui.NewSignal("Kite")
+checked := ui.NewSignal(false)
+volume := ui.NewSignal(40.0)
+
+view := func() {
+	ui.Column().Fill().Pad(24).Gap(14).Children(func() {
+		ui.Text("Kite Counter").FontSize(26).Bold()
+		ui.Text("Pure Go · no cgo · native macOS UI").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+
+		ui.Row().FillWidth().Align(ui.AlignCenter).Gap(10).Children(func() {
+			ui.Textf("%d", count).Key("count").FontSize(44).Bold().Width(80).TextAlign(ui.TextCenter)
+			ui.PrimaryButton("Increment").Key("increment").OnClick(func() {
+				count.Update(func(v int) int { return v + 1 })
+			})
+			ui.Button("Reset").Key("reset").OnClick(func() { count.Set(0) })
+		})
+
+		ui.Divider()
+		ui.Text("Name").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+		ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
+			count.Update(func(v int) int { return v + 1 })
+		})
+		ui.Textf("Hello, %s!", name)
+
+		ui.Checkbox(checked, "Enable extra option").Key("option")
+		ui.Show(checked, func() {
+			ui.Text("Extra option is enabled.").Foreground(ui.DefaultTheme.Accent)
+		}, func() {
+			ui.Text("Extra option is disabled.").Foreground(ui.DefaultTheme.Muted)
+		})
+
+		ui.Text("Volume").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+		ui.Slider(volume, 0, 100).Key("volume").Width(260)
+		ui.Textf("Volume: %.0f", volume).FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	})
+}
+```
+
+## 运行
+
+```sh
+CGO_ENABLED=0 go run ./examples/counter
+```
+
+完整源码见 [examples/counter/main.go](https://github.com/amuluze/kite/blob/main/examples/counter/main.go)。
