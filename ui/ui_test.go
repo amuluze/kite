@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -331,6 +332,28 @@ func TestFillChildDoesNotInflateAutoParent(t *testing.T) {
 	}
 	if b.abs.Y+b.abs.H > 100 {
 		t.Fatalf("fill child inflated its auto parent: %+v", b.abs)
+	}
+}
+
+func TestSceneReusesTwoBuffers(t *testing.T) {
+	tt := NewTester(func() {
+		Column().Fill().Children(func() { Text("a") })
+	}, 200, 100)
+	first := tt.Scene()
+	if len(first.Ops) == 0 {
+		t.Fatal("empty scene")
+	}
+	snapshot := append([]Op(nil), first.Ops...)
+	second := tt.Scene()
+	if &first.Ops[0] == &second.Ops[0] {
+		t.Fatal("consecutive scenes share one buffer")
+	}
+	if !slices.Equal(first.Ops, snapshot) {
+		t.Fatal("the held scene changed while the next one was built")
+	}
+	third := tt.Scene()
+	if &third.Ops[0] != &first.Ops[0] {
+		t.Fatal("the third scene did not reuse the first scene's buffer")
 	}
 }
 

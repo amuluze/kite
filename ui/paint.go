@@ -31,15 +31,21 @@ type Op struct {
 	FontWeight FontWeight
 }
 
-// Scene is the display list produced by a UI tree for one frame.
+// Scene is the display list produced by a UI tree for one frame. Ops belongs
+// to the engine that built it; see Engine.Scene.
 type Scene struct {
 	Width, Height float64
 	Ops           []Op
 }
 
 func (e *Engine) buildScene() Scene {
-	s := Scene{Width: e.width, Height: e.height, Ops: make([]Op, 0, max(64, len(e.scene.Ops)))}
+	// Two buffers alternate, so a scene a caller still holds survives the
+	// next build, which writes the other one.
+	i := e.sceneFlip
+	e.sceneFlip ^= 1
+	s := Scene{Width: e.width, Height: e.height, Ops: e.sceneBufs[i][:0]}
 	e.paintNode(e.root, &s)
+	e.sceneBufs[i] = s.Ops
 	e.scene = s
 	return s
 }
