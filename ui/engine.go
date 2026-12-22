@@ -229,12 +229,12 @@ func (e *Engine) HandleMouseDown(x, y float64, button int) {
 		hit.pressed = true
 		e.dragSlider = hit
 		e.setSliderFromX(hit, x)
-	case kindButton, kindCheckbox:
-		e.setFocused(nil)
-		hit.pressed = true
-		e.pressed = hit
 	default:
 		e.setFocused(nil)
+	}
+	if hit.kind != kindSlider && hit.clickable() {
+		hit.pressed = true
+		e.pressed = hit
 	}
 	e.setHovered(hit)
 	e.invalidateNow()
@@ -251,6 +251,9 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 		e.setSliderFromX(s, x)
 		s.pressed = false
 		e.dragSlider = nil
+		if s.onClick != nil && s.abs.Contains(x, y) {
+			s.onClick()
+		}
 		e.invalidateNow()
 		return
 	}
@@ -262,17 +265,15 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	inside := p.abs.Contains(x, y)
 	p.pressed = false
 	if inside {
-		switch p.kind {
-		case kindButton:
-			if p.onClick != nil {
-				p.onClick()
-			}
-		case kindCheckbox:
+		if p.kind == kindCheckbox {
 			if p.checked != nil {
 				p.checked.Update(func(b bool) bool { return !b })
 			} else {
 				p.checkedFlag = !p.checkedFlag
 			}
+		}
+		if p.onClick != nil {
+			p.onClick()
 		}
 	}
 	e.invalidateNow()
