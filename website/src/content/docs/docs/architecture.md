@@ -45,15 +45,15 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 - **Owner 树** 在构建视图与 `Show` 分支时记录清理回调；`Show` 分支切换时释放旧分支的 Effect、Memo 与订阅，避免泄漏。窗口关闭或 `Engine.Close()` 时释放根 owner 的所有绑定，并注销窗口唤醒回调。
 - **UI 线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 使用互斥保护的进程级 FIFO 队列，可从任意 goroutine 调用且不内联执行；`Scene`、输入处理、`Tester.Pump` 与原生主线程唤醒都会排空队列。`Signal` 自身仍保持单线程语义，后台更新应通过 `Post` 提交。
 
-响应式绑定直接更新节点字段并调用 `Engine.contentChanged()`：设置 `layoutDirty` 并触发安装的 `Invalidate` 回调。绑定不重建节点树，因此视图函数不会再次运行。
+响应式绑定直接更新节点字段并标记失效：布局、文本或结构变化设置 `layoutDirty` 与 `paintDirty` 并调用 `Invalidate`；颜色、圆角、禁用等纯绘制样式只设置 `paintDirty` 并调用 `Invalidate`。绑定不重建节点树，因此视图函数不会再次运行。
 
 ## 布局与场景
 
 引擎在 `Scene(width, height, scale)` 时按需执行：
 
 1. `ensureBuilt()`：首次调用时运行视图函数，创建 `Node` 树并挂到合成根节点。
-2. `ensureLayout()`：若 `layoutDirty`，递归 `measure` 计算自然尺寸，再 `place` 计算每个节点的绝对矩形。文本测量通过 `TextMeasurer`；原生后端使用 CoreText，Tester 使用确定性启发式度量。
-3. `buildScene()`：深度优先遍历节点，把背景、圆角、边框、文本、滑块、复选框与分隔线转换为 `ui.Op` 列表。场景坐标以点为单位，原点在左上角；引擎交替复用两块 `[]Op` 缓冲，稳态下每帧不分配新的绘制列表，上一帧场景在下一帧构建后仍可读取。
+2. `ensureLayout()`：仅当 `layoutDirty` 时递归 `measure` 计算自然尺寸，再 `place` 计算每个节点的绝对矩形；布局结果同时标记 `paintDirty`。文本测量通过 `TextMeasurer`；原生后端使用 CoreText，Tester 使用确定性启发式度量。
+3. `buildScene()`：仅当 `paintDirty` 时深度优先遍历节点，把背景、圆角、边框、文本、滑块、复选框与分隔线转换为 `ui.Op` 列表。没有变化时 `Scene` 直接复用上次结果；重建时场景坐标以点为单位、原点在左上角，引擎交替复用两块 `[]Op` 缓冲，稳态下重建不分配新的绘制列表，上一帧场景在本次重建后仍可读取。
 
 场景操作：`OpRect`（填充圆角矩形）、`OpStrokeRect`（描边圆角矩形）、`OpLine`（线段与光标）、`OpText`（基线文本）、`OpClip`（保存状态并与 `Rect` 相交裁剪）与 `OpUnclip`（恢复匹配的保存状态）。原生后端不需要理解控件语义，只按顺序绘制；`OpClip`/`OpUnclip` 必须成对出现。
 
@@ -85,7 +85,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 | 文本 | 单行 Text、Wrap 自动换行、Textf 响应式格式化、选区高亮、系统字体回退、CoreText 精确度量 | 富文本、行数限制与省略号 |
 | 输入 | 鼠标、悬停/按下/拖拽、滚轮滚动、单行/多行文本编辑、Shift 选区、Cmd/Ctrl+A/C/X/V 剪贴板、基础 IME 预编辑/提交、Tab/Shift+Tab 焦点遍历、按钮 Enter/空格激活与焦点环、禁用态、Enter 提交、滑块 | 高级 IME（replacementRange/上下文查询）、Checkbox/Slider 键盘操作、无障碍语义树 |
 | 组件 | 布局/Center、文本/Wrap、按钮、TextInput/TextArea、复选框、滑块、分隔线、Spacer、Scroll、Show、Each | 横向滚动/滚动条、菜单、弹窗、日期/颜色选择等 |
-| 工程 | `CGO_ENABLED=0` 单文件、无窗口测试、CoreText 测试、`ui.Post` 主线程投递 | 打包签名、安装器、自动更新、无障碍语义树 |
+| 工程 | `CGO_ENABLED=0` 单文件、无窗口测试、CoreText 测试、`ui.Post` 主线程投递、布局/绘制失效分离 | 脏子树级布局、打包签名、安装器、自动更新、无障碍语义树 |
 
 这些边界不影响当前已提供 API 的稳定使用，后续新增能力应保持 `ui` 平台无关与 `Scene` 协议不变。
 

@@ -130,6 +130,12 @@ func (n *Node) styleChanged() {
 	}
 }
 
+func (n *Node) paintChanged() {
+	if n.engine != nil {
+		n.engine.invalidateNow()
+	}
+}
+
 func (n *Node) setText(s string) {
 	if n.text == s {
 		return
@@ -151,9 +157,11 @@ func (n *Node) Children(fn func()) *Node {
 		currentOwner = n.owner
 	}
 	curBuilder = b
+	defer func() {
+		curBuilder = b.prev
+		currentOwner = prevOwner
+	}()
 	fn()
-	curBuilder = b.prev
-	currentOwner = prevOwner
 	return n
 }
 
@@ -351,11 +359,26 @@ func (n *Node) renderDynamic(show bool) {
 	childOwner := newOwner(n.owner)
 	prevOwner := currentOwner
 	prev := curBuilder
+	completed := false
 	currentOwner = childOwner
 	curBuilder = &builder{engine: n.engine, parent: n, owner: childOwner, prev: prev}
+	defer func() {
+		curBuilder = prev
+		currentOwner = prevOwner
+		if completed {
+			return
+		}
+		for _, c := range n.children {
+			markDetached(c)
+		}
+		n.children = nil
+		childOwner.dispose()
+		d.sets = 0
+		d.active = false
+		d.dispose = nil
+	}()
 	d.render(show)
-	curBuilder = prev
-	currentOwner = prevOwner
+	completed = true
 	d.dispose = childOwner.dispose
 	if n.engine != nil {
 		n.engine.dropDetached()

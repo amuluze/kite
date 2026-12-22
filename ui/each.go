@@ -29,11 +29,23 @@ func Each[T comparable, K comparable, V ListValue[T]](items V, key func(T) K, ro
 		ro := newOwner(n.owner)
 		prevOwner, prevBuilder := currentOwner, curBuilder
 		start := len(n.children)
+		completed := false
 		currentOwner = ro
 		curBuilder = &builder{engine: n.engine, parent: n, owner: ro, prev: prevBuilder}
+		defer func() {
+			curBuilder = prevBuilder
+			currentOwner = prevOwner
+			if completed {
+				return
+			}
+			for _, node := range n.children[start:] {
+				markDetached(node)
+			}
+			n.children = n.children[:start]
+			ro.dispose()
+		}()
 		row(item)
-		curBuilder = prevBuilder
-		currentOwner = prevOwner
+		completed = true
 		nodes := append([]*Node(nil), n.children[start:]...)
 		return &eachRow[T, K]{key: k, item: item, owner: ro, nodes: nodes}
 	}
@@ -44,6 +56,23 @@ func Each[T comparable, K comparable, V ListValue[T]](items V, key func(T) K, ro
 		r.owner.dispose()
 	}
 	sync := func(list []T) {
+		start := len(n.children)
+		var added []*eachRow[T, K]
+		completed := false
+		defer func() {
+			if completed {
+				return
+			}
+			for _, r := range added {
+				for _, node := range r.nodes {
+					markDetached(node)
+				}
+			}
+			n.children = n.children[:start]
+			for _, r := range added {
+				r.owner.dispose()
+			}
+		}()
 		byKey := make(map[K][]*eachRow[T, K], len(rows))
 		for _, r := range rows {
 			byKey[r.key] = append(byKey[r.key], r)
@@ -62,7 +91,9 @@ func Each[T comparable, K comparable, V ListValue[T]](items V, key func(T) K, ro
 					continue
 				}
 			}
-			next = append(next, buildRow(k, item))
+			r := buildRow(k, item)
+			added = append(added, r)
+			next = append(next, r)
 		}
 		for _, r := range rows {
 			if !kept[r] {
@@ -75,6 +106,7 @@ func Each[T comparable, K comparable, V ListValue[T]](items V, key func(T) K, ro
 			children = append(children, r.nodes...)
 		}
 		n.children = children
+		completed = true
 		if n.engine != nil {
 			n.engine.dropDetached()
 			n.engine.contentChanged()

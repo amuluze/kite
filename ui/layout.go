@@ -10,6 +10,7 @@ type Size struct {
 func (e *Engine) layout() {
 	e.ensureBuilt()
 	e.layoutDirty = false
+	e.paintDirty = true
 	e.layoutGen++ // measurements memoized by the previous pass are stale
 	// The synthetic root always fills the window and stacks top-level
 	// widgets vertically, stretching their cross axis.

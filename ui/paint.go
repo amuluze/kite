@@ -51,6 +51,7 @@ func (e *Engine) buildScene() Scene {
 	e.paintNode(e.root, &s)
 	e.sceneBufs[i] = s.Ops
 	e.scene = s
+	e.paintDirty = false
 	return s
 }
 
@@ -100,11 +101,15 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 	}
 
 	if n.kind == kindButton && n.focused && !disabled {
+		ring := th.Focus
+		if n.primary {
+			ring = th.OnAccent
+		}
 		s.Ops = append(s.Ops, Op{
 			Kind:   OpStrokeRect,
 			Rect:   n.abs.Inset(1.5),
 			Radius: math.Max(0, n.st.Radius-1.5),
-			Color:  th.Focus,
+			Color:  ring,
 			Width:  2,
 		})
 	}

@@ -148,7 +148,7 @@ func Checkbox[V StringValue](value *Signal[bool], label V) *Node {
 	if value != nil {
 		bindBool(value, func(b bool) {
 			n.checkedFlag = b
-			n.styleChanged()
+			n.paintChanged()
 		})
 	}
 	bindString(label, n.setText)
@@ -165,7 +165,7 @@ func Slider(value *Signal[float64], min, max float64) *Node {
 		n.sliderValue = clamp(value.Peek(), min, max)
 		Bind(func() float64 { return clamp(value.Get(), min, max) }, func(v float64) {
 			n.sliderValue = v
-			n.styleChanged()
+			n.paintChanged()
 		})
 	}
 	return n

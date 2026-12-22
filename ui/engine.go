@@ -38,6 +38,7 @@ type Engine struct {
 	textMeasure   TextMeasurer
 	textCache     map[textKey]TextMetrics
 	layoutDirty   bool
+	paintDirty    bool
 	layoutGen     uint64
 	invalidate    func()
 
@@ -75,6 +76,7 @@ func NewEngine(view func(), width, height int) *Engine {
 		height:      float64(height),
 		textMeasure: heuristicMeasurer{},
 		layoutDirty: true,
+		paintDirty:  true,
 	}
 	e.root = &Node{kind: kindRoot, engine: e, theme: th, st: defaultStyleFor(th)}
 	e.root.owner = newOwner(nil)
@@ -95,7 +97,7 @@ func (e *Engine) SetTextMeasurer(m TextMeasurer) {
 	}
 	// Cached metrics belong to the measurer that produced them.
 	clear(e.textCache)
-	e.layoutDirty = true
+	e.markLayoutDirty()
 }
 
 // SetInvalidator sets the callback that asks the window backend to redraw.
@@ -108,14 +110,20 @@ func (e *Engine) SetInvalidator(fn func()) {
 	e.registerWake(fn)
 }
 
+func (e *Engine) markLayoutDirty() {
+	e.layoutDirty = true
+	e.paintDirty = true
+}
+
 func (e *Engine) invalidateNow() {
+	e.paintDirty = true
 	if e.invalidate != nil {
 		e.invalidate()
 	}
 }
 
 func (e *Engine) contentChanged() {
-	e.layoutDirty = true
+	e.markLayoutDirty()
 	e.invalidateNow()
 }
 
@@ -153,26 +161,28 @@ func (e *Engine) Resize(width, height float64) {
 		return
 	}
 	e.width, e.height = width, height
-	e.layoutDirty = true
+	e.markLayoutDirty()
 	e.invalidateNow()
 }
 
 // Scene builds (or rebuilds) the display list at the given size and returns
 // it. The saved scene is also available through LastScene.
 //
-// The returned Ops slice belongs to the engine, which alternates between two
-// buffers: a scene stays intact until the second Scene call after it, and is
-// overwritten by that call. Copy the slice to keep it longer.
+// A clean Scene call reuses the last scene. A rebuild alternates between two
+// buffers: a scene stays intact until the second rebuilding Scene call after
+// it, and is overwritten by that call. Copy the slice to keep it longer.
 func (e *Engine) Scene(width, height, scale float64) Scene {
 	DrainPosted()
 	if width > 0 && height > 0 {
 		if e.width != width || e.height != height {
 			e.width, e.height = width, height
-			e.layoutDirty = true
+			e.markLayoutDirty()
 		}
 	}
 	e.ensureLayout()
-	e.buildScene()
+	if e.paintDirty {
+		e.buildScene()
+	}
 	return e.scene
 }
 
@@ -346,6 +356,16 @@ func (e *Engine) setSliderFromX(n *Node, x float64) {
 
 // --- keyboard input ---
 
+func (e *Engine) clearMarked(n *Node) {
+	if n == nil || n.marked == "" {
+		return
+	}
+	n.marked = ""
+	if n.kind == kindTextArea {
+		e.markLayoutDirty()
+	}
+}
+
 func (e *Engine) setFocused(n *Node) {
 	if e.focused == n {
 		return
@@ -353,7 +373,7 @@ func (e *Engine) setFocused(n *Node) {
 	if e.focused != nil {
 		e.focused.focused = false
 		e.focused.selAnchor = e.focused.caret
-		e.focused.marked = ""
+		e.clearMarked(e.focused)
 	}
 	e.focused = n
 	if n != nil {
@@ -362,7 +382,7 @@ func (e *Engine) setFocused(n *Node) {
 			n.caret = len([]rune(n.text))
 			n.selAnchor = n.caret
 			if n.kind == kindTextArea {
-				e.layoutDirty = true
+				e.markLayoutDirty()
 			}
 		}
 	}
@@ -527,7 +547,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 	if n.marked != "" && (ev.Key != "" || ev.Text != "") {
 		n.marked = ""
 		if multiline {
-			e.layoutDirty = true
+			e.markLayoutDirty()
 		}
 	}
 	oldCaret, oldAnchor := n.caret, n.selAnchor
@@ -590,7 +610,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			e.setTextValue(n, string(runes))
 		}
 		if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
-			e.layoutDirty = true
+			e.markLayoutDirty()
 		}
 		e.invalidateNow()
 		return
@@ -712,7 +732,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 		e.setTextValue(n, string(runes))
 	}
 	if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
-		e.layoutDirty = true
+		e.markLayoutDirty()
 	}
 	e.invalidateNow()
 }

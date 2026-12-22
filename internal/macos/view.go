@@ -24,6 +24,34 @@ func lookupView(self id) *viewState {
 	return nil
 }
 
+// scrollWheelLineHeight approximates one wheel notch in points for
+// non-precise scroll devices, whose scrollingDeltaY is reported in lines.
+const scrollWheelLineHeight = 32
+
+// normalizeScrollDelta maps AppKit's positive-up delta to the engine's
+// positive-toward-later-content convention and converts line deltas to points.
+func normalizeScrollDelta(dy float64, precise bool) float64 {
+	if !precise {
+		dy *= scrollWheelLineHeight
+	}
+	return -dy
+}
+
+// textString converts an AppKit text callback argument. IMEs may pass either
+// NSString or NSAttributedString for insertText/setMarkedText.
+func textString(obj id) string {
+	if obj == 0 {
+		return ""
+	}
+	if sendBool(obj, "isKindOfClass:", uintptr(class("NSString"))) {
+		return goString(obj)
+	}
+	if sendBool(obj, "isKindOfClass:", uintptr(class("NSAttributedString"))) {
+		return goString(send(obj, "string"))
+	}
+	return ""
+}
+
 func registerViewClass() {
 	registerClass("KiteView", "NSView", []string{"NSTextInputClient"}, []objc.MethodDef{
 		method("acceptsFirstResponder", func(self id, _ objc.SEL) bool { return true }),
@@ -107,7 +135,7 @@ func registerViewClass() {
 			}
 			x, y := eventPoint(self, ev)
 			dy := msgSendFloat(ev, sel("scrollingDeltaY"))
-			st.callbacks.OnScroll(x, y, dy)
+			st.callbacks.OnScroll(x, y, normalizeScrollDelta(dy, sendBool(ev, "hasPreciseScrollingDeltas")))
 		}),
 		method("keyDown:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
@@ -200,7 +228,7 @@ func registerViewClass() {
 		}),
 		method("setMarkedText:selectedRange:replacementRange:", func(self id, _ objc.SEL, text id, selected, replacement NSRange) {
 			if st := lookupView(self); st != nil && st.callbacks.OnSetMarkedText != nil {
-				st.callbacks.OnSetMarkedText(goString(text))
+				st.callbacks.OnSetMarkedText(textString(text))
 			}
 		}),
 		method("unmarkText", func(self id, _ objc.SEL) {
@@ -210,7 +238,7 @@ func registerViewClass() {
 		}),
 		method("insertText:replacementRange:", func(self id, _ objc.SEL, text id, replacement NSRange) {
 			if st := lookupView(self); st != nil && st.callbacks.OnInsertText != nil {
-				st.callbacks.OnInsertText(goString(text))
+				st.callbacks.OnInsertText(textString(text))
 			}
 		}),
 		method("validAttributesForMarkedText", func(self id, _ objc.SEL) id {
