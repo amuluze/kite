@@ -16,7 +16,7 @@ Column() 创建纵向容器，子元素通过 .Children(func(){ ... }) 添加。
 ```go
 ui.Column().Pad(20).Gap(10).Children(func() {
 	ui.Text("Account").Bold()
-	ui.Text("Signed in as Kite").Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Signed in as Kite").Foreground(ui.ThemeMuted)
 	ui.Divider()
 	ui.PrimaryButton("Sign out").OnClick(func() {
 		// 处理退出登录
@@ -33,7 +33,7 @@ name := ui.NewSignal("Kite")
 
 ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 	ui.Text("Settings").FontSize(26).Bold()
-	ui.Text("Update your display name.").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Update your display name.").FontSize(12).Foreground(ui.ThemeMuted)
 	ui.TextInput(name).FillWidth()
 	ui.PrimaryButton("Save").FillWidth()
 })

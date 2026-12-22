@@ -283,36 +283,90 @@ func Justify(j JustifyMode) Attr {
 	}}
 }
 
-// Background sets the background color; accepts Color, func, signal or memo.
+func (n *Node) setBackgroundColor(c Color) {
+	n.st.Background = c
+	n.background = colorSetting{set: true}
+	n.paintChanged()
+}
+
+func (n *Node) setBackgroundToken(t ThemeColor) {
+	n.background = colorSetting{set: true, token: t, isToken: true}
+	n.st.Background = n.resolvedTheme().color(t)
+	n.paintChanged()
+}
+
+func (n *Node) setForegroundColor(c Color) {
+	n.st.Foreground = c
+	n.foreground = colorSetting{set: true}
+	n.paintChanged()
+}
+
+func (n *Node) setForegroundToken(t ThemeColor) {
+	n.foreground = colorSetting{set: true, token: t, isToken: true}
+	n.st.Foreground = n.resolvedTheme().color(t)
+	n.paintChanged()
+}
+
+func (n *Node) setBorderColorValue(c Color) {
+	n.st.BorderColor = c
+	n.borderColor = colorSetting{set: true}
+	n.paintChanged()
+}
+
+func (n *Node) setBorderColorToken(t ThemeColor) {
+	n.borderColor = colorSetting{set: true, token: t, isToken: true}
+	n.st.BorderColor = n.resolvedTheme().color(t)
+	n.paintChanged()
+}
+
+// Background sets the background color; accepts Color, ThemeColor, func,
+// signal or memo.
 func Background[V ColorValue](v V) Attr {
+	if token, ok := any(v).(ThemeColor); ok {
+		return Attr{apply: func(n *Node) {
+			n.bindStyleProp(stylePropBackground)
+			n.setBackgroundToken(token)
+		}}
+	}
 	return Attr{apply: func(n *Node) {
 		layer := n.bindStyleProp(stylePropBackground)
 		bindColor(v, func(c Color) {
 			if !n.ownsStyleProp(stylePropBackground, layer) {
 				return
 			}
-			n.st.Background = c
-			n.paintChanged()
+			n.setBackgroundColor(c)
 		})
 	}}
 }
 
 // Foreground sets the text and icon color.
 func Foreground[V ColorValue](v V) Attr {
+	if token, ok := any(v).(ThemeColor); ok {
+		return Attr{apply: func(n *Node) {
+			n.bindStyleProp(stylePropForeground)
+			n.setForegroundToken(token)
+		}}
+	}
 	return Attr{apply: func(n *Node) {
 		layer := n.bindStyleProp(stylePropForeground)
 		bindColor(v, func(c Color) {
 			if !n.ownsStyleProp(stylePropForeground, layer) {
 				return
 			}
-			n.st.Foreground = c
-			n.paintChanged()
+			n.setForegroundColor(c)
 		})
 	}}
 }
 
 // Border sets border width and color.
 func Border[V ColorValue](width float64, color V) Attr {
+	if token, ok := any(color).(ThemeColor); ok {
+		return Attr{apply: func(n *Node) {
+			n.st.BorderWidth = width
+			n.bindStyleProp(stylePropBorderColor)
+			n.setBorderColorToken(token)
+		}}
+	}
 	return Attr{apply: func(n *Node) {
 		n.st.BorderWidth = width
 		layer := n.bindStyleProp(stylePropBorderColor)
@@ -320,8 +374,7 @@ func Border[V ColorValue](width float64, color V) Attr {
 			if !n.ownsStyleProp(stylePropBorderColor, layer) {
 				return
 			}
-			n.st.BorderColor = c
-			n.paintChanged()
+			n.setBorderColorValue(c)
 		})
 		n.paintChanged()
 	}}
@@ -329,14 +382,19 @@ func Border[V ColorValue](width float64, color V) Attr {
 
 // BorderColor sets the border color.
 func BorderColor[V ColorValue](v V) Attr {
+	if token, ok := any(v).(ThemeColor); ok {
+		return Attr{apply: func(n *Node) {
+			n.bindStyleProp(stylePropBorderColor)
+			n.setBorderColorToken(token)
+		}}
+	}
 	return Attr{apply: func(n *Node) {
 		layer := n.bindStyleProp(stylePropBorderColor)
 		bindColor(v, func(c Color) {
 			if !n.ownsStyleProp(stylePropBorderColor, layer) {
 				return
 			}
-			n.st.BorderColor = c
-			n.paintChanged()
+			n.setBorderColorValue(c)
 		})
 	}}
 }
@@ -409,11 +467,16 @@ func (n *Node) Border(w float64, v any) *Node {
 
 func borderAttr(width float64, v any) Attr {
 	var color Color
+	var token ThemeColor
+	hasToken := false
 	reactive := false
 	var fn func() Color
 	switch x := v.(type) {
 	case Color:
 		color = x
+	case ThemeColor:
+		token = x
+		hasToken = true
 	case func() Color:
 		fn = x
 		reactive = true
@@ -426,18 +489,20 @@ func borderAttr(width float64, v any) Attr {
 	}
 	return Attr{apply: func(n *Node) {
 		n.st.BorderWidth = width
-		if reactive {
+		if hasToken {
+			n.claimStyleProp(stylePropBorderColor)
+			n.setBorderColorToken(token)
+		} else if reactive {
 			layer := n.bindStyleProp(stylePropBorderColor)
 			Bind(fn, func(c Color) {
 				if !n.ownsStyleProp(stylePropBorderColor, layer) {
 					return
 				}
-				n.st.BorderColor = c
-				n.paintChanged()
+				n.setBorderColorValue(c)
 			})
 		} else {
 			n.claimStyleProp(stylePropBorderColor)
-			n.st.BorderColor = color
+			n.setBorderColorValue(color)
 		}
 		n.paintChanged()
 	}}
@@ -471,17 +536,25 @@ func colorAttr(v any, background bool) Attr {
 	}
 	set := func(n *Node, c Color) {
 		if background {
-			n.st.Background = c
+			n.setBackgroundColor(c)
 		} else {
-			n.st.Foreground = c
+			n.setForegroundColor(c)
 		}
-		n.paintChanged()
 	}
 	switch x := v.(type) {
 	case Color:
 		return Attr{apply: func(n *Node) {
 			n.claimStyleProp(prop)
 			set(n, x)
+		}}
+	case ThemeColor:
+		return Attr{apply: func(n *Node) {
+			n.claimStyleProp(prop)
+			if background {
+				n.setBackgroundToken(x)
+			} else {
+				n.setForegroundToken(x)
+			}
 		}}
 	case func() Color:
 		return Attr{apply: func(n *Node) {

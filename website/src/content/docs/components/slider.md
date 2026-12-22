@@ -17,9 +17,9 @@ Slider(value, min, max) 绘制 4 pt 轨道与 16 pt 圆形滑块，数值线性�
 volume := ui.NewSignal(40.0)
 
 ui.Column().Gap(8).Width(260).Children(func() {
-	ui.Text("Volume").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Volume").FontSize(12).Foreground(ui.ThemeMuted)
 	ui.Slider(volume, 0, 100).Key("volume").FillWidth()
-	ui.Textf("Volume: %.0f", volume).FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Textf("Volume: %.0f", volume).FontSize(12).Foreground(ui.ThemeMuted)
 })
 ```
 

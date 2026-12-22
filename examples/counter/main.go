@@ -18,7 +18,7 @@ func main() {
 	view := func() {
 		ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 			ui.Text("Kite Counter").FontSize(26).Bold()
-			ui.Text("Pure Go · no cgo · native macOS UI").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+			ui.Text("Pure Go · no cgo · native macOS UI").FontSize(12).Foreground(ui.ThemeMuted)
 
 			ui.Row().FillWidth().Align(ui.AlignCenter).Gap(10).Children(func() {
 				ui.Textf("%d", count).Key("count").FontSize(44).Bold().Width(80).TextAlign(ui.TextCenter)
@@ -32,25 +32,25 @@ func main() {
 
 			ui.Divider()
 
-			ui.Text("Name").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+			ui.Text("Name").FontSize(12).Foreground(ui.ThemeMuted)
 			ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 				count.Update(func(v int) int { return v + 1 })
 			})
-			ui.Textf("Hello, %s!", name).Foreground(ui.DefaultTheme.Text)
+			ui.Textf("Hello, %s!", name).Foreground(ui.ThemeText)
 
 			ui.Checkbox(checked, "Enable extra option").Key("option")
 			ui.Show(checked, func() {
-				ui.Text("Extra option is enabled.").Foreground(ui.DefaultTheme.Accent)
+				ui.Text("Extra option is enabled.").Foreground(ui.ThemeAccent)
 			}, func() {
-				ui.Text("Extra option is disabled.").Foreground(ui.DefaultTheme.Muted)
+				ui.Text("Extra option is disabled.").Foreground(ui.ThemeMuted)
 			})
 
-			ui.Text("Volume").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+			ui.Text("Volume").FontSize(12).Foreground(ui.ThemeMuted)
 			ui.Slider(volume, 0, 100).Key("volume").Width(260)
-			ui.Textf("Volume: %.0f", volume).FontSize(12).Foreground(ui.DefaultTheme.Muted)
+			ui.Textf("Volume: %.0f", volume).FontSize(12).Foreground(ui.ThemeMuted)
 
 			ui.Spacer()
-			ui.Text("Kite v0.1.0 · view runs once · bindings update in place").FontSize(11).Foreground(ui.DefaultTheme.Muted)
+			ui.Text("Kite v0.1.0 · view runs once · bindings update in place").FontSize(11).Foreground(ui.ThemeMuted)
 		})
 	}
 

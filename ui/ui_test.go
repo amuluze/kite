@@ -717,7 +717,34 @@ func TestReactiveStyleLayersKeepDeclarationOrder(t *testing.T) {
 	}
 }
 
-func TestThemeSnapshotAfterSetTheme(t *testing.T) {
+func TestThemeColorTokensMatchFields(t *testing.T) {
+	th := Theme{
+		Background: RGB(1, 2, 3), Surface: RGB(4, 5, 6), SurfaceAlt: RGB(7, 8, 9),
+		Text: RGB(10, 11, 12), Muted: RGB(13, 14, 15), OnAccent: RGB(16, 17, 18),
+		Accent: RGB(19, 20, 21), AccentHover: RGB(22, 23, 24), AccentPressed: RGB(25, 26, 27),
+		Border: RGB(28, 29, 30), Hover: RGB(31, 32, 33), Pressed: RGB(34, 35, 36),
+		Field: RGB(37, 38, 39), Track: RGB(40, 41, 42), Focus: RGB(43, 44, 45),
+		CheckMark: RGB(46, 47, 48), Error: RGB(49, 50, 51),
+	}
+	cases := []struct {
+		token ThemeColor
+		field Color
+	}{
+		{ThemeBackground, th.Background}, {ThemeSurface, th.Surface}, {ThemeSurfaceAlt, th.SurfaceAlt},
+		{ThemeText, th.Text}, {ThemeMuted, th.Muted}, {ThemeOnAccent, th.OnAccent},
+		{ThemeAccent, th.Accent}, {ThemeAccentHover, th.AccentHover}, {ThemeAccentPressed, th.AccentPressed},
+		{ThemeBorder, th.Border}, {ThemeHover, th.Hover}, {ThemePressed, th.Pressed},
+		{ThemeField, th.Field}, {ThemeTrack, th.Track}, {ThemeFocus, th.Focus},
+		{ThemeCheckMark, th.CheckMark}, {ThemeError, th.Error},
+	}
+	for _, tc := range cases {
+		if got := th.color(tc.token); got != tc.field {
+			t.Fatalf("ThemeColor %d = %+v, want %+v", tc.token, got, tc.field)
+		}
+	}
+}
+
+func TestThemeRuntimeRethemesExistingEngines(t *testing.T) {
 	old := DefaultTheme
 	defer SetTheme(old)
 	SetTheme(old)
@@ -741,16 +768,23 @@ func TestThemeSnapshotAfterSetTheme(t *testing.T) {
 	if c, ok := rectColor(tt.Scene(), btn.abs); !ok || c != old.AccentHover {
 		t.Fatalf("initial primary hover = %+v (painted %v), want %+v", c, ok, old.AccentHover)
 	}
-
+	gen := tt.Engine().layoutGen
 	SetTheme(DarkTheme)
-	if c, ok := rectColor(tt.Scene(), btn.abs); !ok || c != old.AccentHover {
-		t.Fatalf("existing primary changed after SetTheme: %+v (painted %v), want %+v", c, ok, old.AccentHover)
+	scene := tt.Scene()
+	if tt.Engine().layoutGen != gen {
+		t.Fatal("global theme change reran layout")
 	}
-	if !sceneHasRectColor(tt.Scene(), 18, 18, old.Field) {
-		t.Fatal("existing checkbox box followed the new theme")
+	if c, ok := rectColor(scene, btn.abs); !ok || c != DarkTheme.AccentHover {
+		t.Fatalf("existing hovered primary = %+v (painted %v), want dark %+v", c, ok, DarkTheme.AccentHover)
 	}
-	if !sceneHasRectColor(tt.Scene(), -1, 4, old.Track) {
-		t.Fatal("existing slider track followed the new theme")
+	if !sceneHasRectColor(scene, 18, 18, DarkTheme.Field) {
+		t.Fatal("existing checkbox box did not follow the new theme")
+	}
+	if !sceneHasRectColor(scene, -1, 4, DarkTheme.Track) {
+		t.Fatal("existing slider track did not follow the new theme")
+	}
+	if !sceneHasRectColor(scene, 240, 160, DarkTheme.Background) {
+		t.Fatal("existing root background did not follow the new theme")
 	}
 
 	tt2 := NewTester(view, 240, 160)
@@ -758,16 +792,91 @@ func TestThemeSnapshotAfterSetTheme(t *testing.T) {
 	if c, ok := rectColor(tt2.Scene(), btn2.abs); !ok || c != DarkTheme.Accent {
 		t.Fatalf("new primary = %+v (painted %v), want dark %+v", c, ok, DarkTheme.Accent)
 	}
-	x2, y2 := btn2.abs.X+btn2.abs.W/2, btn2.abs.Y+btn2.abs.H/2
-	tt2.Move(x2, y2)
-	if c, ok := rectColor(tt2.Scene(), btn2.abs); !ok || c != DarkTheme.AccentHover {
-		t.Fatalf("new primary hover = %+v (painted %v), want dark %+v", c, ok, DarkTheme.AccentHover)
-	}
 	if !sceneHasRectColor(tt2.Scene(), 18, 18, DarkTheme.Field) {
 		t.Fatal("new checkbox box did not use the dark theme")
 	}
 	if !sceneHasRectColor(tt2.Scene(), -1, 4, DarkTheme.Track) {
 		t.Fatal("new slider track did not use the dark theme")
+	}
+}
+
+func TestGenericThemeColorAttrs(t *testing.T) {
+	old := DefaultTheme
+	defer SetTheme(old)
+	SetTheme(old)
+	tt := NewTester(func() {
+		Column().Fill().Style(Background(ThemeSurface)).Children(func() {
+			Text("x").Key("x").Style(Foreground(ThemeMuted))
+			Column().Key("box").Style(Background(ThemeSurfaceAlt), Border(1, ThemeBorder))
+		})
+	}, 200, 100)
+	tt.Engine().SetTheme(DarkTheme)
+	scene := tt.Scene()
+	if !sceneHasColor(scene, DarkTheme.Surface) {
+		t.Fatal("Background(ThemeSurface) did not follow the dark theme")
+	}
+	if !sceneHasKindColor(scene, OpText, DarkTheme.Muted) {
+		t.Fatal("Foreground(ThemeMuted) did not follow the dark theme")
+	}
+	if !sceneHasKindColor(scene, OpStrokeRect, DarkTheme.Border) {
+		t.Fatal("Border(1, ThemeBorder) did not follow the dark theme")
+	}
+}
+
+func TestThemeTokensAndExplicitOverrides(t *testing.T) {
+	old := DefaultTheme
+	defer SetTheme(old)
+	SetTheme(old)
+	custom := NewSignal(RGB(12, 34, 56))
+	show := NewSignal(false)
+	tt := NewTester(func() {
+		Column().Fill().Background(ThemeSurface).Children(func() {
+			Text("token").Key("token").Foreground(ThemeMuted)
+			Text("fixed").Key("fixed").Foreground(old.Accent)
+			Text("reactive").Key("reactive").Foreground(custom)
+			PrimaryButton("go").Key("go")
+			Show(show, func() { PrimaryButton("late").Key("late") })
+		})
+	}, 240, 180)
+	eng := tt.Engine()
+	gen := eng.layoutGen
+	eng.SetTheme(DarkTheme)
+	scene := tt.Scene()
+	if DefaultTheme != old {
+		t.Fatal("Engine.SetTheme changed the global default theme")
+	}
+	if eng.layoutGen != gen {
+		t.Fatal("Engine.SetTheme reran layout")
+	}
+	if !sceneHasKindColor(scene, OpText, DarkTheme.Muted) {
+		t.Fatal("ThemeMuted token did not resolve to the dark theme")
+	}
+	if !sceneHasKindColor(scene, OpText, old.Accent) {
+		t.Fatal("explicit foreground color was overwritten by theming")
+	}
+	if !sceneHasKindColor(scene, OpText, RGB(12, 34, 56)) {
+		t.Fatal("reactive foreground binding was overwritten by theming")
+	}
+	if !sceneHasColor(scene, DarkTheme.Surface) {
+		t.Fatal("ThemeSurface token did not resolve to the dark theme")
+	}
+	goBtn := tt.FindKey("go")
+	if c, ok := rectColor(scene, goBtn.abs); !ok || c != DarkTheme.Accent {
+		t.Fatalf("engine-themed primary = %+v (painted %v), want dark %+v", c, ok, DarkTheme.Accent)
+	}
+	custom.Set(RGB(65, 43, 21))
+	scene = tt.Scene()
+	if !sceneHasKindColor(scene, OpText, RGB(65, 43, 21)) {
+		t.Fatal("reactive foreground stopped updating after theme change")
+	}
+	show.Set(true)
+	scene = tt.Scene()
+	late := tt.FindKey("late")
+	if late == nil {
+		t.Fatal("late Show branch not built")
+	}
+	if c, ok := rectColor(scene, late.abs); !ok || c != DarkTheme.Accent {
+		t.Fatalf("late primary = %+v (painted %v), want dark %+v", c, ok, DarkTheme.Accent)
 	}
 }
 

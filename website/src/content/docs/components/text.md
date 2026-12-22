@@ -16,7 +16,7 @@ Text 渲染单行文本，宽度与高度由系统文本度量决定（CoreText�
 ```go
 ui.Column().Gap(8).Children(func() {
 	ui.Text("Kite").FontSize(26).Bold()
-	ui.Text("Pure Go · no cgo · native macOS UI").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Pure Go · no cgo · native macOS UI").FontSize(12).Foreground(ui.ThemeMuted)
 	ui.Text("Default body text uses 14 pt system font.")
 })
 ```
@@ -34,7 +34,7 @@ upper := ui.NewMemo(func() string {
 ui.Column().Gap(10).Children(func() {
 	ui.TextInput(name).FillWidth()
 	ui.Textf("Hello, %s!", name)
-	ui.Textf("Upper: %s", upper).Foreground(ui.DefaultTheme.Muted)
+	ui.Textf("Upper: %s", upper).Foreground(ui.ThemeMuted)
 })
 ```
 
@@ -45,7 +45,7 @@ Text 本身不自动换行；FillWidth() 后可用 TextAlign 控制行内对齐�
 ```go
 ui.Column().Width(240).Gap(6).Children(func() {
 	ui.Text("Centered").TextAlign(ui.TextCenter).FillWidth().Bold()
-	ui.Text("End aligned").TextAlign(ui.TextEnd).FillWidth().Foreground(ui.DefaultTheme.Muted)
+	ui.Text("End aligned").TextAlign(ui.TextEnd).FillWidth().Foreground(ui.ThemeMuted)
 })
 ```
 

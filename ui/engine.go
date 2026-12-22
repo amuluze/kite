@@ -37,6 +37,7 @@ type Engine struct {
 	width, height float64
 	textMeasure   TextMeasurer
 	textCache     map[textKey]TextMetrics
+	theme         *Theme
 	layoutDirty   bool
 	paintDirty    bool
 	layoutGen     uint64
@@ -75,6 +76,7 @@ func NewEngine(view func(), width, height int) *Engine {
 		width:       float64(width),
 		height:      float64(height),
 		textMeasure: heuristicMeasurer{},
+		theme:       th,
 		layoutDirty: true,
 		paintDirty:  true,
 	}
@@ -83,7 +85,27 @@ func NewEngine(view func(), width, height int) *Engine {
 	e.root.st.Background = th.Background
 	e.root.st.Align = AlignStretch
 	e.root.dir = Vertical
+	registerThemeEngine(e)
 	return e
+}
+
+// SetTheme rethemes this engine's existing tree and future dynamic branches.
+// It only marks paint dirty; layout is unchanged because theme tokens are
+// colors, not geometry.
+func (e *Engine) SetTheme(t Theme) {
+	if e == nil {
+		return
+	}
+	e.setThemeSnapshot(newThemeSnapshot(t))
+}
+
+func (e *Engine) setThemeSnapshot(th *Theme) {
+	if e == nil || th == nil || e.closed.Load() {
+		return
+	}
+	e.theme = th
+	traverse(e.root, func(n *Node) { n.applyTheme(th) })
+	e.invalidateNow()
 }
 
 // Root returns the synthetic root node.

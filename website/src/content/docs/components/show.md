@@ -19,9 +19,9 @@ enabled := ui.NewSignal(false)
 ui.Column().Gap(10).Children(func() {
 	ui.Checkbox(enabled, "Enable extra option")
 	ui.Show(enabled, func() {
-		ui.Text("Extra option is enabled.").Foreground(ui.DefaultTheme.Accent)
+		ui.Text("Extra option is enabled.").Foreground(ui.ThemeAccent)
 	}, func() {
-		ui.Text("Extra option is disabled.").Foreground(ui.DefaultTheme.Muted)
+		ui.Text("Extra option is disabled.").Foreground(ui.ThemeMuted)
 	})
 })
 ```
@@ -43,7 +43,7 @@ ui.Column().Gap(10).Children(func() {
 		showError.Update(func(v bool) bool { return !v })
 	})
 	ui.Show(showError, func() {
-		ui.Text("Please check the form and try again.").Foreground(ui.DefaultTheme.Error)
+		ui.Text("Please check the form and try again.").Foreground(ui.ThemeError)
 	})
 })
 ```

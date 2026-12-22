@@ -32,7 +32,7 @@ ui.Column().Fill().Pad(24).Gap(12).Children(func() {
 	ui.Text("Preferences").FontSize(26).Bold()
 	ui.Text("Changes are saved automatically.")
 	ui.Spacer()
-	ui.Text("Kite v0.1.0").FontSize(11).Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Kite v0.1.0").FontSize(11).Foreground(ui.ThemeMuted)
 })
 ```
 

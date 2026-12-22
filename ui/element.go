@@ -19,8 +19,11 @@ type Node struct {
 	disabled    bool
 
 	// Styled properties and the theme snapshot resolved when the node was built.
-	st    styleState
-	theme *Theme
+	st          styleState
+	theme       *Theme
+	background  colorSetting
+	foreground  colorSetting
+	borderColor colorSetting
 
 	// styleSeq orders style attribute applications on this node; styleOwners
 	// records which application owns each reactive property, so an earlier
@@ -112,6 +115,9 @@ var curBuilder *builder
 
 func newElement(kind Kind) *Node {
 	th := activeThemeSnapshot()
+	if b := curBuilder; b != nil && b.engine != nil && b.engine.theme != nil {
+		th = b.engine.theme
+	}
 	n := &Node{kind: kind, theme: th, st: defaultStyleFor(th)}
 	if b := curBuilder; b != nil {
 		n.engine = b.engine

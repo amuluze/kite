@@ -16,10 +16,10 @@ Divider() 创建一条 1 pt 高的水平分隔线，默认宽度为 Fill、背�
 ```go
 ui.Column().Fill().Pad(20).Gap(12).Children(func() {
 	ui.Text("Account").Bold()
-	ui.Text("Signed in as Kite").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Signed in as Kite").FontSize(12).Foreground(ui.ThemeMuted)
 	ui.Divider()
 	ui.Text("Billing").Bold()
-	ui.Text("Manage plan").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Manage plan").FontSize(12).Foreground(ui.ThemeMuted)
 })
 ```
 

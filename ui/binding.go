@@ -16,7 +16,7 @@ type NumberValue interface {
 }
 
 type ColorValue interface {
-	Color | func() Color | *Signal[Color] | *Memo[Color]
+	Color | ThemeColor | func() Color | *Signal[Color] | *Memo[Color]
 }
 
 func bindAny[T comparable](v any, set func(T)) {
@@ -41,6 +41,11 @@ func bindBool[V BoolValue](v V, set func(bool)) {
 }
 
 func bindColor[V ColorValue](v V, set func(Color)) {
+	if _, ok := any(v).(ThemeColor); ok {
+		// Theme tokens are resolved by theme-aware style attributes instead of
+		// being frozen into a concrete Color here.
+		return
+	}
 	bindAny[Color](any(v), set)
 }
 

@@ -8,6 +8,7 @@ package macos
 import (
 	"fmt"
 	"runtime"
+	"strings"
 	"structs"
 	"sync"
 	"unsafe"
@@ -332,6 +333,21 @@ func goString(str id) string {
 		return ""
 	}
 	return string(unsafe.Slice(*(**byte)(unsafe.Pointer(&p)), n))
+}
+
+func appearanceNameDark(name string) bool {
+	return strings.Contains(name, "Dark")
+}
+
+func darkAppearance(obj id) bool {
+	if obj == 0 {
+		return false
+	}
+	appearance := send(obj, "effectiveAppearance")
+	if appearance == 0 {
+		return false
+	}
+	return appearanceNameDark(goString(send(appearance, "name")))
 }
 
 func nsColor(c ui.Color) id {

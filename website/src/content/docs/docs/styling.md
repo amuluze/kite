@@ -10,61 +10,58 @@ Kite 的样式不经过 CSS 解析或反射：每个样式都是 Go 值或属性
 `ui.Color` 使用 `[0, 1]` 范围的 sRGB 分量 `R、G、B、A`：
 
 ```go
-ui.RGB(0, 122, 255)          // 不透明 sRGB
-ui.RGBA(0, 122, 255, 128)    // 带透明度
-ui.Hex("#007aff")            // #RRGGBB 或 #RRGGBBAA
-ui.DefaultTheme.Accent       // 直接使用主题 token
-ui.DefaultTheme.Accent.WithAlpha(0.5)
+ui.RGB(0, 122, 255)                         // 不透明 sRGB
+ui.RGBA(0, 122, 255, 128)                   // 带透明度
+ui.Hex("#007aff")                           // #RRGGBB 或 #RRGGBBAA
+ui.ThemeAccent                              // 语义主题令牌，按当前引擎主题解析
+ui.DefaultTheme.Accent.WithAlpha(0.5)       // 具体颜色可带透明度
 ```
 
-包级颜色变量有 `ui.ColorClear`、`ui.ColorWhite`、`ui.ColorBlack`。颜色可以绑定到信号或函数：
+包级颜色变量有 `ui.ColorClear`、`ui.ColorWhite`、`ui.ColorBlack`。语义令牌（`ui.ThemeBackground`、`ui.ThemeSurface`、`ui.ThemeMuted`、`ui.ThemeAccent`、`ui.ThemeError` 等，共 17 个）可在 `Background` / `Foreground` / `BorderColor` / `Border` 中使用，并在运行时主题切换时自动重解析。具体 `ui.Color` 是固定值，可与信号或函数绑定用于状态驱动的颜色覆盖：
 
 ```go
 ok := ui.NewSignal(true)
 
 ui.Text("Status").Foreground(func() ui.Color {
 	if ok.Get() {
-		return ui.DefaultTheme.Text
+		return ui.RGB(0, 122, 255)
 	}
-	return ui.DefaultTheme.Error
+	return ui.RGB(215, 0, 21)
 })
 ```
 
 ## 主题 token
 
-`ui.Theme` 定义以下语义颜色；`ui.DefaultTheme` 与 `ui.DarkTheme` 提供明暗两套值：
+`ui.Theme` 定义以下语义颜色；`ui.DefaultTheme` 与 `ui.DarkTheme` 提供明暗两套值，`ui.Theme*` 常量是可在样式中使用的语义令牌：
 
-| Token | Light | Dark | 用途 |
+| 字段 / 令牌 | Light | Dark | 用途 |
 | --- | --- | --- | --- |
-| `Background` | `#ffffff` | `#1e1e1e` | 窗口与根背景 |
-| `Surface` | `#f5f5f7` | `#2a2a2c` | 次级表面 |
-| `SurfaceAlt` | `#e8e8ed` | `#3a3a3c` | 普通按钮背景 |
-| `Text` | `#1d1d1f` | `#f5f5f7` | 默认前景色 |
-| `Muted` | `#6e6e73` | `#98989d` | 弱化文字 |
-| `OnAccent` | `#ffffff` | `#ffffff` | 主色上的文字 |
-| `Accent` | `#007aff` | `#0a84ff` | 主操作、选中、滑块 |
-| `AccentHover` | `#147efb` | `#409cff` | 主按钮悬停 |
-| `AccentPressed` | `#0062cc` | `#006edb` | 主按钮按下 |
-| `Border` | `#d2d2d7` | `#48484a` | 边框、分隔线、轨道 |
-| `Hover` | `#e5e5ea` | `#3a3a3c` | 普通按钮与其它可点击节点悬停 |
-| `Pressed` | `#d1d1d6` | `#48484a` | 普通按钮与其它可点击节点按下 |
-| `Field` | `#ffffff` | `#2c2c2e` | 输入框与未选框体 |
-| `Track` | `#d2d2d7` | `#48484a` | 滑块轨道背景 |
-| `Focus` | `#007aff` | `#0a84ff` | 输入框聚焦边框 |
-| `CheckMark` | `#ffffff` | `#ffffff` | 复选框勾线 |
-| `Error` | `#d70015` | `#ff453a` | 错误文本与校验提示 |
+| `Background` / `ThemeBackground` | `#ffffff` | `#1e1e1e` | 窗口与根背景 |
+| `Surface` / `ThemeSurface` | `#f5f5f7` | `#2a2a2c` | 次级表面 |
+| `SurfaceAlt` / `ThemeSurfaceAlt` | `#e8e8ed` | `#3a3a3c` | 普通按钮背景 |
+| `Text` / `ThemeText` | `#1d1d1f` | `#f5f5f7` | 默认前景色 |
+| `Muted` / `ThemeMuted` | `#6e6e73` | `#98989d` | 弱化文字 |
+| `OnAccent` / `ThemeOnAccent` | `#ffffff` | `#ffffff` | 主色上的文字 |
+| `Accent` / `ThemeAccent` | `#007aff` | `#0a84ff` | 主操作、选中、滑块 |
+| `AccentHover` / `ThemeAccentHover` | `#147efb` | `#409cff` | 主按钮悬停 |
+| `AccentPressed` / `ThemeAccentPressed` | `#0062cc` | `#006edb` | 主按钮按下 |
+| `Border` / `ThemeBorder` | `#d2d2d7` | `#48484a` | 边框、分隔线、轨道 |
+| `Hover` / `ThemeHover` | `#e5e5ea` | `#3a3a3c` | 普通按钮与其它可点击节点悬停 |
+| `Pressed` / `ThemePressed` | `#d1d1d6` | `#48484a` | 普通按钮与其它可点击节点按下 |
+| `Field` / `ThemeField` | `#ffffff` | `#2c2c2e` | 输入框与未选框体 |
+| `Track` / `ThemeTrack` | `#d2d2d7` | `#48484a` | 滑块轨道背景 |
+| `Focus` / `ThemeFocus` | `#007aff` | `#0a84ff` | 输入框与普通按钮聚焦 |
+| `CheckMark` / `ThemeCheckMark` | `#ffffff` | `#ffffff` | 复选框勾线 |
+| `Error` / `ThemeError` | `#d70015` | `#ff453a` | 错误文本与校验提示 |
 
-切换全局主题应在构建视图之前进行；`SetTheme(t)` 会替换 `DefaultTheme`，之后创建的控件使用新默认值：
+主题可在运行时切换，且只触发重绘、不重新布局：
 
 ```go
-func main() {
-	ui.SetTheme(ui.DarkTheme)
-
-	// 之后调用 kite.Run / App.NewWindow 构建视图
-}
+ui.SetTheme(ui.DarkTheme)         // 更新 DefaultTheme，并重绘所有存活引擎
+eng.SetTheme(ui.DarkTheme)        // 只切换一个引擎（含之后的 Show/Each 分支）
 ```
 
-已有控件在构建时固定整套主题快照（默认色、悬停/按下、聚焦与控件状态色），不会被之后的 `SetTheme` 改变；之后创建的元素使用新主题。如果需要在运行时切换主题，请通过信号控制属性颜色或重建窗口内容。
+`ui.SetTheme` 会遍历存活引擎的节点并重算主题默认色与语义令牌；显式设置的具体颜色（例如 `ui.DefaultTheme.Accent`）保持不变。`Engine.SetTheme` 不修改全局 `DefaultTheme`。macOS 窗口的 `kite.Config{ThemeMode: kite.ThemeSystem}` 会跟随系统外观，`ThemeLight` / `ThemeDark` 可固定主题；默认 `Background` 跟随主题，显式 `Background` 保持不变。
 
 ## 样式属性与链式方法
 
@@ -97,7 +94,7 @@ ui.Column().Style(page...)
 
 值约束定义：
 
-- 颜色：`Color | func() Color | *Signal[Color] | *Memo[Color]`
+- 颜色：`Color | ThemeColor | func() Color | *Signal[Color] | *Memo[Color]`
 - 字号：`int | float64 | func() float64 | *Signal[float64] | *Memo[float64]`
 - 字重：`ui.WeightRegular`（0）、`ui.WeightMedium`（1）、`ui.WeightSemibold`（2）、`ui.WeightBold`（3）
 
@@ -118,8 +115,8 @@ ui.Dim{}          // Dim{Mode: ui.DimAuto}
 | 宽 / 高 | `ui.Dim{}`（Auto） |
 | 内边距 / 间距 | 0 |
 | 对齐 / 分布 | `AlignStart` / `JustifyStart` |
-| 背景 | 透明（`ColorClear`）；根节点为 `DefaultTheme.Background` |
-| 前景 | `DefaultTheme.Text` |
+| 背景 | 透明（`ColorClear`）；根节点为当前主题 `Background`，按钮/输入框/分隔线按类型取主题 token |
+| 前景 | 当前主题 `Text`；主按钮为 `OnAccent` |
 | 边框 | 宽 0、颜色零值 |
 | 圆角 | 0 |
 | 字号 / 字重 | 14 / `WeightRegular` |
@@ -132,7 +129,7 @@ ui.Dim{}          // Dim{Mode: ui.DimAuto}
 `ui.Style(attrs...)` 返回 `[]ui.Attr`，可被多个节点复用；传给节点时用展开写法 `.Style(page...)`。`Attr` 是声明式函数：应用时把值或绑定写入节点。相同 `Style` 用于多个节点不会共享可变状态。
 
 ```go
-section := ui.Style(ui.Padding(16), ui.Background(ui.DefaultTheme.Surface), ui.Radius(10))
+section := ui.Style(ui.Padding(16), ui.Background(ui.ThemeSurface), ui.Radius(10))
 
 ui.Column().Gap(10).Children(func() {
 	ui.Column().Style(section...).Children(func() {

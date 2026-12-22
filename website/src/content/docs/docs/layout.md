@@ -94,7 +94,7 @@ ui.Column().Fill().Pad(24).Gap(12).Children(func() {
 	ui.Text("Preferences").FontSize(26).Bold()
 	ui.Text("Changes are saved automatically.")
 	ui.Spacer()
-	ui.Text("Kite v0.1.0").FontSize(11).Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Kite v0.1.0").FontSize(11).Foreground(ui.ThemeMuted)
 })
 ```
 
@@ -104,10 +104,10 @@ ui.Column().Fill().Pad(24).Gap(12).Children(func() {
 
 ```go
 ui.Stack().Width(240).Height(120).Align(ui.AlignCenter).Justify(ui.JustifyCenter).Children(func() {
-	ui.Column().Fill().Background(ui.DefaultTheme.Surface).Radius(12)
+	ui.Column().Fill().Background(ui.ThemeSurface).Radius(12)
 	ui.Column().Align(ui.AlignCenter).Gap(4).Children(func() {
 		ui.Text("v0.1.0").FontSize(26).Bold()
-		ui.Text("Kite").Foreground(ui.DefaultTheme.Muted)
+		ui.Text("Kite").Foreground(ui.ThemeMuted)
 	})
 })
 ```

@@ -15,10 +15,10 @@ Stack() 是 Overlay 方向的容器：所有子元素放置在父容器的内容
 
 ```go
 ui.Stack().Width(240).Height(120).Align(ui.AlignCenter).Justify(ui.JustifyCenter).Children(func() {
-	ui.Column().Fill().Background(ui.DefaultTheme.Surface).Radius(12)
+	ui.Column().Fill().Background(ui.ThemeSurface).Radius(12)
 	ui.Column().Align(ui.AlignCenter).Gap(4).Children(func() {
 		ui.Text("v0.1.0").FontSize(26).Bold()
-		ui.Text("Kite").Foreground(ui.DefaultTheme.Muted)
+		ui.Text("Kite").Foreground(ui.ThemeMuted)
 	})
 })
 ```

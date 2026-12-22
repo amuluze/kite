@@ -18,7 +18,7 @@ enabled := ui.NewSignal(false)
 
 ui.Column().Gap(8).Children(func() {
 	ui.Checkbox(enabled, "Enable extra option")
-	ui.Textf("Checked: %v", enabled).FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Textf("Checked: %v", enabled).FontSize(12).Foreground(ui.ThemeMuted)
 })
 ```
 
@@ -32,9 +32,9 @@ advanced := ui.NewSignal(false)
 ui.Column().Gap(10).Children(func() {
 	ui.Checkbox(advanced, "Advanced settings")
 	ui.Show(advanced, func() {
-		ui.Text("Advanced settings are visible.").Foreground(ui.DefaultTheme.Accent)
+		ui.Text("Advanced settings are visible.").Foreground(ui.ThemeAccent)
 	}, func() {
-		ui.Text("Enable the option to reveal more settings.").Foreground(ui.DefaultTheme.Muted)
+		ui.Text("Enable the option to reveal more settings.").Foreground(ui.ThemeMuted)
 	})
 })
 ```

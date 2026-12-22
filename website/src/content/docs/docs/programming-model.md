@@ -74,12 +74,12 @@ stop := ui.NewEffect(func() {
 })
 defer stop.Stop()
 
-// 组件属性内部也使用同样的绑定机制：
+// 组件属性内部也使用同样的绑定机制（返回具体 Color；语义令牌见样式页）：
 ui.Background(func() ui.Color {
 	if enabled.Get() {
-		return ui.DefaultTheme.Accent
+		return ui.RGB(0, 122, 255)
 	}
-	return ui.DefaultTheme.Surface
+	return ui.RGB(245, 245, 247)
 })
 ```
 
@@ -106,7 +106,7 @@ ui.Batch(func() {
 | `StringValue` | `string`、`func() string`、`*Signal[string]`、`*Memo[string]` |
 | `BoolValue` | `bool`、`func() bool`、`*Signal[bool]`、`*Memo[bool]` |
 | `NumberValue` | `int`、`float64`、`func() float64`、`*Signal[float64]`、`*Memo[float64]` |
-| `ColorValue` | `Color`、`func() Color`、`*Signal[Color]`、`*Memo[Color]` |
+| `ColorValue` | `Color`、`ThemeColor`、`func() Color`、`*Signal[Color]`、`*Memo[Color]` |
 
 例如 `ui.TextInput` 的值是 `*Signal[string]`，`ui.Checkbox` 的值是 `*Signal[bool]`，`ui.Slider` 的值是 `*Signal[float64]`，而 `ui.Textf` 会读取格式化参数中的任何 Signal / Memo。
 
