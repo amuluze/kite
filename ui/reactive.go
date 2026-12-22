@@ -116,10 +116,14 @@ func NewMemo[T comparable](fn func() T) *Memo[T] {
 	return NewMemoFunc(fn, func(a, b T) bool { return a == b })
 }
 
-// NewMemoFunc is NewMemo with a custom equality function.
+// NewMemoFunc is NewMemo with a custom equality function. With a nil equal
+// every recomputation reports a change.
 func NewMemoFunc[T any](fn func() T, equal func(a, b T) bool) *Memo[T] {
+	if equal == nil {
+		equal = func(a, b T) bool { return false }
+	}
 	m := &Memo[T]{fn: fn, equal: equal}
-	m.c = &computation{fn: m.recompute, dirty: true}
+	m.c = &computation{fn: m.recompute, dirty: true, memoDep: &m.dep}
 	registerOwned(func() {
 		m.off = true
 		m.c.dispose()
@@ -160,12 +164,8 @@ func (m *Memo[T]) ensure() {
 	// flush first finds the computation clean and skips it.
 	m.reader = current
 	m.c.dirty = false
-	m.c.queued = false
+	defer func() { m.reader = nil }()
 	m.c.execute()
-	m.reader = nil
-	if current == nil {
-		flush()
-	}
 }
 
 func (m *Memo[T]) recompute() {
@@ -186,9 +186,12 @@ type computation struct {
 	queued   bool
 	running  bool
 	disposed bool
-	seen     map[*depNode]struct{}
-	newDeps  []*depNode
-	oldDeps  []*depNode
+	// memoDep is the memo's own readers; a memo nothing reads stays lazy
+	// and is only recomputed when read.
+	memoDep *depNode
+	seen    map[*depNode]struct{}
+	newDeps []*depNode
+	oldDeps []*depNode
 }
 
 func (c *computation) markDirty() {
@@ -196,7 +199,18 @@ func (c *computation) markDirty() {
 		return
 	}
 	c.dirty = true
-	if c.queued {
+	if c.running {
+		// Its own run reschedules it when it finishes.
+		return
+	}
+	if c.memoDep != nil && len(c.memoDep.subs) == 0 {
+		return
+	}
+	c.enqueue()
+}
+
+func (c *computation) enqueue() {
+	if c.disposed || c.queued {
 		return
 	}
 	c.queued = true
@@ -209,6 +223,7 @@ func (c *computation) execute() {
 	}
 	c.running = true
 	c.dirty = false
+	computeDepth++
 	prev := current
 	current = c
 	clear(c.seen)
@@ -216,21 +231,38 @@ func (c *computation) execute() {
 		c.seen = make(map[*depNode]struct{})
 	}
 	c.newDeps = c.newDeps[:0]
+	panicked := true
+	defer func() {
+		current = prev
+		c.running = false
+		computeDepth--
+		if c.disposed {
+			// Stopped while running: drop every link it made.
+			for _, d := range c.oldDeps {
+				d.unsubscribe(c)
+			}
+			for _, d := range c.newDeps {
+				d.unsubscribe(c)
+			}
+			c.oldDeps, c.newDeps = nil, nil
+		} else {
+			for _, d := range c.oldDeps {
+				if _, kept := c.seen[d]; !kept {
+					d.unsubscribe(c)
+				}
+			}
+			c.oldDeps = append(c.oldDeps[:0], c.newDeps...)
+		}
+		if c.dirty && !c.disposed {
+			// A dependency changed during the run; run again afterwards.
+			c.enqueue()
+		}
+		if !panicked && computeDepth == 0 {
+			flush()
+		}
+	}()
 	c.fn()
-	current = prev
-	c.running = false
-	if c.disposed {
-		// Stopped while running: it must not resubscribe what it read.
-		c.oldDeps, c.newDeps = nil, nil
-		return
-	}
-	for _, d := range c.oldDeps {
-		d.unsubscribe(c)
-	}
-	for _, d := range c.newDeps {
-		d.subscribe(c)
-	}
-	c.oldDeps = append(c.oldDeps[:0], c.newDeps...)
+	panicked = false
 }
 
 func (c *computation) dispose() {
@@ -240,6 +272,9 @@ func (c *computation) dispose() {
 	c.disposed = true
 	c.dirty = false
 	for _, d := range c.oldDeps {
+		d.unsubscribe(c)
+	}
+	for _, d := range c.newDeps {
 		d.unsubscribe(c)
 	}
 	c.oldDeps = nil
@@ -267,7 +302,8 @@ func (e *Effect) Stop() {
 }
 
 // Bind runs read, calls write with its value, and runs again whenever what
-// read read changes. The initial run calls write immediately.
+// read read changes. The initial run calls write immediately. What write
+// reads is not followed.
 func Bind[T comparable](read func() T, write func(T)) *Effect {
 	var last T
 	first := true
@@ -276,7 +312,7 @@ func Bind[T comparable](read func() T, write func(T)) *Effect {
 		if first || v != last {
 			first = false
 			last = v
-			write(v)
+			untracked(func() { write(v) })
 		}
 	})
 }
@@ -296,15 +332,25 @@ func Batch(fn func()) {
 // --- tracking & scheduling ---
 
 var (
-	current    *computation
-	batchDepth int
-	flushing   bool
-	queue      []*computation
-	queueHead  int
+	current      *computation
+	computeDepth int
+	batchDepth   int
+	flushing     bool
+	queue        []*computation
+	queueHead    int
 )
 
+// untracked runs fn without subscribing the running computation to what fn
+// reads, without hiding the fact that a computation is on the stack.
+func untracked(fn func()) {
+	prev := current
+	current = nil
+	defer func() { current = prev }()
+	fn()
+}
+
 func track(d *depNode) {
-	if current == nil {
+	if current == nil || current.disposed {
 		return
 	}
 	if _, ok := current.seen[d]; ok {
@@ -312,10 +358,13 @@ func track(d *depNode) {
 	}
 	current.seen[d] = struct{}{}
 	current.newDeps = append(current.newDeps, d)
+	// Subscribe at first read, not only when the run finishes: a write
+	// made during this run must still mark the running computation dirty.
+	d.subscribe(current)
 }
 
 func flush() {
-	if flushing || batchDepth > 0 {
+	if flushing || batchDepth > 0 || computeDepth > 0 {
 		return
 	}
 	flushing = true
@@ -325,7 +374,7 @@ func flush() {
 		queue[queueHead] = nil
 		queueHead++
 		c.queued = false
-		if c.disposed || !c.dirty {
+		if c.disposed || !c.dirty || c.running {
 			continue
 		}
 		c.execute()

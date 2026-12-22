@@ -24,7 +24,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 | MyGo 1.0 | 视图只运行一次 + signals | `ui.Signal` / `ui.Memo` / `ui.Effect` / `Bind`、`Text`/`Background` 等属性自动跟随信号、`Show` 动态分支 |
 | MyGo 1.0 | 桌面端无 cgo、purego 调系统 API | `internal/macos` 用 purego + Objective-C runtime；`CGO_ENABLED=0` 可构建 |
 | MyGo 1.0 | 无窗口测试界面 | `ui.NewTester` 驱动真实布局、场景与事件，不需要打开窗口 |
-| Viva | 类型化组件与链式样式 | `ui.Column/Row/Stack/Text/Button/TextInput/Checkbox/Slider/Divider/Spacer`，`.Fill()/.Pad()/.Gap()/.Background(...)` |
+| Viva | 类型化组件与链式样式 | `ui.Column/Row/Stack/Center/Text/Wrap/Button/TextInput/TextArea/Checkbox/Slider/Scroll/Divider/Spacer/Each`，`.Fill()/.Pad()/.Gap()/.Background(...)` |
 | Viva | 主题 token 与 CPU 渲染兜底 | `ui.Theme` 明暗 token 成对；CoreGraphics + CoreText 直接绘制，不依赖 GPU 特性或 WebView |
 | Viva | 低依赖面 | Go 侧唯一直接依赖是 `github.com/ebitengine/purego` |
 
@@ -34,11 +34,12 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **原生绘制**：CoreGraphics 画圆角矩形、描边与线段；CoreText 排版并绘制文字（含中文），布局与绘制共用同一套度量。
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`；写入相等值不触发；Memo 值未变时截断传播。
-- **控件集**：`Column`、`Row`、`Stack`、`Text`、`Textf`、`Button`、`PrimaryButton`、`TextInput`（别名 `TextField`）、`Checkbox`、`Slider`、`Divider`、`Spacer`、`Show`。
+- **跨线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 从任意 goroutine 把 UI 工作排到 UI 线程；AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
+- **控件集**：`Column`、`Row`、`Stack`、`Center`、`Text`、`Wrap`、`Textf`、`Button`、`PrimaryButton`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Slider`、`Divider`、`Spacer`、`Scroll`、`Show`、`Each`。
 - **样式**：`Style(attrs...)` 可复用；`Width/Height/Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`。
-- **布局**：列/行/覆盖；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`。
-- **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发）、滑块点击与拖拽、文本框聚焦与编辑（字符、Backspace、Delete、方向键、Home/End、Enter 提交、Tab 焦点切换、Escape 失焦）。
-- **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`。
+- **布局**：列/行/覆盖/垂直滚动；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`；滚动容器裁剪与贴底跟随。
+- **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发）、滚轮滚动、滑块点击与拖拽、单行/多行文本编辑（字符、Backspace、Delete、方向键、Home/End、Shift 选区、Tab/Shift+Tab 焦点遍历、Escape 失焦；单行 Enter 提交，多行 Enter 换行、Cmd/Ctrl+Enter 提交）、按钮键盘激活（聚焦后按 Enter 或空格）、禁用态（指针与键盘忽略、灰化绘制并级联到后代）、IME 组合输入（NSTextInputClient 预编辑/提交与候选窗定位）、剪贴板快捷键（Cmd/Ctrl+A/C/X/V）。
+- **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`、`Pump`；`FindKey` 返回的节点可用 `Bounds()` 读取绝对布局矩形。
 
 ## 快速开始
 
@@ -70,6 +71,7 @@ w, err := a.NewWindow(kite.Config{
 	Resizable: true,
 }, view)
 // w.Resize / w.SetTitle / w.Close / w.Engine()
+// 窗口关闭会释放引擎的响应式绑定与唤醒回调；之后 Engine.Post 返回 false
 err = a.Run()                            // 阻塞直到退出
 // a.Quit()
 ```
@@ -87,9 +89,15 @@ ui.Textf("%d", doubled) // 跟随参数中的 memo
 ui.Column().Style(ui.Background(func() ui.Color { ... })) // 函数、信号、memo 都可绑定
 
 ui.Batch(func() { n.Set(1); n.Set(2) }) // 合并一次刷新
+
+// 后台 goroutine：不直接写 Signal，先投递到 UI 线程
+go func() {
+	ui.Post(func() { n.Set(3) })
+}()
+ui.DrainPosted() // 仅 UI/测试线程手动排空；Scene、输入与 Tester.Pump 会自动调用
 ```
 
-视图函数在窗口打开时只运行一次；`Set`/`Update` 只重跑读取了变化源的绑定，并请求重绘。
+视图函数在窗口打开时只运行一次；`Set`/`Update` 只重跑读取了变化源的绑定，并请求重绘。`Signal` 本身是单线程状态：后台 goroutine 更新 UI 请通过 `ui.Post` 或 `Engine.Post`；`Engine.Close()`（窗口关闭时自动调用）释放根 owner 的绑定并注销唤醒回调。
 
 ### 组件与样式
 
@@ -132,6 +140,8 @@ tt.ClickKey("name")
 tt.Type("Ada")
 tt.Press("Backspace")
 tt.Press("Enter")
+tt.Pump() // 执行后台 Post 的工作并重建场景
+_ = tt.FindKey("name").Bounds() // 绝对布局矩形
 ```
 
 ## 架构
@@ -143,7 +153,7 @@ tt.Press("Enter")
   │   ├─ reactive: Signal / Memo / Effect / Bind / Batch
   │   ├─ element + widgets + style + theme
   │   ├─ layout: 自然尺寸测量 → place 绝对布局
-  │   ├─ scene: 平台无关绘制列表（OpRect/OpStrokeRect/OpLine/OpText）
+  │   ├─ scene: 平台无关绘制列表（OpRect/OpStrokeRect/OpLine/OpText/OpClip/OpUnclip）
   │   └─ engine: 命中测试、焦点、输入、Tester
   └─ internal/macos（darwin && !ios）
       ├─ purego + objc runtime：NSApplication / NSWindow / KiteView
@@ -153,13 +163,15 @@ tt.Press("Enter")
 
 `ui` 不依赖 macOS，平台后端只消费 `ui.Scene` 并把输入交回 `ui.Engine`。因此布局/交互/响应式可直接在 `go test` 中验证，原生层只负责窗口、事件与绘制。
 
+`ui.Post` 的队列是进程级 UI 线程队列：`Engine.Scene`、输入处理与 `Tester.Pump/Scene` 都会先排空它；原生后端在跨线程 `Invalidate` 的主线程回调里先排空队列再请求重绘。
+
 ## 当前边界
 
 - 仅桌面 macOS（arm64 开发验证；`CGO_ENABLED=0`）；其它平台编译为明确报错的桩。
 - 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
-- 单行文本，暂不支持自动换行、富文本与选中文本。
-- 输入法组合输入（IME）与无障碍语义树尚未接入。
-- 无动画、滚动容器、代码编辑器、打包签名或自动更新；这些是后续增量，不影响已提供 API 的使用。
+- `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行；暂不支持富文本、选中文本、行数限制与省略号。
+- 高级 IME 能力（replacementRange 精确替换、输入上下文查询、自动填充）与无障碍语义树尚未接入。
+- 滚动容器仅垂直滚动、不绘制滚动条；暂无动画、横向滚动、代码编辑器、打包签名或自动更新；这些是后续增量，不影响已提供 API 的使用。
 
 ## 文档站
 

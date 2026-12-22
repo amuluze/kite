@@ -25,13 +25,16 @@ func lookupView(self id) *viewState {
 }
 
 func registerViewClass() {
-	registerClass("KiteView", "NSView", nil, []objc.MethodDef{
+	registerClass("KiteView", "NSView", []string{"NSTextInputClient"}, []objc.MethodDef{
 		method("acceptsFirstResponder", func(self id, _ objc.SEL) bool { return true }),
 		method("acceptsFirstMouse:", func(self id, _ objc.SEL, ev id) bool { return true }),
 		method("becomeFirstResponder", func(self id, _ objc.SEL) bool { return true }),
 		method("resignFirstResponder", func(self id, _ objc.SEL) bool { return true }),
 		// Called on the main thread by Invalidate when the caller is elsewhere.
 		method("kiteInvalidate:", func(self id, _ objc.SEL, arg id) {
+			if st := lookupView(self); st != nil && st.callbacks.OnWake != nil {
+				st.callbacks.OnWake()
+			}
 			send(self, "setNeedsDisplay:", 1)
 		}),
 		method("drawRect:", func(self id, _ objc.SEL, dirty NSRect) {
@@ -97,6 +100,15 @@ func registerViewClass() {
 				st.callbacks.OnMouseLeave()
 			}
 		}),
+		method("scrollWheel:", func(self id, _ objc.SEL, ev id) {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnScroll == nil {
+				return
+			}
+			x, y := eventPoint(self, ev)
+			dy := msgSendFloat(ev, sel("scrollingDeltaY"))
+			st.callbacks.OnScroll(x, y, dy)
+		}),
 		method("keyDown:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
 			if st == nil || st.callbacks.OnKey == nil {
@@ -126,13 +138,170 @@ func registerViewClass() {
 				return
 			}
 			key := keyName(code)
-			ke := ui.KeyEvent{Key: key, Mods: mods, Repeat: repeat}
-			if key == "" && mods&(ui.ModCmd|ui.ModCtrl) == 0 && printableText(chars) {
-				ke.Text = chars
+			ke := keyEvent(code, chars, mods, repeat)
+			if mods&ui.ModCmd != 0 {
+				st.callbacks.OnKey(ke)
+				return
+			}
+			textFocus := false
+			marked := ""
+			if st.callbacks.OnTextState != nil {
+				_, _, _, marked, textFocus = st.callbacks.OnTextState()
+			}
+			if textFocus && mods&ui.ModCtrl != 0 {
+				st.callbacks.OnKey(ke)
+				return
+			}
+			if textFocus && (marked != "" || (key == "" && printableText(chars))) {
+				arr := send(class("NSArray"), "arrayWithObject:", uintptr(ev))
+				send(self, "interpretKeyEvents:", uintptr(arr))
+				return
 			}
 			st.callbacks.OnKey(ke)
 		}),
+
+		// NSTextInputClient: input methods read and edit the focused text widget.
+		method("hasMarkedText", func(self id, _ objc.SEL) bool {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnTextState == nil {
+				return false
+			}
+			_, _, _, marked, ok := st.callbacks.OnTextState()
+			return ok && marked != ""
+		}),
+		method("markedRange", func(self id, _ objc.SEL) NSRange {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnTextState == nil {
+				return NSRange{Location: nsNotFound}
+			}
+			text, caret, anchor, marked, ok := st.callbacks.OnTextState()
+			if !ok || marked == "" {
+				return NSRange{Location: nsNotFound}
+			}
+			runes := []rune(text)
+			start, _ := clampRuneRange(caret, anchor, len(runes))
+			return NSRange{Location: utf16Prefix(runes, start), Length: utf16Units([]rune(marked))}
+		}),
+		method("selectedRange", func(self id, _ objc.SEL) NSRange {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnTextState == nil {
+				return NSRange{Location: nsNotFound}
+			}
+			text, caret, anchor, marked, ok := st.callbacks.OnTextState()
+			if !ok {
+				return NSRange{Location: nsNotFound}
+			}
+			runes := []rune(text)
+			start, end := clampRuneRange(caret, anchor, len(runes))
+			if marked != "" {
+				return NSRange{Location: utf16Prefix(runes, start) + utf16Units([]rune(marked))}
+			}
+			return NSRange{Location: utf16Prefix(runes, start), Length: utf16Units(runes[start:end])}
+		}),
+		method("setMarkedText:selectedRange:replacementRange:", func(self id, _ objc.SEL, text id, selected, replacement NSRange) {
+			if st := lookupView(self); st != nil && st.callbacks.OnSetMarkedText != nil {
+				st.callbacks.OnSetMarkedText(goString(text))
+			}
+		}),
+		method("unmarkText", func(self id, _ objc.SEL) {
+			if st := lookupView(self); st != nil && st.callbacks.OnUnmarkText != nil {
+				st.callbacks.OnUnmarkText()
+			}
+		}),
+		method("insertText:replacementRange:", func(self id, _ objc.SEL, text id, replacement NSRange) {
+			if st := lookupView(self); st != nil && st.callbacks.OnInsertText != nil {
+				st.callbacks.OnInsertText(goString(text))
+			}
+		}),
+		method("validAttributesForMarkedText", func(self id, _ objc.SEL) id {
+			return send(class("NSArray"), "array")
+		}),
+		method("attributedSubstringForProposedRange:actualRange:", func(self id, _ objc.SEL, r NSRange, actual *NSRange) id {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnTextState == nil {
+				return 0
+			}
+			text, _, _, _, ok := st.callbacks.OnTextState()
+			if !ok {
+				return 0
+			}
+			runes := []rune(text)
+			start := runeAtUTF16(runes, r.Location)
+			end := runeAtUTF16(runes, r.Location+r.Length)
+			if start > end {
+				start, end = end, start
+			}
+			sub := string(runes[start:end])
+			if actual != nil {
+				*actual = NSRange{Location: utf16Prefix(runes, start), Length: utf16Units([]rune(sub))}
+			}
+			str := nsString(sub)
+			attr := send(send(class("NSAttributedString"), "alloc"), "initWithString:", uintptr(str))
+			release(str)
+			return send(attr, "autorelease")
+		}),
+		method("characterIndexForPoint:", func(self id, _ objc.SEL, p NSPoint) uint {
+			return nsNotFound
+		}),
+		method("firstRectForCharacterRange:actualRange:", func(self id, _ objc.SEL, r NSRange, actual *NSRange) cgRect {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnCaretRect == nil {
+				return cgRect{}
+			}
+			x, y, w, h, ok := st.callbacks.OnCaretRect()
+			if !ok {
+				return cgRect{}
+			}
+			if actual != nil {
+				*actual = r
+			}
+			bounds := msgRect(self, sel("bounds"))
+			rect := NSRect{
+				Origin: NSPoint{X: x, Y: bounds.Size.Height - (y + h)},
+				Size:   NSSize{Width: max(w, 1), Height: max(h, 1)},
+			}
+			inWindow := msgConvertRectToView(self, sel("convertRect:toView:"), rect, 0)
+			win := send(self, "window")
+			if win == 0 {
+				return cgRect{X: x, Y: y, W: w, H: h}
+			}
+			screen := msgConvertRectToScreen(win, sel("convertRectToScreen:"), inWindow)
+			return cgRect{X: screen.Origin.X, Y: screen.Origin.Y, W: screen.Size.Width, H: screen.Size.Height}
+		}),
+		method("doCommandBySelector:", func(self id, _ objc.SEL, cmd objc.SEL) {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnKey == nil {
+				return
+			}
+			if ev, ok := keyEventForSelector(cmd); ok {
+				st.callbacks.OnKey(ev)
+			}
+		}),
 	})
+}
+
+func keyEvent(code uint16, chars string, mods ui.Modifiers, repeat bool) ui.KeyEvent {
+	key := keyName(code)
+	ke := ui.KeyEvent{Key: key, Mods: mods, Repeat: repeat}
+	if key == "" && printableText(chars) {
+		ke.Text = chars
+	} else if key == "" && mods&ui.ModCtrl != 0 && mods&ui.ModCmd == 0 {
+		// Control combinations arrive as control bytes; recover the letter for
+		// shortcuts such as Ctrl+A/C/V/X.
+		switch code {
+		case 0:
+			ke.Text = "a"
+		case 7:
+			ke.Text = "x"
+		case 8:
+			ke.Text = "c"
+		case 9:
+			ke.Text = "v"
+		case 6:
+			ke.Text = "z"
+		}
+	}
+	return ke
 }
 
 func eventPoint(self, ev id) (float64, float64) {

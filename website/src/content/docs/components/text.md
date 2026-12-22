@@ -74,6 +74,8 @@ ui.Column().Width(240).Gap(6).Children(func() {
 | Foreground | `func (n *Node) Foreground(v any) *Node` | 设置文字颜色；接受 Color、func() Color、*Signal[Color] 或 *Memo[Color]。 |
 | TextAlign | `func (n *Node) TextAlign(a TextAlign) *Node` | 设置文本在节点宽度内的水平对齐：TextStart、TextCenter、TextEnd。 |
 
+`Wrap` 用于需要按宽度自动换行的段落文本，见 [Wrap 自动换行文本](/components/wrap/)。
+
 ## 相关组件
 
 - [Button 按钮](/components/button/)

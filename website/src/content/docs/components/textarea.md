@@ -1,0 +1,63 @@
+---
+title: "TextArea 多行输入"
+description: "绑定字符串信号的多行输入框，支持换行编辑、上下行光标移动、内部滚动与 Cmd/Ctrl+Enter 提交。"
+---
+
+`TextArea(value)` 把多行输入框绑定到 `*Signal[string]`。点击聚焦后光标位于文本末尾；键入字符、Backspace / Delete、左右方向键与上下行移动会更新信号。`Enter` 插入换行，`Cmd+Enter` / `Ctrl+Enter`（macOS 上也可用控制键）触发 `OnSubmit`；长行按内容区域裁剪，固定高度下内容随光标自动纵向滚动。
+
+[页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go) · [编辑逻辑（ui/engine.go）](https://github.com/amuluze/kite/blob/main/ui/engine.go)
+
+## 示例
+
+```go
+draft := ui.NewSignal("第一行\n第二行")
+sent := ui.NewSignal(0)
+
+ui.Column().Gap(8).Children(func() {
+	ui.TextArea(draft).Key("draft").Width(320).Height(96).OnSubmit(func() {
+		sent.Update(func(v int) int { return v + 1 })
+	})
+	ui.Textf("提交次数: %d", sent).FontSize(12)
+})
+```
+
+不设置高度时，`TextArea` 会随行数自然增高（最小内容高度 60 pt）；设置 `Height(...)` 或 `.FillHeight()` 后，超出内容区域的行会在输入区内部垂直滚动并保持光标行可见。需要同时换行并显示大量文本时优先使用 `TextArea` 编辑，展示静态长文本请用 `Wrap`。
+
+## 键盘与状态
+
+| 按键 | 行为 |
+| --- | --- |
+| 可打印字符 | 插入到光标位置并更新绑定的信号。 |
+| `Enter` | 插入 `\n`。 |
+| `Cmd/Ctrl + Enter` | 触发 `OnSubmit`，不插入换行。 |
+| `Backspace` / `Delete` | 删除光标前 / 后的字符（包括换行）。 |
+| `Left` / `Right` | 跨行移动光标一个 rune。 |
+| `Up` / `Down` | 移到上一行 / 下一行并尽量保持列。 |
+| `Home` / `End` | 移到当前行首 / 行尾。 |
+| `Shift + Left/Right/Up/Down/Home/End` | 扩展或收缩选区；选区跨行高亮。 |
+| `Cmd/Ctrl + A` | 全选。 |
+| `Cmd/Ctrl + C / X / V` | 复制、剪切、粘贴选区或光标位置；通过 `Engine.SetClipboard` 注入。 |
+| `Tab` | 焦点移到下一个可聚焦输入控件。 |
+| `Escape` | 失焦。 |
+| 点击空白区域 | 清除焦点。 |
+
+## 行为与边界
+
+- 没有软换行：每行对应显式 `\n`，超宽行被内容区域裁剪；不绘制滚动条、不支持手动滚轮滚动。
+- 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时忽略点击、键盘、提交与焦点，文本与边框绘制为 Muted 灰化样式。
+- 支持选区、Cmd/Ctrl+A/C/X/V 剪贴板快捷键与 IME 预编辑/提交（替换当前选区）；暂不支持占位符与高级 IME 替换范围。
+- 输入框默认内边距 9×7 pt、6 pt 圆角、Field 背景与 1 pt Border 边框；聚焦时边框变为 Focus。
+
+## API
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| TextArea | `func TextArea(value *Signal[string]) *Node` | 创建绑定字符串信号的多行输入框。 |
+| OnSubmit | `func (n *Node) OnSubmit(fn func()) *Node` | 设置 Cmd/Ctrl+Enter 提交回调。 |
+| Key | `func (n *Node) Key(k string) *Node` | 设置查找键；Tester 可用 ClickKey 聚焦后 Type / Press。 |
+
+## 相关组件
+
+- [TextInput 输入框](/components/text-input/)
+- [Wrap 自动换行文本](/components/wrap/)
+- [Scroll 滚动容器](/components/scroll/)

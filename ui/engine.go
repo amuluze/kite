@@ -1,5 +1,10 @@
 package ui
 
+import (
+	"strings"
+	"sync/atomic"
+)
+
 // Modifiers are keyboard modifier flags.
 type Modifiers uint
 
@@ -40,6 +45,10 @@ type Engine struct {
 	pressed    *Node
 	focused    *Node
 	dragSlider *Node
+	clipboard  Clipboard
+
+	closed atomic.Bool
+	wakeID uint64
 
 	scene Scene
 	// sceneBufs alternate between builds, so no frame allocates a display
@@ -59,6 +68,7 @@ func NewEngine(view func(), width, height int) *Engine {
 	if height <= 0 {
 		height = 320
 	}
+	th := activeThemeSnapshot()
 	e := &Engine{
 		view:        view,
 		width:       float64(width),
@@ -66,9 +76,9 @@ func NewEngine(view func(), width, height int) *Engine {
 		textMeasure: heuristicMeasurer{},
 		layoutDirty: true,
 	}
-	e.root = &Node{kind: kindRoot, engine: e, st: defaultStyle()}
+	e.root = &Node{kind: kindRoot, engine: e, theme: th, st: defaultStyleFor(th)}
 	e.root.owner = newOwner(nil)
-	e.root.st.Background = DefaultTheme.Background
+	e.root.st.Background = th.Background
 	e.root.st.Align = AlignStretch
 	e.root.dir = Vertical
 	return e
@@ -89,7 +99,14 @@ func (e *Engine) SetTextMeasurer(m TextMeasurer) {
 }
 
 // SetInvalidator sets the callback that asks the window backend to redraw.
-func (e *Engine) SetInvalidator(fn func()) { e.invalidate = fn }
+// A non-nil callback also wakes the UI thread for Post.
+func (e *Engine) SetInvalidator(fn func()) {
+	if e == nil {
+		return
+	}
+	e.invalidate = fn
+	e.registerWake(fn)
+}
 
 func (e *Engine) invalidateNow() {
 	if e.invalidate != nil {
@@ -147,6 +164,7 @@ func (e *Engine) Resize(width, height float64) {
 // buffers: a scene stays intact until the second Scene call after it, and is
 // overwritten by that call. Copy the slice to keep it longer.
 func (e *Engine) Scene(width, height, scale float64) Scene {
+	DrainPosted()
 	if width > 0 && height > 0 {
 		if e.width != width || e.height != height {
 			e.width, e.height = width, height
@@ -169,12 +187,38 @@ func (e *Engine) hitTest(x, y float64) *Node {
 }
 
 func hitNode(n *Node, x, y float64) *Node {
+	if n == nil {
+		return nil
+	}
+	if n.kind == kindScroll && !n.contentRect().Contains(x, y) {
+		return nil
+	}
 	for i := len(n.children) - 1; i >= 0; i-- {
 		if h := hitNode(n.children[i], x, y); h != nil {
 			return h
 		}
 	}
 	if n.interactive() && n.abs.Contains(x, y) {
+		return n
+	}
+	return nil
+}
+
+// scrollNodeAt returns the innermost scroll container under (x, y), honoring
+// ancestor scroll viewports.
+func scrollNodeAt(n *Node, x, y float64) *Node {
+	if n == nil || n.effectiveDisabled() {
+		return nil
+	}
+	if n.kind == kindScroll && !n.contentRect().Contains(x, y) {
+		return nil
+	}
+	for i := len(n.children) - 1; i >= 0; i-- {
+		if s := scrollNodeAt(n.children[i], x, y); s != nil {
+			return s
+		}
+	}
+	if n.kind == kindScroll {
 		return n
 	}
 	return nil
@@ -202,6 +246,7 @@ func (e *Engine) setHovered(n *Node) {
 
 // HandleMouseMove updates hover state or continues a slider drag.
 func (e *Engine) HandleMouseMove(x, y float64) {
+	DrainPosted()
 	e.ensureLayout()
 	if e.dragSlider != nil {
 		e.setSliderFromX(e.dragSlider, x)
@@ -212,6 +257,7 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 
 // HandleMouseDown begins a press, focus change or slider drag.
 func (e *Engine) HandleMouseDown(x, y float64, button int) {
+	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
 		return
@@ -222,7 +268,7 @@ func (e *Engine) HandleMouseDown(x, y float64, button int) {
 		return
 	}
 	switch hit.kind {
-	case kindTextInput:
+	case kindTextInput, kindTextArea, kindButton:
 		e.setFocused(hit)
 	case kindSlider:
 		e.setFocused(nil)
@@ -242,6 +288,7 @@ func (e *Engine) HandleMouseDown(x, y float64, button int) {
 
 // HandleMouseUp finishes a press, click or slider drag.
 func (e *Engine) HandleMouseUp(x, y float64, button int) {
+	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
 		return
@@ -305,12 +352,18 @@ func (e *Engine) setFocused(n *Node) {
 	}
 	if e.focused != nil {
 		e.focused.focused = false
+		e.focused.selAnchor = e.focused.caret
+		e.focused.marked = ""
 	}
 	e.focused = n
 	if n != nil {
 		n.focused = true
-		if n.kind == kindTextInput {
+		if n.kind == kindTextInput || n.kind == kindTextArea {
 			n.caret = len([]rune(n.text))
+			n.selAnchor = n.caret
+			if n.kind == kindTextArea {
+				e.layoutDirty = true
+			}
 		}
 	}
 	e.invalidateNow()
@@ -318,7 +371,7 @@ func (e *Engine) setFocused(n *Node) {
 
 func (e *Engine) focusables() []*Node {
 	var out []*Node
-	traverse(e.root, func(n *Node) {
+	traverseVisible(e.root, nil, func(n *Node) {
 		if n.focusable() && !isDisposed(n) {
 			out = append(out, n)
 		}
@@ -326,11 +379,67 @@ func (e *Engine) focusables() []*Node {
 	return out
 }
 
+func rectsOverlap(a, b Rect) bool {
+	return a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
+}
+
+// traverseVisible walks the tree, pruning subtrees clipped out by a scroll
+// viewport.
+func traverseVisible(n *Node, clip *Rect, fn func(*Node)) {
+	if n == nil || n.detached {
+		return
+	}
+	if clip != nil && !rectsOverlap(*clip, n.abs) {
+		return
+	}
+	fn(n)
+	next := clip
+	if n.kind == kindScroll {
+		cr := n.contentRect()
+		if clip != nil {
+			inter := Rect{
+				X: max(clip.X, cr.X),
+				Y: max(clip.Y, cr.Y),
+				W: min(clip.X+clip.W, cr.X+cr.W) - max(clip.X, cr.X),
+				H: min(clip.Y+clip.H, cr.Y+cr.H) - max(clip.Y, cr.Y),
+			}
+			if inter.W <= 0 || inter.H <= 0 {
+				return
+			}
+			next = &inter
+		} else {
+			next = &cr
+		}
+	}
+	for _, c := range n.children {
+		traverseVisible(c, next, fn)
+	}
+}
+
 // isDisposed reports whether a Show branch replaced n.
 func isDisposed(n *Node) bool { return n == nil || n.detached }
 
 // dropDetached forgets interaction state that points at nodes a Show branch
 // replaced, so events cannot reach them and the engine stops retaining them.
+// disabledChanged clears interaction state that points into a node which just
+// became disabled.
+func (e *Engine) disabledChanged(n *Node) {
+	if e.focused != nil && nodeWithin(e.focused, n) {
+		e.setFocused(nil)
+	}
+	if e.hovered != nil && nodeWithin(e.hovered, n) {
+		e.setHovered(nil)
+	}
+	if e.pressed != nil && nodeWithin(e.pressed, n) {
+		e.pressed.pressed = false
+		e.pressed = nil
+	}
+	if e.dragSlider != nil && nodeWithin(e.dragSlider, n) {
+		e.dragSlider.pressed = false
+		e.dragSlider = nil
+	}
+}
+
 func (e *Engine) dropDetached() {
 	if e.focused != nil && e.focused.detached {
 		e.setFocused(nil)
@@ -375,14 +484,33 @@ func (e *Engine) setTextValue(n *Node, s string) {
 
 // HandleKey processes a named key or printable text for the focused widget.
 func (e *Engine) HandleKey(ev KeyEvent) {
+	DrainPosted()
 	e.ensureLayout()
 	n := e.focused
-	if n == nil || n.kind != kindTextInput {
+	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
+		if n != nil && n.kind == kindButton && !n.effectiveDisabled() {
+			if !ev.Repeat && (ev.Key == "Enter" || (ev.Key == "" && ev.Text == " ")) {
+				if n.onClick != nil {
+					n.onClick()
+				}
+				e.invalidateNow()
+				return
+			}
+		}
 		if ev.Key == "Tab" {
-			e.moveFocus(1)
+			delta := 1
+			if ev.Mods&ModShift != 0 {
+				delta = -1
+			}
+			e.moveFocus(delta)
+			return
+		}
+		if ev.Key == "Escape" {
+			e.setFocused(nil)
 		}
 		return
 	}
+	multiline := n.kind == kindTextArea
 	runes := []rune(n.text)
 	if n.caret < 0 {
 		n.caret = 0
@@ -390,56 +518,201 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 	if n.caret > len(runes) {
 		n.caret = len(runes)
 	}
+	if n.selAnchor < 0 {
+		n.selAnchor = 0
+	}
+	if n.selAnchor > len(runes) {
+		n.selAnchor = len(runes)
+	}
+	if n.marked != "" && (ev.Key != "" || ev.Text != "") {
+		n.marked = ""
+		if multiline {
+			e.layoutDirty = true
+		}
+	}
+	oldCaret, oldAnchor := n.caret, n.selAnchor
 	changed := false
+	replaceSelection := func(text string) {
+		start, end := n.selectionBounds(len(runes))
+		rs := []rune(text)
+		next := make([]rune, 0, len(runes)-(end-start)+len(rs))
+		next = append(next, runes[:start]...)
+		next = append(next, rs...)
+		next = append(next, runes[end:]...)
+		runes = next
+		n.caret = start + len(rs)
+		n.selAnchor = n.caret
+		changed = true
+	}
+	deleteSelection := func() bool {
+		start, end := n.selectionBounds(len(runes))
+		if start == end {
+			return false
+		}
+		runes = append(runes[:start], runes[end:]...)
+		n.caret = start
+		n.selAnchor = start
+		changed = true
+		return true
+	}
+	if ev.Key == "" && ev.Mods&(ModCmd|ModCtrl) != 0 {
+		switch strings.ToLower(ev.Text) {
+		case "a":
+			n.selAnchor = 0
+			n.caret = len(runes)
+		case "c":
+			start, end := n.selectionBounds(len(runes))
+			if start < end && e.clipboard != nil {
+				e.clipboard.WriteText(string(runes[start:end]))
+			}
+		case "x":
+			start, end := n.selectionBounds(len(runes))
+			if start < end {
+				if e.clipboard != nil {
+					e.clipboard.WriteText(string(runes[start:end]))
+				}
+				deleteSelection()
+			}
+		case "v":
+			if e.clipboard != nil {
+				text := e.clipboard.ReadText()
+				if !multiline {
+					text = strings.ReplaceAll(text, "\r\n", " ")
+					text = strings.ReplaceAll(text, "\n", " ")
+					text = strings.ReplaceAll(text, "\r", " ")
+				}
+				if text != "" {
+					replaceSelection(text)
+				}
+			}
+		}
+		if changed {
+			e.setTextValue(n, string(runes))
+		}
+		if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
+			e.layoutDirty = true
+		}
+		e.invalidateNow()
+		return
+	}
+	shift := ev.Mods&ModShift != 0
+	moveNoShift := func(to int) {
+		n.caret = to
+		n.selAnchor = to
+	}
 	switch ev.Key {
 	case "Backspace":
-		if n.caret > 0 {
+		if !deleteSelection() && n.caret > 0 {
 			runes = append(runes[:n.caret-1], runes[n.caret:]...)
 			n.caret--
+			n.selAnchor = n.caret
 			changed = true
 		}
 	case "Delete":
-		if n.caret < len(runes) {
+		if !deleteSelection() && n.caret < len(runes) {
 			runes = append(runes[:n.caret], runes[n.caret+1:]...)
 			changed = true
 		}
 	case "Left":
-		if n.caret > 0 {
-			n.caret--
+		if shift {
+			if n.caret > 0 {
+				n.caret--
+			}
+		} else if start, end := n.selectionBounds(len(runes)); start < end {
+			moveNoShift(start)
+		} else if n.caret > 0 {
+			moveNoShift(n.caret - 1)
 		}
 	case "Right":
-		if n.caret < len(runes) {
-			n.caret++
+		if shift {
+			if n.caret < len(runes) {
+				n.caret++
+			}
+		} else if start, end := n.selectionBounds(len(runes)); start < end {
+			moveNoShift(end)
+		} else if n.caret < len(runes) {
+			moveNoShift(n.caret + 1)
+		}
+	case "Up":
+		if multiline {
+			to := moveCaretVertical(runes, n.caret, -1)
+			if shift {
+				n.caret = to
+			} else {
+				moveNoShift(to)
+			}
+		}
+	case "Down":
+		if multiline {
+			to := moveCaretVertical(runes, n.caret, 1)
+			if shift {
+				n.caret = to
+			} else {
+				moveNoShift(to)
+			}
 		}
 	case "Home":
-		n.caret = 0
+		to := 0
+		if multiline {
+			to, _ = lineBounds(runes, n.caret)
+		}
+		if shift {
+			n.caret = to
+		} else {
+			moveNoShift(to)
+		}
 	case "End":
-		n.caret = len(runes)
+		to := len(runes)
+		if multiline {
+			_, to = lineBounds(runes, n.caret)
+		}
+		if shift {
+			n.caret = to
+		} else {
+			moveNoShift(to)
+		}
 	case "Tab":
-		e.moveFocus(1)
+		delta := 1
+		if ev.Mods&ModShift != 0 {
+			delta = -1
+		}
+		e.moveFocus(delta)
 		return
 	case "Escape":
 		e.setFocused(nil)
 		return
 	case "Enter":
-		if n.onSubmit != nil {
-			n.onSubmit()
+		if multiline {
+			if ev.Mods&(ModCmd|ModCtrl) != 0 {
+				if n.onSubmit != nil {
+					n.onSubmit()
+				}
+				return
+			}
+			replaceSelection("\n")
+		} else {
+			if n.onSubmit != nil {
+				n.onSubmit()
+			}
+			return
 		}
-		return
 	case "":
 		for _, r := range ev.Text {
+			if r == '\n' && multiline {
+				replaceSelection("\n")
+				continue
+			}
 			if r < 0x20 || r == 0x7f {
 				continue
 			}
-			runes = append(runes, 0)
-			copy(runes[n.caret+1:], runes[n.caret:])
-			runes[n.caret] = r
-			n.caret++
-			changed = true
+			replaceSelection(string(r))
 		}
 	}
 	if changed {
 		e.setTextValue(n, string(runes))
+	}
+	if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
+		e.layoutDirty = true
 	}
 	e.invalidateNow()
 }
@@ -462,6 +735,32 @@ func (e *Engine) Height() float64 { return e.height }
 
 // HandleMouseLeave clears hover state when the pointer leaves the window.
 func (e *Engine) HandleMouseLeave() {
+	DrainPosted()
 	e.ensureLayout()
 	e.setHovered(nil)
+}
+
+// HandleScroll applies a vertical scroll delta at (x, y) to the innermost
+// scroll container under the pointer. Positive dy moves toward later content;
+// scrolling up breaks bottom-follow, reaching the end restores it.
+func (e *Engine) HandleScroll(x, y, dy float64) {
+	DrainPosted()
+	e.ensureLayout()
+	if dy == 0 {
+		return
+	}
+	s := scrollNodeAt(e.root, x, y)
+	if s == nil || s.effectiveDisabled() {
+		return
+	}
+	before := s.scrollY
+	s.scrollY = clamp(s.scrollY+dy, 0, s.scrollMax)
+	if dy < 0 {
+		s.scrollFollow = false
+	} else if s.scrollMax > 0 && s.scrollY >= s.scrollMax {
+		s.scrollFollow = true
+	}
+	if s.scrollY != before {
+		e.contentChanged()
+	}
 }

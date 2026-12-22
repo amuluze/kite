@@ -16,9 +16,17 @@ type Node struct {
 	pressed     bool
 	focused     bool
 	checkedFlag bool
+	disabled    bool
 
-	// Styled properties.
-	st styleState
+	// Styled properties and the theme snapshot resolved when the node was built.
+	st    styleState
+	theme *Theme
+
+	// styleSeq orders style attribute applications on this node; styleOwners
+	// records which application owns each reactive property, so an earlier
+	// binding cannot overwrite a later declaration.
+	styleSeq    uint32
+	styleOwners map[styleProp]uint32
 
 	// Content and bound values.
 	text        string
@@ -29,6 +37,8 @@ type Node struct {
 	sliderMax   float64
 	sliderValue float64
 	caret       int
+	selAnchor   int
+	marked      string
 
 	// Handlers.
 	onClick  func()
@@ -50,6 +60,11 @@ type Node struct {
 
 	// Dynamic Show container.
 	dyn *dynamicState
+
+	// Scroll container state (kindScroll).
+	scrollY      float64
+	scrollMax    float64
+	scrollFollow bool
 }
 
 // Element is an alias for Node, the type every widget constructor returns.
@@ -62,12 +77,15 @@ const (
 	kindRoot Kind = iota
 	kindBox
 	kindText
+	kindWrap
 	kindButton
 	kindTextInput
+	kindTextArea
 	kindCheckbox
 	kindSlider
 	kindDivider
 	kindSpacer
+	kindScroll
 	kindDynamic
 )
 
@@ -93,7 +111,8 @@ type builder struct {
 var curBuilder *builder
 
 func newElement(kind Kind) *Node {
-	n := &Node{kind: kind, st: defaultStyle()}
+	th := activeThemeSnapshot()
+	n := &Node{kind: kind, theme: th, st: defaultStyleFor(th)}
 	if b := curBuilder; b != nil {
 		n.engine = b.engine
 		n.parent = b.parent
@@ -144,6 +163,61 @@ func (n *Node) Key(k string) *Node {
 	return n
 }
 
+// Bounds returns the node's absolute layout rectangle from the last layout
+// pass. It is zero before layout or after Show/Each detaches the node.
+func (n *Node) Bounds() Rect {
+	if n == nil || n.detached {
+		return Rect{}
+	}
+	return n.abs
+}
+
+// Disabled marks the node disabled (true when called without arguments). A
+// disabled node and its descendants ignore pointer/keyboard input and paint
+// muted. Pass false to enable it again; for reactive state use the Disabled
+// attribute with Style.
+func (n *Node) Disabled(disabled ...bool) *Node {
+	v := true
+	if len(disabled) > 0 {
+		v = disabled[0]
+	}
+	n.claimStyleProp(stylePropDisabled)
+	n.setDisabled(v)
+	return n
+}
+
+func (n *Node) setDisabled(v bool) {
+	if n == nil || n.disabled == v {
+		return
+	}
+	n.disabled = v
+	if n.engine != nil {
+		if v {
+			n.engine.disabledChanged(n)
+		}
+		n.engine.invalidateNow()
+	}
+}
+
+// effectiveDisabled reports whether n or any ancestor is disabled.
+func (n *Node) effectiveDisabled() bool {
+	for p := n; p != nil; p = p.parent {
+		if p.disabled {
+			return true
+		}
+	}
+	return false
+}
+
+func nodeWithin(n, ancestor *Node) bool {
+	for p := n; p != nil; p = p.parent {
+		if p == ancestor {
+			return true
+		}
+	}
+	return false
+}
+
 // OnClick sets the click handler. Any node with one reports a click when the
 // pointer is pressed and released inside it; buttons, checkboxes, text fields
 // and sliders keep their own behavior and report it as well.
@@ -158,12 +232,80 @@ func (n *Node) OnSubmit(fn func()) *Node {
 	return n
 }
 
+// ScrollTo sets the vertical scroll offset (clamped to [0, max] at layout) and
+// turns off sticking to the bottom.
+func (n *Node) ScrollTo(offset float64) *Node {
+	if n == nil {
+		return n
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	n.scrollFollow = false
+	n.scrollY = offset
+	if n.engine != nil {
+		n.engine.contentChanged()
+	}
+	return n
+}
+
+// ScrollToBottom keeps the viewport pinned to the end of the content, including
+// when the content later grows.
+func (n *Node) ScrollToBottom() *Node {
+	if n == nil {
+		return n
+	}
+	n.scrollFollow = true
+	if n.engine != nil {
+		n.engine.contentChanged()
+	}
+	return n
+}
+
+// ScrollOffset returns the current vertical scroll offset in points.
+func (n *Node) ScrollOffset() float64 {
+	if n == nil {
+		return 0
+	}
+	return n.scrollY
+}
+
+// selectionBounds returns the normalized selected rune range [start, end),
+// clamped to runeLen.
+func (n *Node) selectionBounds(runeLen int) (start, end int) {
+	a, b := n.selAnchor, n.caret
+	if a < 0 {
+		a = 0
+	}
+	if a > runeLen {
+		a = runeLen
+	}
+	if b < 0 {
+		b = 0
+	}
+	if b > runeLen {
+		b = runeLen
+	}
+	if a > b {
+		return b, a
+	}
+	return a, b
+}
+
 // focusable reports whether a node takes keyboard focus.
-func (n *Node) focusable() bool { return n.kind == kindTextInput }
+func (n *Node) focusable() bool {
+	if n.effectiveDisabled() {
+		return false
+	}
+	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea
+}
 
 func (n *Node) interactive() bool {
-	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindCheckbox ||
-		n.kind == kindSlider || n.clickable()
+	if n.effectiveDisabled() {
+		return false
+	}
+	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
+		n.kind == kindCheckbox || n.kind == kindSlider || n.clickable()
 }
 
 // clickable reports whether a press on n is tracked until the release.

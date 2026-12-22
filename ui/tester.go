@@ -39,6 +39,35 @@ func (t *Tester) Resize(width, height int) {
 	t.Scene()
 }
 
+// Pump drains all work queued by Post and rebuilds the current scene. Use it
+// after a background goroutine posts updates, before asserting on Texts or
+// Scene.
+func (t *Tester) Pump() {
+	DrainPosted()
+	t.Scene()
+}
+
+// Scroll dispatches a vertical wheel delta at the viewport center and rebuilds
+// the scene.
+func (t *Tester) Scroll(dy float64) {
+	t.e.HandleScroll(t.width/2, t.height/2, dy)
+	t.Scene()
+}
+
+// ScrollKey dispatches a vertical wheel delta at the center of the scroll
+// container with the given key. It returns false if the key is not a laid-out
+// scroll container.
+func (t *Tester) ScrollKey(key string, dy float64) bool {
+	n := t.FindKey(key)
+	if n == nil || n.kind != kindScroll || n.abs.W <= 0 || n.abs.H <= 0 {
+		return false
+	}
+	r := n.contentRect()
+	t.e.HandleScroll(r.X+r.W/2, r.Y+r.H/2, dy)
+	t.Scene()
+	return true
+}
+
 // Texts returns all text strings drawn in the current scene.
 func (t *Tester) Texts() []string {
 	s := t.Scene()
@@ -147,6 +176,19 @@ func (t *Tester) Type(text string) {
 // widget.
 func (t *Tester) Press(key string) {
 	t.e.HandleKey(KeyEvent{Key: key})
+	t.Scene()
+}
+
+// PressWithMods sends a named key when key has more than one rune, or a single
+// printable character as Text otherwise, with the given modifiers.
+func (t *Tester) PressWithMods(key string, mods Modifiers) {
+	ev := KeyEvent{Mods: mods}
+	if len([]rune(key)) == 1 {
+		ev.Text = key
+	} else {
+		ev.Key = key
+	}
+	t.e.HandleKey(ev)
 	t.Scene()
 }
 

@@ -17,7 +17,20 @@ func Row() *Node {
 	return n
 }
 
-// Stack returns an overlay container whose children share the same area.
+// Center returns a container that centers its children on both axes. Chain
+// .Fill() to center inside the available area; otherwise it sizes to its
+// children and fills only the parent's constraints.
+func Center() *Node {
+	n := newElement(kindBox)
+	n.dir = Vertical
+	n.st.Align = AlignCenter
+	n.st.Justify = JustifyCenter
+	return n
+}
+
+// Stack returns an overlay container whose children are drawn on top of each
+// other and placed by the container's Align and Justify. Chain .Fill() to
+// cover the whole area.
 func Stack() *Node {
 	n := newElement(kindBox)
 	n.dir = Overlay
@@ -28,6 +41,15 @@ func Stack() *Node {
 // not create a binding.
 func Text[V StringValue](v V) *Node {
 	n := newElement(kindText)
+	bindString(v, n.setText)
+	return n
+}
+
+// Wrap displays text broken into lines that fit the node's content width.
+// Explicit newlines are preserved; Latin text prefers word boundaries and CJK
+// breaks between runes. Pass a string, signal, memo or function.
+func Wrap[V StringValue](v V) *Node {
+	n := newElement(kindWrap)
 	bindString(v, n.setText)
 	return n
 }
@@ -61,12 +83,13 @@ func newButton[V StringValue](label V, primary bool) *Node {
 	n.st.FontSize = 14
 	n.st.FontWeight = WeightMedium
 	n.st.TextAlign = TextCenter
+	th := n.resolvedTheme()
 	if primary {
-		n.st.Background = DefaultTheme.Accent
-		n.st.Foreground = DefaultTheme.OnAccent
+		n.st.Background = th.Accent
+		n.st.Foreground = th.OnAccent
 	} else {
-		n.st.Background = DefaultTheme.SurfaceAlt
-		n.st.Foreground = DefaultTheme.Text
+		n.st.Background = th.SurfaceAlt
+		n.st.Foreground = th.Text
 	}
 	bindString(label, n.setText)
 	return n
@@ -80,10 +103,11 @@ func TextInput(value *Signal[string]) *Node {
 	n.st.PaddingLeft, n.st.PaddingRight = 9, 9
 	n.st.PaddingTop, n.st.PaddingBottom = 7, 7
 	n.st.Radius = 6
-	n.st.Background = DefaultTheme.Field
-	n.st.Foreground = DefaultTheme.Text
+	th := n.resolvedTheme()
+	n.st.Background = th.Field
+	n.st.Foreground = th.Text
 	n.st.BorderWidth = 1
-	n.st.BorderColor = DefaultTheme.Border
+	n.st.BorderColor = th.Border
 	n.st.FontSize = 14
 	if value != nil {
 		bindString(value, n.setText)
@@ -94,11 +118,32 @@ func TextInput(value *Signal[string]) *Node {
 // TextField is an alias for TextInput.
 func TextField(value *Signal[string]) *Node { return TextInput(value) }
 
+// TextArea returns a multi-line text field bound to value. Enter inserts a
+// newline; Cmd/Ctrl+Enter triggers OnSubmit. Long content scrolls vertically
+// inside a fixed-height area, and long lines are clipped.
+func TextArea(value *Signal[string]) *Node {
+	n := newElement(kindTextArea)
+	n.value = value
+	n.st.PaddingLeft, n.st.PaddingRight = 9, 9
+	n.st.PaddingTop, n.st.PaddingBottom = 7, 7
+	n.st.Radius = 6
+	th := n.resolvedTheme()
+	n.st.Background = th.Field
+	n.st.Foreground = th.Text
+	n.st.BorderWidth = 1
+	n.st.BorderColor = th.Border
+	n.st.FontSize = 14
+	if value != nil {
+		bindString(value, n.setText)
+	}
+	return n
+}
+
 // Checkbox returns a checkbox bound to value with a bound label.
 func Checkbox[V StringValue](value *Signal[bool], label V) *Node {
 	n := newElement(kindCheckbox)
 	n.checked = value
-	n.st.Foreground = DefaultTheme.Text
+	n.st.Foreground = n.resolvedTheme().Text
 	n.st.FontSize = 14
 	if value != nil {
 		bindBool(value, func(b bool) {
@@ -131,13 +176,22 @@ func Divider() *Node {
 	n := newElement(kindDivider)
 	n.st.Width = FillDim
 	n.st.Height = Px(1)
-	n.st.Background = DefaultTheme.Border
+	n.st.Background = n.resolvedTheme().Border
 	return n
 }
 
 // Spacer expands along its parent's main axis to push siblings apart.
 func Spacer() *Node {
 	return newElement(kindSpacer)
+}
+
+// Scroll returns a vertically scrollable container. Its children are laid out
+// top to bottom at their natural heights and clipped to the container's content
+// rectangle. Chain .Fill() or set a fixed height to give it a viewport.
+func Scroll() *Node {
+	n := newElement(kindScroll)
+	n.dir = Vertical
+	return n
 }
 
 // Show builds then when cond is true and otherwise (when provided) when it is

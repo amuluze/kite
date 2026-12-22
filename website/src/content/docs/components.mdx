@@ -15,17 +15,20 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 用法、�
 <CardGrid>
   <LinkCard title="Column 列" href="/components/column/" description={"纵向排列子元素，支持间距、内边距、对齐与填充剩余高度。"} />
   <LinkCard title="Row 行" href="/components/row/" description={"横向排列子元素，支持间距、垂直居中与两端对齐。"} />
-  <LinkCard title="Stack 叠层" href="/components/stack/" description={"子元素共享同一区域重叠绘制，按声明顺序后者在上。"} />
+  <LinkCard title="Stack 叠层" href="/components/stack/" description={"子元素重叠绘制，按声明顺序后者在上；Align/Justify 控制层内位置。"} />
+  <LinkCard title="Center 居中容器" href="/components/center/" description={"在可用区域水平与垂直居中子元素。"} />
   <LinkCard title="Divider 分隔线" href="/components/divider/" description={"1 pt 水平分隔线，默认填满父容器宽度。"} />
   <LinkCard title="Spacer 弹性留白" href="/components/spacer/" description={"沿父容器主轴占用剩余空间，用于两端对齐或把页脚推到底部。"} />
+  <LinkCard title="Scroll 滚动容器" href="/components/scroll/" description={"垂直滚动并裁剪视口内容，支持滚动到底部与跟随增长。"} />
 </CardGrid>
 
 ## 文本 · Text
-
-单行文本与响应式格式化文本。
-
+ 
+单行文本、自动换行文本与响应式格式化文本。
+ 
 <CardGrid>
   <LinkCard title="Text 文本" href="/components/text/" description={"单行文本与格式化文本；自动绑定信号、memo 或函数。"} />
+  <LinkCard title="Wrap 自动换行文本" href="/components/wrap/" description={"按内容宽度自动换行，保留显式换行，支持信号绑定。"} />
 </CardGrid>
 
 ## 操作 · Actions
@@ -37,21 +40,23 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 用法、�
 </CardGrid>
 
 ## 表单 · Form
-
-绑定信号的单行输入、勾选与滑块。
-
+ 
+绑定信号的单行/多行输入、勾选与滑块。
+ 
 <CardGrid>
   <LinkCard title="TextInput 输入框" href="/components/text-input/" description={"绑定字符串信号的单行输入框，支持聚焦、编辑与 Enter 提交。"} />
+  <LinkCard title="TextArea 多行输入" href="/components/textarea/" description={"绑定字符串信号的多行输入框，支持换行、上下行移动与内部滚动。"} />
   <LinkCard title="Checkbox 复选框" href="/components/checkbox/" description={"绑定布尔信号的复选框，点击方框或标签切换。"} />
   <LinkCard title="Slider 滑块" href="/components/slider/" description={"绑定浮点信号的水平滑块，点击轨道或拖动滑块更新数值。"} />
 </CardGrid>
 
 ## 动态 · Dynamic
-
-随条件重建分支的响应式结构。
-
+ 
+随条件重建分支或按 key 复用列表行的响应式结构。
+ 
 <CardGrid>
   <LinkCard title="Show 条件渲染" href="/components/show/" description={"按布尔条件选择分支；条件变化时重建分支并释放旧绑定。"} />
+  <LinkCard title="Each 动态列表" href="/components/each/" description={"按键复用列表行；未变行保留节点与焦点，移除行释放绑定。"} />
 </CardGrid>
 
 查看跨组件的节点方法、事件与样式属性，请前往 [API 参考](/api/)。

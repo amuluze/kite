@@ -47,8 +47,11 @@ ui.Column().Gap(10).Children(func() {
 ## 键盘与状态
 
 - 点击输入框聚焦并显示光标；Left / Right 移动光标，Home / End 移到首尾，Backspace / Delete 删除字符，Tab 切换焦点，Escape 失焦。
-- 值为单个字符串信号；目前没有占位符、禁用、密码掩码、文本选中或滚动长文本 API（当前边界）。
-- 多行文本、IME 组合输入与剪贴板快捷键（⌘C / ⌘V）尚未接入；键入内容来自系统 keyDown 的 characters。
+- 按住 Shift 加 Left / Right / Home / End 扩展选区；选区绘制 `Accent` 25% 透明高亮，输入或删除会替换选区。
+- Cmd/Ctrl+A 全选；Cmd/Ctrl+C / X / V 复制、剪切、粘贴（通过 `Engine.SetClipboard` 注入，macOS 使用 NSPasteboard）。单行输入框粘贴时把换行规范为空格。
+- 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时忽略点击、键盘与焦点，文本与边框绘制为 Muted 灰化样式，并级联到后代。
+- 值为单个字符串信号；目前没有占位符、密码掩码或滚动长文本 API（当前边界）。
+- 多行编辑使用 [TextArea](/components/textarea/)；IME 组合输入通过 `NSTextInputClient` 显示预编辑文本并在提交时替换选区；键入内容来自系统 keyDown / IME。
 - 输入框默认内边距 9×7 pt、6 pt 圆角、Field 背景与 1 pt Border 边框；聚焦时边框变为 Focus。
 
 ## API

@@ -58,13 +58,15 @@ export default defineConfig({
                 'components/column',
                 'components/row',
                 'components/stack',
+                'components/center',
                 'components/divider',
                 'components/spacer',
+                'components/scroll',
               ],
             },
             {
               label: '文本',
-              items: ['components/text'],
+              items: ['components/text', 'components/wrap'],
             },
             {
               label: '操作',
@@ -74,13 +76,14 @@ export default defineConfig({
               label: '表单',
               items: [
                 'components/text-input',
+                'components/textarea',
                 'components/checkbox',
                 'components/slider',
               ],
             },
             {
               label: '动态',
-              items: ['components/show'],
+              items: ['components/show', 'components/each'],
             },
           ],
         },

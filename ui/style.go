@@ -70,6 +70,32 @@ type Attr struct {
 	apply func(n *Node)
 }
 
+// styleProp identifies a style property whose reactive writes are ordered by
+// attribute application.
+type styleProp uint8
+
+const (
+	stylePropBackground styleProp = iota
+	stylePropForeground
+	stylePropBorderColor
+	stylePropFontSize
+	stylePropDisabled
+)
+
+// Disabled sets whether the node and its descendants accept input. Accepts a
+// bool, signal, memo or function.
+func Disabled[V BoolValue](v V) Attr {
+	return Attr{apply: func(n *Node) {
+		layer := n.bindStyleProp(stylePropDisabled)
+		bindBool(v, func(b bool) {
+			if !n.ownsStyleProp(stylePropDisabled, layer) {
+				return
+			}
+			n.setDisabled(b)
+		})
+	}}
+}
+
 // Style combines attrs into a reusable value; later attrs override earlier
 // ones.
 func Style(attrs ...Attr) []Attr { return attrs }
@@ -80,6 +106,32 @@ func (n *Node) applyAttrs(attrs ...Attr) {
 			a.apply(n)
 		}
 	}
+}
+
+// claimStyleProp marks p as written by a plain attribute. Once a node has
+// reactive style properties, later plain writes take ownership and silence
+// earlier bindings for that property.
+func (n *Node) claimStyleProp(p styleProp) uint32 {
+	n.styleSeq++
+	if n.styleOwners != nil {
+		n.styleOwners[p] = n.styleSeq
+	}
+	return n.styleSeq
+}
+
+// bindStyleProp marks p as owned by a reactive attribute before the binding's
+// initial run.
+func (n *Node) bindStyleProp(p styleProp) uint32 {
+	n.styleSeq++
+	if n.styleOwners == nil {
+		n.styleOwners = make(map[styleProp]uint32)
+	}
+	n.styleOwners[p] = n.styleSeq
+	return n.styleSeq
+}
+
+func (n *Node) ownsStyleProp(p styleProp, layer uint32) bool {
+	return n.styleOwners[p] == layer
 }
 
 // Style applies attrs to the element and returns it for chaining.
@@ -110,9 +162,13 @@ type styleState struct {
 	TextAlign  TextAlign
 }
 
-func defaultStyle() styleState {
+func defaultStyleFor(th *Theme) styleState {
+	foreground := Color{}
+	if th != nil {
+		foreground = th.Text
+	}
 	return styleState{
-		Foreground: DefaultTheme.Text,
+		Foreground: foreground,
 		Background: ColorClear,
 		FontSize:   14,
 	}
@@ -230,7 +286,11 @@ func Justify(j JustifyMode) Attr {
 // Background sets the background color; accepts Color, func, signal or memo.
 func Background[V ColorValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
+		layer := n.bindStyleProp(stylePropBackground)
 		bindColor(v, func(c Color) {
+			if !n.ownsStyleProp(stylePropBackground, layer) {
+				return
+			}
 			n.st.Background = c
 			n.styleChanged()
 		})
@@ -240,7 +300,11 @@ func Background[V ColorValue](v V) Attr {
 // Foreground sets the text and icon color.
 func Foreground[V ColorValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
+		layer := n.bindStyleProp(stylePropForeground)
 		bindColor(v, func(c Color) {
+			if !n.ownsStyleProp(stylePropForeground, layer) {
+				return
+			}
 			n.st.Foreground = c
 			n.styleChanged()
 		})
@@ -251,7 +315,11 @@ func Foreground[V ColorValue](v V) Attr {
 func Border[V ColorValue](width float64, color V) Attr {
 	return Attr{apply: func(n *Node) {
 		n.st.BorderWidth = width
+		layer := n.bindStyleProp(stylePropBorderColor)
 		bindColor(color, func(c Color) {
+			if !n.ownsStyleProp(stylePropBorderColor, layer) {
+				return
+			}
 			n.st.BorderColor = c
 			n.styleChanged()
 		})
@@ -262,7 +330,11 @@ func Border[V ColorValue](width float64, color V) Attr {
 // BorderColor sets the border color.
 func BorderColor[V ColorValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
+		layer := n.bindStyleProp(stylePropBorderColor)
 		bindColor(v, func(c Color) {
+			if !n.ownsStyleProp(stylePropBorderColor, layer) {
+				return
+			}
 			n.st.BorderColor = c
 			n.styleChanged()
 		})
@@ -288,7 +360,11 @@ func Radius(v float64) Attr {
 // FontSize sets the text size in points.
 func FontSize[V NumberValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
+		layer := n.bindStyleProp(stylePropFontSize)
 		bindNumber(v, func(x float64) {
+			if !n.ownsStyleProp(stylePropFontSize, layer) {
+				return
+			}
 			n.st.FontSize = x
 			n.styleChanged()
 		})
@@ -323,7 +399,10 @@ func (n *Node) PadXY(x, y float64) *Node    { return n.Style(PaddingXY(x, y)) }
 func (n *Node) Gap(v float64) *Node         { return n.Style(Gap(v)) }
 func (n *Node) Align(a AlignMode) *Node     { return n.Style(Align(a)) }
 func (n *Node) Justify(j JustifyMode) *Node { return n.Style(Justify(j)) }
-func (n *Node) Radius(v float64) *Node      { return n.Style(Radius(v)) }
+func (n *Node) Center() *Node {
+	return n.Style(Align(AlignCenter), Justify(JustifyCenter))
+}
+func (n *Node) Radius(v float64) *Node { return n.Style(Radius(v)) }
 func (n *Node) Border(w float64, v any) *Node {
 	return n.Style(borderAttr(w, v))
 }
@@ -348,11 +427,16 @@ func borderAttr(width float64, v any) Attr {
 	return Attr{apply: func(n *Node) {
 		n.st.BorderWidth = width
 		if reactive {
+			layer := n.bindStyleProp(stylePropBorderColor)
 			Bind(fn, func(c Color) {
+				if !n.ownsStyleProp(stylePropBorderColor, layer) {
+					return
+				}
 				n.st.BorderColor = c
 				n.styleChanged()
 			})
 		} else {
+			n.claimStyleProp(stylePropBorderColor)
 			n.st.BorderColor = color
 		}
 		n.styleChanged()
@@ -381,6 +465,10 @@ func (n *Node) TextAlign(a TextAlign) *Node { return n.Style(TextAlignment(a)) }
 
 // colorAttr resolves a dynamically typed color value for ergonomic methods.
 func colorAttr(v any, background bool) Attr {
+	prop := stylePropForeground
+	if background {
+		prop = stylePropBackground
+	}
 	set := func(n *Node, c Color) {
 		if background {
 			n.st.Background = c
@@ -391,18 +479,36 @@ func colorAttr(v any, background bool) Attr {
 	}
 	switch x := v.(type) {
 	case Color:
-		return Attr{apply: func(n *Node) { set(n, x) }}
+		return Attr{apply: func(n *Node) {
+			n.claimStyleProp(prop)
+			set(n, x)
+		}}
 	case func() Color:
 		return Attr{apply: func(n *Node) {
-			Bind(x, func(c Color) { set(n, c) })
+			layer := n.bindStyleProp(prop)
+			Bind(x, func(c Color) {
+				if n.ownsStyleProp(prop, layer) {
+					set(n, c)
+				}
+			})
 		}}
 	case *Signal[Color]:
 		return Attr{apply: func(n *Node) {
-			Bind(x.Get, func(c Color) { set(n, c) })
+			layer := n.bindStyleProp(prop)
+			Bind(x.Get, func(c Color) {
+				if n.ownsStyleProp(prop, layer) {
+					set(n, c)
+				}
+			})
 		}}
 	case *Memo[Color]:
 		return Attr{apply: func(n *Node) {
-			Bind(x.Get, func(c Color) { set(n, c) })
+			layer := n.bindStyleProp(prop)
+			Bind(x.Get, func(c Color) {
+				if n.ownsStyleProp(prop, layer) {
+					set(n, c)
+				}
+			})
 		}}
 	}
 	return Attr{}

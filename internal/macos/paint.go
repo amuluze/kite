@@ -68,6 +68,11 @@ func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 				}
 				cgSetTextPosition(ctx, op.X, viewH-op.Y)
 				ctLineDraw(line, ctx)
+			case ui.OpClip:
+				cgSaveGState(ctx)
+				cgClipToRect(ctx, toCGRect(op.Rect, viewH))
+			case ui.OpUnclip:
+				cgRestoreGState(ctx)
 			}
 		}
 	})

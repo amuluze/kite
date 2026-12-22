@@ -30,8 +30,15 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 	}
 	var w, h float64
 	switch n.kind {
-	case kindBox, kindRoot, kindDynamic:
-		w, h = e.measureContainer(n, maxW, maxH) // includes n's own padding
+	case kindBox, kindRoot, kindDynamic, kindScroll:
+		childMaxW, childMaxH := maxW, maxH
+		if n.st.Width.Mode == DimFixed {
+			childMaxW = n.st.Width.Value
+		}
+		if n.st.Height.Mode == DimFixed {
+			childMaxH = n.st.Height.Value
+		}
+		w, h = e.measureContainer(n, childMaxW, childMaxH) // includes n's own padding
 	default:
 		switch n.kind {
 		case kindText:
@@ -48,6 +55,23 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			if h <= 0 {
 				h = n.st.FontSize
 			}
+		case kindWrap:
+			maxWrap := maxW
+			if n.st.Width.Mode == DimFixed {
+				maxWrap = n.st.Width.Value
+			}
+			lines := e.wrapText(n.text, n.st.FontSize, n.st.FontWeight, maxWrap-n.padX())
+			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+			lineH := math.Ceil(m.Ascent + m.Descent)
+			if lineH <= 0 {
+				lineH = n.st.FontSize
+			}
+			for _, line := range lines {
+				if lw := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width; lw > w {
+					w = lw
+				}
+			}
+			h = float64(len(lines)) * lineH
 		case kindTextInput:
 			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
 			w = math.Max(200-math.Max(0, n.padX()), m.Width) // natural field ~200pt outer
@@ -55,6 +79,21 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			if h <= 0 {
 				h = n.st.FontSize
 			}
+		case kindTextArea:
+			lines := splitTextLines(n.text)
+			maxLine := 0.0
+			for _, line := range lines {
+				if lw := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width; lw > maxLine {
+					maxLine = lw
+				}
+			}
+			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+			lineH := math.Ceil(m.Ascent + m.Descent)
+			if lineH <= 0 {
+				lineH = n.st.FontSize
+			}
+			w = math.Max(220, maxLine)
+			h = math.Max(60, float64(len(lines))*lineH)
 		case kindCheckbox:
 			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
 			line := math.Ceil(m.Ascent + m.Descent)
@@ -142,8 +181,11 @@ func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 // place assigns a node and its subtree their absolute frames.
 func (e *Engine) place(n *Node, r Rect) {
 	n.abs = r
+	if n.kind == kindTextArea {
+		e.syncTextAreaScroll(n)
+	}
 	switch n.kind {
-	case kindBox, kindRoot, kindDynamic:
+	case kindBox, kindRoot, kindDynamic, kindScroll:
 		e.placeChildren(n, n.contentRect())
 	}
 }
@@ -151,18 +193,27 @@ func (e *Engine) place(n *Node, r Rect) {
 func (e *Engine) placeChildren(parent *Node, cr Rect) {
 	children := parent.children
 	if len(children) == 0 {
+		if parent.kind == kindScroll {
+			parent.scrollMax = 0
+			parent.scrollY = 0
+		}
+		return
+	}
+	if parent.kind == kindScroll {
+		e.placeScrollChildren(parent, cr)
 		return
 	}
 	switch parent.dir {
 	case Overlay:
 		for _, c := range children {
 			nat := e.measure(c, cr.W, cr.H)
-			cw := resolveDim(c.st.Width, nat.W, cr.W)
+			cw := resolveCrossW(c, nat.W, cr.W, parent.st.Align)
 			ch := resolveDim(c.st.Height, nat.H, cr.H)
 			ox, oy := crossOffset(parent.st.Align, cr.W-cw), mainOffset(parent.st.Justify, cr.H-ch)
 			e.place(c, Rect{X: cr.X + ox, Y: cr.Y + oy, W: cw, H: ch})
 		}
 	case Vertical:
+		definite := parent.kind == kindRoot || parent.st.Height.Mode != DimAuto
 		flexCount := 0
 		fixedMain := 0.0
 		natSizes := make([]Size, len(children))
@@ -171,16 +222,24 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 			nat := e.measure(c, cr.W, cr.H)
 			natSizes[i] = nat
 			if c.kind == kindSpacer && c.st.Height.Mode == DimAuto {
-				flex[i] = true
-				flexCount++
+				if definite {
+					flex[i] = true
+					flexCount++
+				} else {
+					fixedMain += nat.H
+				}
 				continue
 			}
 			switch c.st.Height.Mode {
 			case DimFixed:
 				fixedMain += max(0, c.st.Height.Value)
 			case DimFill:
-				flex[i] = true
-				flexCount++
+				if definite {
+					flex[i] = true
+					flexCount++
+				} else {
+					fixedMain += nat.H
+				}
 			default:
 				fixedMain += nat.H
 			}
@@ -223,6 +282,7 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 			cursor += mainSizes[i] + gap
 		}
 	case Horizontal:
+		definite := parent.kind == kindRoot || parent.st.Width.Mode != DimAuto
 		flexCount := 0
 		fixedMain := 0.0
 		natSizes := make([]Size, len(children))
@@ -231,16 +291,24 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 			nat := e.measure(c, cr.W, cr.H)
 			natSizes[i] = nat
 			if c.kind == kindSpacer && c.st.Width.Mode == DimAuto {
-				flex[i] = true
-				flexCount++
+				if definite {
+					flex[i] = true
+					flexCount++
+				} else {
+					fixedMain += nat.W
+				}
 				continue
 			}
 			switch c.st.Width.Mode {
 			case DimFixed:
 				fixedMain += max(0, c.st.Width.Value)
 			case DimFill:
-				flex[i] = true
-				flexCount++
+				if definite {
+					flex[i] = true
+					flexCount++
+				} else {
+					fixedMain += nat.W
+				}
 			default:
 				fixedMain += nat.W
 			}
@@ -279,6 +347,45 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 			e.place(c, Rect{X: cursor, Y: crossY, W: mainSizes[i], H: crossH})
 			cursor += mainSizes[i] + gap
 		}
+	}
+}
+
+// placeScrollChildren lays children out as an auto-height vertical column, then
+// shifts them by the clamped scroll offset. Fill main sizes degrade to their
+// natural height because the content itself has no definite height.
+func (e *Engine) placeScrollChildren(parent *Node, cr Rect) {
+	children := parent.children
+	natSizes := make([]Size, len(children))
+	heights := make([]float64, len(children))
+	contentH := 0.0
+	for i, c := range children {
+		nat := e.measure(c, cr.W, cr.H)
+		natSizes[i] = nat
+		h := nat.H
+		if c.st.Height.Mode == DimFixed {
+			h = max(0, c.st.Height.Value)
+		}
+		heights[i] = h
+		contentH += h
+		if i > 0 {
+			contentH += parent.st.Gap
+		}
+	}
+	parent.scrollMax = math.Max(0, contentH-cr.H)
+	if parent.scrollFollow {
+		parent.scrollY = parent.scrollMax
+	} else {
+		parent.scrollY = clamp(parent.scrollY, 0, parent.scrollMax)
+	}
+	cursor := cr.Y - parent.scrollY
+	for i, c := range children {
+		crossW := resolveCrossW(c, natSizes[i].W, cr.W, parent.st.Align)
+		crossX := cr.X
+		if c.kind != kindSpacer {
+			crossX += crossOffset(parent.st.Align, cr.W-crossW)
+		}
+		e.place(c, Rect{X: crossX, Y: cursor, W: crossW, H: heights[i]})
+		cursor += heights[i] + parent.st.Gap
 	}
 }
 
