@@ -1,0 +1,22 @@
+---
+title: 文档
+description: Kite 文档：从第一个窗口到信号模型、布局、主题、输入、测试与架构。
+tableOfContents: false
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+从打开第一个原生窗口，到信号模型、布局、样式主题、输入与无窗口测试。
+
+<CardGrid>
+  <LinkCard title="开始使用" href="/docs/getting-started/" description={"准备环境，把 Kite 加入 Go 模块，打开第一个窗口。"} />
+  <LinkCard title="编程模型" href="/docs/programming-model/" description={"视图只运行一次，状态与派生值用信号和 Memo 表达。"} />
+  <LinkCard title="布局" href="/docs/layout/" description={"列、行与叠层容器，尺寸、间距与对齐规则。"} />
+  <LinkCard title="样式与主题" href="/docs/styling/" description={"类型化样式属性、链式修饰器与明暗主题 token。"} />
+  <LinkCard title="事件与输入" href="/docs/input/" description={"指针、焦点、文本编辑、滑块拖动与键位映射。"} />
+  <LinkCard title="无窗口测试" href="/docs/testing/" description={"用 ui.NewTester 驱动真实布局、场景与事件。"} />
+  <LinkCard title="架构与边界" href="/docs/architecture/" description={"ui 场景层、purego AppKit 后端与无 cgo 约束。"} />
+  <LinkCard title="组件目录" href="/components/" description="按用途浏览全部组件、用法与 API。" />
+  <LinkCard title="API 参考" href="/api/" description="应用与窗口、响应式、样式主题、Tester 与 Engine。" />
+  <LinkCard title="案例：Kite Counter" href="/showcase/" description="参考应用截图、实现要点与源码说明。" />
+</CardGrid>

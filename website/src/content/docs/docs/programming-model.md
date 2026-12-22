@@ -1,0 +1,149 @@
+---
+title: 编程模型
+description: 视图只运行一次，状态与派生值用信号和 Memo 表达。
+---
+
+视图只运行一次，状态与派生值用信号和 Memo 表达。
+
+## 视图只运行一次
+
+Kite 的视图是一个 `func()`：窗口创建时执行一次，用于构造 `ui.Node` 树。之后的重绘只会把当前已绑定的属性与文本重新写入绘制列表，不会再次调用视图函数。
+
+```go
+count := ui.NewSignal(0)
+
+view := func() {
+	ui.Column().Fill().Pad(24).Gap(12).Children(func() {
+		ui.Textf("Count: %d", count)
+		ui.PrimaryButton("Increment").OnClick(func() {
+			count.Update(func(v int) int { return v + 1 })
+		})
+	})
+}
+```
+
+- 控件在 `.Children(func(){ ... })` 回调中创建时会自动追加到当前容器，顺序就是声明顺序。
+- 绑定在属性、`Text`、`Textf` 与回调闭包中的信号引用会一直有效；视图函数只执行一次，闭包捕获的变量不会丢失。
+- 需要根据条件增删界面时使用 [`Show`](/components/show/)；不要让视图函数本身在每次重绘时重新构造整棵树。
+
+## Signal：应用状态
+
+`ui.Signal[T]` 保存唯一事实来源。相同值（`==`）的 `Set` 不会唤醒任何读者。
+
+```go
+name := ui.NewSignal("Kite")   // *ui.Signal[string]
+count := ui.NewSignal(0)      // *ui.Signal[int]
+enabled := ui.NewSignal(false)
+volume := ui.NewSignal(40.0)
+```
+
+| 方法 | 作用 |
+| --- | --- |
+| `Get()` | 读取值；在计算（Memo / Effect / 绑定）中读取时建立订阅。 |
+| `Peek()` | 读取值但不订阅；用于事件回调和初始化。 |
+| `Set(v)` | 写入值；值变化时标记读者并同步刷新。 |
+| `Update(fn)` | 用当前值计算新值后写入。 |
+| `Notify()` | 原地修改（切片、map 等）后手动唤醒读者。 |
+
+切片、map 等不可比较值使用 `ui.NewSignalFunc(v, equal)`；`equal` 为 `nil` 时每次 `Set` 都会通知。
+
+## Memo：派生值
+
+`Memo[T]` 从信号或其它 Memo 派生值。它在被读取且依赖变脏时重算，只有结果变化时才继续唤醒下游绑定。
+
+```go
+first := ui.NewSignal("Kite")
+last := ui.NewSignal("UI")
+
+full := ui.NewMemo(func() string {
+	return first.Get() + " " + last.Get()
+})
+
+ui.Textf("Hello, %s", full)
+```
+
+`Memo.Get()` 会订阅当前计算，`Memo.Peek()` 不订阅。`NewMemoFunc(fn, equal)` 可为结构体等自定义相等判断。Memo 的计算是惰性的：没有读者时不会主动运行。
+
+## Effect 与 Bind
+
+`NewEffect(fn)` 立即运行一次 `fn`，记录读取过的 Signal / Memo，并在它们变化时重新运行；`Effect.Stop()` 取消订阅。`Bind(read, write)` 是 Effect 的常见封装：首次立即写入，之后只有 `read()` 结果变化时才调用 `write`。
+
+```go
+stop := ui.NewEffect(func() {
+	fmt.Println("volume:", volume.Get())
+})
+defer stop.Stop()
+
+// 组件属性内部也使用同样的绑定机制：
+ui.Background(func() ui.Color {
+	if enabled.Get() {
+		return ui.DefaultTheme.Accent
+	}
+	return ui.DefaultTheme.Surface
+})
+```
+
+## Batch：合并刷新
+
+在 `Batch` 内连续修改多个信号时，受影响的绑定会等到 `fn` 返回后统一刷新一次：
+
+```go
+ui.Batch(func() {
+	count.Set(0)
+	name.Set("Kite")
+	enabled.Set(false)
+})
+```
+
+视图的响应式队列是同步的：`Signal.Set` 返回前，读取该信号的绑定已经完成更新，并已调用窗口的 `Invalidate` 请求重绘。
+
+## 属性绑定值约束
+
+组件属性与方法接受具体值，也接受函数、`Signal` 或 `Memo`。类型约束定义在 `ui/binding.go`：
+
+| 约束 | 允许的值 |
+| --- | --- |
+| `StringValue` | `string`、`func() string`、`*Signal[string]`、`*Memo[string]` |
+| `BoolValue` | `bool`、`func() bool`、`*Signal[bool]`、`*Memo[bool]` |
+| `NumberValue` | `int`、`float64`、`func() float64`、`*Signal[float64]`、`*Memo[float64]` |
+| `ColorValue` | `Color`、`func() Color`、`*Signal[Color]`、`*Memo[Color]` |
+
+例如 `ui.TextInput` 的值是 `*Signal[string]`，`ui.Checkbox` 的值是 `*Signal[bool]`，`ui.Slider` 的值是 `*Signal[float64]`，而 `ui.Textf` 会读取格式化参数中的任何 Signal / Memo。
+
+## Show：条件结构
+
+`Show(cond, then, otherwise...)` 只在条件选中的分支创建子元素；条件变化时销毁旧分支的绑定与效果，再重建新分支：
+
+```go
+showAdvanced := ui.NewSignal(false)
+
+ui.Column().Gap(10).Children(func() {
+	ui.Checkbox(showAdvanced, "Advanced settings")
+	ui.Show(showAdvanced, func() {
+		ui.Text("Advanced settings are visible.")
+	}, func() {
+		ui.Text("Enable the option to reveal more settings.")
+	})
+})
+```
+
+需要跨分支切换保留的状态（如输入框内容），请在视图函数外创建信号；分支构建函数每次切换都会重新执行。
+
+## 事件处理
+
+事件处理器（`OnClick`、`OnSubmit`、文本编辑、滑块拖动）在 UI 线程运行，直接读写 Signal 即可：
+
+```go
+ui.PrimaryButton("Save").OnClick(func() {
+	saved.Set(true)
+})
+```
+
+信号更新后，只有读取该信号的绑定会重新运行；没有变化的界面部分不会重建或重新布局。`list[v].OnClick` 等闭包捕获的普通变量也可以使用，但如果希望变化驱动界面，请把状态放到 Signal / Memo 中。
+
+## 常见陷阱
+
+- **在 Show 分支里创建信号。** 分支重建时会重新执行构建函数，新信号会重置状态；状态应定义在视图函数外。
+- **用普通变量代替信号。** 修改普通变量不会触发绑定或重绘。
+- **忘记 `Notify`。** 就地修改切片/map 后调用 `Notify()`，或改用不可变值 + `Set`。
+- **后台 goroutine 直接写 UI。** 当前主线程单线程模型下，UI 写入应与事件处理一样停留在主线程。
