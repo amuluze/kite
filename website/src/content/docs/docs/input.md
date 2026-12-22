@@ -78,12 +78,15 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 
 `Checkbox(value, label)` 的可交互区域是整行（方框 + 标签）。点击切换 `*Signal[bool]` 并立即重绘；驱动的 `Show` 分支会在同一次事件处理中重建。
 
-## 按钮
+## 按钮与可点击节点
 
-`Button` / `PrimaryButton` 的点击语义是指针在按钮内按下并释放。悬停与按下状态由引擎维护并在场景中自动切换颜色：
+`Button` / `PrimaryButton` 的点击语义是指针在按钮内按下并释放。任意节点挂了 `OnClick` 后同样如此：指针在节点内按下并释放触发一次，按下后把指针移出节点再释放不会触发。`TextInput` 与 `Slider` 也接受 `OnClick`，同时保留各自的聚焦与拖拽行为。
 
-- 普通按钮：`SurfaceAlt` → `Hover`（悬停）→ `Pressed`（按下）。
+悬停与按下状态由引擎维护并在场景中自动切换颜色：
+
+- 普通按钮与其它可点击节点：原背景（普通按钮为 `SurfaceAlt`）→ `Hover`（悬停）→ `Pressed`（按下）。
 - 主按钮：`Accent` → `AccentHover`（悬停）→ `AccentPressed`（按下）。
+- 释放后指针仍在节点内时回到悬停色；离开后恢复原背景。
 
 **当前边界**：Tab 焦点链只包含 `TextInput`；按钮不支持键盘激活（Enter/空格），也没有禁用、加载中或图标 API。
 
