@@ -46,8 +46,8 @@ ui.Text("Status").Foreground(func() ui.Color {
 | `AccentHover` | `#147efb` | `#409cff` | 主按钮悬停 |
 | `AccentPressed` | `#0062cc` | `#006edb` | 主按钮按下 |
 | `Border` | `#d2d2d7` | `#48484a` | 边框、分隔线、轨道 |
-| `Hover` | `#e5e5ea` | `#3a3a3c` | 普通按钮悬停 |
-| `Pressed` | `#d1d1d6` | `#48484a` | 普通按钮按下 |
+| `Hover` | `#e5e5ea` | `#3a3a3c` | 普通按钮与其它可点击节点悬停 |
+| `Pressed` | `#d1d1d6` | `#48484a` | 普通按钮与其它可点击节点按下 |
 | `Field` | `#ffffff` | `#2c2c2e` | 输入框与未选框体 |
 | `Track` | `#d2d2d7` | `#48484a` | 滑块轨道背景 |
 | `Focus` | `#007aff` | `#0a84ff` | 输入框聚焦边框 |

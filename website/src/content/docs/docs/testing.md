@@ -166,7 +166,7 @@ e.Build()
 scene := e.Scene(480, 320, 1)
 ```
 
-`Scene(width, height, scale)` 在尺寸变化时重新布局；`SetInvalidator` 在节点内容或样式变化时被调用。
+`Scene(width, height, scale)` 在尺寸变化时重新布局；`SetInvalidator` 在节点内容或样式变化时被调用。`Scene` 与 `LastScene` 返回的 `Ops` 切片归引擎所有并在两块缓冲间交替：若需跨多次 `Scene` 调用保留场景，请自行拷贝切片。
 
 ## 运行测试
 

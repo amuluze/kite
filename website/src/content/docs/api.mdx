@@ -102,7 +102,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | --- | --- | --- |
 | NewEngine | `func NewEngine(view func(), width, height int) *Engine` | 创建平台无关引擎；view 在首次 Build/Scene 时运行一次。 |
 | Engine 配置 | `SetTextMeasurer(m TextMeasurer) · SetInvalidator(fn func()) · Build() · Root() *Node` | 安装文本度量与重绘回调；Root 返回合成根节点。 |
-| Engine 渲染 | `Scene(width, height, scale float64) Scene · LastScene() Scene` | 按需布局并生成绘制列表（OpRect / OpStrokeRect / OpLine / OpText）；Resize 更新视口。 |
+| Engine 渲染 | `Scene(width, height, scale float64) Scene · LastScene() Scene` | 按需布局并生成绘制列表（OpRect / OpStrokeRect / OpLine / OpText）；Resize 更新视口。返回的 `Ops` 由引擎两块缓冲交替复用：场景保持有效到其后第二次 `Scene` 调用，需要更久请拷贝切片。 |
 | Engine 输入 | `HandleMouseMove(x, y) · HandleMouseDown(x, y, button) · HandleMouseUp(x, y, button) · HandleMouseLeave() · HandleKey(KeyEvent) · HandleText(text)` | 把平台事件交给引擎做命中测试、焦点、拖拽与编辑；Focused() 返回当前聚焦节点。 |
 | KeyEvent | `type KeyEvent struct { Key, Text string; Mods Modifiers; Repeat bool }` | Key 为命名按键（Backspace、Enter、Tab、Left 等），Text 为可打印输入；Modifiers：ModShift、ModCtrl、ModAlt、ModCmd。 |
 | Scene / Op | `type Scene struct { Width, Height float64; Ops []Op } · type Op struct { Kind OpKind; Rect Rect; Radius float64; Color Color; Width float64; X, Y, X2, Y2 float64; Text string; FontSize float64; FontWeight FontWeight }` | 后端无关显示列表；macOS 后端用 CoreGraphics / CoreText 将 Scene 绘制到 NSView。 |
