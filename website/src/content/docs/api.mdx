@@ -79,7 +79,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Children | `func (n *Node) Children(fn func()) *Node` | 把 fn 内创建的控件追加到当前容器，保持声明顺序。 |
 | Style | `func (n *Node) Style(attrs ...Attr) *Node` | 应用一个或多个样式属性；后面的属性覆盖前面。 |
 | Key | `func (n *Node) Key(k string) *Node` | 设置稳定查找键，供 Tester 与自动化定位节点。 |
-| OnClick / OnSubmit | `func (n *Node) OnClick(fn func()) *Node · OnSubmit(fn func()) *Node` | 设置按钮点击回调或输入框 Enter 提交回调。 |
+| OnClick / OnSubmit | `func (n *Node) OnClick(fn func()) *Node · OnSubmit(fn func()) *Node` | 设置点击回调（任意节点，指针在节点内按下并释放才触发）或输入框 Enter 提交回调。 |
 | 链式样式 | `Width · Height · Fill · FillWidth · FillHeight · Pad · PadXY · Gap · Align · Justify · Radius · Border · Background · Foreground · FontSize · Bold · TextAlign` | 与样式属性同名的便捷方法；颜色与字号方法接受具体值、函数、信号或 memo。 |
 
 ## 无窗口测试

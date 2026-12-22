@@ -37,7 +37,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **控件集**：`Column`、`Row`、`Stack`、`Text`、`Textf`、`Button`、`PrimaryButton`、`TextInput`（别名 `TextField`）、`Checkbox`、`Slider`、`Divider`、`Spacer`、`Show`。
 - **样式**：`Style(attrs...)` 可复用；`Width/Height/Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`。
 - **布局**：列/行/覆盖；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`。
-- **输入**：鼠标悬停/按下/点击、滑块点击与拖拽、文本框聚焦与编辑（字符、Backspace、Delete、方向键、Home/End、Enter 提交、Tab 焦点切换、Escape 失焦）。
+- **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发）、滑块点击与拖拽、文本框聚焦与编辑（字符、Backspace、Delete、方向键、Home/End、Enter 提交、Tab 焦点切换、Escape 失焦）。
 - **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`。
 
 ## 快速开始

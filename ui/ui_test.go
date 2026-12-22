@@ -357,6 +357,47 @@ func TestSceneReusesTwoBuffers(t *testing.T) {
 	}
 }
 
+func TestOnClickOnAnyNode(t *testing.T) {
+	labelClicks, boxClicks, innerClicks := 0, 0, 0
+	view := func() {
+		Column().Fill().Children(func() {
+			Text("label").Key("label").OnClick(func() { labelClicks++ })
+			Column().Key("box").Height(80).OnClick(func() { boxClicks++ }).Children(func() {
+				Button("inner").Key("inner").OnClick(func() { innerClicks++ })
+			})
+		})
+	}
+	tt := NewTester(view, 200, 140)
+	if !tt.ClickKey("label") {
+		t.Fatal("label not found")
+	}
+	if labelClicks != 1 {
+		t.Fatalf("label clicks = %d, want 1", labelClicks)
+	}
+	// The deepest clickable node wins: the box does not also fire.
+	if !tt.ClickKey("inner") {
+		t.Fatal("inner button not found")
+	}
+	if innerClicks != 1 || boxClicks != 0 {
+		t.Fatalf("inner=%d box=%d, want 1 and 0", innerClicks, boxClicks)
+	}
+	// A press released outside the node is not a click.
+	box := tt.FindKey("box")
+	if box == nil {
+		t.Fatal("box not found")
+	}
+	tt.e.HandleMouseDown(box.abs.X+2, box.abs.Y+box.abs.H-2, 0)
+	tt.e.HandleMouseUp(box.abs.X+box.abs.W+50, box.abs.Y+box.abs.H-2, 0)
+	if boxClicks != 0 {
+		t.Fatalf("release outside counted as a click: %d", boxClicks)
+	}
+	// The box itself, below its button, reports the click.
+	tt.Click(box.abs.X+2, box.abs.Y+box.abs.H-2)
+	if boxClicks != 1 {
+		t.Fatalf("box clicks = %d, want 1", boxClicks)
+	}
+}
+
 // countingMeasurer reports a fixed width and counts how often it is asked.
 type countingMeasurer struct {
 	calls int

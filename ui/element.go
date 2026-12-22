@@ -144,7 +144,9 @@ func (n *Node) Key(k string) *Node {
 	return n
 }
 
-// OnClick sets the click handler of a button; other kinds ignore it.
+// OnClick sets the click handler. Any node with one reports a click when the
+// pointer is pressed and released inside it; buttons, checkboxes, text fields
+// and sliders keep their own behavior and report it as well.
 func (n *Node) OnClick(fn func()) *Node {
 	n.onClick = fn
 	return n
@@ -160,7 +162,13 @@ func (n *Node) OnSubmit(fn func()) *Node {
 func (n *Node) focusable() bool { return n.kind == kindTextInput }
 
 func (n *Node) interactive() bool {
-	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindCheckbox || n.kind == kindSlider
+	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindCheckbox ||
+		n.kind == kindSlider || n.clickable()
+}
+
+// clickable reports whether a press on n is tracked until the release.
+func (n *Node) clickable() bool {
+	return n.onClick != nil || n.kind == kindButton || n.kind == kindCheckbox
 }
 
 func (n *Node) contentRect() Rect {
