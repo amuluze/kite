@@ -17,7 +17,7 @@ Row() 创建横向容器，主轴为宽度。子元素从左到右排列；FillW
 volume := ui.NewSignal(40.0)
 
 ui.Row().Gap(10).Align(ui.AlignCenter).Children(func() {
-	ui.Text("Volume").Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Volume").Foreground(ui.ThemeMuted)
 	ui.Slider(volume, 0, 100).Width(160)
 	ui.Textf("%.0f", volume).Width(32)
 })

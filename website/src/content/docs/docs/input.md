@@ -85,7 +85,7 @@ firstRectFor…:  FocusedCaretRect → convertRectToScreen 定位候选窗
 
 引擎侧对应 API：`SetMarkedText(text)`、`UnmarkText()`、`CommitText(text)`、`FocusedTextState()`、`FocusedCaretRect()`；无窗口测试可直接调用这些方法验证预编辑、提交与选区替换。
 
-**当前边界**：`replacementRange` 的精确替换、输入上下文查询（`attributedSubstring` 仅做基础文本截取）与自动填充尚未完善；原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义。带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V` 编辑文本）。IME 实机行为仍需在真实输入法下验收。
+**当前边界**：基础 IME 预编辑、候选窗定位与提交已在 macOS 上用 Sogou 输入法实机验证；`replacementRange` 的精确替换、输入上下文查询（`attributedSubstring` 仅做基础文本截取）、其他输入法与自动填充尚未完善。原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义；带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V` 编辑文本）。
 
 ## 滑块
 

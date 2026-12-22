@@ -17,7 +17,7 @@ TextInput(value)（别名 TextField）把单行输入框绑定到 *Signal[string
 name := ui.NewSignal("Kite")
 
 ui.Column().Gap(8).Children(func() {
-	ui.Text("Name").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Name").FontSize(12).Foreground(ui.ThemeMuted)
 	ui.TextInput(name).Key("name").FillWidth()
 	ui.Textf("Hello, %s!", name)
 })
@@ -40,7 +40,7 @@ ui.Column().Gap(10).Children(func() {
 			submitted.Update(func(v int) int { return v + 1 })
 		})
 	})
-	ui.Textf("Submitted %d times", submitted).FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Textf("Submitted %d times", submitted).FontSize(12).Foreground(ui.ThemeMuted)
 })
 ```
 

@@ -29,20 +29,21 @@ const (
 
 // Callbacks connect a native window to the UI engine.
 type Callbacks struct {
-	OnPaint         func(ctx uintptr, width, height, scale float64)
-	OnWake          func()
-	OnScroll        func(x, y, dy float64)
-	OnMouseMove     func(x, y float64)
-	OnMouseDown     func(x, y float64)
-	OnMouseUp       func(x, y float64)
-	OnMouseLeave    func()
-	OnKey           func(ev ui.KeyEvent)
-	OnTextState     func() (text string, caret, anchor int, marked string, ok bool)
-	OnSetMarkedText func(text string)
-	OnUnmarkText    func()
-	OnInsertText    func(text string)
-	OnCaretRect     func() (x, y, w, h float64, ok bool)
-	OnClose         func()
+	OnPaint            func(ctx uintptr, width, height, scale float64)
+	OnWake             func()
+	OnScroll           func(x, y, dy float64)
+	OnMouseMove        func(x, y float64)
+	OnMouseDown        func(x, y float64)
+	OnMouseUp          func(x, y float64)
+	OnMouseLeave       func()
+	OnKey              func(ev ui.KeyEvent)
+	OnTextState        func() (text string, caret, anchor int, marked string, ok bool)
+	OnSetMarkedText    func(text string)
+	OnUnmarkText       func()
+	OnInsertText       func(text string)
+	OnCaretRect        func() (x, y, w, h float64, ok bool)
+	OnAppearanceChange func(dark bool)
+	OnClose            func()
 }
 
 // WindowOptions configures a native window.
@@ -138,6 +139,14 @@ func NewApp() *App {
 	send(a.app, "setDelegate:", uintptr(a.delegate))
 	activeApp = a
 	return a
+}
+
+// IsDark reports whether the application's effective appearance is dark.
+func (a *App) IsDark() bool {
+	if a == nil || a.app == 0 {
+		return false
+	}
+	return darkAppearance(a.app)
 }
 
 // NewWindow creates a native window with a KiteView content view. It must be
@@ -299,6 +308,22 @@ func (w *Window) Resize(width, height int) {
 		return
 	}
 	msgSetSize(w.ns, sel("setContentSize:"), NSSize{Width: float64(width), Height: float64(height)})
+}
+
+// IsDark reports whether the window's effective appearance is dark.
+func (w *Window) IsDark() bool {
+	if w == nil || w.closed.Load() || w.view == 0 {
+		return false
+	}
+	return darkAppearance(w.view)
+}
+
+// SetBackground updates the native window background. Call on the main thread.
+func (w *Window) SetBackground(c ui.Color) {
+	if w == nil || w.closed.Load() || w.ns == 0 {
+		return
+	}
+	msgSetColor(w.ns, sel("setBackgroundColor:"), nsColor(c))
 }
 
 // SetTitle changes the window title. Call on the main thread.

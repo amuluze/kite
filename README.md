@@ -25,7 +25,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 | MyGo 1.0 | 桌面端无 cgo、purego 调系统 API | `internal/macos` 用 purego + Objective-C runtime；`CGO_ENABLED=0` 可构建 |
 | MyGo 1.0 | 无窗口测试界面 | `ui.NewTester` 驱动真实布局、场景与事件，不需要打开窗口 |
 | Viva | 类型化组件与链式样式 | `ui.Column/Row/Stack/Center/Text/Wrap/Button/TextInput/TextArea/Checkbox/Slider/Scroll/Divider/Spacer/Each`，`.Fill()/.Pad()/.Gap()/.Background(...)` |
-| Viva | 主题 token 与 CPU 渲染兜底 | `ui.Theme` 明暗 token 成对；CoreGraphics + CoreText 直接绘制，不依赖 GPU 特性或 WebView |
+| Viva | 主题 token 与 CPU 渲染兜底 | `ui.Theme` 明暗 token 成对，`ui.Theme*` 语义令牌支持运行时切换；`ThemeMode` 默认跟随 macOS 明暗外观；CoreGraphics + CoreText 直接绘制，不依赖 GPU 特性或 WebView |
 | Viva | 低依赖面 | Go 侧唯一直接依赖是 `github.com/ebitengine/purego` |
 
 ## 特性
@@ -36,7 +36,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`；写入相等值不触发；Memo 值未变时截断传播。
 - **跨线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 从任意 goroutine 把 UI 工作排到 UI 线程；AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
 - **控件集**：`Column`、`Row`、`Stack`、`Center`、`Text`、`Wrap`、`Textf`、`Button`、`PrimaryButton`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Slider`、`Divider`、`Spacer`、`Scroll`、`Show`、`Each`。
-- **样式**：`Style(attrs...)` 可复用；`Width/Height/Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`。
+- **样式**：`Style(attrs...)` 可复用；`Width/Height/Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`；`ui.Theme*` 语义令牌随窗口主题解析，`ui.SetTheme`/`Engine.SetTheme` 运行时重绘而不重建视图。
 - **布局**：列/行/覆盖/垂直滚动；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`；滚动容器裁剪与贴底跟随。
 - **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发）、滚轮滚动、滑块点击与拖拽、单行/多行文本编辑（字符、Backspace、Delete、方向键、Home/End、Shift 选区、Tab/Shift+Tab 焦点遍历、Escape 失焦；单行 Enter 提交，多行 Enter 换行、Cmd/Ctrl+Enter 提交）、按钮键盘激活（聚焦后按 Enter 或空格）、禁用态（指针与键盘忽略、灰化绘制并级联到后代）、IME 组合输入（NSTextInputClient 预编辑/提交与候选窗定位）、剪贴板快捷键（Cmd/Ctrl+A/C/X/V）。
 - **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`、`Pump`；`FindKey` 返回的节点可用 `Bounds()` 读取绝对布局矩形。
@@ -64,12 +64,13 @@ go version -m /tmp/kite-counter | grep CGO_ENABLED
 
 ```go
 a := kite.NewApp()                       // 主 goroutine
-w, err := a.NewWindow(kite.Config{
-	Title:     "Counter",
-	Width:     480,
-	Height:    520,
-	Resizable: true,
-}, view)
+ w, err := a.NewWindow(kite.Config{
+ 	Title:     "Counter",
+ 	Width:     480,
+ 	Height:    520,
+ 	Resizable: true,
+ 	// ThemeMode 默认 kite.ThemeSystem 跟随 macOS 明暗外观
+ }, view)
 // w.Resize / w.SetTitle / w.Close / w.Engine()
 // 窗口关闭会释放引擎的响应式绑定与唤醒回调；之后 Engine.Post 返回 false
 err = a.Run()                            // 阻塞直到退出
@@ -108,7 +109,7 @@ volume := ui.NewSignal(40.0)
 count := ui.NewSignal(0)
 
 ui.Column().Fill().Pad(24).Gap(14).Children(func() {
-	ui.Text("Name").FontSize(12).Foreground(ui.DefaultTheme.Muted)
+	ui.Text("Name").FontSize(12).Foreground(ui.ThemeMuted)
 	ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() { ... })
 	ui.Checkbox(enabled, "Enable extra option")
 	ui.Slider(volume, 0, 100).Width(260)

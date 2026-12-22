@@ -58,6 +58,11 @@ func registerViewClass() {
 		method("acceptsFirstMouse:", func(self id, _ objc.SEL, ev id) bool { return true }),
 		method("becomeFirstResponder", func(self id, _ objc.SEL) bool { return true }),
 		method("resignFirstResponder", func(self id, _ objc.SEL) bool { return true }),
+		method("viewDidChangeEffectiveAppearance", func(self id, _ objc.SEL) {
+			if st := lookupView(self); st != nil && st.callbacks.OnAppearanceChange != nil {
+				st.callbacks.OnAppearanceChange(darkAppearance(self))
+			}
+		}),
 		// Called on the main thread by Invalidate when the caller is elsewhere.
 		method("kiteInvalidate:", func(self id, _ objc.SEL, arg id) {
 			if st := lookupView(self); st != nil && st.callbacks.OnWake != nil {

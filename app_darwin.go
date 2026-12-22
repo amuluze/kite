@@ -27,6 +27,20 @@ func NewApp() *App {
 
 // NewWindow creates a window that runs view once and renders its UI. Call it
 // on the main goroutine before Run, or after the app has started.
+func themeForMode(mode ThemeMode, dark bool) ui.Theme {
+	switch mode {
+	case ThemeLight:
+		return ui.DefaultTheme
+	case ThemeDark:
+		return ui.DarkTheme
+	default:
+		if dark {
+			return ui.DarkTheme
+		}
+		return ui.DefaultTheme
+	}
+}
+
 func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	if cfg.Width <= 0 {
 		cfg.Width = 720
@@ -34,18 +48,34 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	if cfg.Height <= 0 {
 		cfg.Height = 480
 	}
-	if cfg.Background.A == 0 {
-		cfg.Background = ui.DefaultTheme.Background
-	}
 	if view == nil {
 		view = func() {}
 	}
+	initial := themeForMode(cfg.ThemeMode, a.app.IsDark())
+	bg := cfg.Background
+	if bg.A == 0 {
+		bg = initial.Background
+	}
 
 	eng := ui.NewEngine(view, cfg.Width, cfg.Height)
+	eng.SetTheme(initial)
 	eng.SetTextMeasurer(macos.TextMeasurer{})
 	eng.SetClipboard(macos.Pasteboard{})
-	eng.Root().Style(ui.Background(cfg.Background))
+	if cfg.Background.A > 0 {
+		eng.Root().Style(ui.Background(cfg.Background))
+	}
 
+	var native *macos.Window
+	applyAppearance := func(dark bool) {
+		if cfg.ThemeMode != ThemeSystem {
+			return
+		}
+		th := themeForMode(ThemeSystem, dark)
+		eng.SetTheme(th)
+		if native != nil && cfg.Background.A == 0 {
+			native.SetBackground(th.Background)
+		}
+	}
 	cb := macos.Callbacks{
 		OnPaint: func(ctx uintptr, width, height, scale float64) {
 			scene := eng.Scene(width, height, scale)
@@ -70,18 +100,23 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			r, ok := eng.FocusedCaretRect()
 			return r.X, r.Y, r.W, r.H, ok
 		},
-		OnClose: func() { eng.Close() },
+		OnAppearanceChange: applyAppearance,
+		OnClose:            func() { eng.Close() },
 	}
 
-	native, err := a.app.NewWindow(macos.WindowOptions{
+	nw, err := a.app.NewWindow(macos.WindowOptions{
 		Title:      cfg.Title,
 		Width:      cfg.Width,
 		Height:     cfg.Height,
 		Resizable:  cfg.Resizable,
-		Background: cfg.Background,
+		Background: bg,
 	}, cb)
 	if err != nil {
 		return nil, err
+	}
+	native = nw
+	if cfg.ThemeMode == ThemeSystem {
+		applyAppearance(native.IsDark())
 	}
 	w := &Window{eng: eng, native: native}
 	eng.SetInvalidator(native.Invalidate)

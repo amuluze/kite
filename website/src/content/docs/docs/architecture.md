@@ -20,7 +20,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
   │    ├─ element.go   Node 树、Children 构建上下文、Show / Each / Scroll 容器
   │    ├─ widgets.go   Column / Row / Stack / Center / Scroll / Text / Wrap / Button / TextInput ...
   │    ├─ style.go     Attr、链式样式、Dim / AlignMode / JustifyMode
-  │    ├─ theme.go     Light / Dark 语义 token
+  │    ├─ theme.go     Light / Dark 语义 token、ThemeColor 令牌、运行时主题广播
   │    ├─ layout.go    measure（自然尺寸）→ place（绝对坐标）
   │    ├─ paint.go     Scene 绘制列表（OpRect / OpStrokeRect / OpLine / OpText）
   │    ├─ text.go      TextMeasurer 接口与启发式兜底
@@ -46,6 +46,8 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 - **UI 线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 使用互斥保护的进程级 FIFO 队列，可从任意 goroutine 调用且不内联执行；`Scene`、输入处理、`Tester.Pump` 与原生主线程唤醒都会排空队列。`Signal` 自身仍保持单线程语义，后台更新应通过 `Post` 提交。
 
 响应式绑定直接更新节点字段并标记失效：布局、文本或结构变化设置 `layoutDirty` 与 `paintDirty` 并调用 `Invalidate`；颜色、圆角、禁用等纯绘制样式只设置 `paintDirty` 并调用 `Invalidate`。绑定不重建节点树，因此视图函数不会再次运行。
+
+主题切换使用同一机制：`ui.SetTheme` 更新全局默认并通过弱引用注册表广播到存活引擎，`Engine.SetTheme` 只切换单个引擎；引擎遍历现有节点重算默认色与 `ThemeColor` 语义令牌，显式 `Color` 覆盖保留，仅标记 `paintDirty`。macOS 后端通过 `viewDidChangeEffectiveAppearance` 驱动 `kite.Config.ThemeMode` 的自动明暗切换。
 
 ## 布局与场景
 

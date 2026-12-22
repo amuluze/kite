@@ -1,7 +1,13 @@
 package ui
 
+import (
+	"sync"
+	"weak"
+)
+
 // Theme holds the semantic color tokens components use when their style leaves
-// a property unset. Set it before building views, or call SetTheme to swap.
+// a property unset. DefaultTheme and DarkTheme provide the built-in pair;
+// SetTheme swaps them at runtime, while Engine.SetTheme targets one engine.
 type Theme struct {
 	Background Color
 	Surface    Color
@@ -67,24 +73,124 @@ var DarkTheme = Theme{
 	Error:         Hex("#ff453a"),
 }
 
-// SetTheme replaces the default theme for elements built afterwards. Existing
-// elements keep the theme snapshot resolved when they were built; rebuild
-// views to apply a theme change.
+// ThemeColor names a semantic color token that resolves against the active
+// engine theme at paint time, so it follows runtime theme changes.
+type ThemeColor uint8
+
+const (
+	ThemeBackground ThemeColor = iota
+	ThemeSurface
+	ThemeSurfaceAlt
+	ThemeText
+	ThemeMuted
+	ThemeOnAccent
+	ThemeAccent
+	ThemeAccentHover
+	ThemeAccentPressed
+	ThemeBorder
+	ThemeHover
+	ThemePressed
+	ThemeField
+	ThemeTrack
+	ThemeFocus
+	ThemeCheckMark
+	ThemeError
+)
+
+func (th *Theme) color(t ThemeColor) Color {
+	if th == nil {
+		th = activeThemeSnapshot()
+	}
+	switch t {
+	case ThemeBackground:
+		return th.Background
+	case ThemeSurface:
+		return th.Surface
+	case ThemeSurfaceAlt:
+		return th.SurfaceAlt
+	case ThemeText:
+		return th.Text
+	case ThemeMuted:
+		return th.Muted
+	case ThemeOnAccent:
+		return th.OnAccent
+	case ThemeAccent:
+		return th.Accent
+	case ThemeAccentHover:
+		return th.AccentHover
+	case ThemeAccentPressed:
+		return th.AccentPressed
+	case ThemeBorder:
+		return th.Border
+	case ThemeHover:
+		return th.Hover
+	case ThemePressed:
+		return th.Pressed
+	case ThemeField:
+		return th.Field
+	case ThemeTrack:
+		return th.Track
+	case ThemeFocus:
+		return th.Focus
+	case ThemeCheckMark:
+		return th.CheckMark
+	case ThemeError:
+		return th.Error
+	}
+	return Color{}
+}
+
+// SetTheme replaces the default theme for new elements and existing live
+// engines, repainting them without rebuilding their view trees.
 func SetTheme(t Theme) {
 	DefaultTheme = t
-	snapshotTheme(t)
+	broadcastThemeSnapshot(snapshotTheme(t))
 }
 
 var (
 	themeSnapshotBase Theme
 	themeSnapshotCur  *Theme
+
+	themeEnginesMu sync.Mutex
+	themeEngines   []weak.Pointer[Engine]
 )
 
-func snapshotTheme(t Theme) *Theme {
+func newThemeSnapshot(t Theme) *Theme {
 	cp := t
+	return &cp
+}
+
+func snapshotTheme(t Theme) *Theme {
 	themeSnapshotBase = t
-	themeSnapshotCur = &cp
+	themeSnapshotCur = newThemeSnapshot(t)
 	return themeSnapshotCur
+}
+
+func registerThemeEngine(e *Engine) {
+	if e == nil {
+		return
+	}
+	themeEnginesMu.Lock()
+	themeEngines = append(themeEngines, weak.Make(e))
+	themeEnginesMu.Unlock()
+}
+
+func broadcastThemeSnapshot(th *Theme) {
+	themeEnginesMu.Lock()
+	ptrs := themeEngines
+	live := make([]weak.Pointer[Engine], 0, len(ptrs))
+	engines := make([]*Engine, 0, len(ptrs))
+	for _, p := range ptrs {
+		if e := p.Value(); e != nil {
+			live = append(live, p)
+			engines = append(engines, e)
+		}
+	}
+	themeEngines = live
+	themeEnginesMu.Unlock()
+	for _, e := range engines {
+		e.setThemeSnapshot(th)
+	}
 }
 
 // activeThemeSnapshot returns one shared immutable snapshot of DefaultTheme
@@ -102,4 +208,69 @@ func (n *Node) resolvedTheme() *Theme {
 		return n.theme
 	}
 	return activeThemeSnapshot()
+}
+
+type colorSetting struct {
+	set     bool
+	token   ThemeColor
+	isToken bool
+}
+
+func defaultThemeBackground(n *Node, th *Theme) Color {
+	switch n.kind {
+	case kindRoot:
+		return th.Background
+	case kindButton:
+		if n.primary {
+			return th.Accent
+		}
+		return th.SurfaceAlt
+	case kindTextInput, kindTextArea:
+		return th.Field
+	case kindDivider:
+		return th.Border
+	}
+	return ColorClear
+}
+
+func defaultThemeForeground(n *Node, th *Theme) Color {
+	if n.kind == kindButton && n.primary {
+		return th.OnAccent
+	}
+	return th.Text
+}
+
+func defaultThemeBorderColor(n *Node, th *Theme) Color {
+	if n.kind == kindTextInput || n.kind == kindTextArea {
+		return th.Border
+	}
+	return ColorClear
+}
+
+func (n *Node) applyTheme(th *Theme) {
+	if n == nil || th == nil {
+		return
+	}
+	n.theme = th
+	if n.background.set {
+		if n.background.isToken {
+			n.st.Background = th.color(n.background.token)
+		}
+	} else {
+		n.st.Background = defaultThemeBackground(n, th)
+	}
+	if n.foreground.set {
+		if n.foreground.isToken {
+			n.st.Foreground = th.color(n.foreground.token)
+		}
+	} else {
+		n.st.Foreground = defaultThemeForeground(n, th)
+	}
+	if n.borderColor.set {
+		if n.borderColor.isToken {
+			n.st.BorderColor = th.color(n.borderColor.token)
+		}
+	} else {
+		n.st.BorderColor = defaultThemeBorderColor(n, th)
+	}
 }
