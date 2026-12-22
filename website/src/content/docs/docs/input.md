@@ -25,7 +25,7 @@ ui.Engine.Scene → macos.PaintScene (CoreGraphics / CoreText)
 
 | 动作 | 引擎行为 |
 | --- | --- |
-| 移动 | 命中可交互节点（Button、TextInput、Checkbox、Slider，以及任何挂了 `OnClick` 的节点）并更新悬停状态；悬停颜色：普通按钮 `Hover`，主按钮 `AccentHover`。 |
+| 移动 | 命中可交互节点（Button、TextInput、Checkbox、Slider，以及任何挂了 `OnClick` 的节点）并更新悬停状态；悬停与按下颜色：普通按钮与可点击节点用 `Hover` / `Pressed`，主按钮用 `AccentHover` / `AccentPressed`。 |
 | 按下 | 文本输入框获得焦点；滑块进入拖拽并立即跳到按下位置；按钮、复选框与任何挂了 `OnClick` 的节点进入按下状态。 |
 | 释放 | 只有释放点仍位于按下的节点内时才触发 `OnClick` 或切换布尔信号；滑块结束拖拽。 |
 | 拖拽 | 滑块继续跟随指针 X 位置并写入信号。 |

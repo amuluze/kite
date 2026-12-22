@@ -52,22 +52,19 @@ func (e *Engine) buildScene() Scene {
 
 func (e *Engine) paintNode(n *Node, s *Scene) {
 	// Background and border first, then widget-specific content, then children.
+	// Every clickable node answers hover and press: primary buttons with the
+	// accent pair, everything else with Hover and Pressed.
 	bg := n.st.Background
-	if n.kind == kindButton {
-		if n.primary {
-			switch {
-			case n.pressed:
-				bg = DefaultTheme.AccentPressed
-			case n.hovered:
-				bg = DefaultTheme.AccentHover
-			}
-		} else {
-			switch {
-			case n.pressed:
-				bg = DefaultTheme.Pressed
-			case n.hovered:
-				bg = DefaultTheme.Hover
-			}
+	if n.clickable() {
+		pressed, hovered := DefaultTheme.Pressed, DefaultTheme.Hover
+		if n.kind == kindButton && n.primary {
+			pressed, hovered = DefaultTheme.AccentPressed, DefaultTheme.AccentHover
+		}
+		switch {
+		case n.pressed:
+			bg = pressed
+		case n.hovered:
+			bg = hovered
 		}
 	}
 	if bg.A > 0 {
