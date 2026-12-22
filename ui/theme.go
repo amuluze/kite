@@ -67,6 +67,39 @@ var DarkTheme = Theme{
 	Error:         Hex("#ff453a"),
 }
 
-// SetTheme replaces the global theme for widgets built afterwards. Existing
-// widgets keep resolved colors; rebuild views to apply a theme change.
-func SetTheme(t Theme) { DefaultTheme = t }
+// SetTheme replaces the default theme for elements built afterwards. Existing
+// elements keep the theme snapshot resolved when they were built; rebuild
+// views to apply a theme change.
+func SetTheme(t Theme) {
+	DefaultTheme = t
+	snapshotTheme(t)
+}
+
+var (
+	themeSnapshotBase Theme
+	themeSnapshotCur  *Theme
+)
+
+func snapshotTheme(t Theme) *Theme {
+	cp := t
+	themeSnapshotBase = t
+	themeSnapshotCur = &cp
+	return themeSnapshotCur
+}
+
+// activeThemeSnapshot returns one shared immutable snapshot of DefaultTheme
+// until DefaultTheme changes, so every element keeps the tokens it was built
+// with while later elements see later writes.
+func activeThemeSnapshot() *Theme {
+	if themeSnapshotCur == nil || DefaultTheme != themeSnapshotBase {
+		return snapshotTheme(DefaultTheme)
+	}
+	return themeSnapshotCur
+}
+
+func (n *Node) resolvedTheme() *Theme {
+	if n != nil && n.theme != nil {
+		return n.theme
+	}
+	return activeThemeSnapshot()
+}

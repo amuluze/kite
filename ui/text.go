@@ -1,5 +1,10 @@
 package ui
 
+import (
+	"math"
+	"strings"
+)
+
 // TextMeasurer measures a single line of text in points, returning its
 // advance width and ascent/descent from the baseline.
 type TextMetrics struct {
@@ -53,6 +58,73 @@ type textKey struct {
 // measureText returns the metrics of a single line, caching them. Layout
 // measures a node more than once per pass and painting measures every text op
 // of every frame, while a platform measurer builds a glyph line per call.
+// wrapText greedily breaks text into lines no wider than maxWidth, preferring
+// spaces in Latin text and breaking between runes for CJK and long words.
+// Explicit newlines are always preserved.
+func (e *Engine) wrapText(text string, size float64, weight FontWeight, maxWidth float64) []string {
+	paragraphs := strings.Split(text, "\n")
+	if maxWidth <= 0 {
+		return paragraphs
+	}
+	lines := make([]string, 0, len(paragraphs))
+	for _, para := range paragraphs {
+		runes := []rune(para)
+		if len(runes) == 0 {
+			lines = append(lines, "")
+			continue
+		}
+		start := 0
+		width := 0.0
+		lastSpace := -1
+		for i := 0; i < len(runes); {
+			rw := e.measureText(string(runes[i]), size, weight).Width
+			if width+rw > maxWidth && i > start {
+				if runes[i] == ' ' {
+					// A trailing space pushed the line over: break before it
+					// and drop it instead of backing up to an earlier space.
+					lines = append(lines, strings.TrimRight(string(runes[start:i]), " "))
+					start = i + 1
+					width = 0
+					lastSpace = -1
+					i++
+					continue
+				}
+				if lastSpace >= start {
+					lines = append(lines, strings.TrimRight(string(runes[start:lastSpace]), " "))
+					start = lastSpace + 1
+				} else {
+					lines = append(lines, string(runes[start:i]))
+					start = i
+				}
+				width = 0
+				lastSpace = -1
+				for j := start; j < i; j++ {
+					width += e.measureText(string(runes[j]), size, weight).Width
+					if runes[j] == ' ' {
+						lastSpace = j
+					}
+				}
+				continue
+			}
+			if runes[i] == ' ' {
+				lastSpace = i
+			}
+			width += rw
+			i++
+		}
+		if start < len(runes) {
+			line := strings.TrimRight(string(runes[start:]), " ")
+			if line != "" || start == 0 {
+				lines = append(lines, line)
+			}
+		}
+	}
+	if len(lines) == 0 {
+		lines = append(lines, "")
+	}
+	return lines
+}
+
 func (e *Engine) measureText(text string, size float64, weight FontWeight) TextMetrics {
 	k := textKey{text: text, size: size, weight: weight}
 	if m, ok := e.textCache[k]; ok {
@@ -70,4 +142,109 @@ func (e *Engine) measureText(text string, size float64, weight FontWeight) TextM
 	}
 	e.textCache[k] = v
 	return v
+}
+
+func splitTextLines(s string) []string { return strings.Split(s, "\n") }
+
+func caretLineCol(runes []rune, caret int) (line, col int) {
+	if caret < 0 {
+		caret = 0
+	}
+	if caret > len(runes) {
+		caret = len(runes)
+	}
+	for _, r := range runes[:caret] {
+		if r == '\n' {
+			line++
+			col = 0
+		} else {
+			col++
+		}
+	}
+	return line, col
+}
+
+func lineBounds(runes []rune, caret int) (start, end int) {
+	if caret < 0 {
+		caret = 0
+	}
+	if caret > len(runes) {
+		caret = len(runes)
+	}
+	start = caret
+	for start > 0 && runes[start-1] != '\n' {
+		start--
+	}
+	end = caret
+	for end < len(runes) && runes[end] != '\n' {
+		end++
+	}
+	return start, end
+}
+
+func moveCaretVertical(runes []rune, caret, delta int) int {
+	if caret < 0 {
+		caret = 0
+	}
+	if caret > len(runes) {
+		caret = len(runes)
+	}
+	start, end := lineBounds(runes, caret)
+	col := caret - start
+	if delta < 0 {
+		if start == 0 {
+			return start
+		}
+		prevEnd := start - 1
+		prevStart := prevEnd
+		for prevStart > 0 && runes[prevStart-1] != '\n' {
+			prevStart--
+		}
+		return prevStart + min(col, prevEnd-prevStart)
+	}
+	if end == len(runes) {
+		return end
+	}
+	nextStart := end + 1
+	nextEnd := nextStart
+	for nextEnd < len(runes) && runes[nextEnd] != '\n' {
+		nextEnd++
+	}
+	return nextStart + min(col, nextEnd-nextStart)
+}
+
+// syncTextAreaScroll clamps the caret and keeps the caret line visible inside
+// the content viewport.
+func (e *Engine) syncTextAreaScroll(n *Node) {
+	cr := n.contentRect()
+	display := n.text
+	caret := n.caret
+	if n.marked != "" {
+		display, _, caret = n.composedText()
+	}
+	runes := []rune(display)
+	if caret < 0 {
+		caret = 0
+	}
+	if caret > len(runes) {
+		caret = len(runes)
+	}
+	lines := splitTextLines(display)
+	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+	lineH := math.Ceil(m.Ascent + m.Descent)
+	if lineH <= 0 {
+		lineH = n.st.FontSize
+	}
+	contentH := float64(len(lines)) * lineH
+	n.scrollMax = math.Max(0, contentH-cr.H)
+	line, _ := caretLineCol(runes, caret)
+	top := float64(line) * lineH
+	bottom := top + lineH
+	if top < n.scrollY {
+		n.scrollY = top
+	}
+	if bottom > n.scrollY+cr.H {
+		n.scrollY = bottom - cr.H
+	}
+	n.scrollY = clamp(n.scrollY, 0, n.scrollMax)
 }

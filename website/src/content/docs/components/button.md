@@ -65,7 +65,9 @@ ui.PrimaryButton(func() string {
 
 - 指针在按钮内按下并释放才触发 OnClick；按下后把指针移出按钮再释放不会触发。
 - 悬停、按下颜色由主题 token 自动切换：Primary 使用 AccentHover / AccentPressed，普通按钮使用 Hover / Pressed。
-- 当前 Tab 焦点链只包含文本输入框；按钮通过指针点击触发，暂无 Disabled、Loading 或图标 API（当前边界）。
+- 按钮参与 Tab / Shift+Tab 焦点遍历；聚焦后按 Enter 或空格触发 OnClick，并绘制 Focus 焦点环。
+- `.Disabled()` 静态禁用，或 `.Style(ui.Disabled(sig))` 响应式禁用；禁用时忽略指针与键盘输入、不参与焦点链，普通与主按钮均以 SurfaceAlt 背景与 Muted 文字绘制，并级联到后代。
+- 暂无 Loading 或图标 API（当前边界）。
 
 ## API
 
@@ -80,7 +82,8 @@ ui.PrimaryButton(func() string {
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
-| OnClick | `func (n *Node) OnClick(fn func()) *Node` | 设置点击回调；按下与释放在按钮区域内时调用一次。 |
+| OnClick | `func (n *Node) OnClick(fn func()) *Node` | 设置点击回调；按下与释放在按钮区域内，或聚焦时按 Enter / 空格触发。 |
+| Disabled | `func (n *Node) Disabled(disabled ...bool) *Node` | 标记按钮及其后代禁用或恢复可用；也可用响应式 `ui.Disabled(v)` 属性。 |
 | Key | `func (n *Node) Key(k string) *Node` | 为控件设置稳定查找键，测试与自动化可用 Tester.FindKey / ClickKey 定位。 |
 | Style / Fill / Width / Height | `func (n *Node) Style(attrs ...Attr) *Node · Fill() *Node · Width(v any) *Node · Height(v any) *Node` | 覆盖按钮样式，例如 .Background(...)、.Foreground(...)、.Radius(...)、.Pad(...)。 |
 

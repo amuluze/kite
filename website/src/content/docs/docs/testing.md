@@ -51,7 +51,7 @@ func TestCounter(t *testing.T) {
 | `NewTester(view, w, h)` | 构建视图并完成初始布局；使用确定性启发式文本度量。 |
 | `Scene()` / `Texts()` | 重建并返回当前显示列表 / 所有绘制文本。 |
 | `HasText(s)` / `HasTextContaining(s)` | 断言文本完全匹配 / 包含子串。 |
-| `FindKey(key)` / `FindText(text)` | 按 `Key` 或可交互控件标签查找节点。 |
+| `FindKey(key)` / `FindText(text)` | 按 `Key` 或可交互控件标签查找节点；`FindKey(...).Bounds()` 返回最近一次布局的绝对矩形。 |
 | `ClickText(text)` / `ClickKey(key)` | 点击目标控件中心；未找到或未布局返回 `false`。 |
 | `Click(x, y)` / `Move(x, y)` | 派发点击（移动 + 按下 + 释放）或悬停移动。 |
 | `Drag(x1, y1, x2, y2)` | 派发按下、移动、释放，用于滑块拖拽。 |
@@ -59,6 +59,8 @@ func TestCounter(t *testing.T) {
 | `Press(key)` | 发送命名按键：`Backspace`、`Delete`、`Left`、`Right`、`Home`、`End`、`Enter`、`Tab`、`Escape`。 |
 | `FocusedKey()` | 返回当前聚焦节点的 `Key`。 |
 | `Resize(w, h)` | 修改视口并重新布局。 |
+| `Pump()` | 排空 `ui.Post` 队列并重建场景。 |
+| `Scroll(dy)` / `ScrollKey(key, dy)` | 向视口中心或指定滚动容器派发垂直滚轮增量并刷新场景。 |
 | `Engine()` | 访问底层 `*ui.Engine`，用于高级断言或驱动自定义后端。 |
 
 ## 测试文本输入
@@ -146,7 +148,21 @@ func TestInteractive(t *testing.T) {
 
 ## 切换后如何刷新
 
-`Click*`、`Type`、`Press`、`Drag` 等方法在派发事件后都会刷新并保存当前场景；在测试里自己调用 `Engine().Handle...` 后，调用 `tt.Scene()` 或 `tt.Texts()` 重新构建场景即可。
+`Click*`、`Type`、`Press`、`Drag` 等方法在派发事件后都会刷新并保存当前场景；在测试里自己调用 `Engine().Handle...` 后，调用 `tt.Scene()` 或 `tt.Texts()` 重新构建场景即可。`Scene` 与输入处理会先排空 `ui.Post` 队列，`tt.Pump()` 则提供显式的“后台投递完成 → 刷新一帧”同步点：
+
+```go
+tt := ui.NewTester(view, 320, 200)
+go func() {
+	ui.Post(func() {
+		count.Set(1) // 在 UI 线程执行
+	})
+}()
+// 等待后台 goroutine 完成投递后：
+tt.Pump()
+if !tt.HasText("1") {
+	t.Fatalf("after pump: %v", tt.Texts())
+}
+```
 
 ## 与原生后端的差异
 
@@ -166,7 +182,7 @@ e.Build()
 scene := e.Scene(480, 320, 1)
 ```
 
-`Scene(width, height, scale)` 在尺寸变化时重新布局；`SetInvalidator` 在节点内容或样式变化时被调用。`Scene` 与 `LastScene` 返回的 `Ops` 切片归引擎所有并在两块缓冲间交替：若需跨多次 `Scene` 调用保留场景，请自行拷贝切片。
+`Scene(width, height, scale)` 在尺寸变化时重新布局；`SetInvalidator` 在节点内容或样式变化时被调用，并作为 `Post` 的主线程唤醒回调。窗口关闭时 `Engine.Close()` 释放根 owner 的绑定并注销唤醒；Tester 无需安装 Invalidator，`Pump` / `Scene` 直接排空队列。`Scene` 与 `LastScene` 返回的 `Ops` 切片归引擎所有并在两块缓冲间交替：若需跨多次 `Scene` 调用保留场景，请自行拷贝切片。
 
 ## 运行测试
 

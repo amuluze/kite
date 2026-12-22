@@ -29,13 +29,20 @@ const (
 
 // Callbacks connect a native window to the UI engine.
 type Callbacks struct {
-	OnPaint      func(ctx uintptr, width, height, scale float64)
-	OnMouseMove  func(x, y float64)
-	OnMouseDown  func(x, y float64)
-	OnMouseUp    func(x, y float64)
-	OnMouseLeave func()
-	OnKey        func(ev ui.KeyEvent)
-	OnClose      func()
+	OnPaint         func(ctx uintptr, width, height, scale float64)
+	OnWake          func()
+	OnScroll        func(x, y, dy float64)
+	OnMouseMove     func(x, y float64)
+	OnMouseDown     func(x, y float64)
+	OnMouseUp       func(x, y float64)
+	OnMouseLeave    func()
+	OnKey           func(ev ui.KeyEvent)
+	OnTextState     func() (text string, caret, anchor int, marked string, ok bool)
+	OnSetMarkedText func(text string)
+	OnUnmarkText    func()
+	OnInsertText    func(text string)
+	OnCaretRect     func() (x, y, w, h float64, ok bool)
+	OnClose         func()
 }
 
 // WindowOptions configures a native window.
@@ -288,7 +295,7 @@ func (w *Window) Invalidate() {
 
 // Resize sets the window's content size in points. Call on the main thread.
 func (w *Window) Resize(width, height int) {
-	if w == nil || w.ns == 0 {
+	if w == nil || w.closed.Load() || w.ns == 0 {
 		return
 	}
 	msgSetSize(w.ns, sel("setContentSize:"), NSSize{Width: float64(width), Height: float64(height)})
@@ -296,7 +303,7 @@ func (w *Window) Resize(width, height int) {
 
 // SetTitle changes the window title. Call on the main thread.
 func (w *Window) SetTitle(title string) {
-	if w == nil || w.ns == 0 {
+	if w == nil || w.closed.Load() || w.ns == 0 {
 		return
 	}
 	s := nsString(title)

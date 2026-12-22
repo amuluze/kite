@@ -17,8 +17,8 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
   ├─ ui（平台无关，可独立测试）
   │    ├─ reactive     Signal / Memo / Effect / Bind / Batch
   │    ├─ binding.go   StringValue / BoolValue / NumberValue / ColorValue
-  │    ├─ element.go   Node 树、Children 构建上下文、Show 动态容器
-  │    ├─ widgets.go   Column / Row / Stack / Text / Button / TextInput ...
+  │    ├─ element.go   Node 树、Children 构建上下文、Show / Each / Scroll 容器
+  │    ├─ widgets.go   Column / Row / Stack / Center / Scroll / Text / Wrap / Button / TextInput ...
   │    ├─ style.go     Attr、链式样式、Dim / AlignMode / JustifyMode
   │    ├─ theme.go     Light / Dark 语义 token
   │    ├─ layout.go    measure（自然尺寸）→ place（绝对坐标）
@@ -38,11 +38,12 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 ## 响应式模型
 
-- **Signal** 持有值、相等函数与订阅者集合。`Set` 递增版本号并标记订阅它的计算为脏。
-- **Memo** 是带缓存的惰性计算：读取时若依赖已变脏则重算，只有结果变化才唤醒下游。
-- **Effect / Bind** 立即运行并收集读取过的 Signal / Memo；依赖变化时进入队列，由同步 `flush` 统一执行。
+- **Signal** 持有值、相等函数与订阅者集合。`Set` 用相等函数判断值是否变化，不同才通知订阅它的计算。
+- **Memo** 是带缓存的惰性计算：没有读者时依赖变化只标脏、不主动重算；有读者时在 flush 中重算，只有结果变化才唤醒下游。
+- **Effect / Bind** 立即运行并收集读取过的 Signal / Memo；依赖变化时进入队列，由同步 `flush` 统一执行。`Bind` 的 write 以 untracked 方式运行，不跟随 write 中读取的值；计算运行期间产生的写入延后到当前计算结束再通知下游。
 - **Batch** 通过延迟队列刷新合并多次写入；`Signal.Set` 在批次外会立即刷新。
-- **Owner 树** 在构建视图与 `Show` 分支时记录清理回调；`Show` 分支切换时释放旧分支的 Effect、Memo 与订阅，避免泄漏（当前没有引擎销毁 API，根 owner 随进程存活）。
+- **Owner 树** 在构建视图与 `Show` 分支时记录清理回调；`Show` 分支切换时释放旧分支的 Effect、Memo 与订阅，避免泄漏。窗口关闭或 `Engine.Close()` 时释放根 owner 的所有绑定，并注销窗口唤醒回调。
+- **UI 线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 使用互斥保护的进程级 FIFO 队列，可从任意 goroutine 调用且不内联执行；`Scene`、输入处理、`Tester.Pump` 与原生主线程唤醒都会排空队列。`Signal` 自身仍保持单线程语义，后台更新应通过 `Post` 提交。
 
 响应式绑定直接更新节点字段并调用 `Engine.contentChanged()`：设置 `layoutDirty` 并触发安装的 `Invalidate` 回调。绑定不重建节点树，因此视图函数不会再次运行。
 
@@ -54,16 +55,16 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 2. `ensureLayout()`：若 `layoutDirty`，递归 `measure` 计算自然尺寸，再 `place` 计算每个节点的绝对矩形。文本测量通过 `TextMeasurer`；原生后端使用 CoreText，Tester 使用确定性启发式度量。
 3. `buildScene()`：深度优先遍历节点，把背景、圆角、边框、文本、滑块、复选框与分隔线转换为 `ui.Op` 列表。场景坐标以点为单位，原点在左上角；引擎交替复用两块 `[]Op` 缓冲，稳态下每帧不分配新的绘制列表，上一帧场景在下一帧构建后仍可读取。
 
-场景只有四种操作：`OpRect`（填充圆角矩形）、`OpStrokeRect`（描边圆角矩形）、`OpLine`（线段与光标）和 `OpText`（基线文本）。原生后端不需要理解控件语义，只按顺序绘制。
+场景操作：`OpRect`（填充圆角矩形）、`OpStrokeRect`（描边圆角矩形）、`OpLine`（线段与光标）、`OpText`（基线文本）、`OpClip`（保存状态并与 `Rect` 相交裁剪）与 `OpUnclip`（恢复匹配的保存状态）。原生后端不需要理解控件语义，只按顺序绘制；`OpClip`/`OpUnclip` 必须成对出现。
 
 ## macOS 原生后端
 
 - **加载**：`purego.Dlopen` 打开 Foundation、AppKit、CoreGraphics、CoreText 与 CoreFoundation；`purego.RegisterLibFunc` 绑定 C 函数；`objc_msgSend` 通过 `purego.SyscallN` 调用。
 - **类注册**：`objc.RegisterClass` 动态注册 `KiteView`（NSView 子类）与 `KiteAppDelegate`（NSApplicationDelegate / NSWindowDelegate），方法回调由 purego 生成 trampoline。
 - **窗口**：`NSApplication sharedApplication` + Regular 激活策略；`NSWindow` 内容视图为 `KiteView`，设置 `Titled / Closable / Miniaturizable` 与可选 `Resizable`。
-- **事件循环**：`App.Run()` 调用 `AppKit` 的 `run`，阻塞主线程直到退出；窗口事件通过回调进入 `ui.Engine`。`App.Quit` 在非主线程时通过 `performSelectorOnMainThread:` 派发 `terminate:`。
+- **事件循环**：`App.Run()` 调用 `AppKit` 的 `run`，阻塞主线程直到退出；窗口事件通过回调进入 `ui.Engine`。`scrollWheel:` 读取 `scrollingDeltaY` 并调用 `Engine.HandleScroll`；`KiteView` 遵循 `NSTextInputClient` 把 IME 预编辑/提交与 `doCommandBySelector:` 命令转回引擎；`OpClip` 通过 `CGContextSaveGState` + `CGContextClipToRect` 实现，`OpUnclip` 恢复状态。`App.Quit` 在非主线程时通过 `performSelectorOnMainThread:` 派发 `terminate:`。
 - **绘制**：`drawRect:` 取得 `NSGraphicsContext` 的 `CGContext`，由 `macos.PaintScene` 把左上角场景坐标翻转到 CoreGraphics 的左下角坐标；文字使用 CoreText `CTLineCreateWithAttributedString` / `CTLineDraw` 在基线位置绘制。
-- **重绘**：`Window.Invalidate` 在主线程调用 `setNeedsDisplay:`，跨线程时使用 `performSelectorOnMainThread:` 调 `kiteInvalidate:`。只有状态变化或输入事件才会触发。
+- **重绘**：`Window.Invalidate` 在主线程调用 `setNeedsDisplay:`，跨线程时使用 `performSelectorOnMainThread:` 调 `kiteInvalidate:`；`kiteInvalidate:` 先执行 `OnWake` 排空 `ui.Post` 队列，再请求重绘。只有状态变化、输入事件或投递唤醒才会触发。
 
 ## 无 cgo 约束
 
@@ -73,7 +74,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 ## 主线程与状态
 
-AppKit 要求 UI 调用在主线程。`macos.NewApp` 调用 `runtime.LockOSThread()`；`NewWindow` 与 `Run` 检查当前是否为主线程并返回错误。响应式刷新是同步的，因此事件处理器写入信号后，绑定在同一调用栈内更新节点并请求重绘；下一次 `drawRect:` 生成最新场景。当前没有跨线程消息队列，后台 goroutine 不应直接修改 UI 状态。
+ AppKit 要求 UI 调用在主线程。`macos.NewApp` 调用 `runtime.LockOSThread()`；`NewWindow` 与 `Run` 检查当前是否为主线程并返回错误。响应式刷新是同步的，因此事件处理器写入信号后，绑定在同一调用栈内更新节点并请求重绘；下一次 `drawRect:` 生成最新场景。后台 goroutine 不直接修改 UI 状态，而是通过 `ui.Post` / `Engine.Post` 把工作交给主线程队列；原生后端由 `kiteInvalidate:` 唤醒主线程并排空队列，无窗口测试由 `Tester.Pump` / `Scene` 排空。
 
 ## 当前边界
 
@@ -81,10 +82,10 @@ AppKit 要求 UI 调用在主线程。`macos.NewApp` 调用 `runtime.LockOSThrea
 | --- | --- | --- |
 | 平台 | macOS 桌面（arm64 验证） | Linux、Windows、iOS |
 | 绘制 | CoreGraphics 圆角矩形/描边/线段、CoreText 单行文本、Retina 点坐标 | Metal 自定义管线、阴影、渐变、动画 |
-| 文本 | 单行、系统字体回退、CoreText 精确度量 | 自动换行、富文本、文本选中 |
-| 输入 | 鼠标、悬停/按下/拖拽、文本编辑、Tab 焦点、Enter 提交、滑块 | IME 组合输入、剪贴板、按钮键盘激活、禁用态 |
-| 组件 | 布局、文本、按钮、输入框、复选框、滑块、分隔线、Spacer、Show | 滚动容器、列表、菜单、弹窗、日期/颜色选择等 |
-| 工程 | `CGO_ENABLED=0` 单文件、无窗口测试、CoreText 测试 | 打包签名、安装器、自动更新、无障碍语义树 |
+| 文本 | 单行 Text、Wrap 自动换行、Textf 响应式格式化、选区高亮、系统字体回退、CoreText 精确度量 | 富文本、行数限制与省略号 |
+| 输入 | 鼠标、悬停/按下/拖拽、滚轮滚动、单行/多行文本编辑、Shift 选区、Cmd/Ctrl+A/C/X/V 剪贴板、基础 IME 预编辑/提交、Tab/Shift+Tab 焦点遍历、按钮 Enter/空格激活与焦点环、禁用态、Enter 提交、滑块 | 高级 IME（replacementRange/上下文查询）、Checkbox/Slider 键盘操作、无障碍语义树 |
+| 组件 | 布局/Center、文本/Wrap、按钮、TextInput/TextArea、复选框、滑块、分隔线、Spacer、Scroll、Show、Each | 横向滚动/滚动条、菜单、弹窗、日期/颜色选择等 |
+| 工程 | `CGO_ENABLED=0` 单文件、无窗口测试、CoreText 测试、`ui.Post` 主线程投递 | 打包签名、安装器、自动更新、无障碍语义树 |
 
 这些边界不影响当前已提供 API 的稳定使用，后续新增能力应保持 `ui` 平台无关与 `Scene` 协议不变。
 

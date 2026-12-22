@@ -37,6 +37,21 @@ type NSRect struct {
 	Size   NSSize
 }
 
+// NSRange mirrors Foundation's NSRange; NSTextInputClient ranges count UTF-16
+// units.
+type NSRange struct {
+	_                structs.HostLayout
+	Location, Length uint
+}
+
+const nsNotFound = uint(1<<63 - 1)
+
+// cgRect is a flat CGRect/NSRect returned to AppKit from Go methods.
+type cgRect struct {
+	_          structs.HostLayout
+	X, Y, W, H float64
+}
+
 var (
 	libFoundation, libAppKit, libCG, libCT, libCF uintptr
 	msgSendAddr                                   uintptr
@@ -50,25 +65,27 @@ var (
 
 	// Typed objc_msgSend variants for floating point and aggregate returns or
 	// arguments, which cannot travel through the integer-only SyscallN path.
-	msgSendFloat       func(obj id, sel objc.SEL) float64
-	msgInitRect        func(obj id, sel objc.SEL, r NSRect) id
-	msgSetRect         func(obj id, sel objc.SEL, r NSRect)
-	msgRect            func(obj id, sel objc.SEL) NSRect
-	msgInitWindow      func(obj id, sel objc.SEL, r NSRect, style, backing uintptr, deferFlag bool) id
-	msgInitTracking    func(obj id, sel objc.SEL, r NSRect, options uintptr, owner, info id) id
-	msgSetSize         func(obj id, sel objc.SEL, s NSSize)
-	msgPoint           func(obj id, sel objc.SEL) NSPoint
-	msgConvertPoint    func(obj id, sel objc.SEL, p NSPoint, view id) NSPoint
-	msgSetColor        func(obj id, sel objc.SEL, c id)
-	msgColor           func(cls id, sel objc.SEL, r, g, b, a float64) id
-	msgFont            func(cls id, sel objc.SEL, size, weight float64) id
-	msgSetTitle        func(obj id, sel objc.SEL, title id)
-	msgSetObjectForKey func(obj id, sel objc.SEL, val, key id)
-	msgInitAttrString  func(obj id, sel objc.SEL, str id, attrs id) id
-	msgInitWithBytes   func(obj id, sel objc.SEL, bytes uintptr, length uintptr, encoding uintptr) id
-	msgUShort          func(obj id, sel objc.SEL) uint16
-	msgUint            func(obj id, sel objc.SEL) uintptr
-	msgRetain          func(obj id, sel objc.SEL) id
+	msgSendFloat           func(obj id, sel objc.SEL) float64
+	msgInitRect            func(obj id, sel objc.SEL, r NSRect) id
+	msgSetRect             func(obj id, sel objc.SEL, r NSRect)
+	msgRect                func(obj id, sel objc.SEL) NSRect
+	msgInitWindow          func(obj id, sel objc.SEL, r NSRect, style, backing uintptr, deferFlag bool) id
+	msgInitTracking        func(obj id, sel objc.SEL, r NSRect, options uintptr, owner, info id) id
+	msgSetSize             func(obj id, sel objc.SEL, s NSSize)
+	msgPoint               func(obj id, sel objc.SEL) NSPoint
+	msgConvertPoint        func(obj id, sel objc.SEL, p NSPoint, view id) NSPoint
+	msgConvertRectToView   func(obj id, sel objc.SEL, r NSRect, view id) NSRect
+	msgConvertRectToScreen func(obj id, sel objc.SEL, r NSRect) NSRect
+	msgSetColor            func(obj id, sel objc.SEL, c id)
+	msgColor               func(cls id, sel objc.SEL, r, g, b, a float64) id
+	msgFont                func(cls id, sel objc.SEL, size, weight float64) id
+	msgSetTitle            func(obj id, sel objc.SEL, title id)
+	msgSetObjectForKey     func(obj id, sel objc.SEL, val, key id)
+	msgInitAttrString      func(obj id, sel objc.SEL, str id, attrs id) id
+	msgInitWithBytes       func(obj id, sel objc.SEL, bytes uintptr, length uintptr, encoding uintptr) id
+	msgUShort              func(obj id, sel objc.SEL) uint16
+	msgUint                func(obj id, sel objc.SEL) uintptr
+	msgRetain              func(obj id, sel objc.SEL) id
 
 	// CoreGraphics / CoreText / CoreFoundation functions.
 	cgSetRGBFillColor   func(ctx uintptr, r, g, b, a float64)
@@ -76,6 +93,7 @@ var (
 	cgSetLineWidth      func(ctx uintptr, w float64)
 	cgSetLineCap        func(ctx uintptr, cap int32)
 	cgFillRect          func(ctx uintptr, r NSRect)
+	cgClipToRect        func(ctx uintptr, r NSRect)
 	cgMoveToPoint       func(ctx uintptr, x, y float64)
 	cgAddLineToPoint    func(ctx uintptr, x, y float64)
 	cgStrokePath        func(ctx uintptr)
@@ -134,6 +152,8 @@ func load() {
 		purego.RegisterFunc(&msgSetSize, msgSendAddr)
 		purego.RegisterFunc(&msgPoint, msgSendAddr)
 		purego.RegisterFunc(&msgConvertPoint, msgSendAddr)
+		purego.RegisterFunc(&msgConvertRectToView, msgSendAddr)
+		purego.RegisterFunc(&msgConvertRectToScreen, msgSendAddr)
 		purego.RegisterFunc(&msgSetColor, msgSendAddr)
 		purego.RegisterFunc(&msgColor, msgSendAddr)
 		purego.RegisterFunc(&msgFont, msgSendAddr)
@@ -150,6 +170,7 @@ func load() {
 		purego.RegisterLibFunc(&cgSetLineWidth, libCG, "CGContextSetLineWidth")
 		purego.RegisterLibFunc(&cgSetLineCap, libCG, "CGContextSetLineCap")
 		purego.RegisterLibFunc(&cgFillRect, libCG, "CGContextFillRect")
+		purego.RegisterLibFunc(&cgClipToRect, libCG, "CGContextClipToRect")
 		purego.RegisterLibFunc(&cgMoveToPoint, libCG, "CGContextMoveToPoint")
 		purego.RegisterLibFunc(&cgAddLineToPoint, libCG, "CGContextAddLineToPoint")
 		purego.RegisterLibFunc(&cgStrokePath, libCG, "CGContextStrokePath")

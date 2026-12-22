@@ -43,6 +43,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 
 	eng := ui.NewEngine(view, cfg.Width, cfg.Height)
 	eng.SetTextMeasurer(macos.TextMeasurer{})
+	eng.SetClipboard(macos.Pasteboard{})
 	eng.Root().Style(ui.Background(cfg.Background))
 
 	cb := macos.Callbacks{
@@ -50,6 +51,8 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			scene := eng.Scene(width, height, scale)
 			macos.PaintScene(ctx, width, height, scene)
 		},
+		OnWake:      func() { ui.DrainPosted() },
+		OnScroll:    func(x, y, dy float64) { eng.HandleScroll(x, y, dy) },
 		OnMouseMove: func(x, y float64) { eng.HandleMouseMove(x, y) },
 		OnMouseDown: func(x, y float64) { eng.HandleMouseDown(x, y, 0) },
 		OnMouseUp:   func(x, y float64) { eng.HandleMouseUp(x, y, 0) },
@@ -57,6 +60,17 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			eng.HandleMouseLeave()
 		},
 		OnKey: func(ev ui.KeyEvent) { eng.HandleKey(ev) },
+		OnTextState: func() (string, int, int, string, bool) {
+			return eng.FocusedTextState()
+		},
+		OnSetMarkedText: func(text string) { eng.SetMarkedText(text) },
+		OnUnmarkText:    func() { eng.UnmarkText() },
+		OnInsertText:    func(text string) { eng.CommitText(text) },
+		OnCaretRect: func() (float64, float64, float64, float64, bool) {
+			r, ok := eng.FocusedCaretRect()
+			return r.X, r.Y, r.W, r.H, ok
+		},
+		OnClose: func() { eng.Close() },
 	}
 
 	native, err := a.app.NewWindow(macos.WindowOptions{
