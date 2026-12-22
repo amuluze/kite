@@ -8,6 +8,23 @@ import (
 	"github.com/amuluze/kite/ui"
 )
 
+func TestTextStringAcceptsAttributedString(t *testing.T) {
+	load()
+	if got := textString(0); got != "" {
+		t.Fatalf("textString(nil) = %q, want empty", got)
+	}
+	plain := nsString("Kite")
+	defer release(plain)
+	if got := textString(plain); got != "Kite" {
+		t.Fatalf("textString(NSString) = %q, want Kite", got)
+	}
+	attr := send(send(class("NSAttributedString"), "alloc"), "initWithString:", uintptr(plain))
+	defer release(attr)
+	if got := textString(attr); got != "Kite" {
+		t.Fatalf("textString(NSAttributedString) = %q, want Kite", got)
+	}
+}
+
 func TestTextMeasurerCoreText(t *testing.T) {
 	load()
 	m := TextMeasurer{}.Measure("Kite", 14, ui.WeightRegular)

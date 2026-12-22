@@ -10,7 +10,7 @@ func (e *Engine) SetMarkedText(text string) {
 	}
 	n.marked = text
 	if n.kind == kindTextArea {
-		e.layoutDirty = true
+		e.markLayoutDirty()
 	}
 	e.invalidateNow()
 }
@@ -21,10 +21,7 @@ func (e *Engine) UnmarkText() {
 	if n == nil || n.marked == "" {
 		return
 	}
-	n.marked = ""
-	if n.kind == kindTextArea {
-		e.layoutDirty = true
-	}
+	e.clearMarked(n)
 	e.invalidateNow()
 }
 
@@ -36,7 +33,7 @@ func (e *Engine) CommitText(text string) {
 		return
 	}
 	if text == "" {
-		n.marked = ""
+		e.clearMarked(n)
 		e.invalidateNow()
 		return
 	}
@@ -49,10 +46,7 @@ func (e *Engine) CommitText(text string) {
 	next = append(next, runes[end:]...)
 	n.caret = start + len(rs)
 	n.selAnchor = n.caret
-	n.marked = ""
-	if n.kind == kindTextArea {
-		e.layoutDirty = true
-	}
+	e.clearMarked(n)
 	e.setTextValue(n, string(next))
 	e.invalidateNow()
 }

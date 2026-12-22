@@ -65,7 +65,7 @@ ui.PrimaryButton(func() string {
 
 - 指针在按钮内按下并释放才触发 OnClick；按下后把指针移出按钮再释放不会触发。
 - 悬停、按下颜色由主题 token 自动切换：Primary 使用 AccentHover / AccentPressed，普通按钮使用 Hover / Pressed。
-- 按钮参与 Tab / Shift+Tab 焦点遍历；聚焦后按 Enter 或空格触发 OnClick，并绘制 Focus 焦点环。
+- 按钮参与 Tab / Shift+Tab 焦点遍历；聚焦后按 Enter 或空格触发 OnClick；普通按钮绘制 `Focus` 焦点环，主按钮为在 Accent 背景上可见的 `OnAccent` 焦点环。
 - `.Disabled()` 静态禁用，或 `.Style(ui.Disabled(sig))` 响应式禁用；禁用时忽略指针与键盘输入、不参与焦点链，普通与主按钮均以 SurfaceAlt 背景与 Muted 文字绘制，并级联到后代。
 - 暂无 Loading 或图标 API（当前边界）。
 

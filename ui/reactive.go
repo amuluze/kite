@@ -170,10 +170,17 @@ func (m *Memo[T]) ensure() {
 
 func (m *Memo[T]) recompute() {
 	m.c.dirty = false
+	completed := false
+	defer func() {
+		if !completed {
+			m.c.dirty = true
+		}
+	}()
 	v := m.fn()
 	changed := !m.valid || !m.equal(m.value, v)
 	m.value = v
 	m.valid = true
+	completed = true
 	if changed {
 		m.dep.bumpExcept(m.reader)
 	}

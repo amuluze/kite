@@ -292,7 +292,7 @@ func Background[V ColorValue](v V) Attr {
 				return
 			}
 			n.st.Background = c
-			n.styleChanged()
+			n.paintChanged()
 		})
 	}}
 }
@@ -306,7 +306,7 @@ func Foreground[V ColorValue](v V) Attr {
 				return
 			}
 			n.st.Foreground = c
-			n.styleChanged()
+			n.paintChanged()
 		})
 	}}
 }
@@ -321,9 +321,9 @@ func Border[V ColorValue](width float64, color V) Attr {
 				return
 			}
 			n.st.BorderColor = c
-			n.styleChanged()
+			n.paintChanged()
 		})
-		n.styleChanged()
+		n.paintChanged()
 	}}
 }
 
@@ -336,7 +336,7 @@ func BorderColor[V ColorValue](v V) Attr {
 				return
 			}
 			n.st.BorderColor = c
-			n.styleChanged()
+			n.paintChanged()
 		})
 	}}
 }
@@ -345,7 +345,7 @@ func BorderColor[V ColorValue](v V) Attr {
 func BorderWidth(w float64) Attr {
 	return Attr{apply: func(n *Node) {
 		n.st.BorderWidth = w
-		n.styleChanged()
+		n.paintChanged()
 	}}
 }
 
@@ -353,7 +353,7 @@ func BorderWidth(w float64) Attr {
 func Radius(v float64) Attr {
 	return Attr{apply: func(n *Node) {
 		n.st.Radius = v
-		n.styleChanged()
+		n.paintChanged()
 	}}
 }
 
@@ -383,7 +383,7 @@ func FontWeightOf(w FontWeight) Attr {
 func TextAlignment(a TextAlign) Attr {
 	return Attr{apply: func(n *Node) {
 		n.st.TextAlign = a
-		n.styleChanged()
+		n.paintChanged()
 	}}
 }
 
@@ -433,13 +433,13 @@ func borderAttr(width float64, v any) Attr {
 					return
 				}
 				n.st.BorderColor = c
-				n.styleChanged()
+				n.paintChanged()
 			})
 		} else {
 			n.claimStyleProp(stylePropBorderColor)
 			n.st.BorderColor = color
 		}
-		n.styleChanged()
+		n.paintChanged()
 	}}
 }
 
@@ -475,7 +475,7 @@ func colorAttr(v any, background bool) Attr {
 		} else {
 			n.st.Foreground = c
 		}
-		n.styleChanged()
+		n.paintChanged()
 	}
 	switch x := v.(type) {
 	case Color:

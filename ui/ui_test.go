@@ -336,24 +336,87 @@ func TestFillChildDoesNotInflateAutoParent(t *testing.T) {
 }
 
 func TestSceneReusesTwoBuffers(t *testing.T) {
+	color := NewSignal(DefaultTheme.Text)
 	tt := NewTester(func() {
-		Column().Fill().Children(func() { Text("a") })
+		Column().Fill().Children(func() { Text("a").Foreground(color) })
 	}, 200, 100)
 	first := tt.Scene()
 	if len(first.Ops) == 0 {
 		t.Fatal("empty scene")
 	}
 	snapshot := append([]Op(nil), first.Ops...)
+	color.Set(DefaultTheme.Muted)
 	second := tt.Scene()
 	if &first.Ops[0] == &second.Ops[0] {
-		t.Fatal("consecutive scenes share one buffer")
+		t.Fatal("dirty scenes share one buffer")
 	}
 	if !slices.Equal(first.Ops, snapshot) {
 		t.Fatal("the held scene changed while the next one was built")
 	}
+	color.Set(DefaultTheme.Text)
 	third := tt.Scene()
 	if &third.Ops[0] != &first.Ops[0] {
 		t.Fatal("the third scene did not reuse the first scene's buffer")
+	}
+}
+
+func TestCleanSceneReusesCachedScene(t *testing.T) {
+	tt := NewTester(func() {
+		Column().Fill().Children(func() { Text("a") })
+	}, 200, 100)
+	first := tt.Scene()
+	second := tt.Scene()
+	if len(first.Ops) == 0 || &first.Ops[0] != &second.Ops[0] {
+		t.Fatal("clean Scene call rebuilt instead of reusing the cached scene")
+	}
+	if !slices.Equal(first.Ops, second.Ops) {
+		t.Fatal("clean Scene call changed the display list")
+	}
+}
+
+func TestPaintOnlyStyleSkipsLayout(t *testing.T) {
+	color := NewSignal(DefaultTheme.Text)
+	disabled := NewSignal(false)
+	tt := NewTester(func() {
+		Column().Fill().Children(func() {
+			Text("A").Key("label").Foreground(color).Style(Disabled(disabled))
+		})
+	}, 160, 80)
+	eng := tt.Engine()
+	gen := eng.layoutGen
+	color.Set(DefaultTheme.Muted)
+	scene := tt.Scene()
+	if eng.layoutGen != gen {
+		t.Fatalf("color change reran layout: gen %d -> %d", gen, eng.layoutGen)
+	}
+	if !sceneHasKindColor(scene, OpText, DefaultTheme.Muted) {
+		t.Fatal("color change not painted")
+	}
+	disabled.Set(true)
+	tt.Scene()
+	if eng.layoutGen != gen {
+		t.Fatalf("disabled change reran layout: gen %d -> %d", gen, eng.layoutGen)
+	}
+}
+
+func TestLayoutStyleRelayouts(t *testing.T) {
+	size := NewSignal(14.0)
+	tt := NewTester(func() {
+		Column().Fill().Children(func() {
+			Text("A").Key("label").Style(FontSize(size))
+		})
+	}, 160, 80)
+	eng := tt.Engine()
+	label := tt.FindKey("label")
+	before := label.Bounds().H
+	gen := eng.layoutGen
+	size.Set(24)
+	tt.Scene()
+	if eng.layoutGen <= gen {
+		t.Fatalf("font size change did not rerun layout: gen %d -> %d", gen, eng.layoutGen)
+	}
+	if after := tt.FindKey("label").Bounds().H; after <= before {
+		t.Fatalf("font size change height %v -> %v, want increase", before, after)
 	}
 }
 
@@ -1190,6 +1253,16 @@ func sceneHasKindColor(s Scene, kind OpKind, color Color) bool {
 	return false
 }
 
+func mustPanic(t *testing.T, fn func()) {
+	t.Helper()
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected panic")
+		}
+	}()
+	fn()
+}
+
 func TestButtonKeyboardActivationAndFocusRing(t *testing.T) {
 	clicks := 0
 	view := func() {
@@ -1227,6 +1300,26 @@ func TestButtonKeyboardActivationAndFocusRing(t *testing.T) {
 	tt.ClickKey("save")
 	if tt.FocusedKey() != "save" || clicks != 1 {
 		t.Fatalf("click focus=%q clicks=%d, want save and 1", tt.FocusedKey(), clicks)
+	}
+}
+
+func TestPrimaryButtonFocusRingUsesOnAccent(t *testing.T) {
+	view := func() {
+		Column().Fill().Pad(10).Children(func() {
+			PrimaryButton("Go").Key("go").OnClick(func() {})
+		})
+	}
+	tt := NewTester(view, 200, 100)
+	tt.Press("Tab")
+	if tt.FocusedKey() != "go" {
+		t.Fatalf("Tab focused %q, want go", tt.FocusedKey())
+	}
+	scene := tt.Scene()
+	if !sceneHasKindColor(scene, OpStrokeRect, DefaultTheme.OnAccent) {
+		t.Fatal("focused primary button has no OnAccent focus ring")
+	}
+	if sceneHasKindColor(scene, OpStrokeRect, DefaultTheme.Focus) {
+		t.Fatal("focused primary button focus ring blends into Accent background")
 	}
 }
 
@@ -1306,6 +1399,149 @@ func TestDisabledControls(t *testing.T) {
 	tt.Type("!")
 	if name.Peek() != "seedA!" {
 		t.Fatalf("re-enabled input = %q", name.Peek())
+	}
+}
+
+func TestHexRejectsMalformed(t *testing.T) {
+	valid := []struct {
+		in   string
+		want Color
+	}{
+		{in: "#ff0000", want: RGBA(255, 0, 0, 255)},
+		{in: "#00FF80C0", want: RGBA(0, 255, 128, 192)},
+	}
+	for _, tc := range valid {
+		if got := Hex(tc.in); got != tc.want {
+			t.Fatalf("Hex(%q) = %+v, want %+v", tc.in, got, tc.want)
+		}
+	}
+	for _, in := range []string{"", "ffffff", "#12345", "#gggggg", "#12345g", "#1234567", "#12345678g", "#123456789"} {
+		if got := Hex(in); got != ColorClear {
+			t.Fatalf("Hex(%q) = %+v, want clear", in, got)
+		}
+	}
+}
+
+func TestBuilderContextPanicRestore(t *testing.T) {
+	tt := NewTester(func() {
+		Column().Fill().Children(func() {
+			Column().Key("parent").Children(func() { Text("before") })
+		})
+	}, 200, 100)
+	parent := tt.FindKey("parent")
+	if parent == nil {
+		t.Fatal("parent not found")
+	}
+	beforeBuilder, beforeOwner := curBuilder, currentOwner
+	mustPanic(t, func() {
+		parent.Children(func() { panic("children boom") })
+	})
+	if curBuilder != beforeBuilder || currentOwner != beforeOwner {
+		t.Fatal("Children panic left builder context corrupted")
+	}
+	parent.Children(func() { Text("after").Key("after") })
+	if tt.FindKey("after") == nil {
+		t.Fatal("builder context unusable after Children panic recovery")
+	}
+}
+
+func TestDynamicPanicRollback(t *testing.T) {
+	t.Run("show", func(t *testing.T) {
+		show := NewSignal(false)
+		fail := false
+		tt := NewTester(func() {
+			Column().Fill().Children(func() {
+				Show(show, func() {
+					Text("on").Key("on")
+					if fail {
+						panic("show render")
+					}
+				}, func() {
+					Text("off").Key("off")
+				})
+			})
+		}, 200, 100)
+		if tt.FindKey("off") == nil {
+			t.Fatal("initial false branch missing")
+		}
+		beforeBuilder, beforeOwner := curBuilder, currentOwner
+		fail = true
+		mustPanic(t, func() { show.Set(true) })
+		if curBuilder != beforeBuilder || currentOwner != beforeOwner {
+			t.Fatal("Show panic left builder context corrupted")
+		}
+		if tt.FindKey("on") != nil {
+			t.Fatal("Show panic left a partial new child attached")
+		}
+		fail = false
+		show.Set(false)
+		tt.Scene()
+		if tt.FindKey("off") == nil || tt.FindKey("on") != nil {
+			t.Fatal("Show did not retry after panic")
+		}
+		show.Set(true)
+		tt.Scene()
+		if tt.FindKey("on") == nil || tt.FindKey("off") != nil {
+			t.Fatal("Show did not render true branch after recovery")
+		}
+	})
+	t.Run("each", func(t *testing.T) {
+		items := NewSignalFunc([]string{"a"}, slices.Equal)
+		fail := false
+		tt := NewTester(func() {
+			Column().Fill().Children(func() {
+				Each(items, func(s string) string { return s }, func(s string) {
+					Text("row:" + s).Key("row:" + s)
+					if fail && s == "b" {
+						panic("row boom")
+					}
+				})
+			})
+		}, 200, 100)
+		if tt.FindKey("row:a") == nil {
+			t.Fatal("initial row missing")
+		}
+		beforeBuilder, beforeOwner := curBuilder, currentOwner
+		fail = true
+		mustPanic(t, func() { items.Set([]string{"c", "b"}) })
+		if curBuilder != beforeBuilder || currentOwner != beforeOwner {
+			t.Fatal("Each panic left builder context corrupted")
+		}
+		if tt.FindKey("row:a") == nil || tt.FindKey("row:c") != nil || tt.FindKey("row:b") != nil {
+			t.Fatal("Each panic did not roll back new rows")
+		}
+		fail = false
+		items.Set([]string{"a", "c", "b"})
+		tt.Scene()
+		if got, want := tt.Texts(), []string{"row:a", "row:c", "row:b"}; !slices.Equal(got, want) {
+			t.Fatalf("after Each recovery texts = %v, want %v", got, want)
+		}
+	})
+}
+
+func TestMemoPanicRetries(t *testing.T) {
+	source := NewSignal(1)
+	computes := 0
+	fail := true
+	m := NewMemo(func() int {
+		computes++
+		v := source.Get()
+		if fail && v == 2 {
+			panic("memo boom")
+		}
+		return v * 2
+	})
+	if got := m.Peek(); got != 2 || computes != 1 {
+		t.Fatalf("initial peek = %d computes=%d", got, computes)
+	}
+	source.Set(2)
+	mustPanic(t, func() { _ = m.Get() })
+	if computes != 2 {
+		t.Fatalf("panic recompute count = %d, want 2", computes)
+	}
+	fail = false
+	if got := m.Get(); got != 4 || computes != 3 {
+		t.Fatalf("retry value=%d computes=%d, want 4 and 3", got, computes)
 	}
 }
 
@@ -1434,6 +1670,61 @@ func TestTextAreaCompositionAndUnmark(t *testing.T) {
 	}
 	if text.Peek() != "abc\n中" {
 		t.Fatalf("unmark changed text: %q", text.Peek())
+	}
+}
+
+func TestTextAreaFocusLossAndEmptyCommitRelayout(t *testing.T) {
+	text := NewSignal("a\nb")
+	tt := NewTester(func() {
+		Column().Fill().Children(func() {
+			TextArea(text).Key("area").Width(180).Height(45)
+			Button("Done").Key("done")
+		})
+	}, 220, 120)
+	if !tt.ClickKey("area") {
+		t.Fatal("ClickKey area failed")
+	}
+	eng := tt.Engine()
+	area := tt.FindKey("area")
+	tt.PressWithMods("a", ModCmd)
+	eng.SetMarkedText("1\n2\n3\n4\n5")
+	tt.Scene()
+	if got := area.ScrollOffset(); got == 0 {
+		t.Fatal("long preedit did not scroll TextArea")
+	}
+	gen := eng.layoutGen
+	tt.ClickKey("done")
+	tt.Scene()
+	if got := area.ScrollOffset(); got != 0 {
+		t.Fatalf("focus loss scroll = %v, want 0", got)
+	}
+	if eng.layoutGen <= gen {
+		t.Fatal("focus loss clearing preedit did not invalidate layout")
+	}
+	if got, want := tt.Texts(), []string{"a", "b", "Done"}; !slices.Equal(got, want) {
+		t.Fatalf("after focus loss texts = %v, want %v", got, want)
+	}
+
+	if !tt.ClickKey("area") {
+		t.Fatal("ClickKey area failed")
+	}
+	tt.PressWithMods("a", ModCmd)
+	eng.SetMarkedText("1\n2\n3\n4\n5")
+	tt.Scene()
+	if got := area.ScrollOffset(); got == 0 {
+		t.Fatal("second long preedit did not scroll TextArea")
+	}
+	gen = eng.layoutGen
+	eng.CommitText("")
+	tt.Scene()
+	if got := area.ScrollOffset(); got != 0 {
+		t.Fatalf("empty commit scroll = %v, want 0", got)
+	}
+	if eng.layoutGen <= gen {
+		t.Fatal("empty commit clearing preedit did not invalidate layout")
+	}
+	if text.Peek() != "a\nb" {
+		t.Fatalf("empty commit changed text to %q", text.Peek())
 	}
 }
 
