@@ -42,6 +42,10 @@ type Engine struct {
 	dragSlider *Node
 
 	scene Scene
+	// sceneBufs alternate between builds, so no frame allocates a display
+	// list and the previous one stays readable for one more build.
+	sceneBufs [2][]Op
+	sceneFlip int
 }
 
 // NewEngine returns an engine for a view at the given initial size.
@@ -138,6 +142,10 @@ func (e *Engine) Resize(width, height float64) {
 
 // Scene builds (or rebuilds) the display list at the given size and returns
 // it. The saved scene is also available through LastScene.
+//
+// The returned Ops slice belongs to the engine, which alternates between two
+// buffers: a scene stays intact until the second Scene call after it, and is
+// overwritten by that call. Copy the slice to keep it longer.
 func (e *Engine) Scene(width, height, scale float64) Scene {
 	if width > 0 && height > 0 {
 		if e.width != width || e.height != height {
@@ -150,7 +158,8 @@ func (e *Engine) Scene(width, height, scale float64) Scene {
 	return e.scene
 }
 
-// LastScene returns the most recently built scene.
+// LastScene returns the most recently built scene. Its Ops slice belongs to
+// the engine and follows the same rule as Scene's.
 func (e *Engine) LastScene() Scene { return e.scene }
 
 // --- pointer input ---

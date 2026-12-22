@@ -26,7 +26,8 @@ func NewTester(view func(), width, height int) *Tester {
 // backends.
 func (t *Tester) Engine() *Engine { return t.e }
 
-// Scene rebuilds and returns the current display list.
+// Scene rebuilds and returns the current display list. Its Ops slice belongs
+// to the engine and follows the same rule as Engine.Scene's.
 func (t *Tester) Scene() Scene {
 	return t.e.Scene(t.width, t.height, 1)
 }
