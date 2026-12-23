@@ -364,6 +364,12 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("w2.Close did not mark window closed")
 	}
 
+	// 4e. Window drag selector registration and zero-event guard (never enters modal drag).
+	if !sendBool(w.ns, "respondsToSelector:", uintptr(sel("performWindowDragWithEvent:"))) {
+		return fmt.Errorf("NSWindow does not implement performWindowDragWithEvent:")
+	}
+	w.PerformWindowDrag(0) // must return immediately for nil event without invoking AppKit drag
+
 	// 5. Window close lifecycle, registry cleanup, and OnClosed/OnClose once semantics.
 	w.Close()
 	if !w.closed.Load() || onCloseCalls != 1 {

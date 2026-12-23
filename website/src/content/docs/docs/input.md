@@ -131,6 +131,15 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 
 默认 `Text` 与 `Wrap` 的点击会穿透给外层可点击容器。链式加上 `.Selectable()` 后开启只读选择：单击放锚点、按住拖动选字、双击选词、三击全选该控件文本；按住 `Shift` 点击从锚点扩展到新位置。点击选中的静态文本获得焦点但不进入 Tab 焦点链，随后可用 `Left`/`Right`/`Home`/`End`（Shift 扩展）移动或调整选区、`Cmd/Ctrl+A` 全选、`Cmd/Ctrl+C` 复制到剪贴板、`Escape` 清除选区并失焦。源文本与绑定信号不会被修改，Cut 和普通字符输入被忽略；禁用或 `Selectable(false)` 时不响应选择（`Selectable(false)` 同时清除已有选区与焦点）。
 
+## 自定义窗口头部拖动（WindowDrag）
+
+使用 `TitleBarHidden` 隐藏标题栏后，在自绘头部容器上链式调用 `.WindowDrag()` 即可让该区域支持原生窗口拖动（底层走 AppKit `performWindowDragWithEvent:`，系统负责窗口位置跟踪与拖动手感）。规则：
+
+- 头部内的 `Text` 等非交互标签也作为拖拽区的一部分（按住文字可拖窗）。
+- 头部内的按钮、输入框、Switch、Slider、Tabs、Select 或带 `OnClick` 的交互节点**优先于拖拽**——点击它们执行各自原有动作，不会触发窗口移动。
+- 被 `Scroll` 视口裁剪掉的区域、已禁用节点或设置了 `.WindowDrag(false)` 的节点不触发窗口拖动。
+- 命中拖拽区按下时直接交给系统拖窗循环，不经过引擎的普通按下/焦点状态，因此松手后不会在头部残留按下样式。
+
 ## 指针光标（macOS 原生）
 
 原生 `KiteView` 在 `mouseMoved:`、`mouseDragged:` 与 `mouseExited:` 中根据 `Engine.CursorKindAt(x, y)` 自动切换 AppKit `NSCursor`：

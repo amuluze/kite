@@ -115,6 +115,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | ContextMenu | `func (n *Node) ContextMenu(items ...MenuItem) *Node` | 设置静态原生右键菜单；后代未设置菜单时继承最近祖先菜单。无参数清空；条目与嵌套子项会被拷贝，更新勾选/禁用态时重新调用。 |
 | Disabled | `func (n *Node) Disabled(disabled ...bool) *Node` | 静态禁用节点及其后代（无参数等价于 true，false 恢复）；禁用时忽略指针/键盘、不参与焦点链、灰化绘制。 |
 | Placeholder / Password | `func (n *Node) Placeholder(text string) *Node · Password(mask ...bool) *Node` | Placeholder 为 TextInput 与 TextArea 共用的空值提示文字；Password 为 TextInput 密码掩码；`Password()` 无参数开启圆点掩码并禁用复制/剪切（保留粘贴），`Password(false)` 恢复明文显示。 |
+| WindowDrag | `func (n *Node) WindowDrag(on ...bool) *Node` | 将节点标记为原生窗口拖拽区域（默认开启，传 false 关闭）：鼠标在区域内按下时交给 AppKit `performWindowDragWithEvent:` 移动窗口；内部交互子控件（按钮、输入框等）优先于拖拽，纯文本标签随父拖拽区一起拖窗。常用于 `TitleBarHidden` 窗口的自绘头部。 |
 | Selectable | `func (n *Node) Selectable(on ...bool) *Node` | 开启 Text/Wrap 的只读选择（默认 true）：鼠标拖选、双击词、三击全文、Shift 扩展及键盘方向/Shift 选区、Cmd/Ctrl+A 与 Cmd/Ctrl+C 复制；不加入 Tab 链、不修改文本，关闭时清空选区并失焦。 |
 | Ellipsis | `func (n *Node) Ellipsis(symbol string) *Node` | 自定义 `MaxLines` 截断时的省略字符串（Text、Wrap、RichText 通用；默认 `…`，传 `""` 恢复默认；同样二分测宽夹取到内容宽度）。 |
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | Text/Wrap/RichText 行数限制与 `…` 省略（Text 固定 1 行）；第二个参数传 false 改为硬裁剪，`lines <= 0` 清除限制。 |
@@ -144,6 +145,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | --- | --- | --- |
 | NewEngine | `func NewEngine(view func(), width, height int) *Engine` | 创建平台无关引擎；view 在首次 Build/Scene 时运行一次。 |
 | Engine 配置 | `SetTextMeasurer(m TextMeasurer) · SetInvalidator(fn func()) · SetTheme(t Theme) · Build() · Root() *Node` | 安装文本度量与重绘唤醒回调；SetTheme 只重绘该引擎的已有节点与后续动态分支（不修改全局默认）；Root 返回合成根节点。 |
+| Engine.WindowDragAt | `func (e *Engine) WindowDragAt(x, y float64) bool` | 判断视图点 `(x, y)` 是否落在可拖拽窗口区域上（排除区域内部更上层的交互控件、禁用区域与 Scroll 裁剪外区域）；macOS 原生 `mouseDown:` 先查询它再决定是否进入窗口拖动，命中拖拽时不再触发普通节点点击、按下或焦点转移。 |
 | Engine.CursorKindAt | `func (e *Engine) CursorKindAt(x, y float64) CursorKind` | 返回给定视图点应显示的光标形状：`CursorArrow`（默认/按钮/禁用输入框）、`CursorIBeam`（启用的文本输入框/编辑拖动中或 `Selectable()` 静态文本上）、`CursorPointingHand`（RichText 可点击链接上）；macOS 后端在鼠标移动/拖动/离开时自动应用对应 NSCursor。 |
 | CursorKind | `CursorArrow · CursorIBeam · CursorPointingHand` | 指针光标形状常量。 |
 | Engine.FocusedIMEText / CharacterIndexForPoint | `FocusedIMEText() (string, bool) · CharacterIndexForPoint(x, y float64) uint` | `FocusedIMEText` 返回供输入法索引的字符串（含当前预编辑、密码框为掩码圆点，无文本焦点返回 false）；`CharacterIndexForPoint` 返回视图坐标下字符的 UTF-16 码元下标（无焦点或点在控件外返回 `ui.IMENotFound`）。macOS 后端分别供 `attributedSubstringForProposedRange:` 与 `characterIndexForPoint:` 调用。 |

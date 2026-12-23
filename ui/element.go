@@ -18,6 +18,7 @@ type Node struct {
 	checkedFlag    bool
 	indeterminate  bool
 	textSelectable bool
+	windowDrag     bool
 	roSelA, roSelB int
 	disabled       bool
 
