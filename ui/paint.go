@@ -134,11 +134,13 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 		e.paintSlider(n, s)
 	}
 	if n.kind == kindScroll {
-		s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: n.contentRect()})
+		cr := n.contentRect()
+		s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 		for _, c := range n.children {
 			e.paintNode(c, s)
 		}
 		s.Ops = append(s.Ops, Op{Kind: OpUnclip})
+		e.paintScrollbars(n, th, s)
 		return
 	}
 	for _, c := range n.children {

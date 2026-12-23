@@ -47,15 +47,18 @@ type Engine struct {
 	layoutVisits  int
 	invalidate    func()
 
-	hovered      *Node
-	pressed      *Node
-	focused      *Node
-	dragSlider   *Node
-	dragText     *Node
-	textSelMode  int // 0 = character, 1 = word, 2 = line while dragging text
-	textSelStart int
-	textSelEnd   int
-	clipboard    Clipboard
+	hovered        *Node
+	pressed        *Node
+	focused        *Node
+	dragSlider     *Node
+	dragText       *Node
+	scrollDrag     *Node
+	scrollDragAxis Direction
+	scrollDragGrab float64
+	textSelMode    int // 0 = character, 1 = word, 2 = line while dragging text
+	textSelStart   int
+	textSelEnd     int
+	clipboard      Clipboard
 
 	closed atomic.Bool
 	wakeID uint64
@@ -312,10 +315,18 @@ func (e *Engine) setHovered(n *Node) {
 	e.invalidateNow()
 }
 
-// HandleMouseMove updates hover state or continues a slider/text drag.
+// HandleMouseMove updates hover state or continues a scrollbar, slider or text drag.
 func (e *Engine) HandleMouseMove(x, y float64) {
 	DrainPosted()
 	e.ensureLayout()
+	if e.scrollDrag != nil {
+		if e.scrollDrag.detached || e.scrollDrag.effectiveDisabled() {
+			e.scrollDrag = nil
+		} else {
+			e.updateScrollbarDrag(x, y)
+			return
+		}
+	}
 	if e.dragSlider != nil {
 		e.setSliderFromX(e.dragSlider, x)
 		return
@@ -347,6 +358,11 @@ func (e *Engine) HandleMouseDownCount(x, y float64, button, clickCount int) {
 		return
 	}
 	e.textSelMode = 0
+	if e.beginScrollbarDrag(x, y) {
+		// Scrollbar presses are chrome interactions: do not focus, press or
+		// click underlying content controls.
+		return
+	}
 	hit := e.hitTest(x, y)
 	if hit == nil {
 		e.setFocused(nil)
@@ -380,6 +396,11 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
+		return
+	}
+	if e.scrollDrag != nil {
+		e.scrollDrag = nil
+		e.invalidateNow()
 		return
 	}
 	if e.dragSlider != nil {
@@ -693,6 +714,9 @@ func (e *Engine) disabledChanged(n *Node) {
 		e.dragText = nil
 		e.textSelMode = 0
 	}
+	if e.scrollDrag != nil && nodeWithin(e.scrollDrag, n) {
+		e.scrollDrag = nil
+	}
 }
 
 func (e *Engine) dropDetached() {
@@ -713,6 +737,9 @@ func (e *Engine) dropDetached() {
 	if e.dragText != nil && e.dragText.detached {
 		e.dragText = nil
 		e.textSelMode = 0
+	}
+	if e.scrollDrag != nil && e.scrollDrag.detached {
+		e.scrollDrag = nil
 	}
 }
 
