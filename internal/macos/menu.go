@@ -166,6 +166,33 @@ func buildMenuBar(menus []MenuSpec, target id) (bar id, tags []int) {
 	return bar, tags
 }
 
+func buildContextMenu(specs []MenuItemSpec, target id) (menu id, tags []int) {
+	withPool(func() {
+		menu = initMenu("")
+		buildMenuItems(menu, specs, target, &tags)
+	})
+	return menu, tags
+}
+
+// ShowContextMenu presents an AppKit context menu at the native right-click
+// NSEvent. popUpContextMenu runs modally, so tags and menu storage are cleaned
+// as soon as it returns. Must be called on the main thread.
+func (w *Window) ShowContextMenu(event uintptr, specs []MenuItemSpec) {
+	if w == nil || w.closed.Load() || w.view == 0 || w.app == nil || w.app.delegate == 0 ||
+		event == 0 || len(specs) == 0 || !isMainThread() {
+		return
+	}
+	menu, tags := buildContextMenu(specs, w.app.delegate)
+	if sendInt(menu, "numberOfItems") == 0 {
+		clearMenuTags(tags)
+		release(menu)
+		return
+	}
+	send(class("NSMenu"), "popUpContextMenu:withEvent:forView:", uintptr(menu), event, uintptr(w.view))
+	clearMenuTags(tags)
+	release(menu)
+}
+
 // SetMenu replaces the NSApplication main menu. It must run on the main thread.
 func (a *App) SetMenu(menus []MenuSpec) error {
 	if a == nil || a.app == 0 {

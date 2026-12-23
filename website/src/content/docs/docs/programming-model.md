@@ -167,6 +167,34 @@ err := a.SetMenu(
 - `Shortcut` 传给 AppKit `keyEquivalent`；非空 `Shortcut` 搭配零 `Modifiers` 时默认映射为 `Cmd`，显式 `Modifiers` 则按 `ModShift/ModCtrl/ModAlt/ModCmd` 组合映射。菜单禁用了 AppKit 的 `autoenablesItems`，因此 `Checked` 与 `Disabled` 始终按声明状态绘制，不会自动跟随焦点或响应链。
 - 再次调用 `SetMenu` 会整体替换主菜单并注销旧菜单项回调（旧菜单残留项的 tag 不再命中新回调）；需要更新勾选态或禁用态时，重新传入更新后的菜单结构。菜单是原生 AppKit 对象，不属于 `ui.Scene`，不能用 `ui.NewTester` 查找菜单项；可单独测试传给 `OnClick` 的业务函数。
 
+### 节点右键上下文菜单
+
+`Node.ContextMenu` 在任意组件（容器、按钮、行、卡片、文本控件均可）上声明原生右键菜单，条目类型为 `ui.MenuItem`（根包 `kite.MenuItem` 是它的类型别名，因此与 `App.SetMenu` 共用同一结构）：
+
+```go
+selected := ui.NewSignal(0)
+menuFor := func(id int) []ui.MenuItem {
+	return []ui.MenuItem{
+		{Title: "Select", OnClick: func() { selected.Set(id) }},
+		{Title: "Rename…", OnClick: func() { /* 打开业务重命名 */ }},
+		{Separator: true},
+		{Title: "Delete", Disabled: id == 0, OnClick: func() { /* 删除 */ }},
+	}
+}
+
+ui.Column().Gap(6).Children(func() {
+	for id := 0; id < 3; id++ {
+		ui.Row().ContextMenu(menuFor(id)...).Children(func() {
+			ui.Textf("Item %d", id)
+		})
+	}
+})
+```
+
+- **命中与继承**：右键点落在子节点上时优先用子节点自身菜单；子节点未设置菜单（或未设置非空菜单）时沿祖先链使用最近一个提供菜单的节点。`Scroll` 视口裁剪外的内容不参与右键菜单查找；禁用节点本身不作为菜单来源。`ContextMenuAt` 返回条目及嵌套子项的深拷贝，修改返回切片不会影响节点配置。
+- **原生弹出与清理**：macOS 后端用 `KiteView.rightMouseDown:` 捕获右键事件，调用 `Engine.ContextMenuAt` 后用 `NSMenu popUpContextMenu:withEvent:forView:` 在原事件位置弹出。它不会走普通左键按下/点击路径，因此不会按下或点击底层控件。菜单以模态循环显示，关闭后临时回调 tag 与菜单对象立即清理；菜单项 `OnClick` 在主线程执行。
+- **更新与测试**：右键菜单是当前声明时的静态快照；要更新 `Checked`、`Disabled` 或闭包捕获数据，请在状态变化后于 UI 线程重新调用 `.ContextMenu(newItems...)`，或用闭包在点击时读取最新 `Signal` 值（`Peek()` 或信号引用），而不是捕获旧的普通变量。原生菜单不进 `ui.Scene`，无窗口测试可断言 `Engine.ContextMenuAt(x, y)` 返回的条目，并直接调用 `items[i].OnClick()` 验证行为。
+
 ## 常见陷阱
 
 - **在 Show 分支里创建信号。** 分支重建时会重新执行构建函数，新信号会重置状态；状态应定义在视图函数外。

@@ -18,7 +18,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | App.Run | `func (a *App) Run() error` | 显示已创建窗口并启动 AppKit 事件循环，阻塞直到应用退出。 |
 | App.Quit | `func (a *App) Quit()` | 请求终止应用；非主线程调用时会派发到主线程执行。 |
 | App.SetMenu | `func (a *App) SetMenu(menus ...Menu) error` | 替换 macOS 原生应用菜单栏（须在主线程调用）；首个 Menu 位于系统应用菜单位置，再次调用注销旧菜单项回调并重建。非 macOS 平台返回不支持错误。 |
-| Menu / MenuItem | `Menu{Title string; Items []MenuItem}` · `MenuItem{Title, Shortcut string; Modifiers ui.Modifiers; Checked, Disabled, Separator bool; Items []MenuItem; OnClick func()}` | 声明菜单与子菜单：`Items != nil` 表示子菜单（回调忽略），`Separator` 表示分隔线；`Shortcut` 非空且 `Modifiers==0` 默认 Command；勾选与禁用按显式状态绘制，不自动跟随响应链。 |
+| Menu / MenuItem | `Menu{Title string; Items []MenuItem}` · `MenuItem{Title, Shortcut string; Modifiers ui.Modifiers; Checked, Disabled, Separator bool; Items []MenuItem; OnClick func()}` | `Menu` 声明应用主菜单；`kite.MenuItem` 是 `ui.MenuItem` 的别名，同时用于 `Node.ContextMenu`：`Items != nil` 表示子菜单（回调忽略），`Separator` 表示分隔线；`Shortcut` 非空且 `Modifiers==0` 默认 Command；勾选与禁用按显式状态绘制。 |
 | Run | `func Run(cfg Config, view func()) error` | 便捷函数：创建单窗口应用并运行。必须从主 goroutine 调用。 |
 | Window | `func (w *Window) Engine() *ui.Engine · Resize(width, height int) · SetTitle(title string) · Close()` | 窗口句柄：访问 UI 引擎、调整内容尺寸、修改标题或关闭窗口。 |
 
@@ -95,6 +95,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | ScrollTo / ScrollToX / ScrollToBottom / ScrollOffset / ScrollXOffset | `ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node · ScrollToBottom() *Node · ScrollOffset() float64 · ScrollXOffset() float64` | 设置/读取垂直或横向偏移（`ScrollToX` / `ScrollXOffset` 仅作用于横向 Scroll）；`ScrollToBottom` 开启垂直贴底，内容增长时自动保持末尾。 |
 | Center | `func (n *Node) Center() *Node` | 链式设置 `AlignCenter` + `JustifyCenter`。 |
 | OnClick / OnSubmit | `func (n *Node) OnClick(fn func()) *Node · OnSubmit(fn func()) *Node` | 设置点击回调（任意节点，指针在节点内按下并释放才触发；悬停与按下时该节点绘制 `Hover` / `Pressed` 背景）或输入框提交回调（TextInput 为 Enter，TextArea 为 Cmd/Ctrl+Enter）。 |
+| ContextMenu | `func (n *Node) ContextMenu(items ...MenuItem) *Node` | 设置静态原生右键菜单；后代未设置菜单时继承最近祖先菜单。无参数清空；条目与嵌套子项会被拷贝，更新勾选/禁用态时重新调用。 |
 | Disabled | `func (n *Node) Disabled(disabled ...bool) *Node` | 静态禁用节点及其后代（无参数等价于 true，false 恢复）；禁用时忽略指针/键盘、不参与焦点链、灰化绘制。 |
 | Placeholder / Password | `func (n *Node) Placeholder(text string) *Node · Password(mask ...bool) *Node` | TextInput 空值占位提示与密码掩码；`Password()` 无参数开启圆点掩码并禁用复制/剪切（保留粘贴），`Password(false)` 恢复明文显示。 |
 | 链式样式 | `Width · Height · Fill · FillWidth · FillHeight · Pad · PadXY · Gap · Align · Justify · Radius · Border · Background · Foreground · FontSize · Bold · TextAlign` | 与样式属性同名的便捷方法；颜色与字号方法接受具体值、函数、信号或 memo。 |
@@ -125,5 +126,6 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Engine 输入法 | `SetMarkedText(text) · UnmarkText() · CommitText(text) · FocusedTextState() · FocusedCaretRect()` | 维护聚焦文本控件的 IME 预编辑与选区；`CommitText` 替换选区并写入信号；状态返回底层文本、光标/锚点与预编辑；矩形用于候选窗定位。 |
 | Engine 渲染 | `Scene(width, height, scale float64) Scene · LastScene() Scene` | 按 `layoutDirty`/`paintDirty` 按需布局并生成绘制列表（OpRect / OpStrokeRect / OpText / OpLine / OpClip / OpUnclip）；无变化时复用上次场景；Resize 更新视口并标记布局。重建时返回的 `Ops` 由引擎两块缓冲交替复用：场景保持有效到其后第二次重建调用，需要更久请拷贝切片。 |
 | Engine 输入 | `HandleMouseMove(x, y) · HandleMouseDown(x, y, button) · HandleMouseDownCount(x, y, button, clickCount) · HandleMouseUp(x, y, button) · HandleMouseLeave() · HandleScroll(x, y, dy) · HandleScrollDelta(x, y, dx, dy) · HandleKey(KeyEvent) · HandleText(text)` | 把平台事件交给引擎做命中测试、焦点、拖拽、滚轮滚动与编辑；`HandleMouseDown` 等价于 `clickCount=1`；Focused() 返回当前聚焦节点。 |
+| ContextMenuAt | `func (e *Engine) ContextMenuAt(x, y float64) []MenuItem` | 返回指定视图坐标处生效的右键菜单条目拷贝（含子项），供原生或自定义后端在右键按下时弹出菜单；无菜单返回 nil。 |
 | KeyEvent | `type KeyEvent struct { Key, Text string; Mods Modifiers; Repeat bool }` | Key 为命名按键（Backspace、Enter、Tab、Left、Right、Up、Down、Home、End、Escape），Text 为可打印输入；Modifiers：ModShift、ModCtrl、ModAlt、ModCmd。 |
 | Scene / Op | `type Scene struct { Width, Height float64; Ops []Op } · type Op struct { Kind OpKind; Rect Rect; Radius float64; Color Color; Width float64; X, Y, X2, Y2 float64; Text string; FontSize float64; FontWeight FontWeight }` | 后端无关显示列表（OpRect/OpStrokeRect/OpText/OpLine/OpClip/OpUnclip）；macOS 后端用 CoreGraphics / CoreText 将 Scene 绘制到 NSView。 |

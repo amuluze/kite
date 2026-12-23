@@ -34,6 +34,7 @@ type Callbacks struct {
 	OnScroll           func(x, y, dx, dy float64)
 	OnMouseMove        func(x, y float64)
 	OnMouseDown        func(x, y float64, clickCount int)
+	OnRightMouseDown   func(x, y float64, event uintptr)
 	OnMouseUp          func(x, y float64)
 	OnMouseLeave       func()
 	OnKey              func(ev ui.KeyEvent)

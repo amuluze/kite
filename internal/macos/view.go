@@ -107,6 +107,14 @@ func registerViewClass() {
 				st.callbacks.OnMouseDown(x, y, clickCount)
 			}
 		}),
+		method("rightMouseDown:", func(self id, _ objc.SEL, ev id) {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnRightMouseDown == nil {
+				return
+			}
+			x, y := eventPoint(self, ev)
+			st.callbacks.OnRightMouseDown(x, y, uintptr(ev))
+		}),
 		method("mouseUp:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
 			if st == nil || st.callbacks.OnMouseUp == nil {

@@ -87,7 +87,14 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnScroll:    func(x, y, dx, dy float64) { eng.HandleScrollDelta(x, y, dx, dy) },
 		OnMouseMove: func(x, y float64) { eng.HandleMouseMove(x, y) },
 		OnMouseDown: func(x, y float64, clickCount int) { eng.HandleMouseDownCount(x, y, 0, clickCount) },
-		OnMouseUp:   func(x, y float64) { eng.HandleMouseUp(x, y, 0) },
+		OnRightMouseDown: func(x, y float64, event uintptr) {
+			items := eng.ContextMenuAt(x, y)
+			if len(items) == 0 || native == nil {
+				return
+			}
+			native.ShowContextMenu(event, nativeMenuItems(items))
+		},
+		OnMouseUp: func(x, y float64) { eng.HandleMouseUp(x, y, 0) },
 		OnMouseLeave: func() {
 			eng.HandleMouseLeave()
 		},
