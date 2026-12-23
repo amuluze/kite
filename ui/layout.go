@@ -156,6 +156,17 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		case kindSlider:
 			w = 180
 			h = 22
+		case kindSwitch:
+			const trackW, trackH = 38.0, 22.0
+			w = trackW
+			if n.text != "" {
+				w += 8 + e.measureText(n.text, n.st.FontSize, n.st.FontWeight).Width
+			}
+			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+			h = math.Max(trackH, math.Ceil(m.Ascent+m.Descent))
+		case kindProgress:
+			w = 180
+			h = 8
 		case kindDivider:
 			w, h = 0, 1
 		case kindSpacer:

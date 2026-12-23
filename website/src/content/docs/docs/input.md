@@ -25,7 +25,7 @@ ui.Engine.Scene → macos.PaintScene (CoreGraphics / CoreText)
 
 | 动作 | 引擎行为 |
 | --- | --- |
-| 移动 | 命中可交互节点（Button、TextInput、TextArea、Checkbox、Slider，以及任何挂了 `OnClick` 的节点）并更新悬停状态；继续滑块拖动或文本拖选。悬停与按下颜色：普通按钮与可点击节点用 `Hover` / `Pressed`，主按钮用 `AccentHover` / `AccentPressed`。 |
+| 移动 | 命中可交互节点（Button、TextInput、TextArea、Checkbox、Switch、Slider，以及任何挂了 `OnClick` 的节点；Progress 不在其中）并更新悬停状态；继续滑块拖动或文本拖选。悬停与按下颜色：普通按钮与可点击节点用 `Hover` / `Pressed`，主按钮用 `AccentHover` / `AccentPressed`。 |
 | 按下 | 文本输入框、TextArea、按钮、复选框与滑块获得焦点；文本控件在指针位置放置光标并开始拖选；滑块进入拖拽并立即跳到按下位置；按钮、复选框与任何挂了 `OnClick` 的节点进入按下状态。禁用控件不参与命中测试与焦点。 |
 | 释放 | 结束滑块拖拽或文本拖选；只有释放点仍位于按下的节点内时才触发 `OnClick` 或切换布尔信号。 |
 | 拖拽 | 滑块继续跟随指针 X 位置并写入信号；文本控件从按下位置拖到释放位置扩展选区，可跨行或拖出控件裁剪区域。 |
@@ -63,7 +63,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 | `Cmd/Ctrl + Z` | 撤销文本编辑（含粘贴、剪切与 IME 提交）。 |
 | `Shift + Cmd + Z`、`Cmd/Ctrl + Y` | 重做文本编辑。 |
 | `Enter` | 调用 `.OnSubmit`（如果有），不插入换行。 |
-| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Slider）之间前后移动；循环。 |
+| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Slider）之间前后移动；循环。 |
 | `Escape` | 输入框失焦。 |
 | 点击空白区域 | 清除焦点。 |
 | 单击 / 双击 / 三击文本 | 单击放置光标并按住按字符拖选；双击选词，三击选整行；双击/三击后继续拖动会按词或按行扩展选区。 |
@@ -76,7 +76,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 
 - `Enter` 插入 `\n`；`Cmd/Ctrl+Enter` 触发 `OnSubmit`。
 - 单击在对应的行与最近字符边界放置光标，双击选词、三击选整行（含换行符），按住或双击/三击后继续拖动可按字符、词或行跨行扩展选区；选区范围限制在文本内，拖出裁剪区域会夹紧到首尾行。
-- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Slider）之间切换焦点；`Escape` 失焦。
+- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Slider）之间切换焦点；`Escape` 失焦。
 - `Up` / `Down` 在行间移动并尽量保持列；`Home` / `End` 移到当前行首/行尾；`Backspace` / `Delete` 可跨越换行。
 - `Shift` 加方向/行首尾/词移动键扩展选区；选区跨行绘制高亮；`Cmd/Ctrl+A/C/X/V` 全选/复制/剪切/粘贴，粘贴保留换行；`Cmd+Up/Down` 跳文档首尾，`Option` 与 `Backspace/Delete` 组合按词删除。
 - 撤销/重做快捷键同样可用；每个输入框独立保存最近 100 次文本快照，只记录文本变更（纯光标移动不写入历史，新建编辑分支会清空重做栈）。外部程序直接调用 `signal.Set` 写入文本会清空历史，避免把程序化覆盖误撤回到旧输入。
@@ -116,6 +116,12 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 
 `Checkbox(value, label)` 的可交互区域是整行（方框 + 标签）。点击切换 `*Signal[bool]` 并立即重绘，同时获得焦点；`Tab` / `Shift+Tab` 可聚焦复选框，聚焦时在方框外绘制 2 pt `Focus` 焦点环，按空格切换（按住产生的重复按键不会重复切换）。驱动的 `Show` 分支会在同一次事件处理中重建。
 
+## 开关与进度条
+
+`Switch(value, label?)` 同样绑定 `*Signal[bool]`：点击轨道或标签区域（指针在控件内释放）切换信号并获得焦点，`Tab` 可聚焦，聚焦时在轨道外绘制 2 pt `Focus` 焦点环，按空格切换且忽略重复按键；`.Disabled()` 跳过焦点并忽略点击与空格。
+
+`Progress(value, min, max)` 是只读进度条：不参与 Tab 焦点链，指针按下与拖动不会改变数值，数值只由绑定的 `NumberValue` 更新并在 `[min, max]` 内夹取。
+
 ## 按钮与可点击节点
 
 `Button` / `PrimaryButton` 的点击语义是指针在按钮内按下并释放。任意节点挂了 `OnClick` 后同样如此：指针在节点内按下并释放触发一次，按下后把指针移出节点再释放不会触发。`TextInput` 与 `Slider` 也接受 `OnClick`，同时保留各自的聚焦与拖拽行为。
@@ -128,7 +134,7 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 - 主按钮：`Accent` → `AccentHover`（悬停）→ `AccentPressed`（按下）。
 - 释放后指针仍在节点内时回到悬停色；离开后恢复原背景。
 
-**当前边界**：Tab 焦点链包含 `Button`、`TextInput`、`TextArea`、`Checkbox` 与 `Slider`；按钮暂不支持加载中或图标 API。
+**当前边界**：Tab 焦点链包含 `Button`、`TextInput`、`TextArea`、`Checkbox`、`Switch` 与 `Slider`（`Progress` 不参与焦点链）；按钮暂不支持加载中或图标 API。
 
 ## 禁用态
 

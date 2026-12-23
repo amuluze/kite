@@ -143,6 +143,10 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 		e.paintCheckbox(n, s)
 	case kindSlider:
 		e.paintSlider(n, s)
+	case kindSwitch:
+		e.paintSwitch(n, s)
+	case kindProgress:
+		e.paintProgress(n, s)
 	}
 	if n.kind == kindScroll {
 		cr := n.contentRect()

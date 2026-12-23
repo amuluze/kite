@@ -43,6 +43,9 @@ type Node struct {
 	sliderMin   float64
 	sliderMax   float64
 	sliderValue float64
+	progressMin float64
+	progressMax float64
+	progressVal float64
 	caret       int
 	selAnchor   int
 	marked      string
@@ -106,6 +109,8 @@ const (
 	kindSpacer
 	kindScroll
 	kindDynamic
+	kindSwitch
+	kindProgress
 )
 
 // Direction selects a container's layout direction.
@@ -418,7 +423,7 @@ func (n *Node) focusable() bool {
 		return false
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSlider
+		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider
 }
 
 func (n *Node) interactive() bool {
@@ -426,12 +431,12 @@ func (n *Node) interactive() bool {
 		return false
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSlider || n.clickable()
+		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.clickable()
 }
 
 // clickable reports whether a press on n is tracked until the release.
 func (n *Node) clickable() bool {
-	return n.onClick != nil || n.kind == kindButton || n.kind == kindCheckbox
+	return n.onClick != nil || n.kind == kindButton || n.kind == kindCheckbox || n.kind == kindSwitch
 }
 
 func (n *Node) contentRect() Rect {

@@ -108,7 +108,7 @@ ui.Batch(func() {
 | `NumberValue` | `int`、`float64`、`func() float64`、`*Signal[float64]`、`*Memo[float64]` |
 | `ColorValue` | `Color`、`ThemeColor`、`func() Color`、`*Signal[Color]`、`*Memo[Color]` |
 
-例如 `ui.TextInput` 的值是 `*Signal[string]`，`ui.Checkbox` 的值是 `*Signal[bool]`，`ui.Slider` 的值是 `*Signal[float64]`，而 `ui.Textf` 会读取格式化参数中的任何 Signal / Memo。
+例如 `ui.TextInput` 的值是 `*Signal[string]`，`ui.Checkbox` 与 `ui.Switch` 的值是 `*Signal[bool]`，`ui.Slider` 与 `ui.Progress` 的值是浮点数值（`Progress` 也接受 `int`、`float64` 等 `NumberValue`），而 `ui.Textf` 会读取格式化参数中的任何 Signal / Memo。
 
 ## Show：条件结构
 

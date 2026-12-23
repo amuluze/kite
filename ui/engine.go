@@ -373,7 +373,7 @@ func (e *Engine) HandleMouseDownCount(x, y float64, button, clickCount int) {
 		e.setFocused(hit)
 		e.beginTextMouseSelection(hit, x, y, clickCount)
 		e.dragText = hit
-	case kindButton, kindCheckbox:
+	case kindButton, kindCheckbox, kindSwitch:
 		e.setFocused(hit)
 	case kindSlider:
 		e.setFocused(hit)
@@ -431,7 +431,7 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	inside := p.abs.Contains(x, y)
 	p.pressed = false
 	if inside {
-		if p.kind == kindCheckbox {
+		if p.kind == kindCheckbox || p.kind == kindSwitch {
 			e.toggleCheckbox(p)
 		}
 		if p.onClick != nil {
@@ -863,7 +863,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 					e.invalidateNow()
 					return
 				}
-			case kindCheckbox:
+			case kindCheckbox, kindSwitch:
 				if !ev.Repeat && (ev.Key == " " || (ev.Key == "" && ev.Text == " ")) {
 					e.toggleCheckbox(n)
 					return
