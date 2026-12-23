@@ -14,17 +14,18 @@ import (
 )
 
 const (
-	nsWindowStyleTitled         = 1 << 0
-	nsWindowStyleClosable       = 1 << 1
-	nsWindowStyleMiniaturizable = 1 << 2
-	nsWindowStyleResizable      = 1 << 3
-	nsBackingStoreBuffered      = 2
-	nsViewWidthSizable          = 1 << 1
-	nsViewHeightSizable         = 1 << 4
-	trackingMouseEnteredExited  = 0x01
-	trackingMouseMoved          = 0x02
-	trackingActiveInActiveApp   = 0x40
-	trackingInVisibleRect       = 0x200
+	nsWindowStyleTitled          = 1 << 0
+	nsWindowStyleClosable        = 1 << 1
+	nsWindowStyleMiniaturizable  = 1 << 2
+	nsWindowStyleResizable       = 1 << 3
+	nsWindowStyleFullSizeContent = 1 << 15
+	nsBackingStoreBuffered       = 2
+	nsViewWidthSizable           = 1 << 1
+	nsViewHeightSizable          = 1 << 4
+	trackingMouseEnteredExited   = 0x01
+	trackingMouseMoved           = 0x02
+	trackingActiveInActiveApp    = 0x40
+	trackingInVisibleRect        = 0x200
 )
 
 // Callbacks connect a native window to the UI engine.
@@ -54,13 +55,14 @@ type Callbacks struct {
 
 // WindowOptions configures a native window.
 type WindowOptions struct {
-	Title      string
-	Width      int
-	Height     int
-	MinWidth   int
-	MinHeight  int
-	Resizable  bool
-	Background ui.Color
+	Title          string
+	Width          int
+	Height         int
+	MinWidth       int
+	MinHeight      int
+	Resizable      bool
+	Background     ui.Color
+	TitleBarHidden bool
 }
 
 // App is the native macOS application. Create it on the main goroutine.
@@ -194,6 +196,9 @@ func (a *App) NewWindow(opts WindowOptions, cb Callbacks) (*Window, error) {
 	if opts.Resizable {
 		style |= nsWindowStyleResizable
 	}
+	if opts.TitleBarHidden {
+		style |= nsWindowStyleFullSizeContent
+	}
 	wMinW, wMinH := minDimensions(opts.MinWidth, opts.MinHeight)
 	opts.Width, opts.Height = clampMinDimensions(opts.Width, opts.Height, wMinW, wMinH)
 	rect := NSRect{Size: NSSize{Width: float64(opts.Width), Height: float64(opts.Height)}}
@@ -211,6 +216,9 @@ func (a *App) NewWindow(opts WindowOptions, cb Callbacks) (*Window, error) {
 	msgSetColor(win, sel("setBackgroundColor:"), nsColor(opts.Background))
 	send(win, "setAcceptsMouseMovedEvents:", 1)
 	msgSetSize(win, sel("setContentMinSize:"), NSSize{Width: float64(wMinW), Height: float64(wMinH)})
+	if opts.TitleBarHidden {
+		applyNativeTitleBarMode(win, true)
+	}
 
 	view := msgInitRect(send(class("KiteView"), "alloc"), sel("initWithFrame:"), rect)
 	if view == 0 {
@@ -389,6 +397,37 @@ func (w *Window) SetBackground(c ui.Color) {
 		return
 	}
 	msgSetColor(w.ns, sel("setBackgroundColor:"), nsColor(c))
+}
+
+func applyNativeTitleBarMode(ns id, hidden bool) {
+	if ns == 0 {
+		return
+	}
+	if hidden {
+		send(ns, "setTitleVisibility:", 1) // NSWindowTitleHidden
+		send(ns, "setTitlebarAppearsTransparent:", 1)
+	} else {
+		send(ns, "setTitleVisibility:", 0) // NSWindowTitleVisible
+		send(ns, "setTitlebarAppearsTransparent:", 0)
+	}
+}
+
+// SetTitleBarStyle switches the native window between a standard title bar
+// (hidden=false) and a transparent, hidden-title full-size content view with
+// traffic lights (hidden=true) at runtime on the main thread.
+func (w *Window) SetTitleBarStyle(hidden bool) {
+	if w == nil || w.closed.Load() || w.ns == 0 {
+		return
+	}
+	mask := sendInt(w.ns, "styleMask")
+	if hidden {
+		mask |= int(nsWindowStyleFullSizeContent)
+	} else {
+		mask &^= int(nsWindowStyleFullSizeContent)
+	}
+	send(w.ns, "setStyleMask:", uintptr(mask))
+	applyNativeTitleBarMode(w.ns, hidden)
+	w.Invalidate()
 }
 
 // SetAppearance sets the NSWindow native chrome appearance: dark Aqua or light

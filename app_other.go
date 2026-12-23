@@ -43,6 +43,12 @@ func (w *Window) Resize(width, height int) {}
 // SetMinSize is a no-op on unsupported platforms.
 func (w *Window) SetMinSize(width, height int) {}
 
+// SetTitleBarStyle is a no-op on unsupported platforms.
+func (w *Window) SetTitleBarStyle(style TitleBarStyle) {}
+
+// TitleBarStyle returns TitleBarDefault on unsupported platforms.
+func (w *Window) TitleBarStyle() TitleBarStyle { return TitleBarDefault }
+
 // SetTitle is a no-op on unsupported platforms.
 func (w *Window) SetTitle(title string) {}
 

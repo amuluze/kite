@@ -18,13 +18,14 @@ type App struct {
 
 // Window is a native window running a ui.Engine.
 type Window struct {
-	eng       *ui.Engine
-	native    *macos.Window
-	minWidth  int
-	minHeight int
-	mode      ThemeMode
-	customBg  bool
-	closed    atomic.Bool
+	eng          *ui.Engine
+	native       *macos.Window
+	minWidth     int
+	minHeight    int
+	mode         ThemeMode
+	customBg     bool
+	titleBarMode TitleBarStyle
+	closed       atomic.Bool
 }
 
 // NewApp initializes the macOS application and installs its delegate. It
@@ -151,13 +152,14 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	}
 
 	nw, err := a.app.NewWindow(macos.WindowOptions{
-		Title:      cfg.Title,
-		Width:      cfg.Width,
-		Height:     cfg.Height,
-		MinWidth:   cfg.MinWidth,
-		MinHeight:  cfg.MinHeight,
-		Resizable:  cfg.Resizable,
-		Background: bg,
+		Title:          cfg.Title,
+		Width:          cfg.Width,
+		Height:         cfg.Height,
+		MinWidth:       cfg.MinWidth,
+		MinHeight:      cfg.MinHeight,
+		TitleBarHidden: cfg.TitleBarStyle == TitleBarHidden,
+		Resizable:      cfg.Resizable,
+		Background:     bg,
 	}, cb)
 	if err != nil {
 		return nil, err
@@ -176,12 +178,13 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		native.SetAppearance(false, false)
 	}
 	w := &Window{
-		eng:       eng,
-		native:    native,
-		minWidth:  max(0, cfg.MinWidth),
-		minHeight: max(0, cfg.MinHeight),
-		mode:      cfg.ThemeMode,
-		customBg:  cfg.Background.A != 0,
+		eng:          eng,
+		native:       native,
+		minWidth:     max(0, cfg.MinWidth),
+		minHeight:    max(0, cfg.MinHeight),
+		mode:         cfg.ThemeMode,
+		customBg:     cfg.Background.A != 0,
+		titleBarMode: cfg.TitleBarStyle,
 	}
 	if cfg.ThemeMode == ThemeSystem {
 		applyAppearance(native.IsDark())
@@ -312,6 +315,29 @@ func (w *Window) Resize(width, height int) {
 	height = max(height, w.minHeight)
 	w.native.Resize(width, height)
 	w.eng.Resize(float64(width), float64(height))
+}
+
+// SetTitleBarStyle switches between TitleBarDefault and TitleBarHidden
+// (transparent full-size content view with hidden title and visible traffic
+// lights) at runtime. Call it on the main goroutine.
+func (w *Window) SetTitleBarStyle(style TitleBarStyle) {
+	if w == nil || w.native == nil || w.closed.Load() {
+		return
+	}
+	if style != TitleBarHidden {
+		style = TitleBarDefault
+	}
+	w.titleBarMode = style
+	w.native.SetTitleBarStyle(style == TitleBarHidden)
+}
+
+// TitleBarStyle returns the window's current title bar style. Call it on the
+// main goroutine.
+func (w *Window) TitleBarStyle() TitleBarStyle {
+	if w == nil {
+		return TitleBarDefault
+	}
+	return w.titleBarMode
 }
 
 // SetMinSize updates the window's minimum content size in points. Non-positive
