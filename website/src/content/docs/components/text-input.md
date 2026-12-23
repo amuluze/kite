@@ -76,7 +76,7 @@ ui.Column().Gap(10).Children(func() {
 | Placeholder | `func (n *Node) Placeholder(text string) *Node` | 设置空值时显示的提示文本（TextInput 专用）。 |
 | Password | `func (n *Node) Password(mask ...bool) *Node` | 开启或关闭圆点掩码；无参数等价于 true。开启时禁用复制与剪切，保留粘贴与撤销/重做。 |
 | Key | `func (n *Node) Key(k string) *Node` | 设置查找键；无窗口测试可用 Tester.ClickKey 聚焦后 Type。 |
-| FillWidth / Width | `func (n *Node) FillWidth() *Node · Width(v any) *Node` | 自然宽度约 200 pt；通常使用 FillWidth() 撑满表单宽度。 |
+| FillWidth / Width | `func (n *Node) FillWidth() *Node · Width(v any) *Node` | 自然外宽固定 200 pt，不随输入文本、占位符或密码圆点宽度增长；超宽内容在内部水平滚动，通常使用 FillWidth() 撑满表单宽度。 |
 
 ## 相关组件
 

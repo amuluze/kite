@@ -121,26 +121,24 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			}
 			h = float64(len(lines)) * lineH
 		case kindTextInput:
-			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
-			w = math.Max(200-math.Max(0, n.padX()), m.Width) // natural field ~200pt outer
+			// Stable 200 pt outer natural width: long values scroll inside the
+			// field instead of resizing siblings on every keystroke.
+			w = math.Max(0, 200-n.padX())
+			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
 			h = math.Ceil(m.Ascent + m.Descent)
 			if h <= 0 {
 				h = n.st.FontSize
 			}
 		case kindTextArea:
+			// Long lines are clipped; width is a stable 220 pt outer natural
+			// size while only explicit newlines change the natural height.
+			w = math.Max(0, 220-n.padX())
 			lines := splitTextLines(n.text)
-			maxLine := 0.0
-			for _, line := range lines {
-				if lw := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width; lw > maxLine {
-					maxLine = lw
-				}
-			}
 			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
 			lineH := math.Ceil(m.Ascent + m.Descent)
 			if lineH <= 0 {
 				lineH = n.st.FontSize
 			}
-			w = math.Max(220, maxLine)
 			h = math.Max(60, float64(len(lines))*lineH)
 		case kindCheckbox:
 			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
