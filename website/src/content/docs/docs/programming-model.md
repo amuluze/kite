@@ -216,6 +216,30 @@ if err == nil && idx == 0 {
 - 返回 `-1` 表示模态会话被取消/中止而未选择按钮，正常点击第 `k` 个按钮返回 `[0, len(Buttons))` 内的下标。`opts.Buttons` 在调用前会被拷贝，调用期间修改原切片不影响本次弹窗。
 - 当前实现是应用级模态 `NSAlert`（`runModal`），不是附加到窗口的 sheet，也不是自定义 `NSPanel` 表单；原生弹窗不属于 `ui.Scene`，不能用 `Tester` 点击，测试中请断言返回值分支或把选择后的业务逻辑拆成独立函数验证。
 
+## 文件打开与保存面板
+
+`Window.OpenFile` 与 `Window.SaveFile` 分别在主线程以 `runModal` 运行原生 `NSOpenPanel` 和 `NSSavePanel`，返回选中项的绝对文件路径。与 `Window.Alert` 一样，直接在主线程的按钮 `OnClick`、菜单项 `OnClick` 中同步调用即可，模态期间 AppKit 自己驱动事件循环：
+
+```go
+ui.Button("导入图片…").OnClick(func() {
+    paths, err := win.OpenFile(kite.FileDialogOptions{
+        Title:         "选择图片",
+        Prompt:        "导入",
+        Extensions:    []string{"png", ".jpg", "jpeg"},
+        AllowMultiple: true,
+    })
+    if err != nil || len(paths) == 0 {
+        return // 取消时 paths 为 nil 且 err 为 nil；非主线程或窗口已关闭时 err != nil
+    }
+    // 处理 paths ...
+})
+```
+
+- `Extensions` 同时兼容 `".png"` 与 `"PNG"` 写法：内部去除空白与前导点、转小写并去重；留空表示允许所有文件类型。过滤通过 `setAllowedFileTypes:` 传给 AppKit。
+- 取消语义：OpenFile 取消返回 `(nil, nil)`，SaveFile 取消返回 `("", nil)`；只有窗口不可用/已关闭、从非主线程调用或面板创建失败才返回非 nil `error`。
+- 选项映射：`Directory` 经 `NSURL fileURLWithPath:` 设置初始目录；`FileName` 设置文件名输入框内容；`AllowMultiple` 只影响 OpenFile，`AllowDirectories` 允许 OpenFile 选择目录，`CanCreateDirectories` 允许 SaveFile 新建文件夹。
+- 与原生菜单、Alert 一样，面板不在 `ui.Scene` 中，不能用 `Tester` 点击。无窗口测试中不要从非主线程伪造窗口句柄弹面板；建议把路径处理逻辑拆成纯函数单独测试，实机验证面板交互。
+
 ## 常见陷阱
 
 - **在 Show 分支里创建信号。** 分支重建时会重新执行构建函数，新信号会重置状态；状态应定义在视图函数外。

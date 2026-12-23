@@ -290,6 +290,51 @@ func (w *Window) Alert(opts AlertOptions) (int, error) {
 	})
 }
 
+// OpenFile shows a modal native NSOpenPanel on the main thread and returns the
+// selected file paths. If the user cancels, it returns (nil, nil). Must run on
+// the main thread.
+func (w *Window) OpenFile(opts FileDialogOptions) ([]string, error) {
+	if w == nil || w.native == nil || w.closed.Load() {
+		return nil, errors.New("kite: window not available")
+	}
+	paths, ok, err := w.native.OpenDialog(macos.DialogSpec{
+		Title:            opts.Title,
+		Message:          opts.Message,
+		Prompt:           opts.Prompt,
+		Directory:        opts.Directory,
+		FileName:         opts.FileName,
+		Extensions:       append([]string(nil), opts.Extensions...),
+		AllowMultiple:    opts.AllowMultiple,
+		AllowDirectories: opts.AllowDirectories,
+	})
+	if err != nil || !ok {
+		return nil, err
+	}
+	return paths, nil
+}
+
+// SaveFile shows a modal native NSSavePanel on the main thread and returns the
+// chosen destination path. If the user cancels, it returns ("", nil). Must run
+// on the main thread.
+func (w *Window) SaveFile(opts FileDialogOptions) (string, error) {
+	if w == nil || w.native == nil || w.closed.Load() {
+		return "", errors.New("kite: window not available")
+	}
+	path, ok, err := w.native.SaveDialog(macos.DialogSpec{
+		Title:                opts.Title,
+		Message:              opts.Message,
+		Prompt:               opts.Prompt,
+		Directory:            opts.Directory,
+		FileName:             opts.FileName,
+		Extensions:           append([]string(nil), opts.Extensions...),
+		CanCreateDirectories: opts.CanCreateDirectories,
+	})
+	if err != nil || !ok {
+		return "", err
+	}
+	return path, nil
+}
+
 func alertStyleValue(style AlertStyle) uintptr {
 	switch style {
 	case AlertWarning:
