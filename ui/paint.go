@@ -126,7 +126,7 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 		if n.maxLines > 0 {
 			display := n.text
 			if n.ellipsis {
-				display = e.truncateLineEllipsis(display, cr.W, n.st.FontSize, n.st.FontWeight, false)
+				display = e.truncateLineEllipsis(display, cr.W, n.st.FontSize, n.st.FontWeight, false, n.ellipsisMarker())
 			}
 			s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 			e.emitText(s, n, display, cr, n.st.TextAlign, fg)
@@ -181,7 +181,7 @@ func (e *Engine) paintWrap(n *Node, s *Scene) {
 	if n.effectiveDisabled() {
 		color = th.Muted
 	}
-	lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis)
+	lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis, n.ellipsisMarker())
 	if len(lines) == 0 {
 		return
 	}

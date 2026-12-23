@@ -38,6 +38,7 @@ type Node struct {
 	text            string
 	maxLines        int
 	ellipsis        bool
+	ellipsisText    string
 	placeholder     string
 	password        bool
 	value           *Signal[string]

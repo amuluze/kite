@@ -15,6 +15,8 @@ description: "多段样式行内混排文本：同一行内混合字号、字重
 | FontSize | `float64` | 字号；`<= 0` 时继承 RichText 节点的 `FontSize`（默认 14）。 |
 | FontWeight | `FontWeight` | 字重；零值为 `WeightRegular`，可设 `WeightMedium` / `WeightSemibold` / `WeightBold`。 |
 | Color | `any` | `nil`（默认继承节点前景色，禁用时为 `Muted`）、具体 `Color` 或语义 `ThemeColor`（如 `ThemeAccent`）。 |
+| Underline | `bool` | 非链接片段也绘制与文字同色的 1 pt 下划线（链接片段无论该项为何值都带下划线）。 |
+| Strikethrough | `bool` | 为片段绘制穿过字形中部的 1 pt 删除线（位于基线上方约 `0.28 × FontSize` 处），颜色同文字。 |
 | OnClick | `func()` | 非 nil 时该 Span 作为**行内链接**：绘制与文字同色的 1 pt 下划线，鼠标在链接文字矩形内按下并在同一链接矩形内释放时触发回调（按下期间绘制 `Hover` 浅底反馈）。便捷构造函数 `LinkSpan(text, fn)` 等价于 `Span{Text: text, Color: ThemeAccent, OnClick: fn}`。 |
 
 ## 示例
@@ -48,7 +50,8 @@ ui.RichText(
 
 ## 边界
 
-- 暂不支持行内图片或图标、非链接片段的自定义下划线/删除线开关、段落两端对齐（justify），以及鼠标选择静态富文本（当前边界）。
+- 暂不支持行内图片或图标、字符级上下标或背景高亮块、段落两端对齐（justify），以及鼠标选择静态富文本片段（当前边界）。
+- 下划线与删除线通过 `Span.Underline` / `Span.Strikethrough` 独立控制，绘制在每个运行片段的精确宽度上并与节点 `OpClip` 一致；链接片段下划线与手动下划线不会重复绘制两条。`MaxLines` 截断时省略符默认是 `…`，可用 `.Ellipsis(symbol)` 自定义（如 `.Ellipsis("...")`），省略符自身不带链接点击属性。
 - **行内链接交互边界**：链接只响应鼠标左键点击（按下与释放必须落在同一个链接片段的可见文字矩形内），**不参与 Tab 焦点链**，不会自动打开 URL，也暂不提供键盘激活。原生指针移入链接区域会自动切换为手型光标（PointingHand）。链接片段与相邻非链接或不同回调片段不会合并；省略号 `…` 本身不作为链接点击目标。
 - **点击不冒泡**：点击链接片段只触发该链接回调，不修改焦点，也不会触发外层容器或节点自身的 `OnClick`。若 RichText 节点自身挂了 `.OnClick(...)`，点击非链接片段会走节点 `OnClick`；否则非链接区域点击只清空键盘焦点，不向外层容器冒泡。禁用 RichText 时链接不响应点击，下划线与文字一同按禁用色绘制。
 - `Span.Color` 仅接受 `nil`、`ui.Color` 或 `ui.ThemeColor`；如需响应式切换整组片段或颜色值，可在事件或响应式绑定中调用 `SetSpans` 更新。
@@ -58,7 +61,7 @@ ui.RichText(
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | RichText | `func RichText(spans ...Span) *Node` | 创建多段行内富文本节点（`spans` 拷贝）。 |
-| Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any; OnClick func() }` | 行内样式片段；字段默认值见上表，`OnClick` 使其成为下划线链接。 |
+| Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any; OnClick func(); Underline, Strikethrough bool }` | 行内样式片段；字段默认值见上表，`OnClick` 使其成为链接，`Underline`/`Strikethrough` 控制文本装饰线。 |
 | LinkSpan | `func LinkSpan(text string, onClick func()) Span` | 便捷链接 Span（`ThemeAccent` 颜色加 `OnClick` 回调）。 |
 | SetSpans | `func (n *Node) SetSpans(spans ...Span) *Node` | 原地替换 RichText 的片段列表并触发重测重排；非 RichText 节点忽略。 |
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | 限制最大行数并在超出行数时追加 `…`（RichText、Wrap、Text 通用）。 |

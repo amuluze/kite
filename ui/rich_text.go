@@ -12,11 +12,13 @@ import "math"
 //     callback when pressed and released on the same link run. Clickable runs
 //     are mouse-only (not in the Tab focus chain).
 type Span struct {
-	Text       string
-	FontSize   float64
-	FontWeight FontWeight
-	Color      any
-	OnClick    func()
+	Text          string
+	FontSize      float64
+	FontWeight    FontWeight
+	Color         any
+	OnClick       func()
+	Underline     bool
+	Strikethrough bool
 }
 
 // LinkSpan returns a convenience hyperlink Span with Accent color and the
@@ -44,21 +46,25 @@ func (n *Node) runIsLink(idx int) bool {
 }
 
 type richItem struct {
-	r       rune
-	size    float64
-	weight  FontWeight
-	color   any
-	width   float64
-	spanIdx int
+	r         rune
+	size      float64
+	weight    FontWeight
+	color     any
+	width     float64
+	spanIdx   int
+	underline bool
+	strike    bool
 }
 
 type richRun struct {
-	text    string
-	size    float64
-	weight  FontWeight
-	color   any
-	width   float64
-	spanIdx int
+	text      string
+	size      float64
+	weight    FontWeight
+	color     any
+	width     float64
+	spanIdx   int
+	underline bool
+	strike    bool
 }
 
 type richPlacedRun struct {
@@ -131,7 +137,7 @@ func (e *Engine) richParagraphs(n *Node) [][]richItem {
 				continue
 			}
 			m := e.measureText(string(r), sz, wt)
-			cur = append(cur, richItem{r: r, size: sz, weight: wt, color: sp.Color, width: m.Width, spanIdx: si})
+			cur = append(cur, richItem{r: r, size: sz, weight: wt, color: sp.Color, width: m.Width, spanIdx: si, underline: sp.Underline, strike: sp.Strikethrough})
 		}
 	}
 	paras = append(paras, cur)
@@ -173,6 +179,7 @@ func (e *Engine) makeRichLine(items []richItem, defSize float64, defWeight FontW
 		m := e.measureText("x", items[i].size, items[i].weight)
 		line.runs = append(line.runs, richRun{
 			text: text, size: items[i].size, weight: items[i].weight, color: items[i].color, width: w, spanIdx: items[i].spanIdx,
+			underline: items[i].underline, strike: items[i].strike,
 		})
 		line.width += w
 		if m.Ascent > line.ascent {
@@ -267,9 +274,10 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 			lr := last.runs[len(last.runs)-1]
 			ellSize, ellWeight, ellColor = lr.size, lr.weight, lr.color
 		}
-		ellWidth := e.measureText("…", ellSize, ellWeight).Width
+		mark := n.ellipsisMarker()
+		ellWidth := e.measureText(mark, ellSize, ellWeight).Width
 		if maxW <= 0 || last.width+ellWidth <= maxW {
-			last.runs = append(last.runs, richRun{text: "…", size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1})
+			last.runs = append(last.runs, richRun{text: mark, size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1})
 		} else if ellWidth <= maxW {
 			// Trim trailing runes from the last line until "…" fits within maxW.
 			totalRunes := 0
@@ -296,7 +304,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 					last.width += r.width
 				}
 			}
-			last.runs = append(last.runs, richRun{text: "…", size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1})
+			last.runs = append(last.runs, richRun{text: mark, size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1})
 		}
 	}
 	last.width, last.ascent, last.descent = 0, 0, 0
@@ -412,10 +420,17 @@ func (e *Engine) paintRichText(n *Node, s *Scene) {
 				Color:      col,
 			})
 		}
-		if isLink && run.width > 0 {
+		if (isLink || run.underline) && run.width > 0 {
 			underlineY := pr.baseline + max(1, math.Min(3, run.size*0.12))
 			s.Ops = append(s.Ops, Op{
 				Kind: OpLine, X: pr.x, Y: underlineY, X2: pr.x + run.width, Y2: underlineY,
+				Width: 1, Color: col,
+			})
+		}
+		if run.strike && run.width > 0 {
+			strikeY := pr.baseline - run.size*0.28
+			s.Ops = append(s.Ops, Op{
+				Kind: OpLine, X: pr.x, Y: strikeY, X2: pr.x + run.width, Y2: strikeY,
 				Width: 1, Color: col,
 			})
 		}

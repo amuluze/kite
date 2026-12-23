@@ -101,7 +101,7 @@ func (e *Engine) staticLineInfos(n *Node) []staticLineInfo {
 		}}
 	}
 
-	lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis)
+	lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis, n.ellipsisMarker())
 	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
 	lineH := math.Ceil(m.Ascent + m.Descent)
 	if lineH <= 0 {
@@ -121,8 +121,8 @@ func (e *Engine) staticLineInfos(n *Node) []staticLineInfo {
 				idx = byteIdx
 			}
 		}
-		if idx < 0 && strings.HasSuffix(ls, "…") {
-			probe = strings.TrimSuffix(ls, "…")
+		if mark := n.ellipsisMarker(); idx < 0 && mark != "" && strings.HasSuffix(ls, mark) {
+			probe = strings.TrimSuffix(ls, mark)
 			if probe != "" && cursor <= len(srcRunes) {
 				sub := string(srcRunes[cursor:])
 				if bi := strings.Index(sub, probe); bi >= 0 {

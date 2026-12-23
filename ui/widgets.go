@@ -87,6 +87,32 @@ func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node {
 	return n
 }
 
+// Ellipsis sets the custom truncation marker used when MaxLines enables
+// ellipsis (for Text, Wrap, and RichText). An empty string resets the marker to
+// the default "…". Changing only the marker when MaxLines is off has no effect
+// until ellipsis truncation is active.
+func (n *Node) Ellipsis(symbol string) *Node {
+	if n == nil || (n.kind != kindText && n.kind != kindWrap && n.kind != kindRichText) {
+		return n
+	}
+	if n.ellipsisText != symbol {
+		n.ellipsisText = symbol
+		if n.engine != nil {
+			n.engine.layoutNodeChanged(n, true)
+		} else {
+			n.paintChanged()
+		}
+	}
+	return n
+}
+
+func (n *Node) ellipsisMarker() string {
+	if n != nil && n.ellipsisText != "" {
+		return n.ellipsisText
+	}
+	return "…"
+}
+
 // Textf formats text with fmt.Sprintf, reading reactive arguments and
 // following them.
 func Textf(format string, args ...any) *Node {
