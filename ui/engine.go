@@ -41,6 +41,9 @@ type Engine struct {
 	layoutDirty   bool
 	paintDirty    bool
 	layoutGen     uint64
+	measureEpoch  uint64
+	laidOut       bool
+	layoutVisits  int
 	invalidate    func()
 
 	hovered    *Node
@@ -73,15 +76,16 @@ func NewEngine(view func(), width, height int) *Engine {
 	}
 	th := activeThemeSnapshot()
 	e := &Engine{
-		view:        view,
-		width:       float64(width),
-		height:      float64(height),
-		textMeasure: heuristicMeasurer{},
-		theme:       th,
-		layoutDirty: true,
-		paintDirty:  true,
+		view:         view,
+		width:        float64(width),
+		height:       float64(height),
+		textMeasure:  heuristicMeasurer{},
+		theme:        th,
+		layoutDirty:  true,
+		paintDirty:   true,
+		measureEpoch: 1,
 	}
-	e.root = &Node{kind: kindRoot, engine: e, theme: th, st: defaultStyleFor(th)}
+	e.root = &Node{kind: kindRoot, engine: e, theme: th, st: defaultStyleFor(th), layoutDirty: true, measureDirty: true}
 	e.root.owner = newOwner(nil)
 	e.root.st.Background = th.Background
 	e.root.st.Align = AlignStretch
@@ -120,7 +124,8 @@ func (e *Engine) SetTextMeasurer(m TextMeasurer) {
 	}
 	// Cached metrics belong to the measurer that produced them.
 	clear(e.textCache)
-	e.markLayoutDirty()
+	e.measureEpoch++
+	e.markAllLayoutDirty()
 }
 
 // SetInvalidator sets the callback that asks the window backend to redraw.
@@ -134,6 +139,38 @@ func (e *Engine) SetInvalidator(fn func()) {
 }
 
 func (e *Engine) markLayoutDirty() {
+	if e.root != nil {
+		e.root.layoutDirty = true
+		e.root.measureDirty = true
+	}
+	e.layoutDirty = true
+	e.paintDirty = true
+}
+
+func (e *Engine) markNodeLayout(n *Node, remeasure bool) {
+	if e == nil || n == nil {
+		return
+	}
+	for p := n; p != nil; p = p.parent {
+		p.layoutDirty = true
+		if remeasure {
+			p.measureDirty = true
+		}
+	}
+	e.layoutDirty = true
+	e.paintDirty = true
+}
+
+func (e *Engine) layoutNodeChanged(n *Node, remeasure bool) {
+	e.markNodeLayout(n, remeasure)
+	e.invalidateNow()
+}
+
+func (e *Engine) markAllLayoutDirty() {
+	traverse(e.root, func(n *Node) {
+		n.layoutDirty = true
+		n.measureDirty = true
+	})
 	e.layoutDirty = true
 	e.paintDirty = true
 }
@@ -143,11 +180,6 @@ func (e *Engine) invalidateNow() {
 	if e.invalidate != nil {
 		e.invalidate()
 	}
-}
-
-func (e *Engine) contentChanged() {
-	e.markLayoutDirty()
-	e.invalidateNow()
 }
 
 func (e *Engine) ensureBuilt() {
@@ -388,7 +420,7 @@ func (e *Engine) moveTextCaretToPoint(n *Node, x, y float64, keepAnchor bool) {
 		n.selAnchor = idx
 	}
 	if n.kind == kindTextArea && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
-		e.markLayoutDirty()
+		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
 }
@@ -447,7 +479,7 @@ func (e *Engine) clearMarked(n *Node) {
 	}
 	n.marked = ""
 	if n.kind == kindTextArea {
-		e.markLayoutDirty()
+		e.markNodeLayout(n, true)
 	}
 }
 
@@ -467,7 +499,7 @@ func (e *Engine) setFocused(n *Node) {
 			n.caret = len([]rune(n.text))
 			n.selAnchor = n.caret
 			if n.kind == kindTextArea {
-				e.markLayoutDirty()
+				e.markNodeLayout(n, false)
 			}
 		}
 	}
@@ -669,7 +701,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 	if n.marked != "" && (ev.Key != "" || ev.Text != "") {
 		n.marked = ""
 		if multiline {
-			e.markLayoutDirty()
+			e.markNodeLayout(n, true)
 		}
 	}
 	oldCaret, oldAnchor := n.caret, n.selAnchor
@@ -732,7 +764,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			e.setTextValue(n, string(runes))
 		}
 		if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
-			e.markLayoutDirty()
+			e.markNodeLayout(n, false)
 		}
 		e.invalidateNow()
 		return
@@ -854,7 +886,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 		e.setTextValue(n, string(runes))
 	}
 	if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
-		e.markLayoutDirty()
+		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
 }
@@ -903,6 +935,7 @@ func (e *Engine) HandleScroll(x, y, dy float64) {
 		s.scrollFollow = true
 	}
 	if s.scrollY != before {
-		e.contentChanged()
+		e.markNodeLayout(s, false)
+		e.invalidateNow()
 	}
 }

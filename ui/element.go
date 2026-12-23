@@ -52,11 +52,16 @@ type Node struct {
 	// Layout result, absolute top-left coordinates.
 	abs Rect
 
-	// Measurement memo, valid for one layout pass.
-	measured     Size
-	measuredMaxW float64
-	measuredMaxH float64
-	measuredGen  uint64
+	// Layout dirty state: layoutDirty marks placement work on this path,
+	// measureDirty marks natural-size caches upstream that need recomputing.
+	layoutDirty  bool
+	measureDirty bool
+
+	// Measurement memo, valid while the measurer epoch and constraints match.
+	measured      Size
+	measuredMaxW  float64
+	measuredMaxH  float64
+	measuredEpoch uint64
 
 	// detached marks a node a Show branch replaced.
 	detached bool
@@ -118,7 +123,7 @@ func newElement(kind Kind) *Node {
 	if b := curBuilder; b != nil && b.engine != nil && b.engine.theme != nil {
 		th = b.engine.theme
 	}
-	n := &Node{kind: kind, theme: th, st: defaultStyleFor(th)}
+	n := &Node{kind: kind, theme: th, st: defaultStyleFor(th), layoutDirty: true, measureDirty: true}
 	if b := curBuilder; b != nil {
 		n.engine = b.engine
 		n.parent = b.parent
@@ -132,7 +137,7 @@ func newElement(kind Kind) *Node {
 
 func (n *Node) styleChanged() {
 	if n.engine != nil {
-		n.engine.contentChanged()
+		n.engine.layoutNodeChanged(n, true)
 	}
 }
 
@@ -148,7 +153,7 @@ func (n *Node) setText(s string) {
 	}
 	n.text = s
 	if n.engine != nil {
-		n.engine.contentChanged()
+		n.engine.layoutNodeChanged(n, true)
 	}
 }
 
@@ -168,6 +173,12 @@ func (n *Node) Children(fn func()) *Node {
 		currentOwner = prevOwner
 	}()
 	fn()
+	if n.engine != nil {
+		n.engine.markNodeLayout(n, true)
+		if n.engine.laidOut {
+			n.engine.invalidateNow()
+		}
+	}
 	return n
 }
 
@@ -258,7 +269,7 @@ func (n *Node) ScrollTo(offset float64) *Node {
 	n.scrollFollow = false
 	n.scrollY = offset
 	if n.engine != nil {
-		n.engine.contentChanged()
+		n.engine.layoutNodeChanged(n, false)
 	}
 	return n
 }
@@ -271,7 +282,7 @@ func (n *Node) ScrollToBottom() *Node {
 	}
 	n.scrollFollow = true
 	if n.engine != nil {
-		n.engine.contentChanged()
+		n.engine.layoutNodeChanged(n, false)
 	}
 	return n
 }
@@ -389,7 +400,7 @@ func (n *Node) renderDynamic(show bool) {
 	d.dispose = childOwner.dispose
 	if n.engine != nil {
 		n.engine.dropDetached()
-		n.engine.contentChanged()
+		n.engine.layoutNodeChanged(n, true)
 	}
 }
 
