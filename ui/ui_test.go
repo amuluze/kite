@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 )
@@ -1309,9 +1310,7 @@ func TestTextAreaScrollsToCaretAndNaturalHeight(t *testing.T) {
 		})
 	}
 	tt := NewTester(view, 240, 120)
-	if !tt.ClickKey("area") {
-		t.Fatal("ClickKey failed")
-	}
+	tt.Press("Tab")
 	area := tt.FindKey("area")
 	if got := area.ScrollOffset(); got != 44 {
 		t.Fatalf("caret at end scroll = %v, want 44", got)
@@ -1651,6 +1650,171 @@ func TestMemoPanicRetries(t *testing.T) {
 	fail = false
 	if got := m.Get(); got != 4 || computes != 3 {
 		t.Fatalf("retry value=%d computes=%d, want 4 and 3", got, computes)
+	}
+}
+
+func TestTextInputMouseCaretAndDragSelection(t *testing.T) {
+	text := NewSignal("abcdef")
+	tt := NewTester(func() {
+		Column().Fill().Pad(20).Children(func() {
+			TextInput(text).Key("in").Width(200)
+		})
+	}, 260, 100)
+	clip := &memoryClipboard{}
+	tt.Engine().SetClipboard(clip)
+	in := tt.FindKey("in")
+	cr := in.contentRect()
+	midY := cr.Y + cr.H/2
+	w := func(s string) float64 {
+		return tt.e.measureText(s, in.st.FontSize, in.st.FontWeight).Width
+	}
+	tt.Click(cr.X+w("ab")+1, midY)
+	if tt.FocusedKey() != "in" || in.caret != 2 || in.selAnchor != 2 {
+		t.Fatalf("click caret=%d anchor=%d focus=%q, want 2,2,in", in.caret, in.selAnchor, tt.FocusedKey())
+	}
+	tt.Type("X")
+	if text.Peek() != "abXcdef" {
+		t.Fatalf("typed at clicked caret = %q, want abXcdef", text.Peek())
+	}
+
+	text.Set("abcdef")
+	tt.Drag(cr.X+w("a")+1, midY, cr.X+w("abcd")+1, midY)
+	if in.selAnchor != 1 || in.caret != 4 {
+		t.Fatalf("drag selection anchor=%d caret=%d, want 1,4", in.selAnchor, in.caret)
+	}
+	tt.PressWithMods("c", ModCmd)
+	if clip.text != "bcd" {
+		t.Fatalf("dragged copy = %q, want bcd", clip.text)
+	}
+	tt.Type("Z")
+	if text.Peek() != "aZef" {
+		t.Fatalf("typed over drag selection = %q, want aZef", text.Peek())
+	}
+}
+
+func TestTextAreaMouseCaretAndDragSelection(t *testing.T) {
+	text := NewSignal("one\ntwo\nthree")
+	tt := NewTester(func() {
+		Column().Fill().Pad(20).Children(func() {
+			TextArea(text).Key("area").Width(200).Height(120)
+		})
+	}, 260, 160)
+	clip := &memoryClipboard{}
+	tt.Engine().SetClipboard(clip)
+	area := tt.FindKey("area")
+	cr := area.contentRect()
+	m := tt.e.measureText("x", area.st.FontSize, area.st.FontWeight)
+	lineH := math.Ceil(m.Ascent + m.Descent)
+	w := func(s string) float64 {
+		return tt.e.measureText(s, area.st.FontSize, area.st.FontWeight).Width
+	}
+	tt.Click(cr.X+w("tw")+1, cr.Y+lineH*1.5)
+	if tt.FocusedKey() != "area" || area.caret != 6 || area.selAnchor != 6 {
+		t.Fatalf("area click caret=%d anchor=%d focus=%q, want 6,6,area", area.caret, area.selAnchor, tt.FocusedKey())
+	}
+	tt.Type("X")
+	if text.Peek() != "one\ntwXo\nthree" {
+		t.Fatalf("typed text = %q, want one\\ntwXo\\nthree", text.Peek())
+	}
+
+	text.Set("one\ntwo\nthree")
+	tt.Drag(cr.X+w("t")+1, cr.Y+lineH*1.5, cr.X+w("thr")+1, cr.Y+lineH*2.5)
+	if area.selAnchor != 5 || area.caret != 11 {
+		t.Fatalf("area drag selection anchor=%d caret=%d, want 5,11", area.selAnchor, area.caret)
+	}
+	tt.PressWithMods("c", ModCmd)
+	if clip.text != "wo\nthr" {
+		t.Fatalf("area dragged copy = %q, want wo\\nthr", clip.text)
+	}
+	tt.Type("Z")
+	if text.Peek() != "one\ntZee" {
+		t.Fatalf("area typed over selection = %q, want one\\ntZee", text.Peek())
+	}
+}
+
+func TestCheckboxSliderKeyboardFocus(t *testing.T) {
+	checked := NewSignal(false)
+	volume := NewSignal(50.0)
+	tt := NewTester(func() {
+		Column().Fill().Pad(10).Gap(8).Children(func() {
+			Checkbox(checked, "Mute").Key("mute")
+			Slider(volume, 0, 100).Key("volume")
+			Button("Save").Key("save")
+		})
+	}, 260, 200)
+	tt.Press("Tab")
+	if tt.FocusedKey() != "mute" {
+		t.Fatalf("first Tab focused %q, want mute", tt.FocusedKey())
+	}
+	if !sceneHasKindColor(tt.Scene(), OpStrokeRect, DefaultTheme.Focus) {
+		t.Fatal("focused checkbox has no focus ring")
+	}
+	tt.Type(" ")
+	if !checked.Peek() {
+		t.Fatal("Space did not toggle checkbox")
+	}
+	tt.e.HandleKey(KeyEvent{Text: " ", Repeat: true})
+	if !checked.Peek() {
+		t.Fatal("repeated Space toggled checkbox")
+	}
+	tt.Press("Tab")
+	if tt.FocusedKey() != "volume" {
+		t.Fatalf("second Tab focused %q, want volume", tt.FocusedKey())
+	}
+	if !sceneHasKindColor(tt.Scene(), OpStrokeRect, DefaultTheme.Focus) {
+		t.Fatal("focused slider has no focus ring")
+	}
+	tt.Press("Right")
+	if got := volume.Peek(); got != 51 {
+		t.Fatalf("Right volume = %v, want 51", got)
+	}
+	tt.Press("Left")
+	if got := volume.Peek(); got != 50 {
+		t.Fatalf("Left volume = %v, want 50", got)
+	}
+	tt.Press("Up")
+	if got := volume.Peek(); got != 51 {
+		t.Fatalf("Up volume = %v, want 51", got)
+	}
+	tt.Press("Down")
+	if got := volume.Peek(); got != 50 {
+		t.Fatalf("Down volume = %v, want 50", got)
+	}
+	tt.Press("End")
+	if got := volume.Peek(); got != 100 {
+		t.Fatalf("End volume = %v, want 100", got)
+	}
+	tt.Press("Right")
+	if got := volume.Peek(); got != 100 {
+		t.Fatalf("Right at max = %v, want 100", got)
+	}
+	tt.Press("Home")
+	if got := volume.Peek(); got != 0 {
+		t.Fatalf("Home volume = %v, want 0", got)
+	}
+	tt.Press("PageUp")
+	if got := volume.Peek(); got != 10 {
+		t.Fatalf("PageUp volume = %v, want 10", got)
+	}
+	tt.Press("PageDown")
+	if got := volume.Peek(); got != 0 {
+		t.Fatalf("PageDown volume = %v, want 0", got)
+	}
+	tt.Press("Tab")
+	if tt.FocusedKey() != "save" {
+		t.Fatalf("third Tab focused %q, want save", tt.FocusedKey())
+	}
+	tt.PressWithMods("Tab", ModShift)
+	if tt.FocusedKey() != "volume" {
+		t.Fatalf("Shift+Tab focused %q, want volume", tt.FocusedKey())
+	}
+	tt.ClickKey("mute")
+	if checked.Peek() || tt.FocusedKey() != "mute" {
+		t.Fatalf("checkbox click checked=%v focus=%q, want false and mute", checked.Peek(), tt.FocusedKey())
+	}
+	tt.ClickKey("volume")
+	if tt.FocusedKey() != "volume" {
+		t.Fatalf("slider click focus=%q, want volume", tt.FocusedKey())
 	}
 }
 

@@ -39,10 +39,12 @@ ui.Row().Gap(10).Align(ui.AlignCenter).Children(func() {
 
 ## 键盘与状态
 
-- 点击轨道立刻跳转到对应比例；按住滑块拖动时持续写入信号，释放后结束拖拽。
+- 点击轨道立刻跳转到对应比例并聚焦滑块；按住滑块拖动时持续写入信号，释放后结束拖拽。
+- 滑块参与 `Tab` / `Shift+Tab` 焦点遍历，聚焦时在滑块外绘制 2 pt `Focus` 焦点环。
+- 聚焦后 `Left` / `Down` 减少 1% 量程，`Right` / `Up` 增加 1% 量程，`PageDown` / `PageUp` 减少/增加 10% 量程，`Home` / `End` 跳到最小/最大值。
 - 写入与显示都会把值限制在 [min, max]；外部信号超界时显示被 clamp。
 - 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时点击与拖动不改变数值，轨道填充与滑块绘制为 Track/Border 灰化样式，并级联到后代。
-- 当前仅支持水平方向，没有步进（Step）、刻度（Marks）与键盘步进 API（当前边界）。
+- 当前仅支持水平方向，没有步进（Step）配置与刻度（Marks）API（当前边界）。
 - 滑块区域高度 22 pt，轨道左右各留 8 pt 给圆形滑块；建议设置宽度（默认 180 pt）或使用 FillWidth()。
 
 ## API

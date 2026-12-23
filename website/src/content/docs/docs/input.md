@@ -12,7 +12,7 @@ AppKit KiteView (mouseMoved / mouseDown / mouseUp / keyDown ...)
         ↓ 转换坐标（点，左上角原点）或 KeyEvent
 ui.Engine
   ├─ hitTest：从绘制顺序末尾向前，返回最深/最上层可交互节点
-  ├─ 更新 hovered / pressed / focused / dragSlider 状态
+  ├─ 更新 hovered / pressed / focused / dragSlider / dragText 状态
   ├─ 调用 OnClick / OnSubmit 或写入绑定的 Signal
   └─ 标记布局脏 + 调用 Invalidate → NSView setNeedsDisplay:
         ↓ 下一次 drawRect
@@ -25,10 +25,10 @@ ui.Engine.Scene → macos.PaintScene (CoreGraphics / CoreText)
 
 | 动作 | 引擎行为 |
 | --- | --- |
-| 移动 | 命中可交互节点（Button、TextInput、Checkbox、Slider，以及任何挂了 `OnClick` 的节点）并更新悬停状态；悬停与按下颜色：普通按钮与可点击节点用 `Hover` / `Pressed`，主按钮用 `AccentHover` / `AccentPressed`。 |
-| 按下 | 文本输入框与按钮获得焦点；滑块进入拖拽并立即跳到按下位置；按钮、复选框与任何挂了 `OnClick` 的节点进入按下状态。禁用控件不参与命中测试与焦点。 |
-| 释放 | 只有释放点仍位于按下的节点内时才触发 `OnClick` 或切换布尔信号；滑块结束拖拽。 |
-| 拖拽 | 滑块继续跟随指针 X 位置并写入信号。 |
+| 移动 | 命中可交互节点（Button、TextInput、TextArea、Checkbox、Slider，以及任何挂了 `OnClick` 的节点）并更新悬停状态；继续滑块拖动或文本拖选。悬停与按下颜色：普通按钮与可点击节点用 `Hover` / `Pressed`，主按钮用 `AccentHover` / `AccentPressed`。 |
+| 按下 | 文本输入框、TextArea、按钮、复选框与滑块获得焦点；文本控件在指针位置放置光标并开始拖选；滑块进入拖拽并立即跳到按下位置；按钮、复选框与任何挂了 `OnClick` 的节点进入按下状态。禁用控件不参与命中测试与焦点。 |
+| 释放 | 结束滑块拖拽或文本拖选；只有释放点仍位于按下的节点内时才触发 `OnClick` 或切换布尔信号。 |
+| 拖拽 | 滑块继续跟随指针 X 位置并写入信号；文本控件从按下位置拖到释放位置扩展选区，可跨行或拖出控件裁剪区域。 |
 | 离开窗口 | AppKit `mouseExited:` 触发 `HandleMouseLeave()`，清除悬停状态。 |
 
 鼠标坐标以点为单位，原点在内容区左上角。引擎在 AppKit 未翻转视图中把左下角坐标转换为左上角坐标；窗口缩放由 `windowDidResize:` 触发重绘，`Scene` 收到新尺寸后重新布局。
@@ -56,18 +56,19 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 | `Cmd/Ctrl + A` | 全选当前输入框内容。 |
 | `Cmd/Ctrl + C / X / V` | 复制、剪切、粘贴；通过 `Engine.SetClipboard` 注入，macOS 后端使用 NSPasteboard。单行输入框粘贴时换行转为空格。 |
 | `Enter` | 调用 `.OnSubmit`（如果有），不插入换行。 |
-| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea）之间前后移动；循环。 |
+| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Slider）之间前后移动；循环。 |
 | `Escape` | 输入框失焦。 |
 | 点击空白区域 | 清除焦点。 |
 
-焦点在输入框获得时位于文本末尾；光标位置以 rune 计数保存。输入框是单行控件，超过宽度的内容不会滚动或裁剪，也没有占位符、密码掩码，也不支持鼠标定位光标或鼠标拖选。
+焦点在输入框获得时位于文本末尾；点击会在最近的字符边界放置光标，按住拖动扩展选区。光标位置以 rune 计数保存。输入框是单行控件，超过宽度的内容不会滚动或裁剪，也没有占位符、密码掩码或双击/三击选词。
 
 ## 多行输入
 
 `TextArea(value)` 同样绑定 `*Signal[string]`，支持显式换行与多行编辑：
 
 - `Enter` 插入 `\n`；`Cmd/Ctrl+Enter` 触发 `OnSubmit`。
-- `Tab` / `Shift+Tab` 在多行输入框、按钮及其他文本输入之间切换焦点；`Escape` 失焦。
+- 点击在对应的行与最近字符边界放置光标，按住拖动跨行扩展选区；选区范围限制在文本内，拖出裁剪区域会夹紧到首尾行。
+- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Slider）之间切换焦点；`Escape` 失焦。
 - `Up` / `Down` 在行间移动并尽量保持列；`Home` / `End` 移到当前行首/行尾；`Backspace` / `Delete` 可跨越换行。
 - `Shift` 加方向/行首尾键扩展选区；选区跨行绘制高亮；`Cmd/Ctrl+A/C/X/V` 全选/复制/剪切/粘贴，粘贴保留换行。
 - 不设置高度时按行数自然增高（最小内容高度 60 pt）；固定高度或 `.FillHeight()` 时内容区域裁剪，内部随光标自动垂直滚动。
@@ -95,14 +96,16 @@ volume := ui.NewSignal(40.0)
 ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 ```
 
-- 点击轨道任意位置立即把 X 坐标转换为数值并写入信号。
+- 点击轨道任意位置立即把 X 坐标转换为数值并写入信号，并将焦点切到滑块。
 - 按住后拖动持续写入；释放后结束拖拽，命中区域为滑块整个 22 pt 高的外框。
 - 数值在写入前 clamp 到 `[min, max]`；外部 `volume.Set(200)` 后显示被 clamp 到 100。
-- 轨道左右各留 8 pt 给 16 pt 直径的滑块；当前仅支持水平方向，没有步进、刻度或键盘步进。
+- `Tab` / `Shift+Tab` 可聚焦滑块，聚焦时在滑块外绘制 2 pt `Focus` 焦点环。
+- `Left` / `Down` 减少 1% 量程，`Right` / `Up` 增加 1% 量程，`PageDown` / `PageUp` 减少/增加 10% 量程，`Home` / `End` 跳到最小/最大值；按住方向键可连续调整。
+- 轨道左右各留 8 pt 给 16 pt 直径的滑块；当前仅支持水平方向，没有步进配置或刻度。
 
 ## 复选框
 
-`Checkbox(value, label)` 的可交互区域是整行（方框 + 标签）。点击切换 `*Signal[bool]` 并立即重绘；驱动的 `Show` 分支会在同一次事件处理中重建。
+`Checkbox(value, label)` 的可交互区域是整行（方框 + 标签）。点击切换 `*Signal[bool]` 并立即重绘，同时获得焦点；`Tab` / `Shift+Tab` 可聚焦复选框，聚焦时在方框外绘制 2 pt `Focus` 焦点环，按空格切换（按住产生的重复按键不会重复切换）。驱动的 `Show` 分支会在同一次事件处理中重建。
 
 ## 按钮与可点击节点
 
@@ -116,13 +119,13 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 - 主按钮：`Accent` → `AccentHover`（悬停）→ `AccentPressed`（按下）。
 - 释放后指针仍在节点内时回到悬停色；离开后恢复原背景。
 
-**当前边界**：Tab 焦点链包含 `Button` 与 `TextInput` / `TextArea`，Checkbox 与 Slider 暂不参与 Tab 遍历；按钮暂不支持加载中或图标 API。
+**当前边界**：Tab 焦点链包含 `Button`、`TextInput`、`TextArea`、`Checkbox` 与 `Slider`；按钮暂不支持加载中或图标 API。
 
 ## 禁用态
 
 节点通过 `.Disabled()`（无参数等价于 `Disabled(true)`，传入 `false` 恢复）静态禁用，或通过 `.Style(ui.Disabled(v))` 响应式禁用（`v` 可为 bool、信号、memo 或函数）。禁用状态级联到所有后代：
 
-- 禁用节点与后代不参与命中测试、悬停、按下、拖拽、文本焦点与 Tab 遍历；变为禁用时引擎立即清除其焦点、悬停、按下与滑块拖拽状态。
+- 禁用节点与后代不参与命中测试、悬停、按下、拖拽、文本焦点与 Tab 遍历；变为禁用时引擎立即清除其焦点、悬停、按下、滑块拖拽与文本拖选状态。
 - `Tester.FindText` / `ClickText` 跳过禁用节点；`ClickKey` 仍可定位节点坐标但点击不会触发回调。
 - 禁用控件忽略指针与键盘输入：按钮不触发 `OnClick`，输入框不接受字符与提交，复选框不切换，滑块不改变数值。
 - 视觉上禁用控件使用 `Muted` 文字；按钮（含主按钮）背景统一为 `SurfaceAlt` 且不显示悬停/按下/焦点环；复选框方框与滑块使用 `Track` / `Border` 灰化。

@@ -47,6 +47,7 @@ type Engine struct {
 	pressed    *Node
 	focused    *Node
 	dragSlider *Node
+	dragText   *Node
 	clipboard  Clipboard
 
 	closed atomic.Bool
@@ -276,13 +277,22 @@ func (e *Engine) setHovered(n *Node) {
 	e.invalidateNow()
 }
 
-// HandleMouseMove updates hover state or continues a slider drag.
+// HandleMouseMove updates hover state or continues a slider/text drag.
 func (e *Engine) HandleMouseMove(x, y float64) {
 	DrainPosted()
 	e.ensureLayout()
 	if e.dragSlider != nil {
 		e.setSliderFromX(e.dragSlider, x)
 		return
+	}
+	if e.dragText != nil {
+		if e.dragText.detached || e.dragText.effectiveDisabled() {
+			e.dragText = nil
+		} else {
+			e.moveTextCaretToPoint(e.dragText, x, y, true)
+			e.setHovered(e.hitTest(x, y))
+			return
+		}
 	}
 	e.setHovered(e.hitTest(x, y))
 }
@@ -300,10 +310,14 @@ func (e *Engine) HandleMouseDown(x, y float64, button int) {
 		return
 	}
 	switch hit.kind {
-	case kindTextInput, kindTextArea, kindButton:
+	case kindTextInput, kindTextArea:
+		e.setFocused(hit)
+		e.moveTextCaretToPoint(hit, x, y, false)
+		e.dragText = hit
+	case kindButton, kindCheckbox:
 		e.setFocused(hit)
 	case kindSlider:
-		e.setFocused(nil)
+		e.setFocused(hit)
 		hit.pressed = true
 		e.dragSlider = hit
 		e.setSliderFromX(hit, x)
@@ -336,6 +350,14 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 		e.invalidateNow()
 		return
 	}
+	if e.dragText != nil {
+		n := e.dragText
+		e.dragText = nil
+		if !n.detached && !n.effectiveDisabled() {
+			e.moveTextCaretToPoint(n, x, y, true)
+		}
+		e.invalidateNow()
+	}
 	p := e.pressed
 	if p == nil {
 		return
@@ -345,15 +367,56 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	p.pressed = false
 	if inside {
 		if p.kind == kindCheckbox {
-			if p.checked != nil {
-				p.checked.Update(func(b bool) bool { return !b })
-			} else {
-				p.checkedFlag = !p.checkedFlag
-			}
+			e.toggleCheckbox(p)
 		}
 		if p.onClick != nil {
 			p.onClick()
 		}
+	}
+	e.invalidateNow()
+}
+
+func (e *Engine) moveTextCaretToPoint(n *Node, x, y float64, keepAnchor bool) {
+	if n == nil {
+		return
+	}
+	oldCaret, oldAnchor, oldMarked := n.caret, n.selAnchor, n.marked
+	e.clearMarked(n)
+	idx := e.textIndexAtPoint(n, x, y)
+	n.caret = idx
+	if !keepAnchor {
+		n.selAnchor = idx
+	}
+	if n.kind == kindTextArea && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
+		e.markLayoutDirty()
+	}
+	e.invalidateNow()
+}
+
+func (e *Engine) toggleCheckbox(n *Node) {
+	if n == nil {
+		return
+	}
+	if n.checked != nil {
+		n.checked.Update(func(b bool) bool { return !b })
+	} else {
+		n.checkedFlag = !n.checkedFlag
+	}
+	e.invalidateNow()
+}
+
+func (e *Engine) setSliderValue(n *Node, v float64) {
+	if n == nil {
+		return
+	}
+	v = clamp(v, n.sliderMin, n.sliderMax)
+	if v == n.sliderValue {
+		return
+	}
+	if n.slider != nil {
+		n.slider.Set(v)
+	} else {
+		n.sliderValue = v
 	}
 	e.invalidateNow()
 }
@@ -480,6 +543,9 @@ func (e *Engine) disabledChanged(n *Node) {
 		e.dragSlider.pressed = false
 		e.dragSlider = nil
 	}
+	if e.dragText != nil && nodeWithin(e.dragText, n) {
+		e.dragText = nil
+	}
 }
 
 func (e *Engine) dropDetached() {
@@ -496,6 +562,9 @@ func (e *Engine) dropDetached() {
 	if e.dragSlider != nil && e.dragSlider.detached {
 		e.dragSlider.pressed = false
 		e.dragSlider = nil
+	}
+	if e.dragText != nil && e.dragText.detached {
+		e.dragText = nil
 	}
 }
 
@@ -530,13 +599,44 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 	e.ensureLayout()
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
-		if n != nil && n.kind == kindButton && !n.effectiveDisabled() {
-			if !ev.Repeat && (ev.Key == "Enter" || (ev.Key == "" && ev.Text == " ")) {
-				if n.onClick != nil {
-					n.onClick()
+		if n != nil && !n.effectiveDisabled() {
+			switch n.kind {
+			case kindButton:
+				if !ev.Repeat && (ev.Key == "Enter" || (ev.Key == "" && ev.Text == " ")) {
+					if n.onClick != nil {
+						n.onClick()
+					}
+					e.invalidateNow()
+					return
 				}
-				e.invalidateNow()
-				return
+			case kindCheckbox:
+				if !ev.Repeat && (ev.Key == " " || (ev.Key == "" && ev.Text == " ")) {
+					e.toggleCheckbox(n)
+					return
+				}
+			case kindSlider:
+				step := (n.sliderMax - n.sliderMin) / 100
+				page := (n.sliderMax - n.sliderMin) / 10
+				switch ev.Key {
+				case "Left", "Down":
+					e.setSliderValue(n, n.sliderValue-step)
+					return
+				case "Right", "Up":
+					e.setSliderValue(n, n.sliderValue+step)
+					return
+				case "Home":
+					e.setSliderValue(n, n.sliderMin)
+					return
+				case "End":
+					e.setSliderValue(n, n.sliderMax)
+					return
+				case "PageUp":
+					e.setSliderValue(n, n.sliderValue+page)
+					return
+				case "PageDown":
+					e.setSliderValue(n, n.sliderValue-page)
+					return
+				}
 			}
 		}
 		if ev.Key == "Tab" {

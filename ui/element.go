@@ -311,7 +311,8 @@ func (n *Node) focusable() bool {
 	if n.effectiveDisabled() {
 		return false
 	}
-	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea
+	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
+		n.kind == kindCheckbox || n.kind == kindSlider
 }
 
 func (n *Node) interactive() bool {
