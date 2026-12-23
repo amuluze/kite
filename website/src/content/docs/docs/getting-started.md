@@ -105,6 +105,7 @@ AppKit 要求 UI 在主线程创建和驱动：
 
 ```sh
 CGO_ENABLED=0 go run ./examples/counter
+CGO_ENABLED=0 go run ./examples/gallery   # 浏览全部组件、富文本链接与原生菜单示例
 ```
 
 ![Kite Counter 示例窗口](../../../assets/counter.png)

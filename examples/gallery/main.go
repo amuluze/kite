@@ -1,0 +1,207 @@
+// Command gallery showcases Kite's typed components and native desktop
+// integrations in one pure-Go application.
+package main
+
+import (
+	"log"
+
+	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/ui"
+)
+
+type galleryState struct {
+	tab           *ui.Signal[string]
+	flavor        *ui.Signal[string]
+	volume        *ui.Signal[float64]
+	accentDark    *ui.Signal[bool]
+	notifications *ui.Signal[bool]
+	c1, c2, c3    *ui.Signal[bool]
+	parentCheck   *ui.Signal[bool]
+	partial       *ui.Memo[bool]
+	note          *ui.Signal[string]
+	linkClicks    *ui.Signal[int]
+	innerTab      *ui.Signal[string]
+}
+
+func newGalleryState() *galleryState {
+	s := &galleryState{
+		tab:           ui.NewSignal("controls"),
+		flavor:        ui.NewSignal("vanilla"),
+		volume:        ui.NewSignal(40.0),
+		accentDark:    ui.NewSignal(false),
+		notifications: ui.NewSignal(true),
+		c1:            ui.NewSignal(true),
+		c2:            ui.NewSignal(false),
+		c3:            ui.NewSignal(false),
+		parentCheck:   ui.NewSignal(false),
+		note:          ui.NewSignal(""),
+		linkClicks:    ui.NewSignal(0),
+		innerTab:      ui.NewSignal("General"),
+	}
+	s.partial = ui.NewMemo(func() bool {
+		n := 0
+		if s.c1.Get() {
+			n++
+		}
+		if s.c2.Get() {
+			n++
+		}
+		if s.c3.Get() {
+			n++
+		}
+		return n > 0 && n < 3
+	})
+	return s
+}
+
+func galleryView(s *galleryState, builds *int) func() {
+	return func() {
+		if builds != nil {
+			*builds++
+		}
+		ui.Column().Fill().Pad(20).Gap(14).Children(func() {
+			ui.Row().FillWidth().Align(ui.AlignCenter).Gap(12).Children(func() {
+				ui.Text("Kite Gallery").FontSize(24).Bold()
+				ui.Spacer()
+				ui.Textf("链接点击: %d", s.linkClicks).Key("link-count").FontSize(13).Foreground(ui.ThemeMuted)
+			})
+
+			ui.Tabs([]string{"controls", "text", "layout"}, s.tab).Key("tabs").FillWidth()
+
+			ui.Show(func() bool { return s.tab.Get() == "controls" }, func() {
+				ui.Column().FillWidth().Gap(14).Children(func() {
+					ui.Text("表单与状态控件").FontSize(16).Bold()
+					ui.Row().FillWidth().Align(ui.AlignCenter).Gap(12).Children(func() {
+						ui.Text("口味:").Width(64)
+						ui.Select([]string{"vanilla", "chocolate", "matcha"}, s.flavor).Key("flavor").Width(180)
+						ui.Textf("当前选择: %s", s.flavor).FontSize(13).Foreground(ui.ThemeMuted)
+					})
+					ui.Row().FillWidth().Align(ui.AlignCenter).Gap(12).Children(func() {
+						ui.Text("步进音量:").Width(64)
+						ui.Slider(s.volume, 0, 100).Step(5).Key("volume").Width(240)
+						ui.Progress(s.volume, 0, 100).Key("progress").Width(160)
+						ui.Textf("%.0f", s.volume).Key("volume-label").Width(40).FontSize(12)
+					})
+					ui.Row().Gap(20).Children(func() {
+						ui.Switch(s.notifications, "启用通知").Key("notifications")
+						ui.Switch(s.accentDark, "暗色强调").Key("accent-dark")
+					})
+					ui.Divider()
+					ui.Text("混合态复选框（任意 1–2 项勾选时父项显示短横线）").FontSize(12).Foreground(ui.ThemeMuted)
+					ui.Checkbox(s.parentCheck, "全部子项").Key("parent-check").Style(ui.Indeterminate(s.partial))
+					ui.Row().Gap(20).Children(func() {
+						ui.Checkbox(s.c1, "子项 A").Key("c1")
+						ui.Checkbox(s.c2, "子项 B").Key("c2")
+						ui.Checkbox(s.c3, "子项 C").Key("c3")
+					})
+					ui.Button("模拟外部进度变化").Key("bump").OnClick(func() {
+						s.volume.Update(func(v float64) float64 {
+							v += 5
+							if v > 100 {
+								return 0
+							}
+							return v
+						})
+					})
+				})
+			})
+
+			ui.Show(func() bool { return s.tab.Get() == "text" }, func() {
+				ui.Column().FillWidth().Gap(12).Children(func() {
+					ui.RichText(
+						ui.Span{Text: "富文本混排："},
+						ui.Span{Text: "粗体强调", FontWeight: ui.WeightBold, Color: ui.ThemeAccent},
+						ui.Span{Text: " · 中文与 English 混排 · "},
+						ui.LinkSpan("打开文档", func() {
+							s.linkClicks.Update(func(v int) int { return v + 1 })
+						}),
+						ui.Span{Text: "（点击链接查看计数）"},
+					).Key("rich").FillWidth().Pad(4)
+
+					ui.Text("可选中静态文本（拖选 / 双击词 / Cmd+C 复制）").FontSize(12).Foreground(ui.ThemeMuted)
+					ui.Text("Drag-select this static label to copy a phrase.").Key("selectable").Selectable().FillWidth().FontSize(14)
+
+					ui.TextArea(s.note).Key("note").FillWidth().Height(110).Placeholder("在此输入多行备注… 支持横向与纵向滚动")
+				})
+			})
+
+			ui.Show(func() bool { return s.tab.Get() == "layout" }, func() {
+				ui.Column().FillWidth().Gap(12).Children(func() {
+					ui.Text("横向滚动与上下文菜单（在卡片上右键）").FontSize(13).Foreground(ui.ThemeMuted)
+					ui.HorizontalScroll().Key("hcards").Width(680).Height(130).FillWidth().Children(func() {
+						ui.Row().Gap(12).Children(func() {
+							for i := 0; i < 6; i++ {
+								idx := i
+								card := ui.Column().Key("card").Width(150).Height(100).Pad(12).Radius(8).Background(ui.ThemeSurfaceAlt).Children(func() {
+									ui.Textf("卡片 #%d", idx+1).FontSize(16).Bold()
+									ui.Text("向右滚动查看更多").FontSize(11).Foreground(ui.ThemeMuted)
+								})
+								card.ContextMenu(
+									ui.MenuItem{Title: "复制卡片编号", Action: ui.MenuActionCopy},
+									ui.MenuItem{Title: "重置音量", OnClick: func() { s.volume.Set(20) }},
+								)
+							}
+						})
+					})
+					ui.Text("窄标签条横向溢出时可横向滚轮滚动：").FontSize(12).Foreground(ui.ThemeMuted)
+					ui.Tabs([]string{"General", "Appearance", "Shortcuts", "Notifications", "Privacy", "Advanced"}, s.innerTab).
+						Width(300)
+				})
+			})
+		})
+	}
+}
+
+func galleryMenus(s *galleryState, win *kite.Window) []kite.Menu {
+	return []kite.Menu{
+		{Title: "Gallery", Items: []ui.MenuItem{
+			{Title: "Reset State", OnClick: func() {
+				s.tab.Set("controls")
+				s.flavor.Set("vanilla")
+				s.volume.Set(40)
+			}},
+			{Separator: true},
+			{Title: "Close Window", Shortcut: "w", OnClick: func() {
+				if win != nil {
+					win.Close()
+				}
+			}},
+		}},
+		{Title: "Edit", Items: []ui.MenuItem{
+			{Title: "Undo", Shortcut: "z", Action: ui.MenuActionUndo},
+			{Title: "Redo", Shortcut: "Z", Modifiers: ui.ModCmd | ui.ModShift, Action: ui.MenuActionRedo},
+			{Separator: true},
+			{Title: "Cut", Shortcut: "x", Action: ui.MenuActionCut},
+			{Title: "Copy", Shortcut: "c", Action: ui.MenuActionCopy},
+			{Title: "Paste", Shortcut: "v", Action: ui.MenuActionPaste},
+			{Title: "Select All", Shortcut: "a", Action: ui.MenuActionSelectAll},
+		}},
+		{Title: "View", Items: []ui.MenuItem{
+			{Title: "Controls", Shortcut: "1", OnClick: func() { s.tab.Set("controls") }},
+			{Title: "Text", Shortcut: "2", OnClick: func() { s.tab.Set("text") }},
+			{Title: "Layout", Shortcut: "3", OnClick: func() { s.tab.Set("layout") }},
+		}},
+	}
+}
+
+func main() {
+	s := newGalleryState()
+	app := kite.NewApp()
+	win, err := app.NewWindow(kite.Config{
+		Title:     "Kite Gallery",
+		Width:     820,
+		Height:    620,
+		MinWidth:  640,
+		MinHeight: 480,
+		Resizable: true,
+	}, galleryView(s, nil))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := app.SetMenu(galleryMenus(s, win)...); err != nil {
+		log.Fatal(err)
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
