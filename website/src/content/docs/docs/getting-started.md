@@ -10,11 +10,11 @@ description: 准备环境，把 Kite 加入 Go 模块，打开第一个窗口。
 - **macOS 12 或更新版本。** 当前在 arm64 macOS 上开发与验证；窗口、事件循环与绘制使用 AppKit、CoreGraphics、CoreText。
 - **Go 1.25 或更新版本。** `kite` 模块声明 `go 1.25.0`，UI 层使用了泛型值约束。
 - **不需要 Xcode 命令行工具，也不需要 cgo。** 原生后端在运行时通过 `purego` 加载系统框架；`CGO_ENABLED=0` 可以直接构建。
-- **Node.js 22 以上（仅文档站）。** 本地预览 `website/` 使用 Astro 6，与框架本身无关。
+- **Node.js 22.12 以上（仅文档站）。** 本地预览 `website/` 使用 Astro 6，与框架本身无关。
 
 ## 把 Kite 加入项目
 
-模块路径为 `github.com/amuluze/kite`：
+模块路径为 `github.com/amuluze/kite`（尚未发布正式版本 tag，`go get` 会拉取远端默认分支的最新提交并生成伪版本号）：
 
 ```sh
 mkdir hello && cd hello
@@ -99,28 +99,9 @@ AppKit 要求 UI 在主线程创建和驱动：
 - `kite.NewApp()` 对应的原生实现会调用 `runtime.LockOSThread()` 把主 goroutine 锁定到主线程。
 - 当前的响应式写入与事件回调按主线程单线程模型设计；不要在后台 goroutine 直接 `Signal.Set` 或修改视图树。
 
-## 试试示例程序
-
-仓库自带参考应用，覆盖计数器、文本输入、勾选、条件渲染与滑块：
-
-```sh
-CGO_ENABLED=0 go run ./examples/counter
-CGO_ENABLED=0 go run ./examples/gallery   # 浏览全部组件、富文本链接与原生菜单示例
-```
-
-![Kite Counter 示例窗口](../../../assets/counter.png)
-
-## 接下来
-
-- [编程模型](/docs/programming-model/)：视图、信号、Memo、Effect、绑定与 Show。
-- [组件目录](/components/)：全部组件的示例、可交互预览与 API。
-- [无窗口测试](/docs/testing/)：用 `ui.NewTester` 在 `go test` 中验证交互与布局。
-- [架构与边界](/docs/architecture/)：purego 后端、场景绘制与当前限制。
-- [打包与代码签名](/docs/packaging/)：用 `kite build` 生成 `.app`、执行 codesign 签名并验证 Retina 与无 cgo 配置。
-
 ## 未保存更改关闭确认
 
-`Config.OnShouldClose` 在用户点击关闭按钮或按 Cmd+W 时于主线程触发，可在其中同步调用 `Window.Alert` 弹原生确认框（回调内不要调用 `Window.Close`）：
+`Config.OnShouldClose` 接到 AppKit 窗口的 `windowShouldClose:` 委托：用户点击红色关闭按钮、按 Cmd+W 或触发标准窗口关闭动作时，于主线程同步调用，返回 `false` 取消关闭。可在回调中同步调用 `Window.Alert` 弹原生确认框（回调内不要调用 `Window.Close`）：
 
 ```go
 var win *kite.Window
@@ -140,4 +121,26 @@ win, err = app.NewWindow(kite.Config{
 }, view)
 ```
 
-注意：程序调用 `Window.Close()` 会绕过 `OnShouldClose` 直接关闭；如果你希望自定义菜单中的“关闭”命令也弹出确认，请在菜单项的 `OnClick` 中自行先执行确认逻辑，再决定是否调用 `Window.Close()`。
+注意：程序调用 `Window.Close()` 会绕过 `OnShouldClose` 直接关闭；自定义菜单中直接调用 `w.Close()` 的“关闭”项同样绕过该钩子。若自定义菜单项直接调用 `w.Close()` 又希望弹出确认，请在菜单项的 `OnClick` 中先执行确认逻辑，再决定是否调用 `Window.Close()`。
+
+## 试试示例程序
+
+仓库自带两个参考应用：
+
+- `examples/counter`：最小计数器，覆盖文本输入、勾选、条件渲染与滑块。
+- `examples/gallery`：综合组件示例，覆盖 Tabs、Select、Switch、Slider.Step、Progress、ColorPicker、富文本链接、静态文本选择、文件拖放、原生菜单栏与右键菜单。
+
+```sh
+CGO_ENABLED=0 go run ./examples/counter
+CGO_ENABLED=0 go run ./examples/gallery
+```
+
+![Kite Counter 示例窗口](../../../assets/counter.png)
+
+## 接下来
+
+- [编程模型](/docs/programming-model/)：视图、信号、Memo、Effect、绑定与 Show。
+- [组件目录](/components/)：全部组件的示例代码、行为与键盘说明以及 API 表格（文档站展示代码块，不提供 Web 交互预览）。
+- [无窗口测试](/docs/testing/)：用 `ui.NewTester` 在 `go test` 中验证交互与布局。
+- [架构与边界](/docs/architecture/)：purego 后端、场景绘制与当前限制。
+- [打包与代码签名](/docs/packaging/)：用 `kite build` 生成 `.app`、执行 codesign 签名并验证 Retina 与无 cgo 配置。

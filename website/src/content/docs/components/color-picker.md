@@ -5,7 +5,9 @@ description: 绑定 Color 信号的 HSV 内联颜色选择器，支持饱和度/
 
 `ColorPicker` 是绑定 `*ui.Signal[ui.Color]` 的内联 HSV 颜色选择控件：拖动色板或色相条立即把颜色写入绑定信号，外部修改信号也会同步回显到色板游标与预览。控件外框、文字、焦点环、滑块和棋盘格底色全部来自当前 `ui.Theme` 令牌，仅色带与预设色板使用颜色数据本身。
 
-## 基本用法
+[页面 API 源码（ui/color_picker.go）](https://github.com/amuluze/kite/blob/main/ui/color_picker.go)
+
+## 示例
 
 ```go
 accent := ui.NewSignal(ui.Hex("#007AFF"))
@@ -55,3 +57,9 @@ ui.ColorPicker(overlay).Alpha(true)
 | ColorPicker | `func ColorPicker(value *Signal[Color]) *Node` | 创建绑定颜色信号的 HSV 选择器；`value` 为 nil 时不绑定信号，仍可正常交互与绘制内部预览色。自然尺寸约为 196 pt 宽（含内边距），高度随是否启用 Alpha、预设色板行数自适应。 |
 | Alpha | `func (n *Node) Alpha(on ...bool) *Node` | 开启或关闭透明度条与 8 位十六进制预览；无参数调用等价于 `Alpha(true)`。非 ColorPicker 节点忽略。 |
 | Swatches | `func (n *Node) Swatches(colors ...Color) *Node` | 设置预设色板（拷贝切片，与调用方切片后续修改解耦）；可在运行时重复调用更新色板并触发重新测量。非 ColorPicker 节点忽略。 |
+
+## 相关组件
+
+- [Slider 滑块](/components/slider/)
+- [Tabs 标签页切换](/components/tabs/)
+- [Checkbox 复选框](/components/checkbox/)

@@ -6,7 +6,7 @@ tableOfContents: false
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-Kite 的全部原生组件按用途分组。每个组件页包含 Go 用法、行为与状态说明以及 API 表格。完整原生效果可运行 `CGO_ENABLED=0 go run ./examples/counter` 查看。
+Kite 的全部原生组件按用途分组。每个组件页包含 Go 示例代码、行为与状态说明以及 API 表格。组件的原生组合效果可运行综合示例 `CGO_ENABLED=0 go run ./examples/gallery`（含富文本链接、Tabs、Select、Slider.Step、Progress、ColorPicker、文件拖放与菜单）查看，单窗口基础示例为 `examples/counter`。
 
 ## 布局 · Layout
 
@@ -23,9 +23,9 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 用法、�
 </CardGrid>
 
 ## 文本 · Text
- 
+
 单行文本、自动换行文本与响应式格式化文本。
- 
+
 <CardGrid>
   <LinkCard title="Text 文本" href="/components/text/" description={"单行文本与格式化文本；自动绑定信号、memo 或函数。"} />
   <LinkCard title="RichText 富文本" href="/components/rich-text/" description={"同一行内混合字号、字重与主题色令牌的行内富文本，支持自动换行与行数限制。"} />
@@ -42,9 +42,9 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 用法、�
 </CardGrid>
 
 ## 表单 · Form
- 
+
 绑定信号的输入、勾选、下拉选择与滑块/进度控件。
- 
+
 <CardGrid>
   <LinkCard title="TextInput 输入框" href="/components/text-input/" description={"绑定字符串信号的单行输入框，支持聚焦、编辑与 Enter 提交。"} />
   <LinkCard title="TextArea 多行输入" href="/components/textarea/" description={"绑定字符串信号的多行输入框，支持换行、上下行移动与内部滚动。"} />
@@ -57,9 +57,9 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 用法、�
 </CardGrid>
 
 ## 动态 · Dynamic
- 
+
 随条件重建分支或按 key 复用列表行的响应式结构。
- 
+
 <CardGrid>
   <LinkCard title="Show 条件渲染" href="/components/show/" description={"按布尔条件选择分支；条件变化时重建分支并释放旧绑定。"} />
   <LinkCard title="Each 动态列表" href="/components/each/" description={"按键复用列表行；未变行保留节点与焦点，移除行释放绑定。"} />
