@@ -19,6 +19,7 @@ type Node struct {
 	indeterminate  bool
 	textSelectable bool
 	windowDrag     bool
+	axLabel        string
 	onDropFiles    func([]string)
 	roSelA, roSelB int
 	disabled       bool

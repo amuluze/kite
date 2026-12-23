@@ -58,6 +58,7 @@ type Engine struct {
 	roSelDrag       *Node
 	fileDropTarget  *Node
 	dropDispatching bool
+	axTargets       []*Node
 	dragSelect      *Node
 	dragTabClose    *Node
 	dragLinkNode    *Node

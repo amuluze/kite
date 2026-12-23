@@ -45,6 +45,8 @@ type Callbacks struct {
 	OnMouseLeave        func()
 	OnMenuAction        func(action ui.MenuAction)
 	OnKey               func(ev ui.KeyEvent)
+	OnAXSnapshot        func() []ui.AXNode
+	OnAXAction          func(index int, action string) bool
 	OnTextState         func() (text string, caret, anchor int, marked string, ok bool)
 	OnIMEText           func() (string, bool)
 	OnCharIndexForPoint func(x, y float64) uint
@@ -485,6 +487,7 @@ func (w *Window) forget() {
 	if w == nil {
 		return
 	}
+	cleanupViewAX(w.state)
 	viewStates.Delete(uintptr(w.view))
 	windowStates.Delete(uintptr(w.ns))
 	// AppKit is still closing the window, so releasing it here would free

@@ -11,8 +11,11 @@ import (
 )
 
 type viewState struct {
-	callbacks Callbacks
-	window    *Window
+	callbacks    Callbacks
+	window       *Window
+	axArr        id
+	axElems      []id
+	axCacheValid bool
 }
 
 var viewStates sync.Map // map[uintptr]*viewState keyed by the view's objc.ID
@@ -53,7 +56,10 @@ func textString(obj id) string {
 }
 
 func registerViewClass() {
-	registerClass("KiteView", "NSView", []string{"NSTextInputClient", "NSDraggingDestination"}, []objc.MethodDef{
+	registerClass("KiteView", "NSView", []string{"NSTextInputClient", "NSDraggingDestination", "NSAccessibility"}, []objc.MethodDef{
+		method("isAccessibilityElement", func(self id, _ objc.SEL) bool { return true }),
+		method("accessibilityRole", func(self id, _ objc.SEL) id { return viewAXRole(self) }),
+		method("accessibilityChildren", func(self id, _ objc.SEL) id { return viewAXChildren(self) }),
 		method("draggingEntered:", func(self id, _ objc.SEL, sender id) uintptr { return nativeFilesDragMove(self, sender) }),
 		method("draggingUpdated:", func(self id, _ objc.SEL, sender id) uintptr { return nativeFilesDragMove(self, sender) }),
 		method("draggingExited:", func(self id, _ objc.SEL, sender id) { nativeFilesDragExit(self, sender) }),
@@ -69,8 +75,11 @@ func registerViewClass() {
 		}),
 		// Called on the main thread by Invalidate when the caller is elsewhere.
 		method("kiteInvalidate:", func(self id, _ objc.SEL, arg id) {
-			if st := lookupView(self); st != nil && st.callbacks.OnWake != nil {
-				st.callbacks.OnWake()
+			if st := lookupView(self); st != nil {
+				st.axCacheValid = false
+				if st.callbacks.OnWake != nil {
+					st.callbacks.OnWake()
+				}
 			}
 			send(self, "setNeedsDisplay:", 1)
 		}),
@@ -92,6 +101,7 @@ func registerViewClass() {
 			if win := send(self, "window"); win != 0 {
 				scale = msgSendFloat(win, sel("backingScaleFactor"))
 			}
+			st.axCacheValid = false
 			st.callbacks.OnPaint(uintptr(ctx), bounds.Size.Width, bounds.Size.Height, scale)
 		}),
 		method("mouseDown:", func(self id, _ objc.SEL, ev id) {

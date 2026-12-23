@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -381,6 +382,70 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("NSWindow does not implement performWindowDragWithEvent:")
 	}
 	w.PerformWindowDrag(0) // must return immediately for nil event without invoking AppKit drag
+
+	// 4f. Real AppKit NSAccessibilityElement objects from hidden KiteView, cache identity, and AX actions.
+	savedAXCB := w.state.callbacks
+	axClicks := 0
+	axEng := ui.NewEngine(func() {
+		ui.Column().Children(func() {
+			ui.Button("AXRun").OnClick(func() { axClicks++ })
+			ui.TextInput(ui.NewSignal("pw-secret")).Password().Placeholder("SecretField")
+			ui.Slider(ui.NewSignal(10.0), 0, 100).Step(5)
+		})
+	}, 400, 300)
+	axEng.SetTextMeasurer(TextMeasurer{})
+	axEng.SetTheme(ui.DefaultTheme)
+	axEng.Scene(400, 300, 1)
+	w.state.callbacks.OnAXSnapshot = axEng.AccessibilitySnapshot
+	w.state.callbacks.OnAXAction = axEng.AccessibilityAction
+	w.state.axCacheValid = false
+
+	arrA := send(w.view, "accessibilityChildren")
+	arrB := send(w.view, "accessibilityChildren")
+	if arrA == 0 || sendInt(arrA, "count") < 3 || arrA != arrB {
+		return fmt.Errorf("accessibilityChildren cache mismatch: arrA=%x arrB=%x count=%d snapLen=%d", arrA, arrB, sendInt(arrA, "count"), len(axEng.AccessibilitySnapshot()))
+	}
+	var frameFn func(obj id, s objc.SEL) NSRect
+	purego.RegisterFunc(&frameFn, msgSendAddr)
+	var roleFn func(obj id, s objc.SEL) id
+	purego.RegisterFunc(&roleFn, msgSendAddr)
+	if goString(roleFn(w.view, sel("accessibilityRole"))) != "AXGroup" {
+		return fmt.Errorf("KiteView accessibilityRole should be AXGroup")
+	}
+	btnElem := id(0)
+	foundMaskedPw := false
+	for i := 0; i < sendInt(arrA, "count"); i++ {
+		el := send(arrA, "objectAtIndex:", uintptr(i))
+		role := goString(roleFn(el, sel("accessibilityRole")))
+		fr := frameFn(el, sel("accessibilityFrame"))
+		if role == "" || fr.Size.Width <= 0 || fr.Size.Height <= 0 {
+			return fmt.Errorf("AX element %d invalid role=%q frame=%+v", i, role, fr)
+		}
+		lbl := goString(send(el, "accessibilityLabel"))
+		if lbl == "AXRun" {
+			btnElem = el
+		}
+		if lbl == "SecretField" {
+			val := goString(send(el, "accessibilityValue"))
+			if strings.Contains(val, "secret") {
+				return fmt.Errorf("AX password value leaked plaintext: %q", val)
+			}
+			foundMaskedPw = true
+		}
+	}
+	if btnElem == 0 || !foundMaskedPw {
+		return fmt.Errorf("expected AX button and masked password elements (btn=%x masked=%v)", btnElem, foundMaskedPw)
+	}
+	if !sendBool(btnElem, "accessibilityPerformPress") || axClicks != 1 {
+		return fmt.Errorf("AX accessibilityPerformPress on real NSAccessibilityElement failed: clicks=%d", axClicks)
+	}
+	w.state.axCacheValid = false
+	arrC := send(w.view, "accessibilityChildren")
+	if arrC == 0 || sendInt(arrC, "count") != sendInt(arrA, "count") {
+		return fmt.Errorf("AX rebuild after invalidation count mismatch")
+	}
+	cleanupViewAX(w.state)
+	w.state.callbacks = savedAXCB
 
 	// 5. Window close lifecycle, registry cleanup, and OnClosed/OnClose once semantics.
 	w.Close()

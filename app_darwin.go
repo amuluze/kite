@@ -141,6 +141,8 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnSetMarkedText: func(text string) { eng.SetMarkedText(text) },
 		OnUnmarkText:    func() { eng.UnmarkText() },
 		OnInsertText:    func(text string) { eng.CommitText(text) },
+		OnAXSnapshot: eng.AccessibilitySnapshot,
+		OnAXAction:   eng.AccessibilityAction,
 		OnCaretRect: func() (float64, float64, float64, float64, bool) {
 			r, ok := eng.FocusedCaretRect()
 			return r.X, r.Y, r.W, r.H, ok
