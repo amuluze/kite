@@ -95,10 +95,13 @@ func registerViewClass() {
 			if st == nil {
 				return
 			}
+			x, y := eventPoint(self, ev)
+			if st.callbacks.OnWindowDragAt != nil && st.callbacks.OnWindowDragAt(x, y, uintptr(ev)) {
+				return
+			}
 			if win := send(self, "window"); win != 0 {
 				send(win, "makeFirstResponder:", uintptr(self))
 			}
-			x, y := eventPoint(self, ev)
 			if st.callbacks.OnMouseDown != nil {
 				clickCount := sendInt(ev, "clickCount")
 				if clickCount < 1 {

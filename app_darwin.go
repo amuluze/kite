@@ -104,6 +104,13 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnMouseDown: func(x, y float64, clickCount int, mods ui.Modifiers) {
 			eng.HandleMouseDownWithMods(x, y, 0, clickCount, mods)
 		},
+		OnWindowDragAt: func(x, y float64, ev uintptr) bool {
+			if !eng.WindowDragAt(x, y) || native == nil {
+				return false
+			}
+			native.PerformWindowDrag(ev)
+			return true
+		},
 		OnRightMouseDown: func(x, y float64, event uintptr) {
 			items := eng.ContextMenuAt(x, y)
 			if len(items) == 0 || native == nil {
