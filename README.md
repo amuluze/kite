@@ -30,7 +30,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 ## 特性
 
-- **原生 macOS 窗口与菜单**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义；`App.SetMenu` 创建原生应用菜单栏、子菜单、快捷键与勾选态。
+- **原生 macOS 窗口与菜单**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义；`App.SetMenu` 创建原生应用菜单栏、子菜单、快捷键与勾选态；`Window.Alert` 显示原生模态 `NSAlert`。
 - **原生绘制**：CoreGraphics 画圆角矩形、描边与线段；CoreText 排版并绘制文字（含中文），布局与绘制共用同一套度量。
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`；写入相等值不触发；Memo 值未变时截断传播。
@@ -72,6 +72,7 @@ a := kite.NewApp()                       // 主 goroutine
  	// ThemeMode 默认 kite.ThemeSystem 跟随 macOS 明暗外观
  }, view)
 // w.Resize / w.SetTitle / w.Close / w.Engine()
+// idx, err := w.Alert(kite.AlertOptions{Title: "确认", Message: "继续吗？", Buttons: []string{"继续", "取消"}})
 // 窗口关闭会释放引擎的响应式绑定与唤醒回调；之后 Engine.Post 返回 false
 err = a.Run()                            // 阻塞直到退出
 // a.Quit()

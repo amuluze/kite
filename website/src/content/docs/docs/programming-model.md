@@ -195,6 +195,26 @@ ui.Column().Gap(6).Children(func() {
 - **原生弹出与清理**：macOS 后端用 `KiteView.rightMouseDown:` 捕获右键事件，调用 `Engine.ContextMenuAt` 后用 `NSMenu popUpContextMenu:withEvent:forView:` 在原事件位置弹出。它不会走普通左键按下/点击路径，因此不会按下或点击底层控件。菜单以模态循环显示，关闭后临时回调 tag 与菜单对象立即清理；菜单项 `OnClick` 在主线程执行。
 - **更新与测试**：右键菜单是当前声明时的静态快照；要更新 `Checked`、`Disabled` 或闭包捕获数据，请在状态变化后于 UI 线程重新调用 `.ContextMenu(newItems...)`，或用闭包在点击时读取最新 `Signal` 值（`Peek()` 或信号引用），而不是捕获旧的普通变量。原生菜单不进 `ui.Scene`，无窗口测试可断言 `Engine.ContextMenuAt(x, y)` 返回的条目，并直接调用 `items[i].OnClick()` 验证行为。
 
+### 原生警告弹窗
+
+`Window.Alert` 通过 AppKit 原生 `NSAlert` 显示提示、警告或严重错误对话框。必须在主线程调用；在按钮 `OnClick`、菜单项 `OnClick` 或键盘回调里直接调用即可。它在 AppKit 的模态事件循环中阻塞到窗口关闭，返回所选按钮在 `opts.Buttons` 中的下标（`0` 是第一个按钮），取消或未选按钮关闭会话返回 `-1`；窗口已关闭、不可用或在非主线程调用时返回 `err != nil`。
+
+```go
+idx, err := w.Alert(kite.AlertOptions{
+	Title:   "保存更改？",
+	Message: "关闭前是否保存对文档的修改？",
+	Style:   kite.AlertWarning,
+	Buttons: []string{"保存", "取消"},
+})
+if err == nil && idx == 0 {
+	// 保存并继续
+}
+```
+
+- `Buttons` 为空时自动使用单个 `"OK"` 按钮；`Buttons[0]` 是 Return 键触发的默认按钮（macOS 通常把它排在最右侧尾随位置，因此不要把返回值当成从左到右的视觉序号，要按 `Buttons` 下标判断）。`Style` 默认 `AlertInfo`（图标/语气映射到 `NSAlertStyleInformational`），另有 `AlertWarning`、`AlertCritical`。
+- 返回 `-1` 表示模态会话被取消/中止而未选择按钮，正常点击第 `k` 个按钮返回 `[0, len(Buttons))` 内的下标。`opts.Buttons` 在调用前会被拷贝，调用期间修改原切片不影响本次弹窗。
+- 当前实现是应用级模态 `NSAlert`（`runModal`），不是附加到窗口的 sheet，也不是自定义 `NSPanel` 表单；原生弹窗不属于 `ui.Scene`，不能用 `Tester` 点击，测试中请断言返回值分支或把选择后的业务逻辑拆成独立函数验证。
+
 ## 常见陷阱
 
 - **在 Show 分支里创建信号。** 分支重建时会重新执行构建函数，新信号会重置状态；状态应定义在视图函数外。

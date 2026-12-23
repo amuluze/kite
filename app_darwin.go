@@ -204,6 +204,35 @@ func (w *Window) SetTitle(title string) {
 	w.native.SetTitle(title)
 }
 
+// Alert shows a synchronous, application-modal native NSAlert on the main
+// thread and returns the selected button index (0 for the first button), or -1
+// if the modal session was cancelled without choosing a button. The call
+// blocks in AppKit's modal event loop until the alert closes. Empty Buttons
+// default to a single "OK" button.
+func (w *Window) Alert(opts AlertOptions) (int, error) {
+	if w == nil || w.native == nil {
+		return -1, errors.New("kite: window not available")
+	}
+	buttons := append([]string(nil), opts.Buttons...)
+	return w.native.Alert(macos.AlertSpec{
+		Title:   opts.Title,
+		Message: opts.Message,
+		Buttons: buttons,
+		Style:   alertStyleValue(opts.Style),
+	})
+}
+
+func alertStyleValue(style AlertStyle) uintptr {
+	switch style {
+	case AlertWarning:
+		return 0
+	case AlertCritical:
+		return 2
+	default:
+		return 1
+	}
+}
+
 // Close closes the window. Call it on the main goroutine.
 func (w *Window) Close() {
 	if w == nil || w.native == nil {
