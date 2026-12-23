@@ -202,7 +202,9 @@ func (n *Node) setText(s string) {
 		n.clearTextHistory()
 	}
 	if n.engine != nil {
-		n.engine.layoutNodeChanged(n, true)
+		// TextInput has content-independent natural geometry and handles long
+		// values by horizontal scrolling, so typing only dirties placement.
+		n.engine.layoutNodeChanged(n, n.kind != kindTextInput)
 	}
 }
 
