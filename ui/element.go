@@ -3,11 +3,12 @@ package ui
 // Node is an element in a view tree. Views build nodes once; properties bound
 // with Bind or reactive attrs update them in place.
 type Node struct {
-	engine   *Engine
-	parent   *Node
-	children []*Node
-	owner    *owner
-	kind     Kind
+	engine     *Engine
+	parent     *Node
+	children   []*Node
+	layoutKids []*Node // reusable scratch for layoutChildren when fragments are spliced
+	owner      *owner
+	kind       Kind
 
 	// Box direction (kindBox) and interaction state.
 	dir            Direction
@@ -513,13 +514,13 @@ func (n *Node) renderDynamic(show bool) {
 	}
 	d.sets++
 	d.active = show
-	if d.dispose != nil {
-		d.dispose()
-	}
-	for _, c := range n.children {
+	oldDispose := d.dispose
+	d.dispose = nil
+	oldChildren := n.children
+	n.children = nil
+	for _, c := range oldChildren {
 		markDetached(c)
 	}
-	n.children = nil
 	childOwner := newOwner(n.owner)
 	prevOwner := currentOwner
 	prev := curBuilder
@@ -536,11 +537,26 @@ func (n *Node) renderDynamic(show bool) {
 			markDetached(c)
 		}
 		n.children = nil
-		childOwner.dispose()
+		// Reset state flags and invalidate cached layout/scene BEFORE partial
+		// cleanup can panic again, so Scene never serves pre-switch ops.
 		d.sets = 0
 		d.active = false
 		d.dispose = nil
+		if n.engine != nil {
+			n.engine.dropDetached()
+			n.engine.markNodeLayout(n, true)
+			n.engine.invalidateNow()
+		}
+		func() {
+			defer func() { _ = recover() }() // preserve original render/cleanup panic
+			childOwner.dispose()
+		}()
 	}()
+	// Detach old nodes and clear d.dispose before running cleanups so a panic
+	// in user cleanup leaves an empty, retryable Show container.
+	if oldDispose != nil {
+		oldDispose()
+	}
 	d.render(show)
 	completed = true
 	d.dispose = childOwner.dispose

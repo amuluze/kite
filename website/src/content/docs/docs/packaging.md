@@ -61,7 +61,7 @@ MyApp.app/
 
 ## 覆盖保护与失败安全
 
-- 构建、资源写入、签名和签名验证全部在输出目录同级的临时 staging 目录中完成；全部成功后才删除并替换旧的输出 `.app`。如果编译、签名或验证失败，**原来的 `.app` 保持不变**。
+- 构建、资源写入、签名和签名验证全部在输出目录同级的临时 staging 目录中完成；全部成功后才替换旧的输出 `.app`。如果编译、签名或验证失败，**原来的 `.app` 保持不变**（有伪 `go`/`codesign`/`lipo` 工具失败注入测试覆盖）。当前发布替换动作是 `os.RemoveAll` 后 `os.Rename`：若新包已就绪但 `Rename` 本身发生底层文件系统错误，旧包可能已被删除，严格事务式交换列入后续路线图加固项。
 - 若输出路径已存在，打包器会拒绝符号链接、普通文件，以及缺少 `Contents/Info.plist` 的普通目录，避免把同名的普通资料文件夹当作旧 bundle 删除。每次成功重建都会清理旧 bundle 里残留的资源文件。
 - 打包成功后在终端会输出最终 `.app` 的绝对路径。
 
@@ -76,7 +76,7 @@ codesign --verify --strict --verbose=2 "$APP"
 go version -m "$APP/Contents/MacOS/Kite-Counter" | grep CGO_ENABLED
 ```
 
-打包测试覆盖：端到端构建一个临时 Go module，强制把环境 `CGO_ENABLED=1` 覆盖回 `0`，运行生成的可执行文件核对输出；检查 `go version -m` 含 `CGO_ENABLED=0`、plist 字段与图标复制、二次重建清理陈旧文件；并使用 `-sign -` 生成 ad-hoc 签名 bundle 后通过 `codesign --verify --strict` 并再次运行签名后的二进制。
+打包测试覆盖：端到端构建一个临时 Go module，强制把环境 `CGO_ENABLED=1` 覆盖回 `0`，运行生成的可执行文件核对输出；检查 `go version -m` 含 `CGO_ENABLED=0`、plist 字段与图标复制、二次重建清理陈旧文件；并使用 `-sign -` 生成 ad-hoc 签名 bundle 后通过 `codesign --verify --strict` 并再次运行签名后的二进制。失败注入测试用临时 PATH 中的伪 `go`/`codesign`/`lipo` 脚本确认外部工具确实被调用后失败，并断言旧有效 bundle 二进制哈希不变且 staging 目录被清理。
 
 ## 当前边界
 

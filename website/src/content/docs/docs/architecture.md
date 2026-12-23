@@ -47,7 +47,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 - **Memo** 是带缓存的惰性计算：没有读者时依赖变化只标脏、不主动重算；有读者时在 flush 中重算，只有结果变化才唤醒下游。
 - **Effect / Bind** 立即运行并收集读取过的 Signal / Memo；依赖变化时进入队列，由同步 `flush` 统一执行。`Bind` 的 write 以 untracked 方式运行，不跟随 write 中读取的值；计算运行期间产生的写入延后到当前计算结束再通知下游。
 - **Batch** 通过延迟队列刷新合并多次写入；`Signal.Set` 在批次外会立即刷新。
-- **Owner 树** 在构建视图与 `Show` 分支时记录清理回调；`Show` 分支切换时释放旧分支的 Effect、Memo 与订阅，避免泄漏。窗口关闭或 `Engine.Close()` 时释放根 owner 的所有绑定，并注销窗口唤醒回调。
+- **Owner 与 run scope**：静态分支与 `Show`/`Each` 拥有 owner 树，每个 Effect/Memo 拥有内嵌的持久 life scope 与每次执行复用的 run scope。Effect 重跑前清空上一轮 run scope 中的子 Effect/Memo 与 `OnCleanup` 回调；`Show` 切换或 `Each` 行移除释放对应子 owner；`Effect.Stop` 或窗口关闭/`Engine.Close()` 释放整棵计算 owner 并注销窗口唤醒回调。公开 `OnCleanup(fn)` 注册到当前 owner（无 active owner 时非 nil 回调 panic），全部清理均被尝试执行后再传播首个 panic。
 - **UI 线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 使用互斥保护的进程级 FIFO 队列，可从任意 goroutine 调用且不内联执行；`Scene`、输入处理、`Tester.Pump` 与原生主线程唤醒都会排空队列。`Signal` 自身仍保持单线程语义，后台更新应通过 `Post` 提交。
 
 响应式绑定直接更新节点字段并标记失效：布局、文本或结构变化沿节点到根的路径设置 `layoutDirty`/`measureDirty`、引擎 `layoutDirty` 与 `paintDirty`，并调用 `Invalidate`；颜色、圆角、禁用等纯绘制样式只设置 `paintDirty` 并调用 `Invalidate`。绑定不重建节点树，因此视图函数不会再次运行。
@@ -59,7 +59,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 引擎在 `Scene(width, height, scale)` 时按需执行：
 
 1. `ensureBuilt()`：首次调用时运行视图函数，创建 `Node` 树并挂到合成根节点。
-2. `ensureLayout()`：仅当引擎 `layoutDirty` 时执行增量布局。`placeTree` 只进入 `layoutDirty` 或分配矩形发生变化的节点；`measure` 用 `measureDirty`、约束尺寸与测量器 epoch 校验缓存，`placeChildren` 仅重排脏路径，纯位置变化通过子树平移更新绝对坐标；结构变化（`Show`/`Each`）会把新分支标脏。文本测量通过 `TextMeasurer`；原生后端使用 CoreText，Tester 使用确定性启发式度量。
+2. `ensureLayout()`：仅当引擎 `layoutDirty` 时执行增量布局。`Show`/`Each` 作为布局透明片段在 `layoutChildren` 中展平为父容器直接子项（保持原节点与 parent 链不变，并同步片段并集 `Bounds`），因此子项直接参与父主轴、对齐和 Gap；`placeTree` 只进入 `layoutDirty` 或分配矩形发生变化的节点，`measure` 用 `measureDirty`、约束尺寸与测量器 epoch 校验缓存，`placeChildren` 仅重排脏路径，纯位置变化通过子树平移更新绝对坐标；结构变化（`Show`/`Each`）会把祖先路径标脏。文本测量通过 `TextMeasurer`；原生后端使用 CoreText，Tester 使用确定性启发式度量。
 3. `buildScene()`：仅当 `paintDirty` 时深度优先遍历节点，把背景、圆角、边框、文本、滑块、复选框与分隔线转换为 `ui.Op` 列表。没有变化时 `Scene` 直接复用上次结果；重建时场景坐标以点为单位、原点在左上角，引擎交替复用两块 `[]Op` 缓冲，稳态下重建不分配新的绘制列表，上一帧场景在本次重建后仍可读取。
 
 场景操作：`OpRect`（填充圆角矩形）、`OpStrokeRect`（描边圆角矩形）、`OpLine`（线段与光标）、`OpText`（基线文本）、`OpClip`（保存状态并与 `Rect` 相交裁剪）与 `OpUnclip`（恢复匹配的保存状态）。原生后端不需要理解控件语义，只按顺序绘制；`OpClip`/`OpUnclip` 必须成对出现。

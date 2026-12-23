@@ -14,7 +14,7 @@
 |-------------|------|
 | `website/src/content/docs/`（指南、组件页）与可选 `.specs/domain/` | 对外行为、边界与使用契约的文字说明（Domain Spec 为可选长期不变量目录） |
 | `AGENTS.md`、`website/README.md` | 开发/测试/门禁命令与执行目录登记 |
-| `.github/workflows/ci.yml` | CI 实际执行矩阵（`go` 与 `docs` 两个 job，`macos-latest`） |
+| `.github/workflows/ci.yml` | CI 实际执行矩阵（`go` 在 `macos-latest` 跑原生测试，`docs` 在 `ubuntu-latest` 跑纯 Go 对账与 Starlight 构建） |
 | `website/scripts/` 门禁与自测 | 文档结构、链接/锚点与 `go doc` 签名/字段契约的自动核对 |
 
 规范性用语（必须 / 应 / 可以）见 `DOCUMENT.md` §0.2；验证结果四态见本文 §8.1。
@@ -75,10 +75,11 @@ CI 通过标准以 `CGO_ENABLED=0` 构建与测试退出码为准；`purego/inte
 
 ### 2.2 CI 基线
 
-Kite 的 CI 定义在 `.github/workflows/ci.yml`（`macos-latest`）：
+Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用 `macos-latest`；`docs` 只跑纯 Go `go doc` 与 Starlight，用 `ubuntu-latest`，避免与原生测试争用容量受限的 macOS arm64 hosted runner）：
 
-- `go` job：checkout、`setup-go`（读取 `go.mod`）后执行 `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`。
-- `docs` job：checkout、`setup-go`（供 `go doc` 对账使用）、`setup-node`（Node 22）后，在 `website/` 执行 `npm install` 与 `npm run doc:check`。
+- `go` job：checkout、`setup-go`（读取 `go.mod`）后执行 gofmt 检查、无 `import "C"` 扫描、`CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
+- `docs` job：checkout、`setup-go`（供 `go doc` 对账使用）、`setup-node`（Node 22）、`setup-bun`（1.4.2）后，在 `website/` 执行 `bun install --frozen-lockfile`（锁定 `bun.lock`，与 Dockerfile 一致）与 `bun run doc:check`。
+- `main` 分支保护要求通过 PR 且 `go`、`docs` 两个必需 status check 成功（strict 要求分支最新；0 审批人数；`enforce_admins=false` 保留管理员紧急绕过）；远端检查未成功不得合并后打正式 tag。
 
 新增 / 删除 CI job、测试脚本或门禁步骤时，必须同步 `.github/workflows/ci.yml`、`website/package.json`、`AGENTS.md`（开发命令）与 `DOCUMENT.md` §8（门禁映射）。平台或权限限制导致 CI 无法覆盖的检查（如真实公证证书、完整 VoiceOver），必须在文档中标明需本地/实机验收。
 
@@ -227,7 +228,7 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（`macos-latest`）：
 - [ ] 创建的资源（`Engine`、临时目录、子进程）已用 `Cleanup`/`defer`/`finally` 释放。
 - [ ] 失败断言信息足够定位（显示实际值与期望值）。
 - [ ] 若新增门禁规则，已在 `website/scripts/*.test.mjs` 配齐反例自测且不修改真实仓库。
-- [ ] 命令写明了工作目录，且在目标目录和 CI（`macos-latest`）环境中成立。
+- [ ] 命令写明了工作目录，且在目标目录和对应 CI job（`go` 为 `macos-latest`，`docs` 为 `ubuntu-latest`）环境中成立。
 
 评审时必须检查：
 

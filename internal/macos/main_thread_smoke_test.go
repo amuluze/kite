@@ -501,9 +501,18 @@ func runWindowLifecycleMainThreadSmoke() error {
 	w.state.axCacheValid = false
 
 	arrA := send(w.view, "accessibilityChildren")
+	if arrA == 0 || sendInt(arrA, "count") < 3 || !w.state.axCacheValid {
+		return fmt.Errorf("initial accessibilityChildren cache invalid: arrA=%x count=%d valid=%v", arrA, sendInt(arrA, "count"), w.state.axCacheValid)
+	}
+	// This smoke runs on the initial OS main thread, exercising Invalidate's main-thread fast path.
+	w.Invalidate()
+	if w.state.axCacheValid {
+		return fmt.Errorf("main-thread Invalidate left axCacheValid=true (stale AX metadata until drawRect)")
+	}
 	arrB := send(w.view, "accessibilityChildren")
-	if arrA == 0 || sendInt(arrA, "count") < 3 || arrA != arrB {
-		return fmt.Errorf("accessibilityChildren cache mismatch: arrA=%x arrB=%x count=%d snapLen=%d", arrA, arrB, sendInt(arrA, "count"), len(axEng.AccessibilitySnapshot()))
+	arrB2 := send(w.view, "accessibilityChildren")
+	if arrB == 0 || sendInt(arrB, "count") < 3 || arrB != arrB2 {
+		return fmt.Errorf("rebuilt accessibilityChildren cache mismatch: arrB=%x arrB2=%x count=%d", arrB, arrB2, sendInt(arrB, "count"))
 	}
 	var frameFn func(obj id, s objc.SEL) NSRect
 	purego.RegisterFunc(&frameFn, msgSendAddr)
@@ -514,8 +523,8 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 	btnElem := id(0)
 	foundMaskedPw := false
-	for i := 0; i < sendInt(arrA, "count"); i++ {
-		el := send(arrA, "objectAtIndex:", uintptr(i))
+	for i := 0; i < sendInt(arrB, "count"); i++ {
+		el := send(arrB, "objectAtIndex:", uintptr(i))
 		role := goString(roleFn(el, sel("accessibilityRole")))
 		fr := frameFn(el, sel("accessibilityFrame"))
 		if role == "" || fr.Size.Width <= 0 || fr.Size.Height <= 0 {
@@ -541,7 +550,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 	w.state.axCacheValid = false
 	arrC := send(w.view, "accessibilityChildren")
-	if arrC == 0 || sendInt(arrC, "count") != sendInt(arrA, "count") {
+	if arrC == 0 || sendInt(arrC, "count") != sendInt(arrB, "count") {
 		return fmt.Errorf("AX rebuild after invalidation count mismatch")
 	}
 	cleanupViewAX(w.state)

@@ -5,34 +5,63 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   go:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Gofmt
+        run: |
+          unformatted="$(git ls-files '*.go' | xargs gofmt -l)"
+          if [ -n "$unformatted" ]; then
+            echo "gofmt required for:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: No cgo imports
+        run: '! grep -rn --include="*.go" ''import "C"'' .'
       - name: Build (CGO_ENABLED=0)
         run: CGO_ENABLED=0 go build ./...
       - name: Vet
         run: CGO_ENABLED=0 go vet ./...
       - name: Test (CGO_ENABLED=0)
         run: CGO_ENABLED=0 go test ./...
+      - name: Race (CGO_ENABLED=0, ui)
+        run: CGO_ENABLED=0 go test -race ./ui
+      - name: Cross-build non-macOS stubs (CGO_ENABLED=0)
+        run: |
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./...
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
+  # go doc and the Starlight build are pure cross-platform checks. Keep docs on
+  # Linux so the repository does not queue two jobs for capacity-constrained
+  # macOS arm64 hosted runners at once (queued jobs can be cancelled at 15 min).
   docs:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Install website dependencies
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.2'
+      - name: Install website dependencies (locked)
         working-directory: website
-        run: npm install
+        run: bun install --frozen-lockfile
       - name: Documentation gate (doc:check)
         working-directory: website
-        run: npm run doc:check
+        run: bun run doc:check

@@ -12,8 +12,8 @@ Kite 的中文文档与组件目录，使用 **Astro 6 + Starlight 0.40 默认�
 ## 命令
 
 ```sh
-# 安装依赖（仓库含 bun.lock；npm install 同样可用）
-bun install
+# 安装依赖（与 CI、Dockerfile 一致以 bun.lock 冻结安装）
+bun install --frozen-lockfile
 
 # 本地开发（默认 http://localhost:4321）
 bun run dev
@@ -33,7 +33,7 @@ bun run check:links    # 扫描已有 dist/ 产物（需先 build）
 bun run preview
 ```
 
-`npm run check`、`npm run build`、`npm run doc:check` 与对应的 `bun run ...` 调用相同的 npm 脚本。
+`npm run check`、`npm run build`、`npm run doc:check` 与对应的 `bun run ...` 调用相同的 package.json 脚本。CI 固定 Bun `1.4.2` 并执行 `bun install --frozen-lockfile` 与 `bun run doc:check`，与 `website/Dockerfile` 的 lockfile 来源一致；不建议在 CI 使用不带 lockfile 的 `npm install`。
 
 `doc:check` 的执行顺序（任一步失败即非零退出）：
 
@@ -169,6 +169,8 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 
 以下列表中的页面数、组件数与链接数为对应执行日期的**历史快照**，不代表当前固定预期值；当前对账数以门禁运行时输出为准。
 
+- 2026-12-23 · macOS 27.2.1 arm64 · Node 22.22.2 · Bun 1.4.2 · 工作目录 `website/` · `bun install --frozen-lockfile && bun run doc:check` — 结果：`通过`（退出码 0）：Bun 冻结安装检查 429 installs 无变更；门禁自测 9 pass / 0 fail；`check-docs.mjs` 35 个内容页、34 个侧边栏项、22 个组件页、8 篇指南，核对 225 条函数签名、11 个结构体字段、27 个 GitHub 源码链接、109 个本地链接；`astro check` 0 errors / 0 warnings / 0 hints；构建 36 页、Pagefind 索引 36 个 HTML 文件；链接与锚点扫描 2651 个 `href`/`src` 0 缺失。唯一非阻断警告仍为未配置 `site` 时 sitemap 跳过。CI `docs` job 对应在 `ubuntu-latest` 运行，远端结果待 PR CI 实测。
+- 2026-12-23 · macOS 27.2.1 arm64 · Go 1.25.12 · 工作目录仓库根目录 · `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./... -count=1`、`CGO_ENABLED=0 go test -race ./ui -count=1`、`GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` — 结果：全部 `通过`（退出码均 0，无 race 报告；含隐藏主线程原生窗口/AX 缓存失效冒烟、伪 `go`/`codesign`/`lipo` 失败注入旧 bundle 保全测试；真实 `go run ./cmd/kite build ... -sign -` 产出 ad-hoc 签名 `.app` 通过 `codesign --verify --strict` 与 `plutil -lint`，二进制 `CGO_ENABLED=0`）。可见窗口人工视觉冒烟本轮 `未执行`（避免打扰当前桌面会话，已有隐藏窗口与像素测试）；第三方 IME 与完整 VoiceOver 实机 `不可验证`（需人工交互及辅助功能权限）。
 - 2026-12-23 · macOS 27.2 arm64 · Node 22.22.2 · 工作目录 `website/` · `npm run doc:check` — 结果：`通过`：门禁自测 9 项通过（0 失败）；`check-docs.mjs` 输出 35 个内容页、34 个侧边栏项、22 个组件页、8 篇指南，核对 219 条函数签名、11 个结构体字段、27 个 GitHub 源码链接、106 个本地链接；`astro check` 0 errors / 0 warnings；构建 36 个页面，Pagefind 索引 36 个 HTML 文件；链接与锚点扫描 2646 个 `href`/`src` 0 缺失。唯一非阻断构建警告为未配置 `site` 时 sitemap 跳过。
 - 2026-12-23 · macOS 27.2 arm64 · Go 1.25+ · 工作目录仓库根目录 · `CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...` — 结果：`通过`（全部测试包 `ok` 或无测试文件，退出码 0；其中单独确认 `CGO_ENABLED=0 go test ./cmd/kite ./internal/bundle` 退出码 0）。
 - 2026-12-23 · Chromium（无头）· 工作目录 `website/`（`npm run preview`，`http://localhost:4321`）· 浏览器自动化冒烟 — 结果：`通过`：文档总览含「打包与代码签名」卡片且点击跳转 `/docs/packaging/`（H1 正确）；ColorPicker 页含源码链接、`示例`/`API`/`相关组件` 小节；`api.mdx` 新增符号（`URLLinkSpan`、`CanPerformMenuAction`、`SetURLOpener`、`AccessibilitySnapshot`、`FocusedIMERanges`）可见且页面仅 1 个 H1；24 个页内 `#` 链接目标全部存在且跳转锚点可滚动定位；暗色配色正常；390×844 视口无横向溢出、组件目录展示 22 个组件入口；0 页面 JS 错误。
