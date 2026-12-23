@@ -75,6 +75,7 @@ a := kite.NewApp()                       // 主 goroutine
 // cfg 还支持 MinWidth/MinHeight（最小内容尺寸，会同时夹取初始尺寸与 Resize）、
 // OnShouldClose func() bool（用户点关闭按钮 / Cmd+W / 关闭菜单时拦截，返回 false 取消关闭，
 // 可直接用 w.Alert 弹确认框；程序调用 w.Close() 绕过该钩子）与 OnClosed func()（关闭后回调一次）。
+// TitleBarStyle: kite.TitleBarHidden 隐藏标题栏并延伸内容到窗口顶部（保留左上角红绿灯按钮，可用 w.SetTitleBarStyle 运行时切换）
 // w.Resize / w.SetMinSize / w.SetTitle / w.Close / w.Engine()
 // idx, err := w.Alert(kite.AlertOptions{Title: "确认", Message: "继续吗？", Buttons: []string{"继续", "取消"}})
 // paths, err := w.OpenFile(kite.FileDialogOptions{Title: "选择图片", Extensions: []string{"png", "jpg"}, AllowMultiple: true})

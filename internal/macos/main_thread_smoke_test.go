@@ -336,6 +336,34 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("followSystem appearance should reset NSWindow.appearance to nil, got %x", send(w.ns, "appearance"))
 	}
 
+	// 4d. Native title bar style toggling on hidden NSWindow.
+	w.SetTitleBarStyle(true)
+	if sendInt(w.ns, "styleMask")&int(nsWindowStyleFullSizeContent) == 0 {
+		return fmt.Errorf("SetTitleBarStyle(true) did not set FullSizeContentView in styleMask")
+	}
+	if sendInt(w.ns, "titleVisibility") != 1 || !sendBool(w.ns, "titlebarAppearsTransparent") {
+		return fmt.Errorf("hidden title bar flags mismatch: visibility=%d transparent=%v", sendInt(w.ns, "titleVisibility"), sendBool(w.ns, "titlebarAppearsTransparent"))
+	}
+	w.SetTitleBarStyle(false)
+	if sendInt(w.ns, "styleMask")&int(nsWindowStyleFullSizeContent) != 0 {
+		return fmt.Errorf("SetTitleBarStyle(false) did not clear FullSizeContentView")
+	}
+	if sendInt(w.ns, "titleVisibility") != 0 || sendBool(w.ns, "titlebarAppearsTransparent") {
+		return fmt.Errorf("restored default title bar flags mismatch")
+	}
+	// Also verify initial WindowOptions.TitleBarHidden at creation on a second hidden window.
+	w2, err := a.NewWindow(WindowOptions{Title: "HiddenBarSmoke", Width: 300, Height: 200, TitleBarHidden: true}, Callbacks{})
+	if err != nil {
+		return fmt.Errorf("NewWindow TitleBarHidden: %w", err)
+	}
+	if sendInt(w2.ns, "styleMask")&int(nsWindowStyleFullSizeContent) == 0 || sendInt(w2.ns, "titleVisibility") != 1 || !sendBool(w2.ns, "titlebarAppearsTransparent") || sendBool(w2.ns, "isVisible") {
+		return fmt.Errorf("initial TitleBarHidden window properties mismatch or became visible")
+	}
+	w2.Close()
+	if !w2.closed.Load() {
+		return fmt.Errorf("w2.Close did not mark window closed")
+	}
+
 	// 5. Window close lifecycle, registry cleanup, and OnClosed/OnClose once semantics.
 	w.Close()
 	if !w.closed.Load() || onCloseCalls != 1 {

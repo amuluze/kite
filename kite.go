@@ -42,4 +42,7 @@ type Config struct {
 	OnShouldClose func() bool
 	// OnClosed runs once on the main thread after the window has closed.
 	OnClosed func()
+	// TitleBarStyle selects a standard title bar (default) or a hidden,
+	// transparent full-size-content title bar with traffic lights visible.
+	TitleBarStyle TitleBarStyle
 }
