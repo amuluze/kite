@@ -44,7 +44,8 @@ func (e *Engine) placeTree(n *Node, r Rect) {
 	n.abs = r
 	n.layoutDirty = false
 	if n.kind == kindTextArea {
-		e.syncTextAreaScroll(n)
+		e.syncTextAreaScroll(n, n.textRevealCaret)
+		n.textRevealCaret = false
 	} else if n.kind == kindTextInput {
 		e.syncTextInputScroll(n)
 	}

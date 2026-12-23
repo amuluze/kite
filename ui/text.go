@@ -237,7 +237,7 @@ func (e *Engine) textIndexAtPoint(n *Node, x, y float64) int {
 	case TextEnd:
 		baseX += cr.W - lineW
 	}
-	col := e.textIndexAtX([]rune(line), x-baseX, n.st.FontSize, n.st.FontWeight)
+	col := e.textIndexAtX([]rune(line), x-baseX+n.scrollX, n.st.FontSize, n.st.FontWeight)
 	start := 0
 	for i := 0; i < lineIdx; i++ {
 		start += len([]rune(lines[i])) + 1
@@ -312,9 +312,22 @@ func moveCaretVertical(runes []rune, caret, delta int) int {
 	return nextStart + min(col, nextEnd-nextStart)
 }
 
-// syncTextAreaScroll clamps the caret and keeps the caret line visible inside
-// the content viewport.
-func (e *Engine) syncTextAreaScroll(n *Node) {
+func textLineAlignOffset(viewW, lineW float64, align TextAlign) float64 {
+	switch align {
+	case TextCenter:
+		return (viewW - lineW) / 2
+	case TextEnd:
+		return viewW - lineW
+	default:
+		return 0
+	}
+}
+
+// syncTextAreaScroll updates vertical and horizontal scroll ranges and clamps
+// offsets to content bounds. When revealCaret is true (typing, caret movement,
+// focus, IME preedit), it also scrolls to keep the caret/preedit end visible;
+// wheel-only layout passes false so manual scrolling is not undone.
+func (e *Engine) syncTextAreaScroll(n *Node, revealCaret bool) {
 	cr := n.contentRect()
 	display := n.text
 	caret := n.caret
@@ -324,8 +337,7 @@ func (e *Engine) syncTextAreaScroll(n *Node) {
 	runes := []rune(display)
 	if caret < 0 {
 		caret = 0
-	}
-	if caret > len(runes) {
+	} else if caret > len(runes) {
 		caret = len(runes)
 	}
 	lines := splitTextLines(display)
@@ -334,15 +346,41 @@ func (e *Engine) syncTextAreaScroll(n *Node) {
 	if lineH <= 0 {
 		lineH = n.st.FontSize
 	}
+	contentW := 0.0
+	for _, line := range lines {
+		if lw := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width; lw > contentW {
+			contentW = lw
+		}
+	}
 	contentH := float64(len(lines)) * lineH
 	n.scrollMax = math.Max(0, contentH-cr.H)
-	line, _ := caretLineCol(runes, caret)
+	n.scrollXMax = math.Max(0, contentW-cr.W)
+	n.scrollY = clamp(n.scrollY, 0, n.scrollMax)
+	n.scrollX = clamp(n.scrollX, 0, n.scrollXMax)
+	if !revealCaret || cr.W <= 0 || cr.H <= 0 {
+		return
+	}
+
+	line, col := caretLineCol(runes, caret)
+	if line < 0 || line >= len(lines) {
+		return
+	}
+	lineText := lines[line]
+	lineW := e.measureText(lineText, n.st.FontSize, n.st.FontWeight).Width
+	caretX := textLineAlignOffset(cr.W, lineW, n.st.TextAlign) + e.measureText(runePrefix(lineText, col), n.st.FontSize, n.st.FontWeight).Width
+	padX := math.Min(4, cr.W/4)
+	if caretX < n.scrollX+padX {
+		n.scrollX = math.Max(0, caretX-padX)
+	} else if caretX > n.scrollX+cr.W-padX {
+		n.scrollX = caretX - (cr.W - padX)
+	}
+	n.scrollX = clamp(n.scrollX, 0, n.scrollXMax)
+
 	top := float64(line) * lineH
 	bottom := top + lineH
 	if top < n.scrollY {
 		n.scrollY = top
-	}
-	if bottom > n.scrollY+cr.H {
+	} else if bottom > n.scrollY+cr.H {
 		n.scrollY = bottom - cr.H
 	}
 	n.scrollY = clamp(n.scrollY, 0, n.scrollMax)

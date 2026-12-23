@@ -21,7 +21,7 @@ ui.Column().Gap(8).Children(func() {
 })
 ```
 
-不设置宽高时，`TextArea` 的自然外宽固定为 220 pt（长行裁剪在内容区，不会因长文本横向撑宽并挤压兄弟控件），自然高度随行数增加（最小内容高度 60 pt）。需要表单宽度时使用 `FillWidth()` 或 `Width(...)`；设置 `Height(...)` 或 `.FillHeight()` 后，超出内容区域的行会在输入区内部垂直滚动并保持光标行可见。需要同时换行并显示大量文本时优先使用 `TextArea` 编辑，展示静态长文本请用 `Wrap`。
+不设置宽高时，`TextArea` 的自然外宽固定为 220 pt（长行裁剪在内容区，不会因长文本横向撑宽并挤压兄弟控件），自然高度随行数增加（最小内容高度 60 pt）。需要表单宽度时使用 `FillWidth()` 或 `Width(...)`；设置 `Height(...)` 或 `.FillHeight()` 后，超出内容区域的行会在输入区内部滚动，支持**纵向与横向滚轮/触控板滚动**以及程序化 `ScrollTo` / `ScrollToX`。手动滚动只移动视口、不移动光标也不会被布局弹回；当焦点移动、键入、点击定位或输入法预编辑需要显示光标时，会自动重新滚动到光标可见位置。需要同时换行并显示大量文本时优先使用 `TextArea` 编辑，展示静态长文本请用 `Wrap`。
 
 ## 键盘与状态
 
@@ -51,7 +51,7 @@ ui.Column().Gap(8).Children(func() {
 
 ## 行为与边界
 
-- 没有软换行：每行对应显式 `\n`，超宽行被内容区域裁剪；不绘制滚动条、不支持手动滚轮滚动。
+- 没有软换行：每行对应显式 `\n`，超宽行被内容区域裁剪但可通过横向滚轮、触控板横滑或 `ScrollToX` 查看；不绘制 `TextArea` 内部可见滚动条（外层 `Scroll` 的叠加滚动条不受影响）。手动滚轮在内容到顶/到底或对应方向无溢出后会向祖先可滚动容器传递；`ScrollTo` / `ScrollToX` 只改偏移不移动光标，下一次光标导航（含在边界重复按方向键）会重新把光标滚入视口。
 - 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时忽略点击、键盘、提交与焦点，文本与边框绘制为 Muted 灰化样式。
 - 支持选区、Cmd/Ctrl+A/C/X/V 剪贴板快捷键与 IME 预编辑/提交（替换当前选区）；暂不支持占位符与高级 IME 替换范围。
 - 输入框默认内边距 9×7 pt、6 pt 圆角、Field 背景与 1 pt Border 边框；聚焦时边框变为 Focus。
@@ -61,6 +61,8 @@ ui.Column().Gap(8).Children(func() {
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | TextArea | `func TextArea(value *Signal[string]) *Node` | 创建绑定字符串信号的多行输入框。 |
+| ScrollTo / ScrollOffset | `func (n *Node) ScrollTo(offset float64) *Node · ScrollOffset() float64` | 设置（夹取到纵向滚动范围）或读取 TextArea 的纵向滚动偏移，不移动光标。 |
+| ScrollToX / ScrollXOffset | `func (n *Node) ScrollToX(offset float64) *Node · ScrollXOffset() float64` | 设置（夹取到横向滚动范围）或读取 TextArea 的横向滚动偏移，不移动光标。 |
 | OnSubmit | `func (n *Node) OnSubmit(fn func()) *Node` | 设置 Cmd/Ctrl+Enter 提交回调。 |
 | Key | `func (n *Node) Key(k string) *Node` | 设置查找键；Tester 可用 ClickKey 聚焦后 Type / Press。 |
 

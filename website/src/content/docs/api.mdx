@@ -75,7 +75,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [Textf](/components/text/) | `func Textf(format string, args ...any) *Node` | 格式化响应式文本。 |
 | [Button / PrimaryButton](/components/button/) | `func Button[V StringValue](label V) *Node` | 普通 / 强调按钮。 |
 | [TextInput / TextField](/components/text-input/) | `func TextInput(value *Signal[string]) *Node` | 单行输入框。 |
-| [TextArea](/components/textarea/) | `func TextArea(value *Signal[string]) *Node` | 多行输入框：Enter 换行，Cmd/Ctrl+Enter 提交，内部垂直滚动跟随光标。 |
+| [TextArea](/components/textarea/) | `func TextArea(value *Signal[string]) *Node` | 多行输入框：Enter 换行，Cmd/Ctrl+Enter 提交，支持纵向/横向手动滚轮、ScrollTo/ScrollToX 与光标移动自动跟随。 |
 | [Checkbox](/components/checkbox/) | `func Checkbox[V StringValue](value *Signal[bool], label V) *Node` | 复选框。 |
 | [Tabs](/components/tabs/) | `func Tabs(options []string, selected *Signal[string]) *Node` | 横向单选标签条：绑定选中字符串信号，点击即选，Left/Right/Home/End 切换，整体参与 Tab 焦点链。 |
 | [Switch](/components/switch/) | `func Switch(value *Signal[bool], label ...string) *Node` | 绑定布尔信号的胶囊开关：点击/空格切换、焦点环与禁用态；可选静态标签。 |
@@ -98,7 +98,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Style | `func (n *Node) Style(attrs ...Attr) *Node` | 应用一个或多个样式属性；后面的属性覆盖前面。 |
 | Key | `func (n *Node) Key(k string) *Node` | 设置稳定查找键，供 Tester 与自动化定位节点。 |
 | Bounds | `func (n *Node) Bounds() Rect` | 返回最近一次布局的绝对矩形；未布局或被 Show/Each 摘除后为零值。 |
-| ScrollTo / ScrollToX / ScrollToBottom / ScrollOffset / ScrollXOffset | `ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node · ScrollToBottom() *Node · ScrollOffset() float64 · ScrollXOffset() float64` | 设置/读取垂直或横向偏移（`ScrollToX` / `ScrollXOffset` 仅作用于横向 Scroll）；`ScrollToBottom` 开启垂直贴底，内容增长时自动保持末尾。 |
+| ScrollTo / ScrollToX / ScrollToBottom / ScrollOffset / ScrollXOffset | `ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node · ScrollToBottom() *Node · ScrollOffset() float64 · ScrollXOffset() float64` | 设置/读取垂直或横向偏移；`ScrollTo`/`ScrollOffset` 用于垂直 Scroll 与 TextArea，`ScrollToX`/`ScrollXOffset` 用于横向 Scroll 与 TextArea（纯偏移调整，不移动光标）；`ScrollToBottom` 开启垂直贴底。 |
 | Center | `func (n *Node) Center() *Node` | 链式设置 `AlignCenter` + `JustifyCenter`。 |
 | OnClick / OnSubmit | `func (n *Node) OnClick(fn func()) *Node · OnSubmit(fn func()) *Node` | 设置点击回调（任意节点，指针在节点内按下并释放才触发；悬停与按下时该节点绘制 `Hover` / `Pressed` 背景）或输入框提交回调（TextInput 为 Enter，TextArea 为 Cmd/Ctrl+Enter）。 |
 | ContextMenu | `func (n *Node) ContextMenu(items ...MenuItem) *Node` | 设置静态原生右键菜单；后代未设置菜单时继承最近祖先菜单。无参数清空；条目与嵌套子项会被拷贝，更新勾选/禁用态时重新调用。 |

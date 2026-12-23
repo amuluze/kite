@@ -283,13 +283,13 @@ func scrollChainAt(n *Node, x, y float64) []*Node {
 	if n == nil || n.effectiveDisabled() {
 		return nil
 	}
-	if n.kind == kindScroll && !n.contentRect().Contains(x, y) {
+	if (n.kind == kindScroll || n.kind == kindTextArea) && !n.contentRect().Contains(x, y) {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {
 		out = append(out, scrollChainAt(n.children[i], x, y)...)
 	}
-	if n.kind == kindScroll {
+	if n.kind == kindScroll || n.kind == kindTextArea {
 		out = append(out, n)
 	}
 	return out
@@ -460,6 +460,9 @@ func (e *Engine) moveTextCaretToPoint(n *Node, x, y float64, keepAnchor bool) {
 		n.selAnchor = idx
 	}
 	if (n.kind == kindTextArea || n.kind == kindTextInput) && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
+		if n.kind == kindTextArea {
+			n.textRevealCaret = true
+		}
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
@@ -483,6 +486,9 @@ func (e *Engine) beginTextMouseSelection(n *Node, x, y float64, clickCount int) 
 		e.textSelMode = mode
 	}
 	if (n.kind == kindTextArea || n.kind == kindTextInput) && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
+		if n.kind == kindTextArea {
+			n.textRevealCaret = true
+		}
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
@@ -508,6 +514,9 @@ func (e *Engine) dragTextSelectionToPoint(n *Node, x, y float64) {
 		n.selAnchor, n.caret = e.textSelStart, e.textSelEnd
 	}
 	if (n.kind == kindTextArea || n.kind == kindTextInput) && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
+		if n.kind == kindTextArea {
+			n.textRevealCaret = true
+		}
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
@@ -642,6 +651,9 @@ func (e *Engine) setFocused(n *Node) {
 		if n.kind == kindTextInput || n.kind == kindTextArea {
 			n.caret = len([]rune(n.text))
 			n.selAnchor = n.caret
+			if n.kind == kindTextArea {
+				n.textRevealCaret = true
+			}
 			e.markNodeLayout(n, false)
 		}
 	}
@@ -793,6 +805,9 @@ func (e *Engine) restoreTextSnapshot(n *Node, s textSnapshot) {
 	n.marked = ""
 	e.setTextValue(n, s.text)
 	if n.kind == kindTextArea || n.kind == kindTextInput {
+		if n.kind == kindTextArea {
+			n.textRevealCaret = true
+		}
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
@@ -1023,6 +1038,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 		}
 		commitEdit()
 		if changed || n.caret != oldCaret || n.selAnchor != oldAnchor {
+			n.textRevealCaret = n.textRevealCaret || multiline
 			e.markNodeLayout(n, false)
 		}
 		e.invalidateNow()
@@ -1194,7 +1210,11 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 		}
 	}
 	commitEdit()
-	if changed || n.caret != oldCaret || n.selAnchor != oldAnchor {
+	revealTextArea := multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor || isCaretNavigationKey(ev.Key))
+	if changed || n.caret != oldCaret || n.selAnchor != oldAnchor || revealTextArea {
+		if revealTextArea {
+			n.textRevealCaret = true
+		}
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
@@ -1280,6 +1300,9 @@ func (e *Engine) HandleScrollDelta(x, y, dx, dy float64) {
 		if s := scrollAxisTarget(chain, Horizontal, dx); s != nil {
 			before := s.scrollX
 			s.scrollX = clamp(s.scrollX+dx, 0, s.scrollXMax)
+			if s.kind == kindTextArea && s.marked != "" {
+				s.textRevealCaret = true
+			}
 			if s.scrollX != before {
 				e.markNodeLayout(s, false)
 				changed = true
@@ -1290,10 +1313,16 @@ func (e *Engine) HandleScrollDelta(x, y, dx, dy float64) {
 		if s := scrollAxisTarget(chain, Vertical, dy); s != nil {
 			before := s.scrollY
 			s.scrollY = clamp(s.scrollY+dy, 0, s.scrollMax)
-			if dy < 0 {
-				s.scrollFollow = false
-			} else if s.scrollMax > 0 && s.scrollY >= s.scrollMax {
-				s.scrollFollow = true
+			if s.kind == kindTextArea {
+				if s.marked != "" {
+					s.textRevealCaret = true
+				}
+			} else {
+				if dy < 0 {
+					s.scrollFollow = false
+				} else if s.scrollMax > 0 && s.scrollY >= s.scrollMax {
+					s.scrollFollow = true
+				}
 			}
 			if s.scrollY != before {
 				e.markNodeLayout(s, false)
@@ -1308,7 +1337,11 @@ func (e *Engine) HandleScrollDelta(x, y, dx, dy float64) {
 
 func scrollAxisTarget(chain []*Node, axis Direction, delta float64) *Node {
 	for _, s := range chain {
-		if s.dir != axis {
+		if s.kind == kindScroll {
+			if s.dir != axis {
+				continue
+			}
+		} else if s.kind != kindTextArea {
 			continue
 		}
 		pos, maxOff := s.scrollY, s.scrollMax

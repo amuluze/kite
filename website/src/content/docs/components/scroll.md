@@ -57,7 +57,7 @@ ui.HorizontalScroll().Key("cards").Width(360).Height(120).Gap(12).Children(func(
 
 垂直偏移通过 `ScrollTo(offset)` 设置并在下次布局时夹取到 `[0, 内容高度 - 视口高度]`，同时关闭贴底；`ScrollToBottom()` 开启贴底并把偏移保持在最大值；`ScrollOffset()` 读取垂直偏移。横向容器通过 `ScrollToX(offset)` 与 `ScrollXOffset()` 设置和读取横向偏移，范围夹取到 `[0, 内容宽度 - 视口宽度]`。
 
-原生 `scrollWheel:` 同时读取 `scrollingDeltaX` 与 `scrollingDeltaY`，归一化后调用 `Engine.HandleScrollDelta(x, y, dx, dy)`；`Engine.HandleScroll(x, y, dy)` 保留为垂直便利方法。引擎按坐标从内向收集指针下未被祖先裁剪的启用滚动容器：垂直增量交给垂直滚动容器，横向增量交给横向滚动容器；目标在该方向已到边界或该轴无溢出时让给外层容器。因此嵌套在横向列表里的纵向列表可以用纵向滚轮滚内层、横向触控板手势滚外层。
+原生 `scrollWheel:` 同时读取 `scrollingDeltaX` 与 `scrollingDeltaY`，归一化后调用 `Engine.HandleScrollDelta(x, y, dx, dy)`；`Engine.HandleScroll(x, y, dy)` 保留为垂直便利方法。引擎按坐标从内向收集指针下未被祖先裁剪的启用滚动容器：垂直增量交给垂直滚动容器，横向增量交给横向滚动容器；目标在该方向已到边界或该轴无溢出时让给外层容器。因此嵌套在横向列表里的纵向列表可以用纵向滚轮滚内层、横向触控板手势滚外层。固定尺寸 `TextArea` 也参与纵向与横向滚轮目标链：在 `TextArea` 内先滚其内部视口，到边界后交给外层 Scroll；内层手动滚动只移动视口，不会把滚动位置弹回光标处。
 
 ### 叠加滚动条
 
@@ -78,7 +78,7 @@ ui.HorizontalScroll().Key("cards").Width(360).Height(120).Gap(12).Children(func(
 | --- | --- | --- |
 | Scroll | `func Scroll() *Node` | 创建垂直滚动容器。 |
 | HorizontalScroll | `func HorizontalScroll() *Node` | 创建横向滚动容器。 |
-| ScrollTo / ScrollToX | `func (n *Node) ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node` | 设置垂直或横向滚动偏移（横向方法仅作用于横向 Scroll）。 |
+| ScrollTo / ScrollToX | `func (n *Node) ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node` | 设置垂直或横向滚动偏移（`ScrollTo` 作用于垂直 Scroll 与 TextArea；`ScrollToX` 作用于横向 Scroll 与 TextArea）。 |
 | ScrollToBottom | `func (n *Node) ScrollToBottom() *Node` | 开启垂直贴底跟随并在布局时滚到末尾。 |
 | ScrollOffset / ScrollXOffset | `func (n *Node) ScrollOffset() float64 · ScrollXOffset() float64` | 读取垂直偏移或横向偏移（点）。 |
 | HandleScroll / HandleScrollDelta | `func (e *Engine) HandleScroll(x, y, dy float64) · HandleScrollDelta(x, y, dx, dy float64)` | 按坐标路由垂直或二维滚轮增量；正 `dy` 朝垂直内容末尾。 |
