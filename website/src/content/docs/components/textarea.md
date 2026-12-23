@@ -39,7 +39,7 @@ ui.Column().Gap(8).Children(func() {
 | `Cmd + Up/Down` | 移到文档开头 / 末尾。 |
 | `Option + Backspace/Delete` | 按词删除光标前 / 后的文本。 |
 | `Cmd + Backspace/Delete` | 删除到当前行首 / 行尾。 |
-| `Shift` 加方向 / 行首尾 / 词移动键 | 扩展或收缩选区；选区跨行高亮。 |
+| `Shift` 加方向 / 行首尾 / 词移动键，或 `Shift+点击` | 扩展或收缩选区（Shift+点击从当前锚点扩展到点击位置，随后按住拖动保持锚点）；选区跨行高亮。 |
 | `Cmd/Ctrl + Z` | 撤销文本编辑（含 IME 提交，最多 100 步）。 |
 | `Shift + Cmd + Z`、`Cmd/Ctrl + Y` | 重做文本编辑。 |
 | `Cmd/Ctrl + A` | 全选。 |

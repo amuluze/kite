@@ -359,12 +359,20 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 
 // HandleMouseDown begins a single-click press, focus change or slider drag.
 func (e *Engine) HandleMouseDown(x, y float64, button int) {
-	e.HandleMouseDownCount(x, y, button, 1)
+	e.HandleMouseDownWithMods(x, y, button, 1, 0)
 }
 
 // HandleMouseDownCount begins a press with a platform click count: 1 places
 // the caret, 2 selects a word and 3 or more select a line.
 func (e *Engine) HandleMouseDownCount(x, y float64, button, clickCount int) {
+	e.HandleMouseDownWithMods(x, y, button, clickCount, 0)
+}
+
+// HandleMouseDownWithMods is like HandleMouseDownCount and also accepts key
+// modifiers. ModShift on text fields extends the selection from the current
+// anchor to the clicked position. Presses on disabled controls are swallowed
+// (no focus change, no click fall-through to ancestors).
+func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, mods Modifiers) {
 	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
@@ -376,15 +384,22 @@ func (e *Engine) HandleMouseDownCount(x, y float64, button, clickCount int) {
 		// click underlying content controls.
 		return
 	}
-	hit := e.hitTest(x, y)
+	hit := e.pointerTarget(x, y)
 	if hit == nil {
 		e.setFocused(nil)
+		return
+	}
+	if hit.effectiveDisabled() {
 		return
 	}
 	switch hit.kind {
 	case kindTextInput, kindTextArea:
 		e.setFocused(hit)
-		e.beginTextMouseSelection(hit, x, y, clickCount)
+		if mods&ModShift != 0 {
+			e.beginTextShiftClickSelection(hit, x, y)
+		} else {
+			e.beginTextMouseSelection(hit, x, y, clickCount)
+		}
 		e.dragText = hit
 	case kindButton, kindCheckbox, kindSwitch:
 		e.setFocused(hit)

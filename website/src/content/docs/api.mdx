@@ -116,7 +116,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | --- | --- | --- |
 | NewTester | `func NewTester(view func(), width, height int) *Tester` | 构建视图、完成首次布局并返回 Tester。 |
 | ClickText / ClickKey | `func (t *Tester) ClickText(text string) bool · ClickKey(key string) bool` | 点击标签匹配的控件或指定 Key 控件的中心；找不到返回 false。 |
-| Click / ClickCount / Move / Drag | `Click(x, y float64) · ClickCount(x, y float64, count int) · Move(x, y float64) · Drag(x1, y1, x2, y2 float64)` | 派发指针移动、按下、释放与拖拽事件（用于滑块、悬停与选区断言）；`ClickCount` 可测试双击选词（2）与三击选行（3）。 |
+| Click / ClickWithMods / ClickCount / Move / Drag | `Click(x, y float64) · ClickWithMods(x, y float64, mods Modifiers) · ClickCount(x, y float64, count int) · Move(x, y float64) · Drag(x1, y1, x2, y2 float64)` | 派发指针移动、按下、释放与拖拽事件；`ClickCount` 测试双击/三击选区，`ClickWithMods` 传入 `ModShift` 测试 Shift+点击扩展选区。 |
 | Type / Press | `Type(text string) · Press(key string) · PressWithMods(key string, mods Modifiers)` | 向聚焦输入框插入文本或发送命名按键（Backspace、Enter、Tab、Left、Right、Up、Down、Home、End、Escape）；`PressWithMods` 对单字符按键作为 Text 并携带修饰键（用于 Cmd/Ctrl+A/C/X/V/Z、Shift 选区及 Option/Command 导航快捷键）。 |
 | 断言辅助 | `Scene() Scene · Texts() []string · HasText(s string) bool · HasTextContaining(s string) bool · FindKey(k string) *Node · FindText(s string) *Node · FocusedKey() string` | 检查绘制列表、文本内容、节点定位与焦点状态；Resize(w, h) 改变视口并重算布局；`FindKey(...).Bounds()` 可读取节点绝对矩形。 |
 | Pump | `func (t *Tester) Pump()` | 排空 `Post` 队列并重建当前场景，用于后台 goroutine 投递后的同步断言。 |
@@ -133,7 +133,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Engine 生命周期 | `Post(fn func()) bool · Close() · SetClipboard(c Clipboard)` | `Post` 线程安全投递，引擎关闭后返回 false；`Close` 释放根 owner 的绑定、注销唤醒并清空交互状态，幂等；`SetClipboard` 注入文本剪贴板实现（macOS 后端自动安装 NSPasteboard）。 |
 | Engine 输入法 | `SetMarkedText(text) · UnmarkText() · CommitText(text) · FocusedTextState() · FocusedCaretRect()` | 维护聚焦文本控件的 IME 预编辑与选区；`CommitText` 替换选区并写入信号；状态返回底层文本、光标/锚点与预编辑；矩形用于候选窗定位。 |
 | Engine 渲染 | `Scene(width, height, scale float64) Scene · LastScene() Scene` | 按 `layoutDirty`/`paintDirty` 按需布局并生成绘制列表（OpRect / OpStrokeRect / OpText / OpLine / OpClip / OpUnclip）；无变化时复用上次场景；Resize 更新视口并标记布局。重建时返回的 `Ops` 由引擎两块缓冲交替复用：场景保持有效到其后第二次重建调用，需要更久请拷贝切片。 |
-| Engine 输入 | `HandleMouseMove(x, y) · HandleMouseDown(x, y, button) · HandleMouseDownCount(x, y, button, clickCount) · HandleMouseUp(x, y, button) · HandleMouseLeave() · HandleScroll(x, y, dy) · HandleScrollDelta(x, y, dx, dy) · HandleKey(KeyEvent) · HandleText(text)` | 把平台事件交给引擎做命中测试、焦点、拖拽、滚轮滚动与编辑；`HandleMouseDown` 等价于 `clickCount=1`；Focused() 返回当前聚焦节点。 |
+| Engine 输入 | `HandleMouseMove(x, y) · HandleMouseDown(x, y, button) · HandleMouseDownCount(x, y, button, clickCount) · HandleMouseDownWithMods(x, y, button, clickCount, mods) · HandleMouseUp(x, y, button) · HandleMouseLeave() · HandleScroll(x, y, dy) · HandleScrollDelta(x, y, dx, dy) · HandleKey(KeyEvent) · HandleText(text)` | 把平台事件交给引擎做命中测试、焦点、拖拽、滚轮滚动与编辑；`HandleMouseDown`/`HandleMouseDownCount` 等价于 `HandleMouseDownWithMods` 的 `mods=0`；`HandleMouseDownWithMods` 支持 `ModShift` 选区并在禁用控件上吞掉按下；Focused() 返回当前聚焦节点。 |
 | ContextMenuAt | `func (e *Engine) ContextMenuAt(x, y float64) []MenuItem` | 返回指定视图坐标处生效的右键菜单条目拷贝（含子项），供原生或自定义后端在右键按下时弹出菜单；无菜单返回 nil。 |
 | PerformMenuAction | `func (e *Engine) PerformMenuAction(action MenuAction) bool` | 将内置编辑命令路由到当前聚焦的 TextInput/TextArea 并复用键盘编辑、剪贴板与撤销逻辑；返回是否成功路由（如空剪贴板粘贴仍算已路由），无焦点文本或密码框 Copy/Cut 返回 false。 |
 | SetSelectPopupHandler | `func (e *Engine) SetSelectPopupHandler(fn SelectPopupHandler)` | 安装 Select 的弹出呈现器；macOS 窗口由框架自动接到原生 NSMenu 弹出，自定义后端或无窗口测试可注入同步模拟函数。 |
