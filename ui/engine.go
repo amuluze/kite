@@ -52,6 +52,8 @@ type Engine struct {
 	focused        *Node
 	dragSlider     *Node
 	dragText       *Node
+	dragSelect     *Node
+	selectPopup    SelectPopupHandler
 	scrollDrag     *Node
 	scrollDragAxis Direction
 	scrollDragGrab float64
@@ -327,6 +329,17 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 			return
 		}
 	}
+	if e.dragSelect != nil {
+		if e.dragSelect.detached || e.dragSelect.effectiveDisabled() {
+			e.dragSelect.pressed = false
+			e.dragSelect = nil
+		} else {
+			e.dragSelect.pressed = e.dragSelect.abs.Contains(x, y)
+			e.setHovered(e.hitTest(x, y))
+			e.invalidateNow()
+			return
+		}
+	}
 	if e.dragSlider != nil {
 		e.setSliderFromX(e.dragSlider, x)
 		return
@@ -382,6 +395,14 @@ func (e *Engine) HandleMouseDownCount(x, y float64, button, clickCount int) {
 			e.setFocused(hit)
 			e.selectTab(hit, e.tabIndexAtPoint(hit, x, y))
 		}
+	case kindSelect:
+		if len(hit.options) == 0 {
+			e.setFocused(nil)
+		} else {
+			e.setFocused(hit)
+			hit.pressed = true
+			e.dragSelect = hit
+		}
 	case kindSlider:
 		e.setFocused(hit)
 		hit.pressed = true
@@ -403,6 +424,17 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
+		return
+	}
+	if e.dragSelect != nil {
+		s := e.dragSelect
+		e.dragSelect = nil
+		inside := !s.detached && !s.effectiveDisabled() && s.abs.Contains(x, y)
+		s.pressed = false
+		if inside {
+			e.openSelectPopup(s)
+		}
+		e.invalidateNow()
 		return
 	}
 	if e.scrollDrag != nil {
@@ -736,6 +768,10 @@ func (e *Engine) disabledChanged(n *Node) {
 	if e.scrollDrag != nil && nodeWithin(e.scrollDrag, n) {
 		e.scrollDrag = nil
 	}
+	if e.dragSelect != nil && nodeWithin(e.dragSelect, n) {
+		e.dragSelect.pressed = false
+		e.dragSelect = nil
+	}
 }
 
 func (e *Engine) dropDetached() {
@@ -759,6 +795,9 @@ func (e *Engine) dropDetached() {
 	}
 	if e.scrollDrag != nil && e.scrollDrag.detached {
 		e.scrollDrag = nil
+	}
+	if e.dragSelect != nil && e.dragSelect.detached {
+		e.dragSelect = nil
 	}
 }
 
@@ -903,6 +942,32 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 					return
 				case "End":
 					e.moveTabSelection(n, len(n.options)-1)
+					return
+				}
+			case kindSelect:
+				switch ev.Key {
+				case "Up":
+					e.moveSelectIndex(n, n.selectedIndex-1)
+					return
+				case "Down":
+					e.moveSelectIndex(n, n.selectedIndex+1)
+					return
+				case "Home":
+					e.moveSelectIndex(n, 0)
+					return
+				case "End":
+					e.moveSelectIndex(n, len(n.options)-1)
+					return
+				case "Enter":
+					if !ev.Repeat {
+						e.openSelectPopup(n)
+					}
+					return
+				}
+				if ev.Key == " " || (ev.Key == "" && ev.Text == " ") {
+					if !ev.Repeat {
+						e.openSelectPopup(n)
+					}
 					return
 				}
 			case kindSlider:

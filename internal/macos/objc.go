@@ -75,6 +75,7 @@ var (
 	msgSetSize             func(obj id, sel objc.SEL, s NSSize)
 	msgPoint               func(obj id, sel objc.SEL) NSPoint
 	msgConvertPoint        func(obj id, sel objc.SEL, p NSPoint, view id) NSPoint
+	msgPopUpMenu           func(obj id, sel objc.SEL, item id, loc NSPoint, view id)
 	msgConvertRectToView   func(obj id, sel objc.SEL, r NSRect, view id) NSRect
 	msgConvertRectToScreen func(obj id, sel objc.SEL, r NSRect) NSRect
 	msgSetColor            func(obj id, sel objc.SEL, c id)
@@ -153,6 +154,7 @@ func load() {
 		purego.RegisterFunc(&msgSetSize, msgSendAddr)
 		purego.RegisterFunc(&msgPoint, msgSendAddr)
 		purego.RegisterFunc(&msgConvertPoint, msgSendAddr)
+		purego.RegisterFunc(&msgPopUpMenu, msgSendAddr)
 		purego.RegisterFunc(&msgConvertRectToView, msgSendAddr)
 		purego.RegisterFunc(&msgConvertRectToScreen, msgSendAddr)
 		purego.RegisterFunc(&msgSetColor, msgSendAddr)

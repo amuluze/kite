@@ -174,6 +174,20 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 				w += e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight)
 			}
 			h = tabStripHeight
+		case kindSelect:
+			maxText := 0.0
+			for _, label := range n.options {
+				if tw := e.measureText(label, n.st.FontSize, n.st.FontWeight).Width; tw > maxText {
+					maxText = tw
+				}
+			}
+			// Content width leaves ~30 pt on the right for the chevron.
+			w = math.Max(math.Max(0, 120-n.padX()), maxText+30)
+			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+			h = math.Ceil(m.Ascent + m.Descent)
+			if h <= 0 {
+				h = n.st.FontSize
+			}
 		case kindDivider:
 			w, h = 0, 1
 		case kindSpacer:

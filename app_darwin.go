@@ -125,6 +125,12 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		return nil, err
 	}
 	native = nw
+	eng.SetSelectPopupHandler(func(anchor ui.Rect, current int, options []string) (int, bool) {
+		if native == nil {
+			return 0, false
+		}
+		return native.ShowSelectMenu(anchor, options, current)
+	})
 	if cfg.ThemeMode == ThemeSystem {
 		applyAppearance(native.IsDark())
 	}

@@ -87,7 +87,7 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 	}
 	if n.st.BorderWidth > 0 && n.st.BorderColor.A > 0 {
 		border := n.st.BorderColor
-		if (n.kind == kindTextInput || n.kind == kindTextArea) && n.focused && !disabled {
+		if (n.kind == kindTextInput || n.kind == kindTextArea || n.kind == kindSelect) && n.focused && !disabled {
 			border = th.Focus
 		}
 		w := n.st.BorderWidth
@@ -149,6 +149,8 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 		e.paintProgress(n, s)
 	case kindTabs:
 		e.paintTabs(n, s)
+	case kindSelect:
+		e.paintSelect(n, s)
 	}
 	if n.kind == kindScroll {
 		cr := n.contentRect()

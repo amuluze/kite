@@ -115,6 +115,7 @@ const (
 	kindSwitch
 	kindProgress
 	kindTabs
+	kindSelect
 )
 
 // Direction selects a container's layout direction.
@@ -428,11 +429,11 @@ func (n *Node) selectionBounds(runeLen int) (start, end int) {
 
 // focusable reports whether a node takes keyboard focus.
 func (n *Node) focusable() bool {
-	if n.effectiveDisabled() || (n.kind == kindTabs && len(n.options) == 0) {
+	if n.effectiveDisabled() || ((n.kind == kindTabs || n.kind == kindSelect) && len(n.options) == 0) {
 		return false
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs
+		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect
 }
 
 func (n *Node) interactive() bool {
@@ -440,7 +441,7 @@ func (n *Node) interactive() bool {
 		return false
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.clickable()
+		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect || n.clickable()
 }
 
 // clickable reports whether a press on n is tracked until the release.
