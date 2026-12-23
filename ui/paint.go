@@ -118,6 +118,8 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 		fg = th.Muted
 	}
 	switch n.kind {
+	case kindRichText:
+		e.paintRichText(n, s)
 	case kindText:
 		cr := n.contentRect()
 		if n.maxLines > 0 {

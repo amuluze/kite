@@ -62,7 +62,7 @@ func Wrap[V StringValue](v V) *Node {
 // content width; pass ellipsis=false to omit the ellipsis and hard-clip instead.
 // lines <= 0 removes the limit. It only affects Text and Wrap nodes.
 func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node {
-	if n == nil || (n.kind != kindWrap && n.kind != kindText) {
+	if n == nil || (n.kind != kindWrap && n.kind != kindText && n.kind != kindRichText) {
 		return n
 	}
 	changedLines := lines
@@ -80,7 +80,7 @@ func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node {
 	}
 	n.maxLines, n.ellipsis = changedLines, showEllipsis
 	if n.engine != nil {
-		n.engine.layoutNodeChanged(n, n.kind == kindWrap)
+		n.engine.layoutNodeChanged(n, n.kind != kindText)
 	} else {
 		n.paintChanged()
 	}

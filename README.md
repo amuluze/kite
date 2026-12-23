@@ -24,7 +24,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 | MyGo 1.0 | 视图只运行一次 + signals | `ui.Signal` / `ui.Memo` / `ui.Effect` / `Bind`、`Text`/`Background` 等属性自动跟随信号、`Show` 动态分支 |
 | MyGo 1.0 | 桌面端无 cgo、purego 调系统 API | `internal/macos` 用 purego + Objective-C runtime；`CGO_ENABLED=0` 可构建 |
 | MyGo 1.0 | 无窗口测试界面 | `ui.NewTester` 驱动真实布局、场景与事件，不需要打开窗口 |
-| Viva | 类型化组件与链式样式 | `ui.Column/Row/Stack/Center/Text/Wrap/Button/TextInput/TextArea/Checkbox/Select/Switch/Slider/Progress/Scroll/Divider/Spacer/Each`，`.Fill()/.Pad()/.Gap()/.Background(...)` |
+| Viva | 类型化组件与链式样式 | `ui.Column/Row/Stack/Center/Text/Wrap/RichText/Button/TextInput/TextArea/Checkbox/Select/Switch/Slider/Progress/Scroll/Divider/Spacer/Each`，`.Fill()/.Pad()/.Gap()/.Background(...)` |
 | Viva | 主题 token 与 CPU 渲染兜底 | `ui.Theme` 明暗 token 成对，`ui.Theme*` 语义令牌支持运行时切换；`ThemeMode` 默认跟随 macOS 明暗外观；CoreGraphics + CoreText 直接绘制，不依赖 GPU 特性或 WebView |
 | Viva | 低依赖面 | Go 侧唯一直接依赖是 `github.com/ebitengine/purego` |
 
@@ -35,7 +35,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`；写入相等值不触发；Memo 值未变时截断传播。
 - **跨线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 从任意 goroutine 把 UI 工作排到 UI 线程；AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
-- **控件集**：`Column`、`Row`、`Stack`、`Center`、`Text`、`Wrap`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`Show`、`Each`。
+- **控件集**：`Column`、`Row`、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`Show`、`Each`。
 - **样式**：`Style(attrs...)` 可复用；`Width/Height/Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`；`ui.Theme*` 语义令牌随窗口主题解析，`ui.SetTheme`/`Engine.SetTheme` 运行时重绘而不重建视图。
 - **布局**：列/行/覆盖/垂直与横向滚动；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`；滚动容器裁剪、叠加滚动条与贴底跟随。
 - **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发；禁用控件吞掉按下避免穿透）、文本鼠标定位与拖选、Shift+点击扩展选区、双击选词/三击选行与按词/行拖选、滚轮滚动、右键原生上下文菜单（.ContextMenu）、滑块点击与拖拽及方向键/Home/End/PageUp/PageDown、单行/多行文本编辑（字符、Backspace、Delete、方向键、Home/End、Option 按词移动与删除、Cmd 行/文档移动与删除、Shift 选区、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Tab/Shift+Tab 焦点遍历、Escape 失焦；单行 Enter 提交，多行 Enter 换行、Cmd/Ctrl+Enter 提交）、按钮键盘激活（聚焦后按 Enter 或空格）、复选框/开关空格切换、禁用态（指针与键盘忽略、灰化绘制并级联到后代）、IME 组合输入（NSTextInputClient 预编辑/提交与候选窗定位）、剪贴板快捷键（Cmd/Ctrl+A/C/X/V）。
@@ -236,7 +236,7 @@ go run ./cmd/kite build -o dist/Counter.app -name "Kite Counter" \
 
 - 仅桌面 macOS（arm64 开发验证；`CGO_ENABLED=0`）；其它平台编译为明确报错的桩。
 - 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
-- `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行；两者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），暂不支持富文本或展示文本选择。
+- `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行，`RichText` 支持多个 Span 行内混排字号、字重与颜色/主题令牌并跨片段换行；三者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），暂不支持超链接/行内图片或展示文本拖选。
 - 高级 IME 能力（replacementRange 精确替换、输入上下文查询、自动填充）与无障碍语义树尚未接入。
 - 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（无闲置自动隐藏、惯性或回弹）；`kite build` 支持 `.app` 打包与 ad-hoc/指定 identity 的 codesign 签名及校验；暂无动画、代码编辑器、DMG/安装器、公证（notarization）或自动更新。
 

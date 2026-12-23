@@ -48,6 +48,7 @@ type Node struct {
 	progressMin   float64
 	progressMax   float64
 	progressVal   float64
+	spans         []Span
 	options       []string
 	selectedIndex int
 	caret         int
@@ -118,6 +119,7 @@ const (
 	kindProgress
 	kindTabs
 	kindSelect
+	kindRichText
 )
 
 // Direction selects a container's layout direction.

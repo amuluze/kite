@@ -1,0 +1,335 @@
+package ui
+
+// Span is one styled run inside a RichText node.
+//   - FontSize <= 0 inherits the node's FontSize.
+//   - FontWeight defaults to WeightRegular (zero value).
+//   - Color may be nil (inherit node Foreground, or Muted when disabled),
+//     a concrete Color, or a semantic ThemeColor resolved against the current
+//     theme at paint time.
+type Span struct {
+	Text       string
+	FontSize   float64
+	FontWeight FontWeight
+	Color      any
+}
+
+type richItem struct {
+	r      rune
+	size   float64
+	weight FontWeight
+	color  any
+	width  float64
+}
+
+type richRun struct {
+	text   string
+	size   float64
+	weight FontWeight
+	color  any
+	width  float64
+}
+
+type richLine struct {
+	runs    []richRun
+	width   float64
+	ascent  float64
+	descent float64
+}
+
+// RichText builds an inline multi-style text block that wraps runs at word and
+// CJK boundaries like Wrap while preserving per-run font size, weight, and
+// color. It supports .MaxLines, .TextAlign, and node padding/background styles.
+func RichText(spans ...Span) *Node {
+	n := newElement(kindRichText)
+	n.spans = append([]Span(nil), spans...)
+	n.st.FontSize = 14
+	n.st.FontWeight = WeightRegular
+	n.st.Foreground = n.resolvedTheme().Text
+	return n
+}
+
+// SetSpans replaces all spans in place and invalidates layout and painting.
+func (n *Node) SetSpans(spans ...Span) *Node {
+	if n == nil || n.kind != kindRichText {
+		return n
+	}
+	n.spans = append([]Span(nil), spans...)
+	if n.engine != nil {
+		n.engine.layoutNodeChanged(n, true)
+	} else {
+		n.layoutDirty = true
+		n.measureDirty = true
+	}
+	return n
+}
+
+func (n *Node) baseFontSize() float64 {
+	if n.st.FontSize > 0 {
+		return n.st.FontSize
+	}
+	return 14
+}
+
+func richSpanFont(sp Span, defSize float64) (float64, FontWeight) {
+	sz := sp.FontSize
+	if sz <= 0 {
+		sz = defSize
+	}
+	return sz, sp.FontWeight
+}
+
+func (e *Engine) richParagraphs(n *Node) [][]richItem {
+	defSize := n.baseFontSize()
+	var paras [][]richItem
+	var cur []richItem
+	for _, sp := range n.spans {
+		sz, wt := richSpanFont(sp, defSize)
+		for _, r := range sp.Text {
+			if r == '\n' {
+				paras = append(paras, cur)
+				cur = nil
+				continue
+			}
+			m := e.measureText(string(r), sz, wt)
+			cur = append(cur, richItem{r: r, size: sz, weight: wt, color: sp.Color, width: m.Width})
+		}
+	}
+	paras = append(paras, cur)
+	return paras
+}
+
+func trimRightRichSpace(items []richItem) []richItem {
+	end := len(items)
+	for end > 0 && items[end-1].r == ' ' {
+		end--
+	}
+	return items[:end]
+}
+
+func sameRichColor(a, b any) bool {
+	switch x := a.(type) {
+	case nil:
+		return b == nil
+	case Color:
+		y, ok := b.(Color)
+		return ok && x == y
+	case ThemeColor:
+		y, ok := b.(ThemeColor)
+		return ok && x == y
+	default:
+		return false
+	}
+}
+
+func (e *Engine) makeRichLine(items []richItem, defSize float64, defWeight FontWeight) richLine {
+	var line richLine
+	for i := 0; i < len(items); {
+		j := i + 1
+		for j < len(items) && items[j].size == items[i].size && items[j].weight == items[i].weight && sameRichColor(items[j].color, items[i].color) {
+			j++
+		}
+		text := stringRichRunes(items[i:j])
+		w := e.measureText(text, items[i].size, items[i].weight).Width
+		m := e.measureText("x", items[i].size, items[i].weight)
+		line.runs = append(line.runs, richRun{
+			text: text, size: items[i].size, weight: items[i].weight, color: items[i].color, width: w,
+		})
+		line.width += w
+		if m.Ascent > line.ascent {
+			line.ascent = m.Ascent
+		}
+		if m.Descent > line.descent {
+			line.descent = m.Descent
+		}
+		i = j
+	}
+	if line.ascent+line.descent <= 0 {
+		m := e.measureText("x", defSize, defWeight)
+		line.ascent, line.descent = m.Ascent, m.Descent
+		if line.ascent+line.descent <= 0 {
+			line.ascent, line.descent = defSize*0.8, defSize*0.2
+		}
+	}
+	return line
+}
+
+func stringRichRunes(items []richItem) string {
+	out := make([]rune, len(items))
+	for i, it := range items {
+		out[i] = it.r
+	}
+	return string(out)
+}
+
+// richLines lays out the node's spans into lines wrapped to maxW (content
+// width) and applies MaxLines/ellipsis consistently for measure and paint.
+func (e *Engine) richLines(n *Node, maxW float64) []richLine {
+	defSize := n.baseFontSize()
+	paras := e.richParagraphs(n)
+	lines := make([]richLine, 0, len(paras))
+	for _, para := range paras {
+		if len(para) == 0 {
+			lines = append(lines, e.makeRichLine(nil, defSize, WeightRegular))
+			continue
+		}
+		start, width, lastSpace := 0, 0.0, -1
+		for i := 0; i < len(para); {
+			rw := para[i].width
+			if maxW > 0 && width+rw > maxW && i > start {
+				if para[i].r == ' ' {
+					lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:i]), defSize, WeightRegular))
+					start = i + 1
+					width, lastSpace = 0, -1
+					i++
+					continue
+				}
+				if lastSpace >= start {
+					lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:lastSpace]), defSize, WeightRegular))
+					start = lastSpace + 1
+				} else {
+					lines = append(lines, e.makeRichLine(para[start:i], defSize, WeightRegular))
+					start = i
+				}
+				width, lastSpace = 0, -1
+				for j := start; j < i; j++ {
+					width += para[j].width
+					if para[j].r == ' ' {
+						lastSpace = j
+					}
+				}
+				continue
+			}
+			if para[i].r == ' ' {
+				lastSpace = i
+			}
+			width += rw
+			i++
+		}
+		if start < len(para) {
+			rest := trimRightRichSpace(para[start:])
+			if len(rest) > 0 || start == 0 {
+				lines = append(lines, e.makeRichLine(rest, defSize, WeightRegular))
+			}
+		}
+	}
+
+	if n.maxLines <= 0 || len(lines) <= n.maxLines {
+		return lines
+	}
+	out := make([]richLine, n.maxLines)
+	copy(out, lines[:n.maxLines])
+	last := &out[n.maxLines-1]
+	last.runs = append([]richRun(nil), last.runs...)
+
+	if n.ellipsis {
+		ellSize, ellWeight, ellColor := defSize, WeightRegular, any(nil)
+		if len(last.runs) > 0 {
+			lr := last.runs[len(last.runs)-1]
+			ellSize, ellWeight, ellColor = lr.size, lr.weight, lr.color
+		}
+		ellWidth := e.measureText("…", ellSize, ellWeight).Width
+		if maxW <= 0 || last.width+ellWidth <= maxW {
+			last.runs = append(last.runs, richRun{text: "…", size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth})
+		} else if ellWidth <= maxW {
+			// Trim trailing runes from the last line until "…" fits within maxW.
+			totalRunes := 0
+			for _, r := range last.runs {
+				totalRunes += len([]rune(r.text))
+			}
+			for removed := 0; removed < totalRunes && last.width+ellWidth > maxW; removed++ {
+				ri := len(last.runs) - 1
+				for ri >= 0 && len(last.runs[ri].text) == 0 {
+					ri--
+				}
+				if ri < 0 {
+					break
+				}
+				rr := []rune(last.runs[ri].text)
+				last.runs[ri].text = string(rr[:len(rr)-1])
+				if last.runs[ri].text == "" {
+					last.runs = last.runs[:ri]
+				} else {
+					last.runs[ri].width = e.measureText(last.runs[ri].text, last.runs[ri].size, last.runs[ri].weight).Width
+				}
+				last.width = 0
+				for _, r := range last.runs {
+					last.width += r.width
+				}
+			}
+			last.runs = append(last.runs, richRun{text: "…", size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth})
+		}
+	}
+	last.width, last.ascent, last.descent = 0, 0, 0
+	for _, r := range last.runs {
+		last.width += r.width
+		m := e.measureText("x", r.size, r.weight)
+		if m.Ascent > last.ascent {
+			last.ascent = m.Ascent
+		}
+		if m.Descent > last.descent {
+			last.descent = m.Descent
+		}
+	}
+	if last.ascent+last.descent <= 0 {
+		m := e.measureText("x", defSize, WeightRegular)
+		last.ascent, last.descent = m.Ascent, m.Descent
+	}
+	return out
+}
+
+func richRunColor(color any, n *Node, th *Theme) Color {
+	disabled := n.effectiveDisabled()
+	switch c := color.(type) {
+	case Color:
+		return c
+	case ThemeColor:
+		return th.color(c)
+	default:
+		if disabled {
+			return th.Muted
+		}
+		return n.st.Foreground
+	}
+}
+
+func (e *Engine) paintRichText(n *Node, s *Scene) {
+	cr := n.contentRect()
+	if cr.W <= 0 || cr.H <= 0 {
+		return
+	}
+	th := n.resolvedTheme()
+	lines := e.richLines(n, cr.W)
+	s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
+	y := cr.Y
+	for _, line := range lines {
+		lh := line.ascent + line.descent
+		if lh <= 0 {
+			m := e.measureText("x", n.baseFontSize(), WeightRegular)
+			lh = m.Ascent + m.Descent
+		}
+		x := cr.X
+		switch n.st.TextAlign {
+		case TextCenter:
+			x += (cr.W - line.width) / 2
+		case TextEnd:
+			x += cr.W - line.width
+		}
+		baseline := y + line.ascent
+		for _, run := range line.runs {
+			if run.text != "" {
+				s.Ops = append(s.Ops, Op{
+					Kind:       OpText,
+					X:          x,
+					Y:          baseline,
+					Text:       run.text,
+					FontSize:   run.size,
+					FontWeight: run.weight,
+					Color:      richRunColor(run.color, n, th),
+				})
+			}
+			x += run.width
+		}
+		y += lh
+	}
+	s.Ops = append(s.Ops, Op{Kind: OpUnclip})
+}

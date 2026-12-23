@@ -104,6 +104,20 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			if h <= 0 {
 				h = n.st.FontSize
 			}
+		case kindRichText:
+			maxWrap := maxW
+			if n.st.Width.Mode == DimFixed {
+				maxWrap = n.st.Width.Value - n.padX()
+			}
+			lines := e.richLines(n, maxWrap)
+			var lineSum float64
+			for _, line := range lines {
+				lineSum += line.ascent + line.descent
+				if line.width > w {
+					w = line.width
+				}
+			}
+			h = lineSum
 		case kindWrap:
 			maxWrap := maxW
 			if n.st.Width.Mode == DimFixed {
