@@ -30,7 +30,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 ## 特性
 
-- **原生 macOS 窗口**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义。
+- **原生 macOS 窗口与菜单**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义；`App.SetMenu` 创建原生应用菜单栏、子菜单、快捷键与勾选态。
 - **原生绘制**：CoreGraphics 画圆角矩形、描边与线段；CoreText 排版并绘制文字（含中文），布局与绘制共用同一套度量。
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`；写入相等值不触发；Memo 值未变时截断传播。
@@ -78,6 +78,21 @@ err = a.Run()                            // 阻塞直到退出
 ```
 
 也可以直接用 `kite.Run(cfg, view)` 创建单窗口应用。
+
+自定义应用菜单栏在 `NewApp` 后、`Run` 前的主线程调用 `a.SetMenu` 安装；再次调用会整体替换菜单并注销旧菜单回调：
+
+```go
+err = a.SetMenu(
+	kite.Menu{Title: "App", Items: []kite.MenuItem{
+		{Title: "Quit", Shortcut: "q", OnClick: a.Quit}, // Shortcut 非空且 Modifiers 为 0 时默认 Cmd
+	}},
+	kite.Menu{Title: "File", Items: []kite.MenuItem{
+		{Title: "New", Shortcut: "n", OnClick: func() { /* ... */ }},
+		{Separator: true},
+		{Title: "More", Items: []kite.MenuItem{{Title: "Sub", OnClick: func() { /* ... */ }}}},
+	}},
+)
+```
 
 ### 状态与绑定
 

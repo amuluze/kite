@@ -28,6 +28,9 @@ func (a *App) Run() error { return errUnsupported }
 // Quit is a no-op on unsupported platforms.
 func (a *App) Quit() {}
 
+// SetMenu returns an unsupported-platform error outside macOS desktop.
+func (a *App) SetMenu(menus ...Menu) error { return errUnsupported }
+
 // Run returns an error on unsupported platforms.
 func Run(cfg Config, view func()) error { return errUnsupported }
 

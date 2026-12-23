@@ -60,9 +60,10 @@ type App struct {
 	app      id
 	delegate id
 
-	mu      sync.Mutex
-	windows []*Window
-	started bool
+	mu       sync.Mutex
+	windows  []*Window
+	started  bool
+	menuTags []int
 }
 
 var (
@@ -84,6 +85,9 @@ func registerNativeClasses() {
 				}),
 				method("applicationShouldTerminateAfterLastWindowClosed:", func(self id, _ objc.SEL, sender id) bool {
 					return true
+				}),
+				method("kiteMenuItemAction:", func(self id, _ objc.SEL, sender id) {
+					runMenuItemAction(sender)
 				}),
 				method("windowDidResize:", func(self id, _ objc.SEL, notification id) {
 					if w := lookupWindowByNotification(notification); w != nil {
