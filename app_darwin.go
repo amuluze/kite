@@ -82,7 +82,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			macos.PaintScene(ctx, width, height, scene)
 		},
 		OnWake:      func() { ui.DrainPosted() },
-		OnScroll:    func(x, y, dy float64) { eng.HandleScroll(x, y, dy) },
+		OnScroll:    func(x, y, dx, dy float64) { eng.HandleScrollDelta(x, y, dx, dy) },
 		OnMouseMove: func(x, y float64) { eng.HandleMouseMove(x, y) },
 		OnMouseDown: func(x, y float64, clickCount int) { eng.HandleMouseDownCount(x, y, 0, clickCount) },
 		OnMouseUp:   func(x, y float64) { eng.HandleMouseUp(x, y, 0) },

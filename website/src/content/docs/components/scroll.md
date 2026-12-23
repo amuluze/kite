@@ -1,9 +1,9 @@
 ---
 title: "Scroll 滚动容器"
-description: "垂直滚动容器；按内容自然高度布局，裁剪到视口，支持滚动到底部与跟随内容增长。"
+description: "垂直与横向滚动容器；裁剪内容到视口，支持轴向路由滚轮、边界冒泡与贴底跟随。"
 ---
 
-`Scroll()` 返回垂直滚动容器。子元素按自然高度从上到下排列并受 `Gap` 影响；容器自身必须通过固定高度或 `.FillHeight()` 获得确定视口高度，否则它会按内容自然高度展开（此时没有滚动空间）。超出视口的内容会被 `OpClip` / `OpUnclip` 裁剪，命中测试与 Tab 焦点也会跳过被裁剪区域。
+`Scroll()` 返回垂直滚动容器，`HorizontalScroll()` 返回横向滚动容器。子元素分别按自然/固定高度从上到下或按自然/固定宽度从左到右排列并受 `Gap` 影响；主轴上的 `Fill` 尺寸退化为自然尺寸。垂直容器必须通过固定高度或 `.FillHeight()` 获得确定视口高度，横向容器通过固定宽度或 `.FillWidth()` 获得确定视口宽度；否则它会沿内容方向自然展开而没有滚动空间。超出视口的内容会被 `OpClip` / `OpUnclip` 裁剪，命中测试与 Tab 焦点也会跳过被裁剪区域。
 
 [页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go) · [布局实现（ui/layout.go）](https://github.com/amuluze/kite/blob/main/ui/layout.go)
 
@@ -41,26 +41,41 @@ list.ScrollToBottom()
 offset := list.ScrollOffset()
 ```
 
+### 横向卡片条
+
+```go
+ui.HorizontalScroll().Key("cards").Width(360).Height(120).Gap(12).Children(func() {
+	for i := 0; i < 8; i++ {
+		ui.Column().Key(fmt.Sprintf("card-%d", i)).Width(140).Height(96).Children(func() {
+			ui.Textf("Card %d", i+1)
+		})
+	}
+})
+```
+
 ### 程序化与滚轮滚动
 
-`ScrollTo(offset)` 设置偏移并在下次布局时夹取到 `[0, 内容高度 - 视口高度]`；它会关闭贴底。`ScrollToBottom()` 开启贴底并把偏移保持在最大值。鼠标滚轮事件经 `Engine.HandleScroll(x, y, dy)` 滚动指针下的最内层滚动容器：向上滚动会关闭贴底，滚动回底部会重新开启贴底。
+垂直偏移通过 `ScrollTo(offset)` 设置并在下次布局时夹取到 `[0, 内容高度 - 视口高度]`，同时关闭贴底；`ScrollToBottom()` 开启贴底并把偏移保持在最大值；`ScrollOffset()` 读取垂直偏移。横向容器通过 `ScrollToX(offset)` 与 `ScrollXOffset()` 设置和读取横向偏移，范围夹取到 `[0, 内容宽度 - 视口宽度]`。
+
+原生 `scrollWheel:` 同时读取 `scrollingDeltaX` 与 `scrollingDeltaY`，归一化后调用 `Engine.HandleScrollDelta(x, y, dx, dy)`；`Engine.HandleScroll(x, y, dy)` 保留为垂直便利方法。引擎按坐标从内向收集指针下未被祖先裁剪的启用滚动容器：垂直增量交给垂直滚动容器，横向增量交给横向滚动容器；目标在该方向已到边界或该轴无溢出时让给外层容器。因此嵌套在横向列表里的纵向列表可以用纵向滚轮滚内层、横向触控板手势滚外层。
 
 ## 行为与边界
 
-- 仅支持垂直滚动；内容宽度取视口宽度，横向溢出同样被裁剪但没有横向滚动。
-- 不绘制滚动条，不实现惯性/回弹；滚动内容仍然存在于节点树中，`Tester.Texts()` 会包含所有绘制文本（包括被裁剪到视口外的行）。
+- 单个滚动容器只沿一个方向滚动（垂直或横向）；需要二维滚动时可嵌套不同方向的滚动容器。横向子项主宽取固定值或自然值，不随 `Fill` 拉满视口。
+- 不绘制可见滚动条，不实现惯性/回弹；滚动内容仍然存在于节点树中，`Tester.Texts()` 会包含所有绘制文本（包括被裁剪到视口外的行）。
 - 行内控件超出视口的部分不会收到指针事件，`Tab` 焦点遍历也不会进入被滚动裁剪的区域。
-- 嵌套 `Scroll` 时，滚轮作用于指针下最内层滚动容器；祖先视口裁剪仍然生效。
+- 嵌套滚动按主轴与剩余可滚动方向选择内层目标并在边界向同类外层冒泡；一次增量不会把内层未能消费的“剩余部分”在同一事件内继续分给外层，后续滚轮增量会继续向外传递。
 
 ## API
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | Scroll | `func Scroll() *Node` | 创建垂直滚动容器。 |
-| ScrollTo | `func (n *Node) ScrollTo(offset float64) *Node` | 设置滚动偏移，关闭贴底。 |
-| ScrollToBottom | `func (n *Node) ScrollToBottom() *Node` | 开启贴底跟随并在布局时滚到末尾。 |
-| ScrollOffset | `func (n *Node) ScrollOffset() float64` | 当前垂直滚动偏移（点）。 |
-| HandleScroll | `func (e *Engine) HandleScroll(x, y, dy float64)` | 按坐标滚动最内层滚动容器；正 `dy` 朝内容末尾。 |
+| HorizontalScroll | `func HorizontalScroll() *Node` | 创建横向滚动容器。 |
+| ScrollTo / ScrollToX | `func (n *Node) ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node` | 设置垂直或横向滚动偏移（横向方法仅作用于横向 Scroll）。 |
+| ScrollToBottom | `func (n *Node) ScrollToBottom() *Node` | 开启垂直贴底跟随并在布局时滚到末尾。 |
+| ScrollOffset / ScrollXOffset | `func (n *Node) ScrollOffset() float64 · ScrollXOffset() float64` | 读取垂直偏移或横向偏移（点）。 |
+| HandleScroll / HandleScrollDelta | `func (e *Engine) HandleScroll(x, y, dy float64) · HandleScrollDelta(x, y, dx, dy float64)` | 按坐标路由垂直或二维滚轮增量；正 `dy` 朝垂直内容末尾。 |
 
 ## 相关组件
 

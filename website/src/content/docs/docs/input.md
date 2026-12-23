@@ -30,6 +30,7 @@ ui.Engine.Scene → macos.PaintScene (CoreGraphics / CoreText)
 | 释放 | 结束滑块拖拽或文本拖选；只有释放点仍位于按下的节点内时才触发 `OnClick` 或切换布尔信号。 |
 | 拖拽 | 滑块继续跟随指针 X 位置并写入信号；文本控件从按下位置拖到释放位置扩展选区，可跨行或拖出控件裁剪区域。 |
 | 离开窗口 | AppKit `mouseExited:` 触发 `HandleMouseLeave()`，清除悬停状态。 |
+| 滚轮 / 触控板滚动 | 原生 `scrollWheel:` 读取 `scrollingDeltaX` 与 `scrollingDeltaY`，经 `Engine.HandleScrollDelta` 按方向交给指针下可移动的垂直或横向 Scroll 容器；内层该轴无溢出或已到对应方向边界时向外层传递。 |
 
 鼠标坐标以点为单位，原点在内容区左上角。引擎在 AppKit 未翻转视图中把左下角坐标转换为左上角坐标；窗口缩放由 `windowDidResize:` 触发重绘，`Scene` 收到新尺寸后重新布局。
 

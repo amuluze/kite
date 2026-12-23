@@ -60,7 +60,7 @@ func TestCounter(t *testing.T) {
 | `FocusedKey()` | 返回当前聚焦节点的 `Key`。 |
 | `Resize(w, h)` | 修改视口并重新布局。 |
 | `Pump()` | 排空 `ui.Post` 队列并重建场景。 |
-| `Scroll(dy)` / `ScrollKey(key, dy)` | 向视口中心或指定滚动容器派发垂直滚轮增量并刷新场景。 |
+| `Scroll(dy)` / `ScrollKey(key, dy)` / `ScrollDeltaKey(key, dx, dy)` | 向视口中心或指定滚动容器派发垂直或二维滚轮增量并刷新场景；按滚动容器主轴与边界状态路由。 |
 | `Engine()` | 访问底层 `*ui.Engine`，用于高级断言或驱动自定义后端。 |
 
 ## 测试文本输入

@@ -225,6 +225,15 @@ func Scroll() *Node {
 	return n
 }
 
+// HorizontalScroll returns a horizontally scrollable container. Children are
+// laid out left to right at their natural (or fixed) widths and clipped to the
+// viewport. Chain .Fill() or set a fixed width to give it a viewport.
+func HorizontalScroll() *Node {
+	n := Scroll()
+	n.dir = Horizontal
+	return n
+}
+
 // Show builds then when cond is true and otherwise (when provided) when it is
 // false. It rebuilds that branch whenever cond changes and disposes the old
 // branch's bindings.
