@@ -53,7 +53,11 @@ func textString(obj id) string {
 }
 
 func registerViewClass() {
-	registerClass("KiteView", "NSView", []string{"NSTextInputClient"}, []objc.MethodDef{
+	registerClass("KiteView", "NSView", []string{"NSTextInputClient", "NSDraggingDestination"}, []objc.MethodDef{
+		method("draggingEntered:", func(self id, _ objc.SEL, sender id) uintptr { return nativeFilesDragMove(self, sender) }),
+		method("draggingUpdated:", func(self id, _ objc.SEL, sender id) uintptr { return nativeFilesDragMove(self, sender) }),
+		method("draggingExited:", func(self id, _ objc.SEL, sender id) { nativeFilesDragExit(self, sender) }),
+		method("performDragOperation:", func(self id, _ objc.SEL, sender id) bool { return nativePerformFileDrop(self, sender) }),
 		method("acceptsFirstResponder", func(self id, _ objc.SEL) bool { return true }),
 		method("acceptsFirstMouse:", func(self id, _ objc.SEL, ev id) bool { return true }),
 		method("becomeFirstResponder", func(self id, _ objc.SEL) bool { return true }),

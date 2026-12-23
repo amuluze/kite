@@ -50,28 +50,30 @@ type Engine struct {
 	layoutVisits  int
 	invalidate    func()
 
-	hovered        *Node
-	pressed        *Node
-	focused        *Node
-	dragSlider     *Node
-	dragText       *Node
-	roSelDrag      *Node
-	dragSelect     *Node
-	dragTabClose   *Node
-	dragLinkNode   *Node
-	dragLinkSpan   int
-	selectPopup    SelectPopupHandler
-	typeaheadNode  *Node
-	typeaheadBuf   string
-	typeaheadAt    time.Time
-	nowFn          func() time.Time
-	scrollDrag     *Node
-	scrollDragAxis Direction
-	scrollDragGrab float64
-	textSelMode    int // 0 = character, 1 = word, 2 = line while dragging text
-	textSelStart   int
-	textSelEnd     int
-	clipboard      Clipboard
+	hovered         *Node
+	pressed         *Node
+	focused         *Node
+	dragSlider      *Node
+	dragText        *Node
+	roSelDrag       *Node
+	fileDropTarget  *Node
+	dropDispatching bool
+	dragSelect      *Node
+	dragTabClose    *Node
+	dragLinkNode    *Node
+	dragLinkSpan    int
+	selectPopup     SelectPopupHandler
+	typeaheadNode   *Node
+	typeaheadBuf    string
+	typeaheadAt     time.Time
+	nowFn           func() time.Time
+	scrollDrag      *Node
+	scrollDragAxis  Direction
+	scrollDragGrab  float64
+	textSelMode     int // 0 = character, 1 = word, 2 = line while dragging text
+	textSelStart    int
+	textSelEnd      int
+	clipboard       Clipboard
 
 	closed atomic.Bool
 	wakeID uint64
@@ -971,6 +973,9 @@ func (e *Engine) disabledChanged(n *Node) {
 		e.dragTabClose.tabCloseDownIdx = -1
 		e.dragTabClose = nil
 	}
+	if e.fileDropTarget != nil && nodeWithin(e.fileDropTarget, n) {
+		e.fileDropTarget = nil
+	}
 	if e.dragLinkNode != nil && nodeWithin(e.dragLinkNode, n) {
 		e.dragLinkNode = nil
 		e.dragLinkSpan = -1
@@ -1015,6 +1020,9 @@ func (e *Engine) dropDetached() {
 	}
 	if e.roSelDrag != nil && e.roSelDrag.detached {
 		e.roSelDrag = nil
+	}
+	if e.fileDropTarget != nil && e.fileDropTarget.detached {
+		e.fileDropTarget = nil
 	}
 }
 

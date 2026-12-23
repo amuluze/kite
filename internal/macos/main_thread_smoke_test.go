@@ -149,6 +149,18 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("SetMinSize contentMinSize = %+v, want 400x300", minSize)
 	}
 
+	// 1b. View registered for file drag types on creation.
+	regTypes := send(w.view, "registeredDraggedTypes")
+	foundFileURL := false
+	for i := 0; i < sendInt(regTypes, "count"); i++ {
+		if goString(send(regTypes, "objectAtIndex:", uintptr(i))) == pboardTypeFileURL {
+			foundFileURL = true
+		}
+	}
+	if !foundFileURL {
+		return fmt.Errorf("KiteView registeredDraggedTypes does not include public.file-url: %v", regTypes)
+	}
+
 	// 2. windowShouldClose delegate veto on the real delegate.
 	if sendBool(a.delegate, "windowShouldClose:", uintptr(w.ns)) {
 		return fmt.Errorf("windowShouldClose should return false when OnShouldClose returns false")

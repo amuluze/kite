@@ -131,6 +131,28 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 
 默认 `Text` 与 `Wrap` 的点击会穿透给外层可点击容器。链式加上 `.Selectable()` 后开启只读选择：单击放锚点、按住拖动选字、双击选词、三击全选该控件文本；按住 `Shift` 点击从锚点扩展到新位置。点击选中的静态文本获得焦点但不进入 Tab 焦点链，随后可用 `Left`/`Right`/`Home`/`End`（Shift 扩展）移动或调整选区、`Cmd/Ctrl+A` 全选、`Cmd/Ctrl+C` 复制到剪贴板、`Escape` 清除选区并失焦。源文本与绑定信号不会被修改，Cut 和普通字符输入被忽略；禁用或 `Selectable(false)` 时不响应选择（`Selectable(false)` 同时清除已有选区与焦点）。
 
+## 文件拖放到节点（OnDropFiles）
+
+在任意节点上调用 `.OnDropFiles(func(paths []string){ ... })` 即可把它声明为**从 Finder 或其他应用拖入文件的放置目标**（macOS 原生通过 `NSDraggingDestination` 实现，`KiteView` 注册了 `NSFilenamesPboardType` 与 `public.file-url`）：
+
+```go
+ui.Column().Width(360).Height(120).Border(1, ui.ThemeBorder).Pad(12).
+	OnDropFiles(func(paths []string) {
+		// paths 为绝对路径切片拷贝，可安全修改或留存
+		uploadFiles(paths)
+	}).Children(func() {
+		ui.Text("拖拽文件到此上传")
+	})
+```
+
+规则与状态：
+
+- **内层优先、外层兜底**：嵌套放置目标取鼠标位置下最内层启用的目标；未挂 `OnDropFiles` 的普通子控件（如普通 `Text` 标签）不会阻挡，落在外层放置目标区域内时归外层目标接收。禁用节点（或禁用祖先内的节点）不接受文件拖放；被 `Scroll` 视口裁剪到区域外的目标也不响应。
+- **悬停高亮**：文件拖入悬停在有效目标上时，框架在该目标矩形内缘绘制 `2.5 pt` 的 `Accent` 描边环；移出目标、拖离窗口（`draggingExited:`）或完成放置后高亮自动清除。
+- **路径提取**：原生层优先用 `NSPasteboard.readObjectsForClasses:options:` 读取文件 `NSURL` 并取 `path`（兼容真实多文件拖放与 UTF-8 百分号编码路径），无结果时回退读取 `NSFilenamesPboardType` 路径字符串列表。
+- **隔离与语义**：传给回调的 `paths` 是拷贝；一次回调只触发一个目标（不向祖先重复冒泡），处理器内重入调用 `HandleDropFiles` 会被忽略以防死循环。非文件文本拖入目前不处理；点击 `OnDropFiles(nil)` 可移除目标身份并清除高亮。
+- **无窗口测试**：`Engine.HandleFilesDragMove(x, y)`（返回是否有目标并刷新高亮）、`Engine.HandleFilesDragExit()`、`Engine.HandleDropFiles(x, y, paths)`（直接派发模拟放置）可在 `Tester` 中直接调用，无需原生拖拽会话。原生窗口坐标在 `draggingLocation`（窗口坐标）经 `convertPoint:fromView:` 转到视图坐标后交给引擎。
+
 ## 自定义窗口头部拖动（WindowDrag）
 
 使用 `TitleBarHidden` 隐藏标题栏后，在自绘头部容器上链式调用 `.WindowDrag()` 即可让该区域支持原生窗口拖动（底层走 AppKit `performWindowDragWithEvent:`，系统负责窗口位置跟踪与拖动手感）。规则：

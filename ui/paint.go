@@ -113,6 +113,15 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 			Width:  2,
 		})
 	}
+	if e.fileDropTarget == n && n.onDropFiles != nil && !disabled {
+		s.Ops = append(s.Ops, Op{
+			Kind:   OpStrokeRect,
+			Rect:   n.abs.Inset(1.5),
+			Radius: math.Max(0, n.st.Radius-1),
+			Color:  th.Accent,
+			Width:  2.5,
+		})
+	}
 	fg := n.st.Foreground
 	if disabled {
 		fg = th.Muted

@@ -34,6 +34,9 @@ type Callbacks struct {
 	OnWake              func()
 	OnScroll            func(x, y, dx, dy float64)
 	OnWindowDragAt      func(x, y float64, event uintptr) bool
+	OnFilesDragMove     func(x, y float64) bool
+	OnFilesDragExit     func()
+	OnFilesDrop         func(x, y float64, paths []string) bool
 	OnMouseMove         func(x, y float64)
 	OnCursorKind        func(x, y float64) ui.CursorKind
 	OnMouseDown         func(x, y float64, clickCount int, mods ui.Modifiers)
@@ -237,6 +240,7 @@ func (a *App) NewWindow(opts WindowOptions, cb Callbacks) (*Window, error) {
 	release(tracking)
 
 	send(win, "setContentView:", uintptr(view))
+	registerViewDragTypes(view)
 	send(win, "setDelegate:", uintptr(a.delegate))
 	send(win, "makeFirstResponder:", uintptr(view))
 	send(win, "center")
