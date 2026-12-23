@@ -121,14 +121,17 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			if len(items) == 0 || native == nil {
 				return
 			}
-			native.ShowContextMenu(event, nativeMenuItems(items, func(action ui.MenuAction) { eng.PerformMenuAction(action) }))
+			native.ShowContextMenu(event, nativeMenuItems(items,
+				func(action ui.MenuAction) { eng.PerformMenuAction(action) },
+				eng.CanPerformMenuAction))
 		},
 		OnMouseUp: func(x, y float64) { eng.HandleMouseUp(x, y, 0) },
 		OnMouseLeave: func() {
 			eng.HandleMouseLeave()
 		},
-		OnMenuAction: func(action ui.MenuAction) { eng.PerformMenuAction(action) },
-		OnKey:        func(ev ui.KeyEvent) { eng.HandleKey(ev) },
+		OnMenuAction:    func(action ui.MenuAction) { eng.PerformMenuAction(action) },
+		OnCanMenuAction: eng.CanPerformMenuAction,
+		OnKey:           func(ev ui.KeyEvent) { eng.HandleKey(ev) },
 		OnTextState: func() (string, int, int, string, bool) {
 			return eng.FocusedTextState()
 		},
@@ -271,27 +274,30 @@ func (a *App) SetMenu(menus ...Menu) error {
 		return errors.New("kite: app not initialized")
 	}
 	dispatch := func(action ui.MenuAction) { a.app.PerformMenuAction(action) }
+	validate := func(action ui.MenuAction) bool { return a.app.CanPerformMenuAction(action) }
 	specs := make([]macos.MenuSpec, len(menus))
 	for i, m := range menus {
-		specs[i] = macos.MenuSpec{Title: m.Title, Items: nativeMenuItems(m.Items, dispatch)}
+		specs[i] = macos.MenuSpec{Title: m.Title, Items: nativeMenuItems(m.Items, dispatch, validate)}
 	}
 	return a.app.SetMenu(specs)
 }
 
-func nativeMenuItems(items []MenuItem, dispatch ...func(ui.MenuAction)) []macos.MenuItemSpec {
+func nativeMenuItems(items []MenuItem, dispatch func(ui.MenuAction), validate func(ui.MenuAction) bool) []macos.MenuItemSpec {
 	if items == nil {
 		return nil
-	}
-	var dispatcher func(ui.MenuAction)
-	if len(dispatch) > 0 {
-		dispatcher = dispatch[0]
 	}
 	out := make([]macos.MenuItemSpec, len(items))
 	for i, item := range items {
 		onClick := item.OnClick
-		if item.Action != ui.MenuActionNone && dispatcher != nil {
+		var validateFn func() bool
+		if item.Action != ui.MenuActionNone {
 			action := item.Action
-			onClick = func() { dispatcher(action) }
+			if dispatch != nil {
+				onClick = func() { dispatch(action) }
+			}
+			if validate != nil {
+				validateFn = func() bool { return validate(action) }
+			}
 		}
 		out[i] = macos.MenuItemSpec{
 			Title:     item.Title,
@@ -300,8 +306,9 @@ func nativeMenuItems(items []MenuItem, dispatch ...func(ui.MenuAction)) []macos.
 			Checked:   item.Checked,
 			Disabled:  item.Disabled,
 			Separator: item.Separator,
-			Items:     nativeMenuItems(item.Items, dispatcher),
+			Items:     nativeMenuItems(item.Items, dispatch, validate),
 			OnClick:   onClick,
+			Validate:  validateFn,
 		}
 	}
 	return out

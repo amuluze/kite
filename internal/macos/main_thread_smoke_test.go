@@ -187,10 +187,14 @@ func runWindowLifecycleMainThreadSmoke() error {
 
 	// 4. Main menu installation and tag callback dispatch on real main thread.
 	menuClicked := 0
+	menuDynOK := true
 	if err := a.SetMenu([]MenuSpec{{
 		Title: "Smoke",
-		Items: []MenuItemSpec{{Title: "Ping", Shortcut: "p", OnClick: func() { menuClicked++ }}},
-	}}); err != nil {
+		Items: []MenuItemSpec{
+			{Title: "Ping", Shortcut: "p", OnClick: func() { menuClicked++ }},
+			{Title: "Dyn", OnClick: func() {}, Validate: func() bool { return menuDynOK }},
+		}},
+	}); err != nil {
 		return fmt.Errorf("SetMenu on main thread: %w", err)
 	}
 	mainMenu := send(a.app, "mainMenu")
@@ -199,13 +203,22 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 	topItem := send(mainMenu, "itemAtIndex:", 0)
 	subMenu := send(topItem, "submenu")
-	if subMenu == 0 || sendInt(subMenu, "numberOfItems") != 1 {
-		return fmt.Errorf("top menu submenu missing")
+	if subMenu == 0 || sendInt(subMenu, "numberOfItems") != 2 || !sendBool(subMenu, "autoenablesItems") {
+		return fmt.Errorf("top menu submenu items/autoenables mismatch")
 	}
 	menuItem := send(subMenu, "itemAtIndex:", 0)
 	send(a.delegate, "kiteMenuItemAction:", uintptr(menuItem))
 	if menuClicked != 1 {
 		return fmt.Errorf("menu callback fired %d times, want 1", menuClicked)
+	}
+	dynItem := send(subMenu, "itemAtIndex:", 1)
+	menuDynOK = false
+	if sendBool(a.delegate, "validateMenuItem:", uintptr(dynItem)) || sendBool(dynItem, "isEnabled") {
+		return fmt.Errorf("validateMenuItem: did not disable dynamic item on real main menu")
+	}
+	menuDynOK = true
+	if !sendBool(a.delegate, "validateMenuItem:", uintptr(dynItem)) || !sendBool(dynItem, "isEnabled") {
+		return fmt.Errorf("validateMenuItem: did not re-enable dynamic item on real main menu")
 	}
 	if err := a.SetMenu(nil); err != nil {
 		return fmt.Errorf("clearing menu: %w", err)

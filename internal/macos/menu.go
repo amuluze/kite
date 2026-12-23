@@ -19,6 +19,8 @@ const (
 
 // MenuItemSpec and MenuSpec are the native equivalents of kite.MenuItem/Menu,
 // kept in internal/macos so ui stays platform-independent.
+// Validate optionally supplies dynamic availability for built-in editing
+// commands during NSMenu validation; static Disabled always takes precedence.
 type MenuItemSpec struct {
 	Title     string
 	Shortcut  string
@@ -28,6 +30,7 @@ type MenuItemSpec struct {
 	Separator bool
 	Items     []MenuItemSpec
 	OnClick   func()
+	Validate  func() bool
 }
 
 type MenuSpec struct {
@@ -35,16 +38,22 @@ type MenuSpec struct {
 	Items []MenuItemSpec
 }
 
+type menuEntry struct {
+	click    func()
+	disabled bool
+	validate func() bool
+}
+
 var (
 	menuCallbackMu sync.Mutex
-	menuCallbacks  = map[int]func(){}
+	menuEntries    = map[int]menuEntry{}
 	menuTagSeq     atomic.Int64
 )
 
-func putMenuCallback(fn func()) int {
+func putMenuEntry(entry menuEntry) int {
 	tag := int(menuTagSeq.Add(1))
 	menuCallbackMu.Lock()
-	menuCallbacks[tag] = fn
+	menuEntries[tag] = entry
 	menuCallbackMu.Unlock()
 	return tag
 }
@@ -52,7 +61,7 @@ func putMenuCallback(fn func()) int {
 func clearMenuTags(tags []int) {
 	menuCallbackMu.Lock()
 	for _, tag := range tags {
-		delete(menuCallbacks, tag)
+		delete(menuEntries, tag)
 	}
 	menuCallbackMu.Unlock()
 }
@@ -66,11 +75,36 @@ func runMenuItemAction(sender id) {
 		return
 	}
 	menuCallbackMu.Lock()
-	fn := menuCallbacks[tag]
+	entry, ok := menuEntries[tag]
 	menuCallbackMu.Unlock()
-	if fn != nil {
-		fn()
+	if ok && entry.click != nil {
+		entry.click()
 	}
+}
+
+// validateMenuItemEnabled is KiteAppDelegate's validateMenuItem: implementation.
+// It combines static Disabled with the item's dynamic validator and updates
+// NSMenuItem.isEnabled so AppKit's menu UI and key-equivalent checks agree.
+func validateMenuItemEnabled(item id) bool {
+	if item == 0 {
+		return false
+	}
+	tag := sendInt(item, "tag")
+	if tag <= 0 {
+		return sendBool(item, "isEnabled")
+	}
+	menuCallbackMu.Lock()
+	entry, ok := menuEntries[tag]
+	menuCallbackMu.Unlock()
+	if !ok {
+		return sendBool(item, "isEnabled")
+	}
+	enabled := !entry.disabled
+	if enabled && entry.validate != nil {
+		enabled = entry.validate()
+	}
+	send(item, "setEnabled:", boolArg(enabled))
+	return enabled
 }
 
 func shortcutMask(m ui.Modifiers) uintptr {
@@ -97,7 +131,9 @@ func initMenu(title string) id {
 	ns := nsString(title)
 	m := send(send(class("NSMenu"), "alloc"), "initWithTitle:", uintptr(ns))
 	release(ns)
-	send(m, "setAutoenablesItems:", 0)
+	// Auto-validation asks KiteAppDelegate validateMenuItem:, which honors
+	// explicit Disabled as well as dynamic built-in command availability.
+	send(m, "setAutoenablesItems:", 1)
 	return m
 }
 
@@ -128,13 +164,13 @@ func buildMenuItems(menu id, specs []MenuItemSpec, target id, tags *[]int) {
 			} else {
 				send(item, "setState:", 0)
 			}
-			if spec.Disabled {
-				send(item, "setEnabled:", 0)
-			} else {
-				send(item, "setEnabled:", 1)
+			enabled := !spec.Disabled
+			if enabled && spec.Validate != nil {
+				enabled = spec.Validate()
 			}
-			if spec.OnClick != nil {
-				tag := putMenuCallback(spec.OnClick)
+			send(item, "setEnabled:", boolArg(enabled))
+			if spec.OnClick != nil || spec.Validate != nil {
+				tag := putMenuEntry(menuEntry{click: spec.OnClick, disabled: spec.Disabled, validate: spec.Validate})
 				send(item, "setTag:", uintptr(tag))
 				*tags = append(*tags, tag)
 			}
@@ -145,7 +181,7 @@ func buildMenuItems(menu id, specs []MenuItemSpec, target id, tags *[]int) {
 }
 
 // buildMenuBar builds a retained NSMenu (caller releases). Pass target objects
-// implementing kiteMenuItemAction: (KiteAppDelegate).
+// implementing kiteMenuItemAction: and validateMenuItem: (KiteAppDelegate).
 func buildMenuBar(menus []MenuSpec, target id) (bar id, tags []int) {
 	withPool(func() {
 		bar = initMenu("")

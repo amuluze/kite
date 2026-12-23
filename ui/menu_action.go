@@ -42,3 +42,33 @@ func (e *Engine) PerformMenuAction(action MenuAction) bool {
 	e.HandleKey(ev)
 	return true
 }
+
+// CanPerformMenuAction reports whether a built-in editing command currently has
+// an effect on the focused text widget (for native menu auto-validation). It is
+// a side-effect-free query: Undo/Redo require history, Cut/Copy require a
+// non-password non-empty selection, and Paste requires non-empty clipboard text.
+func (e *Engine) CanPerformMenuAction(action MenuAction) bool {
+	if e == nil || e.closed.Load() {
+		return false
+	}
+	n := e.focused
+	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) || n.effectiveDisabled() {
+		return false
+	}
+	runes := []rune(n.text)
+	start, end := n.selectionBounds(len(runes))
+	switch action {
+	case MenuActionUndo:
+		return len(n.undoStack) > 0
+	case MenuActionRedo:
+		return len(n.redoStack) > 0
+	case MenuActionCut, MenuActionCopy:
+		return !n.password && start < end
+	case MenuActionPaste:
+		return e.clipboard != nil && e.clipboard.ReadText() != ""
+	case MenuActionSelectAll:
+		return true
+	default:
+		return false
+	}
+}

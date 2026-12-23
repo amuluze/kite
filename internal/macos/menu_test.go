@@ -53,8 +53,8 @@ func TestBuildMenuBarStructureActionsAndCleanup(t *testing.T) {
 	if rootMenu == 0 || goString(send(rootMenu, "title")) != "Kite" {
 		t.Fatalf("top submenu title = %q, want Kite", goString(send(rootMenu, "title")))
 	}
-	if sendBool(rootMenu, "autoenablesItems") {
-		t.Fatal("menu autoenablesItems must be false so explicit Disabled is honored")
+	if !sendBool(rootMenu, "autoenablesItems") {
+		t.Fatal("menu autoenablesItems must be true so validateMenuItem: drives menu validation")
 	}
 	if sendInt(rootMenu, "numberOfItems") != 4 {
 		t.Fatalf("root submenu items = %d, want 4", sendInt(rootMenu, "numberOfItems"))

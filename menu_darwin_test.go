@@ -16,7 +16,7 @@ func TestNativeMenuItemConversionPreservesSubmenuSemantics(t *testing.T) {
 		{Title: "Leaf", Shortcut: "s", Modifiers: ui.ModAlt, Checked: true, Disabled: true, OnClick: func() { called = true }},
 		{Title: "Empty Sub", Items: []MenuItem{}},
 	}
-	got := nativeMenuItems(items)
+	got := nativeMenuItems(items, nil, nil)
 	if got[0].Items != nil || got[0].OnClick == nil || got[0].Modifiers != ui.ModAlt || !got[0].Checked || !got[0].Disabled || got[0].Shortcut != "s" {
 		t.Fatalf("leaf conversion mismatch: %+v", got[0])
 	}

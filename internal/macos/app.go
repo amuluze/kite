@@ -44,6 +44,7 @@ type Callbacks struct {
 	OnMouseUp           func(x, y float64)
 	OnMouseLeave        func()
 	OnMenuAction        func(action ui.MenuAction)
+	OnCanMenuAction     func(action ui.MenuAction) bool
 	OnKey               func(ev ui.KeyEvent)
 	OnAXSnapshot        func() []ui.AXNode
 	OnAXAction          func(index int, action string) bool
@@ -105,6 +106,9 @@ func registerNativeClasses() {
 				}),
 				method("kiteMenuItemAction:", func(self id, _ objc.SEL, sender id) {
 					runMenuItemAction(sender)
+				}),
+				method("validateMenuItem:", func(self id, _ objc.SEL, item id) bool {
+					return validateMenuItemEnabled(item)
 				}),
 				method("windowDidResize:", func(self id, _ objc.SEL, notification id) {
 					if w := lookupWindowByNotification(notification); w != nil {
