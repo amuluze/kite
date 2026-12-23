@@ -78,6 +78,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [TextArea](/components/textarea/) | `func TextArea(value *Signal[string]) *Node` | 多行输入框：Enter 换行，Cmd/Ctrl+Enter 提交，支持纵向/横向手动滚轮、ScrollTo/ScrollToX 与光标移动自动跟随。 |
 | [Checkbox](/components/checkbox/) | `func Checkbox[V StringValue](value *Signal[bool], label V) *Node` | 复选框。 |
 | [Tabs](/components/tabs/) | `func Tabs(options []string, selected *Signal[string]) *Node` | 横向单选标签条：绑定选中字符串信号，点击即选，Left/Right/Home/End 切换，整体参与 Tab 焦点链。 |
+| [Select](/components/select/) | `func Select(options []string, selected *Signal[string]) *Node` | 下拉选择框：绑定字符串信号，点击/Space/Enter 弹原生菜单，Up/Down/Home/End 直接选择；支持注入弹出呈现器。 |
 | [Switch](/components/switch/) | `func Switch(value *Signal[bool], label ...string) *Node` | 绑定布尔信号的胶囊开关：点击/空格切换、焦点环与禁用态；可选静态标签。 |
 | [Slider](/components/slider/) | `func Slider(value *Signal[float64], min, max float64) *Node` | 水平滑块。 |
 | [Progress](/components/progress/) | `func Progress[V NumberValue](value V, min, max float64) *Node` | 只读水平进度条：自动夹取值域，`min > max` 交换，不参与焦点链。 |
@@ -135,5 +136,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Engine 输入 | `HandleMouseMove(x, y) · HandleMouseDown(x, y, button) · HandleMouseDownCount(x, y, button, clickCount) · HandleMouseUp(x, y, button) · HandleMouseLeave() · HandleScroll(x, y, dy) · HandleScrollDelta(x, y, dx, dy) · HandleKey(KeyEvent) · HandleText(text)` | 把平台事件交给引擎做命中测试、焦点、拖拽、滚轮滚动与编辑；`HandleMouseDown` 等价于 `clickCount=1`；Focused() 返回当前聚焦节点。 |
 | ContextMenuAt | `func (e *Engine) ContextMenuAt(x, y float64) []MenuItem` | 返回指定视图坐标处生效的右键菜单条目拷贝（含子项），供原生或自定义后端在右键按下时弹出菜单；无菜单返回 nil。 |
 | PerformMenuAction | `func (e *Engine) PerformMenuAction(action MenuAction) bool` | 将内置编辑命令路由到当前聚焦的 TextInput/TextArea 并复用键盘编辑、剪贴板与撤销逻辑；返回是否成功路由（如空剪贴板粘贴仍算已路由），无焦点文本或密码框 Copy/Cut 返回 false。 |
+| SetSelectPopupHandler | `func (e *Engine) SetSelectPopupHandler(fn SelectPopupHandler)` | 安装 Select 的弹出呈现器；macOS 窗口由框架自动接到原生 NSMenu 弹出，自定义后端或无窗口测试可注入同步模拟函数。 |
+| SelectPopupHandler | `type SelectPopupHandler func(anchor Rect, current int, options []string) (index int, ok bool)` | 同步弹出回调类型：接收锚点内容矩形、当前下标和 options 拷贝，返回选中下标与 ok（取消为 false）。 |
 | KeyEvent | `type KeyEvent struct { Key, Text string; Mods Modifiers; Repeat bool }` | Key 为命名按键（Backspace、Enter、Tab、Left、Right、Up、Down、Home、End、Escape），Text 为可打印输入；Modifiers：ModShift、ModCtrl、ModAlt、ModCmd。 |
 | Scene / Op | `type Scene struct { Width, Height float64; Ops []Op } · type Op struct { Kind OpKind; Rect Rect; Radius float64; Color Color; Width float64; X, Y, X2, Y2 float64; Text string; FontSize float64; FontWeight FontWeight }` | 后端无关显示列表（OpRect/OpStrokeRect/OpText/OpLine/OpClip/OpUnclip）；macOS 后端用 CoreGraphics / CoreText 将 Scene 绘制到 NSView。 |

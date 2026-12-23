@@ -225,7 +225,7 @@ func defaultThemeBackground(n *Node, th *Theme) Color {
 			return th.Accent
 		}
 		return th.SurfaceAlt
-	case kindTextInput, kindTextArea:
+	case kindTextInput, kindTextArea, kindSelect:
 		return th.Field
 	case kindDivider:
 		return th.Border
@@ -241,7 +241,7 @@ func defaultThemeForeground(n *Node, th *Theme) Color {
 }
 
 func defaultThemeBorderColor(n *Node, th *Theme) Color {
-	if n.kind == kindTextInput || n.kind == kindTextArea {
+	if n.kind == kindTextInput || n.kind == kindTextArea || n.kind == kindSelect {
 		return th.Border
 	}
 	return ColorClear
