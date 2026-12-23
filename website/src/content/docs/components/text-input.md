@@ -3,7 +3,7 @@ title: "TextInput 输入框"
 description: "绑定字符串信号的单行输入框，支持聚焦、编辑与 Enter 提交。"
 ---
 
-TextInput(value)（别名 TextField）把单行输入框绑定到 *Signal[string]。点击后在指针最近的字符边界放置光标并显示插入光标，按住拖动可扩展选区；双击选中单词、三击选中整行，从双击或三击状态拖动会按词或按行扩展选区；键入、Backspace / Delete、左右方向键、Home / End 会更新信号，布局与绘制自动跟随。按 Enter 触发 OnSubmit。
+TextInput(value)（别名 TextField）把单行输入框绑定到 *Signal[string]。点击后在指针最近的字符边界放置光标并显示插入光标，按住拖动可扩展选区；双击选中单词、三击选中整行，从双击或三击状态拖动会按词或按行扩展选区；键入、Backspace / Delete、左右方向键、Home / End 会更新信号，布局与绘制自动跟随。固定宽度或拉伸后的窄宽度下，超出内容区的文本会被裁剪，聚焦时随光标与 IME 预编辑自动水平滚动。按 Enter 触发 OnSubmit。
 
 [页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go)
 
@@ -52,7 +52,8 @@ ui.Column().Gap(10).Children(func() {
 - Option+Left/Right 按词移动光标，Option+Backspace/Delete 按词删除；Cmd+Left/Right 移到首尾，Cmd+Backspace/Delete 删除到光标前/后的全部内容；以上移动键与 Shift 组合扩展选区。
 - Cmd/Ctrl+Z 撤销文本编辑，Shift+Cmd+Z、Cmd+Y 或 Ctrl+Y 重做（含 IME 提交；每个输入框最多保留 100 次文本变更）。外部代码直接写入绑定的 Signal 会清空撤销/重做历史并开始新分支。
 - 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时忽略点击、键盘与焦点，文本与边框绘制为 Muted 灰化样式，并级联到后代。
-- 值为单个字符串信号；目前没有占位符、密码掩码或滚动长文本 API（当前边界）。
+- 文本绘制、选区高亮、光标与预编辑下划线都裁剪在内容区内；聚焦时 `FocusedCaretRect` 同步扣除水平滚动偏移，失焦后滚动复位到开头显示文本首部。
+- 值为单个字符串信号；目前没有占位符或密码掩码（当前边界），也不需要手动维护横向滚动 API。
 - 多行编辑使用 [TextArea](/components/textarea/)；IME 组合输入通过 `NSTextInputClient` 显示预编辑文本并在提交时替换选区；键入内容来自系统 keyDown / IME。
 - 输入框默认内边距 9×7 pt、6 pt 圆角、Field 背景与 1 pt Border 边框；聚焦时边框变为 Focus。
 

@@ -72,7 +72,9 @@ type Node struct {
 	// Dynamic Show container.
 	dyn *dynamicState
 
-	// Scroll container state (kindScroll).
+	// Scroll container state (kindScroll), TextArea vertical offset, and
+	// TextInput horizontal offset.
+	scrollX      float64
 	scrollY      float64
 	scrollMax    float64
 	scrollFollow bool

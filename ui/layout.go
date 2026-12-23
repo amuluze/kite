@@ -45,6 +45,8 @@ func (e *Engine) placeTree(n *Node, r Rect) {
 	n.layoutDirty = false
 	if n.kind == kindTextArea {
 		e.syncTextAreaScroll(n)
+	} else if n.kind == kindTextInput {
+		e.syncTextInputScroll(n)
 	}
 	switch n.kind {
 	case kindBox, kindRoot, kindDynamic, kindScroll:
