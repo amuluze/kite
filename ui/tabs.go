@@ -24,9 +24,17 @@ func Tabs(options []string, selected *Signal[string]) *Node {
 	n.value = selected
 	if selected != nil {
 		n.selectedIndex = tabIndexForLabel(n.options, selected.Peek())
+		n.tabsReveal = n.selectedIndex
+		n.tabsRevealSet = true
 		bindString(selected, func(label string) {
 			n.selectedIndex = tabIndexForLabel(n.options, label)
-			n.paintChanged()
+			if n.engine != nil {
+				n.tabsReveal = n.selectedIndex
+				n.tabsRevealSet = true
+				n.engine.layoutNodeChanged(n, false)
+			} else {
+				n.paintChanged()
+			}
 		})
 	}
 	return n
@@ -52,7 +60,7 @@ func (e *Engine) tabItemWidth(label string, fontSize float64, weight FontWeight)
 func (e *Engine) tabItemRects(n *Node) []Rect {
 	cr := n.contentRect()
 	rects := make([]Rect, len(n.options))
-	cursor := cr.X
+	cursor := cr.X - n.scrollX
 	for i, label := range n.options {
 		w := e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight)
 		rects[i] = Rect{X: cursor, Y: cr.Y, W: w, H: cr.H}
@@ -99,6 +107,37 @@ func (e *Engine) moveTabSelection(n *Node, target int) {
 	if target != n.selectedIndex {
 		e.selectTab(n, target)
 	}
+	if n.engine != nil {
+		n.tabsReveal = target
+		n.tabsRevealSet = true
+		n.engine.layoutNodeChanged(n, false)
+	}
+}
+
+func (e *Engine) syncTabsScroll(n *Node) {
+	cr := n.contentRect()
+	contentW := 0.0
+	for _, label := range n.options {
+		contentW += e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight)
+	}
+	n.scrollXMax = math.Max(0, contentW-cr.W)
+	if n.tabsRevealSet {
+		n.tabsRevealSet = false
+		idx := n.tabsReveal
+		if idx >= 0 && idx < len(n.options) && cr.W > 0 {
+			x := 0.0
+			for i := 0; i < idx; i++ {
+				x += e.tabItemWidth(n.options[i], n.st.FontSize, n.st.FontWeight)
+			}
+			w := e.tabItemWidth(n.options[idx], n.st.FontSize, n.st.FontWeight)
+			if x < n.scrollX {
+				n.scrollX = x
+			} else if x+w > n.scrollX+cr.W {
+				n.scrollX = x + w - cr.W
+			}
+		}
+	}
+	n.scrollX = clamp(n.scrollX, 0, n.scrollXMax)
 }
 
 func (e *Engine) paintTabs(n *Node, s *Scene) {

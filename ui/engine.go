@@ -295,13 +295,13 @@ func scrollChainAt(n *Node, x, y float64) []*Node {
 	if n == nil || n.effectiveDisabled() {
 		return nil
 	}
-	if (n.kind == kindScroll || n.kind == kindTextArea) && !n.contentRect().Contains(x, y) {
+	if (n.kind == kindScroll || n.kind == kindTextArea || n.kind == kindTabs) && !n.contentRect().Contains(x, y) {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {
 		out = append(out, scrollChainAt(n.children[i], x, y)...)
 	}
-	if n.kind == kindScroll || n.kind == kindTextArea {
+	if n.kind == kindScroll || n.kind == kindTextArea || n.kind == kindTabs {
 		out = append(out, n)
 	}
 	return out
@@ -1587,7 +1587,10 @@ func scrollAxisTarget(chain []*Node, axis Direction, delta float64) *Node {
 			if s.dir != axis {
 				continue
 			}
-		} else if s.kind != kindTextArea {
+		} else if s.kind != kindTextArea && s.kind != kindTabs {
+			continue
+		}
+		if s.kind == kindTabs && axis != Horizontal {
 			continue
 		}
 		pos, maxOff := s.scrollY, s.scrollMax

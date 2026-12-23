@@ -55,19 +55,19 @@ func (t *Tester) Scroll(dy float64) {
 }
 
 // ScrollKey dispatches a vertical wheel delta at the center of the scroll
-// container with the given key. It returns false if the key is not a laid-out
-// scroll container.
+// container, TextArea, or Tabs with the given key. It returns false if the key
+// is not one of those laid-out nodes.
 func (t *Tester) ScrollKey(key string, dy float64) bool {
 	return t.ScrollDeltaKey(key, 0, dy)
 }
 
 // ScrollDeltaKey dispatches horizontal and vertical wheel deltas at the center
-// of the scroll container with the given key. Delta routing follows the
-// containers' scroll axes under the pointer, so dx over a nested vertical
-// scroll can reach an outer horizontal scroll.
+// of the scroll container, TextArea, or Tabs with the given key. Delta routing
+// follows the containers' scroll axes under the pointer, so dx over a nested
+// vertical scroll can reach an outer horizontal scroll.
 func (t *Tester) ScrollDeltaKey(key string, dx, dy float64) bool {
 	n := t.FindKey(key)
-	if n == nil || n.kind != kindScroll || n.abs.W <= 0 || n.abs.H <= 0 {
+	if n == nil || (n.kind != kindScroll && n.kind != kindTextArea && n.kind != kindTabs) || n.abs.W <= 0 || n.abs.H <= 0 {
 		return false
 	}
 	r := n.contentRect()

@@ -53,6 +53,8 @@ type Node struct {
 	spans         []Span
 	options       []string
 	selectedIndex int
+	tabsReveal    int
+	tabsRevealSet bool
 	caret         int
 	selAnchor     int
 	marked        string
@@ -379,10 +381,11 @@ func (n *Node) ScrollToBottom() *Node {
 	return n
 }
 
-// ScrollToX sets the horizontal scroll offset of a horizontal Scroll container
-// or TextArea (clamped to its scroll range at layout). It does not move the caret.
+// ScrollToX sets the horizontal scroll offset of a horizontal Scroll container,
+// TextArea, or horizontal Tabs strip (clamped to its scroll range at layout).
+// It does not move the caret or select another tab.
 func (n *Node) ScrollToX(offset float64) *Node {
-	if n == nil || (n.kind != kindScroll && n.kind != kindTextArea) || (n.kind == kindScroll && n.dir != Horizontal) {
+	if n == nil || (n.kind != kindScroll && n.kind != kindTextArea && n.kind != kindTabs) || (n.kind == kindScroll && n.dir != Horizontal) {
 		return n
 	}
 	if offset < 0 {
@@ -408,7 +411,7 @@ func (n *Node) ScrollOffset() float64 {
 // ScrollXOffset returns the current horizontal offset of a horizontal Scroll
 // container or TextArea.
 func (n *Node) ScrollXOffset() float64 {
-	if n == nil || (n.kind != kindScroll && n.kind != kindTextArea) || (n.kind == kindScroll && n.dir != Horizontal) {
+	if n == nil || (n.kind != kindScroll && n.kind != kindTextArea && n.kind != kindTabs) || (n.kind == kindScroll && n.dir != Horizontal) {
 		return 0
 	}
 	return n.scrollX

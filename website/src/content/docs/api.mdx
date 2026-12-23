@@ -83,7 +83,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [TextArea](/components/textarea/) | `func TextArea(value *Signal[string]) *Node` | 多行输入框：Enter 换行，Cmd/Ctrl+Enter 提交，支持纵向/横向手动滚轮、ScrollTo/ScrollToX、光标移动自动跟随与空值 Placeholder 提示。 |
 | [Checkbox](/components/checkbox/) | `func Checkbox[V StringValue](value *Signal[bool], label V) *Node` | 复选框：绑定布尔信号与标签，点击整行或空格切换；支持混合态短横线。 |
 | Indeterminate | `func (n *Node) Indeterminate(v ...bool) *Node · func Indeterminate[V BoolValue](v V) Attr` | Checkbox 不确定态：静态链式（默认 true）或响应式 Attr（`.Style(ui.Indeterminate(sig))`）；绘制短横线且不改写 checked 信号，用户点击/空格切换时清混合态并置 checked 为 true；非 Checkbox 忽略。 |
-| [Tabs](/components/tabs/) | `func Tabs(options []string, selected *Signal[string]) *Node` | 横向单选标签条：绑定选中字符串信号，点击即选，Left/Right/Home/End 切换，整体参与 Tab 焦点链。 |
+| [Tabs](/components/tabs/) | `func Tabs(options []string, selected *Signal[string]) *Node` | 横向单选标签条：绑定选中字符串信号，点击即选，Left/Right/Home/End 切换并自动把选中标签滚入视口，支持横向滚轮与 ScrollToX 横向偏移（裁剪外不响应点击），整体参与 Tab 焦点链。 |
 | [Select](/components/select/) | `func Select(options []string, selected *Signal[string]) *Node` | 下拉选择框：绑定字符串信号，点击/Space/Enter 弹原生菜单，Up/Down/Home/End 直接选择，支持键盘前缀跳转（重复同字符循环、700 ms 多字符前缀）；支持注入弹出呈现器。 |
 | [Switch](/components/switch/) | `func Switch(value *Signal[bool], label ...string) *Node` | 绑定布尔信号的胶囊开关：点击/空格切换、焦点环与禁用态；可选静态标签。 |
 | [Slider](/components/slider/) | `func Slider(value *Signal[float64], min, max float64) *Node` | 水平滑块：`min > max` 自动交换，支持 `.Step(step)` 步进吸附与键盘/指针统一夹取。 |
@@ -106,7 +106,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Style | `func (n *Node) Style(attrs ...Attr) *Node` | 应用一个或多个样式属性；后面的属性覆盖前面。 |
 | Key | `func (n *Node) Key(k string) *Node` | 设置稳定查找键，供 Tester 与自动化定位节点。 |
 | Bounds | `func (n *Node) Bounds() Rect` | 返回最近一次布局的绝对矩形；未布局或被 Show/Each 摘除后为零值。 |
-| ScrollTo / ScrollToX / ScrollToBottom / ScrollOffset / ScrollXOffset | `ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node · ScrollToBottom() *Node · ScrollOffset() float64 · ScrollXOffset() float64` | 设置/读取垂直或横向偏移；`ScrollTo`/`ScrollOffset` 用于垂直 Scroll 与 TextArea，`ScrollToX`/`ScrollXOffset` 用于横向 Scroll 与 TextArea（纯偏移调整，不移动光标）；`ScrollToBottom` 开启垂直贴底。 |
+| ScrollTo / ScrollToX / ScrollToBottom / ScrollOffset / ScrollXOffset | `ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node · ScrollToBottom() *Node · ScrollOffset() float64 · ScrollXOffset() float64` | 设置/读取垂直或横向偏移；`ScrollTo`/`ScrollOffset` 用于垂直 Scroll 与 TextArea，`ScrollToX`/`ScrollXOffset` 用于横向 Scroll、TextArea 与 Tabs（纯偏移调整，不移动光标或改变选中标签）；`ScrollToBottom` 开启垂直贴底。 |
 | Center | `func (n *Node) Center() *Node` | 链式设置 `AlignCenter` + `JustifyCenter`。 |
 | OnClick / OnSubmit | `func (n *Node) OnClick(fn func()) *Node · OnSubmit(fn func()) *Node` | 设置点击回调（任意节点，指针在节点内按下并释放才触发；悬停与按下时该节点绘制 `Hover` / `Pressed` 背景）或输入框提交回调（TextInput 为 Enter，TextArea 为 Cmd/Ctrl+Enter）。 |
 | ContextMenu | `func (n *Node) ContextMenu(items ...MenuItem) *Node` | 设置静态原生右键菜单；后代未设置菜单时继承最近祖先菜单。无参数清空；条目与嵌套子项会被拷贝，更新勾选/禁用态时重新调用。 |
@@ -129,7 +129,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Type / Press | `Type(text string) · Press(key string) · PressWithMods(key string, mods Modifiers)` | 向聚焦输入框插入文本或发送命名按键（Backspace、Enter、Tab、Left、Right、Up、Down、Home、End、Escape）；`PressWithMods` 对单字符按键作为 Text 并携带修饰键（用于 Cmd/Ctrl+A/C/X/V/Z、Shift 选区及 Option/Command 导航快捷键）。 |
 | 断言辅助 | `Scene() Scene · Texts() []string · HasText(s string) bool · HasTextContaining(s string) bool · FindKey(k string) *Node · FindText(s string) *Node · FocusedKey() string` | 检查绘制列表、文本内容、节点定位与焦点状态；Resize(w, h) 改变视口并重算布局；`FindKey(...).Bounds()` 可读取节点绝对矩形。 |
 | Pump | `func (t *Tester) Pump()` | 排空 `Post` 队列并重建当前场景，用于后台 goroutine 投递后的同步断言。 |
-| Scroll / ScrollKey / ScrollDeltaKey | `Scroll(dy float64) · ScrollKey(key string, dy float64) bool · ScrollDeltaKey(key string, dx, dy float64) bool` | 向视口中心或指定滚动容器派发垂直或二维滚轮增量并刷新场景；按滚动容器主轴与边界状态路由。 |
+| Scroll / ScrollKey / ScrollDeltaKey | `Scroll(dy float64) · ScrollKey(key string, dy float64) bool · ScrollDeltaKey(key string, dx, dy float64) bool` | 向视口中心或指定 Scroll、TextArea、Tabs 中心派发垂直或二维滚轮增量并刷新场景（key 不属于这三类节点时返回 false）；按容器主轴与边界状态路由。 |
 
 ## 引擎与场景
 
