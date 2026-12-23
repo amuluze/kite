@@ -74,7 +74,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [Center](/components/center/) | `func Center() *Node · (n *Node) Center() *Node` | 双轴居中容器 / 链式居中设置。 |
 | [Text](/components/text/) | `func Text[V StringValue](v V) *Node` | 单行文本；绑定字符串、Signal、Memo 或函数。 |
 | [RichText](/components/rich-text/) | `func RichText(spans ...Span) *Node` | 多段行内富文本：Span 支持独立字号、字重与具体/主题颜色，共同基线对齐、跨片段自动换行、MaxLines 省略与 SetSpans 原地更新。 |
-| Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any }` | RichText 行内样式片段；`FontSize <= 0` 继承节点字号，Color 接受 nil（默认前景色）、Color 或 ThemeColor（绘制时解析，随主题切换）。 |
+| Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any; OnClick func() }` | RichText 行内样式片段；`FontSize <= 0` 继承节点字号，Color 接受 nil（默认前景色）、Color 或 ThemeColor（绘制时解析，随主题切换）；`OnClick != nil` 绘制同色下划线并在点击该链接片段时触发回调（不冒泡给祖先，暂不参与 Tab 焦点链）。 |
+| LinkSpan | `func LinkSpan(text string, onClick func()) Span` | 返回带 `ThemeAccent` 颜色的链接 Span。 |
 | [Wrap](/components/wrap/) | `func Wrap[V StringValue](v V) *Node` | 自动换行文本：按内容宽度换行，保留显式换行，英文优先空格断行。 |
 | [Textf](/components/text/) | `func Textf(format string, args ...any) *Node` | 格式化响应式文本。 |
 | [Button / PrimaryButton](/components/button/) | `func Button[V StringValue](label V) *Node` | 普通 / 强调按钮。 |
