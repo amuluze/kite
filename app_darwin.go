@@ -76,6 +76,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	eng.SetTheme(initial)
 	eng.SetTextMeasurer(macos.TextMeasurer{})
 	eng.SetClipboard(macos.Pasteboard{})
+	eng.SetURLOpener(func(raw string) { macos.OpenURL(raw) })
 	if cfg.Background.A > 0 {
 		eng.Root().Style(ui.Background(cfg.Background))
 	}

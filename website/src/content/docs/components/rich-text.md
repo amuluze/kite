@@ -17,7 +17,8 @@ description: "多段样式行内混排文本：同一行内混合字号、字重
 | Color | `any` | `nil`（默认继承节点前景色，禁用时为 `Muted`）、具体 `Color` 或语义 `ThemeColor`（如 `ThemeAccent`）。 |
 | Underline | `bool` | 非链接片段也绘制与文字同色的 1 pt 下划线（链接片段无论该项为何值都带下划线）。 |
 | Strikethrough | `bool` | 为片段绘制穿过字形中部的 1 pt 删除线（位于基线上方约 `0.28 × FontSize` 处），颜色同文字。 |
-| OnClick | `func()` | 非 nil 时该 Span 作为**行内链接**：绘制与文字同色的 1 pt 下划线，鼠标在链接文字矩形内按下并在同一链接矩形内释放时触发回调（按下期间绘制 `Hover` 浅底反馈）。便捷构造函数 `LinkSpan(text, fn)` 等价于 `Span{Text: text, Color: ThemeAccent, OnClick: fn}`。 |
+| OnClick | `func()` | 非 nil 时该 Span 作为**行内链接**：绘制下划线，鼠标在链接文字矩形内按下并在同一链接矩形内释放时触发回调（按下期间绘制 `Hover` 浅底反馈）。便捷构造函数 `LinkSpan(text, fn)` 等价于 `Span{Text: text, Color: ThemeAccent, OnClick: fn}`。 |
+| URL | `string` | 非空时同样使 Span 成为行内链接；当 `OnClick == nil` 时点击会交给 `Engine.SetURLOpener` 注册的处理器（通过 `kite` 原生窗口创建的应用默认使用 `NSWorkspace openURL:` 打开绝对 URL，并拒绝空串或无 `scheme` 的相对地址）。若同时设置 `OnClick` 与非空 `URL`，优先执行 `OnClick`，由回调自行决定是否打开 URL。便捷构造函数 `URLLinkSpan(text, url)` 返回 `Span{Text: text, Color: ThemeAccent, URL: url}`。 |
 
 ## 示例
 
@@ -63,6 +64,7 @@ ui.RichText(
 | RichText | `func RichText(spans ...Span) *Node` | 创建多段行内富文本节点（`spans` 拷贝）。 |
 | Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any; OnClick func(); Underline, Strikethrough bool }` | 行内样式片段；字段默认值见上表，`OnClick` 使其成为链接，`Underline`/`Strikethrough` 控制文本装饰线。 |
 | LinkSpan | `func LinkSpan(text string, onClick func()) Span` | 便捷链接 Span（`ThemeAccent` 颜色加 `OnClick` 回调）。 |
+| URLLinkSpan | `func URLLinkSpan(text, url string) Span` | 便捷 URL 链接 Span（`ThemeAccent` 颜色加 `URL`，点击默认通过 URL 处理器打开）。 |
 | SetSpans | `func (n *Node) SetSpans(spans ...Span) *Node` | 原地替换 RichText 的片段列表并触发重测重排；非 RichText 节点忽略。 |
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | 限制最大行数并在超出行数时追加 `…`（RichText、Wrap、Text 通用）。 |
 

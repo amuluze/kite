@@ -408,6 +408,30 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 	w.state.callbacks = savedCB
 
+	// 4b2. NSWorkspace URL opening validation and workspace resolution (no browser launched).
+	if OpenURL("") || OpenURL("   ") || OpenURL("not-an-absolute-url") {
+		return fmt.Errorf("OpenURL accepted empty or schemeless URLs")
+	}
+	appURLOK := false
+	withPool(func() {
+		s := nsString("https://example.com/docs")
+		nsURL := send(class("NSURL"), "URLWithString:", uintptr(s))
+		release(s)
+		if nsURL == 0 || goString(send(nsURL, "scheme")) != "https" {
+			return
+		}
+		ws := send(class("NSWorkspace"), "sharedWorkspace")
+		if ws != 0 {
+			appURL := send(ws, "URLForApplicationToOpenURL:", uintptr(nsURL))
+			if appURL != 0 {
+				appURLOK = true
+			}
+		}
+	})
+	if !appURLOK {
+		return fmt.Errorf("NSWorkspace did not resolve a handler URL for https URL")
+	}
+
 	// 4c. Native NSAppearance chrome appearance switching on real NSWindow.
 	if !sendBool(class("NSAppearance"), "respondsToSelector:", uintptr(sel("appearanceNamed:"))) {
 		return fmt.Errorf("NSAppearance missing +appearanceNamed:")
