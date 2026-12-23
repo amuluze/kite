@@ -198,6 +198,99 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("clearing menu: %w", err)
 	}
 
+	// 4b. Real KiteView NSTextInputClient bridge: composed preedit, selectedRange,
+	// attributedSubstring consistency, characterIndexForPoint, and commit.
+	imeText := ui.NewSignal("a")
+	imeEng := ui.NewEngine(func() {
+		ui.TextInput(imeText).Width(220).Height(34)
+	}, 480, 360)
+	imeEng.SetTextMeasurer(TextMeasurer{})
+	imeEng.SetTheme(ui.DefaultTheme)
+	imeEng.Scene(480, 360, 1)
+	imeEng.HandleKey(ui.KeyEvent{Key: "Tab"}) // focus the only TextInput
+	if _, _, _, _, ok := imeEng.FocusedTextState(); !ok {
+		return fmt.Errorf("TextInput failed to focus via Tab in IME bridge test")
+	}
+
+	savedCB := w.state.callbacks
+	w.state.callbacks.OnTextState = imeEng.FocusedTextState
+	w.state.callbacks.OnIMEText = imeEng.FocusedIMEText
+	w.state.callbacks.OnSetMarkedText = func(s string) { imeEng.SetMarkedText(s) }
+	w.state.callbacks.OnUnmarkText = func() { imeEng.UnmarkText() }
+	w.state.callbacks.OnInsertText = func(s string) { imeEng.CommitText(s) }
+	w.state.callbacks.OnCaretRect = func() (float64, float64, float64, float64, bool) {
+		r, ok := imeEng.FocusedCaretRect()
+		return r.X, r.Y, r.W, r.H, ok
+	}
+	w.state.callbacks.OnCharIndexForPoint = imeEng.CharacterIndexForPoint
+
+	var setMarkedFn func(obj id, s objc.SEL, text id, selected, replacement NSRange)
+	purego.RegisterFunc(&setMarkedFn, msgSendAddr)
+	var insertFn func(obj id, s objc.SEL, text id, replacement NSRange)
+	purego.RegisterFunc(&insertFn, msgSendAddr)
+	var attrSubFn func(obj id, s objc.SEL, r NSRange, actual *NSRange) id
+	purego.RegisterFunc(&attrSubFn, msgSendAddr)
+	var selRangeFn func(obj id, s objc.SEL) NSRange
+	purego.RegisterFunc(&selRangeFn, msgSendAddr)
+	var charIdxFn func(obj id, s objc.SEL, p NSPoint) uint
+	purego.RegisterFunc(&charIdxFn, msgSendAddr)
+
+	sMark := nsString("拼")
+	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark, NSRange{Location: 0, Length: 0}, NSRange{Location: nsNotFound, Length: 0})
+	release(sMark)
+	if _, _, _, marked, ok := imeEng.FocusedTextState(); !ok || marked != "拼" || !sendBool(w.view, "hasMarkedText") {
+		return fmt.Errorf("setMarkedText did not produce active preedit: marked=%q ok=%v", marked, ok)
+	}
+	sr := selRangeFn(w.view, sel("selectedRange"))
+	if sr.Location != 2 {
+		return fmt.Errorf("selectedRange after preedit = %+v, want Location 2 (after 'a拼')", sr)
+	}
+	var actualSub NSRange
+	attrStr := attrSubFn(w.view, sel("attributedSubstringForProposedRange:actualRange:"), NSRange{Location: 0, Length: 2}, &actualSub)
+	if got := textString(attrStr); got != "a拼" {
+		return fmt.Errorf("attributedSubstring over [0,2) during preedit = %q, want %q (composed IME text consistency)", got, "a拼")
+	}
+	if actualSub.Location != 0 || actualSub.Length != 2 {
+		return fmt.Errorf("attributedSubstring actualRange = %+v, want {0,2}", actualSub)
+	}
+
+	// firstRect and characterIndexForPoint through real view/window coordinate conversion.
+	var firstRectFn func(obj id, s objc.SEL, r NSRange, actual *NSRange) cgRect
+	purego.RegisterFunc(&firstRectFn, msgSendAddr)
+	caretScreen := firstRectFn(w.view, sel("firstRectForCharacterRange:actualRange:"), sr, nil)
+	if caretScreen.W <= 0 || caretScreen.H <= 0 {
+		return fmt.Errorf("firstRectForCharacterRange returned degenerate rect %+v", caretScreen)
+	}
+	// A view point inside the text input converted to window coords via toView:nil:
+	viewPt := NSPoint{X: 20, Y: 22}
+	winPt := msgConvertPoint(w.view, sel("convertPoint:toView:"), viewPt, 0)
+	cidx := charIdxFn(w.view, sel("characterIndexForPoint:"), winPt)
+	if cidx == nsNotFound || cidx > 10 {
+		return fmt.Errorf("characterIndexForPoint inside text = %d, expected valid UTF-16 index", cidx)
+	}
+	outCidx := charIdxFn(w.view, sel("characterIndexForPoint:"), NSPoint{X: -5000, Y: -5000})
+	if outCidx != nsNotFound {
+		return fmt.Errorf("characterIndexForPoint far outside widget = %d, want NSNotFound", outCidx)
+	}
+
+	// Commit preedit and verify unmarkText path on fresh preedit as well.
+	sIns := nsString("拼")
+	insertFn(w.view, sel("insertText:replacementRange:"), sIns, NSRange{Location: nsNotFound, Length: 0})
+	release(sIns)
+	if imeText.Peek() != "a拼" || sendBool(w.view, "hasMarkedText") {
+		return fmt.Errorf("insertText commit = %q hasMarked=%v, want %q/false", imeText.Peek(), sendBool(w.view, "hasMarkedText"), "a拼")
+	}
+	sMark2 := nsString("に")
+	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark2, NSRange{}, NSRange{})
+	release(sMark2)
+	send(w.view, "unmarkText")
+	if sendBool(w.view, "hasMarkedText") {
+		tErr := "unmarkText did not clear marked text"
+		w.state.callbacks = savedCB
+		return fmt.Errorf("%s", tErr)
+	}
+	w.state.callbacks = savedCB
+
 	// 5. Window close lifecycle, registry cleanup, and OnClosed/OnClose once semantics.
 	w.Close()
 	if !w.closed.Load() || onCloseCalls != 1 {
@@ -215,5 +308,46 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("second Close triggered extra OnClose calls: %d", onCloseCalls)
 	}
 	pumpRunLoop(0.05) // drain releaseOnMainThread tasks before exit
+
+	// 6. Real NSOpenPanel and NSSavePanel configuration on main thread (no modal run).
+	openPanel := send(class("NSOpenPanel"), "openPanel")
+	retain(openPanel)
+	defer release(openPanel)
+	configureDialogPanel(openPanel, DialogSpec{
+		Title: "Pick files", Prompt: "Choose", Directory: "/tmp",
+		Extensions: []string{".PNG", "md", ".png"}, FileName: "init.txt",
+	})
+	send(openPanel, "setCanChooseDirectories:", 1)
+	send(openPanel, "setAllowsMultipleSelection:", 1)
+	ft := send(openPanel, "allowedFileTypes")
+	var exts []string
+	for i := 0; i < sendInt(ft, "count"); i++ {
+		exts = append(exts, goString(send(ft, "objectAtIndex:", uintptr(i))))
+	}
+	if len(exts) != 2 || exts[0] != "png" || exts[1] != "md" {
+		return fmt.Errorf("open panel allowedFileTypes = %v, want [png md]", exts)
+	}
+	if goString(send(openPanel, "title")) != "Pick files" {
+		return fmt.Errorf("open panel title = %q", goString(send(openPanel, "title")))
+	}
+	dirURL := send(openPanel, "directoryURL")
+	if dirURL == 0 || goString(send(dirURL, "path")) != "/tmp" {
+		return fmt.Errorf("open panel directoryURL path mismatch")
+	}
+	if !sendBool(openPanel, "canChooseDirectories") || !sendBool(openPanel, "allowsMultipleSelection") {
+		return fmt.Errorf("open panel flags not applied")
+	}
+
+	savePanel := send(class("NSSavePanel"), "savePanel")
+	retain(savePanel)
+	defer release(savePanel)
+	configureDialogPanel(savePanel, DialogSpec{Directory: "/tmp", FileName: "export.md", Extensions: []string{".md"}})
+	send(savePanel, "setCanCreateDirectories:", 1)
+	if goString(send(savePanel, "nameFieldStringValue")) != "export.md" {
+		return fmt.Errorf("save panel default file name = %q", goString(send(savePanel, "nameFieldStringValue")))
+	}
+	if !sendBool(savePanel, "canCreateDirectories") {
+		return fmt.Errorf("save panel canCreateDirectories not enabled")
+	}
 	return nil
 }

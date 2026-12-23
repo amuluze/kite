@@ -86,7 +86,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 
 ## 输入法组合（IME）
 
-`KiteView` 遵循 `NSTextInputClient`：文本输入聚焦时，可打印按键交给 AppKit 的输入法处理，输入法通过 `setMarkedText:selectedRange:replacementRange:` 更新预编辑文本，通过 `insertText:replacementRange:` 提交最终文本；导航/删除等命令由 `doCommandBySelector:` 映射回 `ui.KeyEvent`。
+`KiteView` 遵循 `NSTextInputClient`：文本输入聚焦时，可打印按键交给 AppKit 的输入法处理，输入法通过 `setMarkedText:selectedRange:replacementRange:` 更新预编辑文本，通过 `insertText:replacementRange:` 提交最终文本；导航/删除等命令由 `doCommandBySelector:` 映射回 `ui.KeyEvent`。`attributedSubstringForProposedRange:` 现在通过 `Engine.FocusedIMEText()` 返回**含预编辑文本的组合字符串**（与 `selectedRange` 在预编辑期间使用的下标空间一致，密码框返回圆点掩码而非明文预编辑），`characterIndexForPoint:` 将窗口坐标转换到视图坐标后通过 `Engine.CharacterIndexForPoint` 返回对应字符的 UTF-16 下标（点在文本控件外或无文本焦点时返回 `NSNotFound`）。
 
 ```text
 setMarkedText:  {选区} 临时显示预编辑，不写 Signal；预编辑以 Accent 高亮/下划线标记
@@ -96,7 +96,7 @@ firstRectFor…:  FocusedCaretRect → convertRectToScreen 定位候选窗
 
 引擎侧对应 API：`SetMarkedText(text)`、`UnmarkText()`、`CommitText(text)`、`FocusedTextState()`、`FocusedCaretRect()`；无窗口测试可直接调用这些方法验证预编辑、提交与选区替换。
 
-**当前边界**：基础 IME 预编辑、候选窗定位与提交已在 macOS 上用 Sogou 输入法实机验证；`replacementRange` 的精确替换、输入上下文查询（`attributedSubstring` 仅做基础文本截取）、其他输入法与自动填充尚未完善。原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义；带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V/Z` 编辑文本）。
+**当前边界**：基础 IME 预编辑、候选窗定位与提交已在 macOS 上用 Sogou 输入法实机验证；`replacementRange` 的精确替换（当前 `setMarkedText`/`insertText` 仍替换当前选区/预编辑区间）、预编辑文本内部的局部子选区（`selectedRange` 参数）、其他输入法与自动填充尚未完善。原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义；带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V/Z` 编辑文本）。
 
 ## 滑块
 
