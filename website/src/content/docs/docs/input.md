@@ -30,7 +30,7 @@ ui.Engine.Scene → macos.PaintScene (CoreGraphics / CoreText)
 | 释放 | 结束滑块拖拽或文本拖选；只有释放点仍位于按下的节点内时才触发 `OnClick` 或切换布尔信号。 |
 | 拖拽 | 滑块继续跟随指针 X 位置并写入信号；文本控件从按下位置拖到释放位置扩展选区，可跨行或拖出控件裁剪区域。 |
 | 离开窗口 | AppKit `mouseExited:` 触发 `HandleMouseLeave()`，清除悬停状态。 |
-| 滚轮 / 触控板滚动 | 原生 `scrollWheel:` 读取 `scrollingDeltaX` 与 `scrollingDeltaY`，经 `Engine.HandleScrollDelta` 按方向交给指针下可移动的垂直或横向 Scroll 容器；内层该轴无溢出或已到对应方向边界时向外层传递。 |
+| 滚轮 / 触控板滚动 | 原生 `scrollWheel:` 读取 `scrollingDeltaX` 与 `scrollingDeltaY`，经 `Engine.HandleScrollDelta` 按方向交给指针下可移动的垂直/横向 Scroll 或固定尺寸 TextArea；内层该轴无溢出或已到对应方向边界时向外层传递。 |
 
 鼠标坐标以点为单位，原点在内容区左上角。引擎在 AppKit 未翻转视图中把左下角坐标转换为左上角坐标；窗口缩放由 `windowDidResize:` 触发重绘，`Scene` 收到新尺寸后重新布局。
 
@@ -80,8 +80,8 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 - `Up` / `Down` 在行间移动并尽量保持列；`Home` / `End` 移到当前行首/行尾；`Backspace` / `Delete` 可跨越换行。
 - `Shift` 加方向/行首尾/词移动键扩展选区；选区跨行绘制高亮；`Cmd/Ctrl+A/C/X/V` 全选/复制/剪切/粘贴，粘贴保留换行；`Cmd+Up/Down` 跳文档首尾，`Option` 与 `Backspace/Delete` 组合按词删除。
 - 撤销/重做快捷键同样可用；每个输入框独立保存最近 100 次文本快照，只记录文本变更（纯光标移动不写入历史，新建编辑分支会清空重做栈）。外部程序直接调用 `signal.Set` 写入文本会清空历史，避免把程序化覆盖误撤回到旧输入。
-- 不设置高度时按行数自然增高（最小内容高度 60 pt）；固定高度或 `.FillHeight()` 时内容区域裁剪，内部随光标自动垂直滚动。
-- 没有软换行：超宽行被裁剪；不绘制滚动条，也不响应滚轮。
+- 不设置高度时按行数自然增高（最小内容高度 60 pt）；固定高度或 `.FillHeight()` 时内容区域裁剪。手动滚轮/触控板支持内部纵向与横向滚动（只动视口不动光标，不弹回），也可调用 `ScrollTo` / `ScrollToX` 与 `ScrollOffset` / `ScrollXOffset`。
+- 没有软换行：超宽行按内容区裁剪，但可通过横向滚轮或横向光标移动查看；不绘制 `TextArea` 内部可见滚动条。内层滚到边界或该方向无溢出时，后续滚轮增量向外层同类滚动容器冒泡；光标移动/键入/点击/预编辑会重新显示光标。
 
 ## 输入法组合（IME）
 

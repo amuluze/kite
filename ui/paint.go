@@ -355,7 +355,7 @@ func (e *Engine) paintTextArea(n *Node, s *Scene) {
 				a, b := max(start, lineStart), min(end, lineEnd)
 				if b > a {
 					lm := e.measureText(line, n.st.FontSize, n.st.FontWeight)
-					base := cr.X
+					base := cr.X - n.scrollX
 					switch n.st.TextAlign {
 					case TextCenter:
 						base += (cr.W - lm.Width) / 2
@@ -382,7 +382,7 @@ func (e *Engine) paintTextArea(n *Node, s *Scene) {
 			continue
 		}
 		lm := e.measureText(line, n.st.FontSize, n.st.FontWeight)
-		x := cr.X
+		x := cr.X - n.scrollX
 		switch n.st.TextAlign {
 		case TextCenter:
 			x += (cr.W - lm.Width) / 2
@@ -416,7 +416,7 @@ func (e *Engine) paintTextArea(n *Node, s *Scene) {
 		prefix := runePrefix(lineText, col)
 		lm := e.measureText(prefix, n.st.FontSize, n.st.FontWeight)
 		lineWidth := e.measureText(lineText, n.st.FontSize, n.st.FontWeight).Width
-		x := cr.X
+		x := cr.X - n.scrollX
 		switch n.st.TextAlign {
 		case TextCenter:
 			x += (cr.W - lineWidth) / 2

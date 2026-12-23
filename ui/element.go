@@ -84,11 +84,12 @@ type Node struct {
 
 	// Scroll container state (kindScroll), TextArea vertical offset, and
 	// TextInput horizontal offset.
-	scrollX      float64
-	scrollY      float64
-	scrollMax    float64
-	scrollXMax   float64
-	scrollFollow bool
+	scrollX         float64
+	scrollY         float64
+	scrollMax       float64
+	scrollXMax      float64
+	scrollFollow    bool
+	textRevealCaret bool
 }
 
 // Element is an alias for Node, the type every widget constructor returns.
@@ -336,16 +337,18 @@ func (n *Node) ContextMenu(items ...MenuItem) *Node {
 	return n
 }
 
-// ScrollTo sets the vertical scroll offset (clamped to [0, max] at layout) and
-// turns off sticking to the bottom.
+// ScrollTo sets the vertical scroll offset of a vertical Scroll container or
+// TextArea (clamped to [0, max] at layout) and turns off sticking to the bottom
+// on Scroll containers. It does not move or reveal the caret.
 func (n *Node) ScrollTo(offset float64) *Node {
-	if n == nil {
+	if n == nil || (n.kind != kindScroll && n.kind != kindTextArea) {
 		return n
 	}
 	if offset < 0 {
 		offset = 0
 	}
 	n.scrollFollow = false
+	n.textRevealCaret = false
 	n.scrollY = offset
 	if n.engine != nil {
 		n.engine.layoutNodeChanged(n, false)
@@ -367,22 +370,24 @@ func (n *Node) ScrollToBottom() *Node {
 }
 
 // ScrollToX sets the horizontal scroll offset of a horizontal Scroll container
-// (clamped to its scroll range at layout).
+// or TextArea (clamped to its scroll range at layout). It does not move the caret.
 func (n *Node) ScrollToX(offset float64) *Node {
-	if n == nil || n.kind != kindScroll || n.dir != Horizontal {
+	if n == nil || (n.kind != kindScroll && n.kind != kindTextArea) || (n.kind == kindScroll && n.dir != Horizontal) {
 		return n
 	}
 	if offset < 0 {
 		offset = 0
 	}
 	n.scrollX = offset
+	n.textRevealCaret = false
 	if n.engine != nil {
 		n.engine.layoutNodeChanged(n, false)
 	}
 	return n
 }
 
-// ScrollOffset returns the current vertical scroll offset in points.
+// ScrollOffset returns the current vertical scroll offset in points (for
+// vertical Scroll containers and TextArea).
 func (n *Node) ScrollOffset() float64 {
 	if n == nil {
 		return 0
@@ -390,9 +395,10 @@ func (n *Node) ScrollOffset() float64 {
 	return n.scrollY
 }
 
-// ScrollXOffset returns the current horizontal offset of a Scroll container.
+// ScrollXOffset returns the current horizontal offset of a horizontal Scroll
+// container or TextArea.
 func (n *Node) ScrollXOffset() float64 {
-	if n == nil || n.kind != kindScroll || n.dir != Horizontal {
+	if n == nil || (n.kind != kindScroll && n.kind != kindTextArea) || (n.kind == kindScroll && n.dir != Horizontal) {
 		return 0
 	}
 	return n.scrollX

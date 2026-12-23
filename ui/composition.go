@@ -1,5 +1,7 @@
 package ui
 
+import "math"
+
 // SetMarkedText starts or updates the IME preedit shown at the focused text
 // widget. The preedit is not written to the bound signal until CommitText; an
 // empty string cancels the preedit.
@@ -10,6 +12,7 @@ func (e *Engine) SetMarkedText(text string) {
 	}
 	n.marked = text
 	if n.kind == kindTextArea {
+		n.textRevealCaret = true
 		e.markNodeLayout(n, true)
 	} else {
 		e.markNodeLayout(n, false)
@@ -24,6 +27,10 @@ func (e *Engine) UnmarkText() {
 		return
 	}
 	e.clearMarked(n)
+	if n.kind == kindTextArea {
+		n.textRevealCaret = true
+		e.markNodeLayout(n, false)
+	}
 	e.invalidateNow()
 }
 
@@ -54,6 +61,9 @@ func (e *Engine) CommitText(text string) {
 		n.pushTextUndo(before)
 	}
 	e.setTextValue(n, string(next))
+	if n.kind == kindTextArea {
+		n.textRevealCaret = true
+	}
 	e.markNodeLayout(n, false)
 	e.invalidateNow()
 }
@@ -109,22 +119,22 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 	}
 	e.ensureLayout()
 	cr := n.contentRect()
-	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-	lineH := m.Ascent + m.Descent
-	if lineH < 1 {
-		lineH = n.st.FontSize
-	}
 	if n.kind == kindTextInput {
 		display, caret, _, _ := e.textInputDisplay(n)
 		runes := []rune(display)
 		if caret < 0 {
 			caret = 0
-		}
-		if caret > len(runes) {
+		} else if caret > len(runes) {
 			caret = len(runes)
 		}
 		x := cr.X - n.scrollX + e.measureText(runePrefix(display, caret), n.st.FontSize, n.st.FontWeight).Width
 		return Rect{X: x, Y: cr.Y, W: 1, H: cr.H}, true
+	}
+
+	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+	lineH := math.Ceil(m.Ascent + m.Descent)
+	if lineH <= 0 {
+		lineH = n.st.FontSize
 	}
 	display := n.text
 	caret := n.caret
@@ -134,8 +144,7 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 	runes := []rune(display)
 	if caret < 0 {
 		caret = 0
-	}
-	if caret > len(runes) {
+	} else if caret > len(runes) {
 		caret = len(runes)
 	}
 	lines := splitTextLines(display)
@@ -146,13 +155,7 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 	}
 	prefix := runePrefix(lineText, col)
 	lineWidth := e.measureText(lineText, n.st.FontSize, n.st.FontWeight).Width
-	base := cr.X
-	switch n.st.TextAlign {
-	case TextCenter:
-		base += (cr.W - lineWidth) / 2
-	case TextEnd:
-		base += cr.W - lineWidth
-	}
+	base := cr.X - n.scrollX + textLineAlignOffset(cr.W, lineWidth, n.st.TextAlign)
 	x := base + e.measureText(prefix, n.st.FontSize, n.st.FontWeight).Width
 	top := cr.Y + float64(line)*lineH - n.scrollY
 	return Rect{X: x, Y: top + 2, W: 1, H: max(1, lineH-4)}, true
