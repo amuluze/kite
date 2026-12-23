@@ -71,6 +71,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [Stack](/components/stack/) | `func Stack() *Node` | 覆盖容器：子元素按 Align/Justify 定位，`.Fill()` 可铺满区域。 |
 | [Center](/components/center/) | `func Center() *Node · (n *Node) Center() *Node` | 双轴居中容器 / 链式居中设置。 |
 | [Text](/components/text/) | `func Text[V StringValue](v V) *Node` | 单行文本；绑定字符串、Signal、Memo 或函数。 |
+| [RichText](/components/rich-text/) | `func RichText(spans ...Span) *Node` | 多段行内富文本：Span 支持独立字号、字重与具体/主题颜色，共同基线对齐、跨片段自动换行、MaxLines 省略与 SetSpans 原地更新。 |
+| Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any }` | RichText 行内样式片段；`FontSize <= 0` 继承节点字号，Color 接受 nil（默认前景色）、Color 或 ThemeColor（绘制时解析，随主题切换）。 |
 | [Wrap](/components/wrap/) | `func Wrap[V StringValue](v V) *Node` | 自动换行文本：按内容宽度换行，保留显式换行，英文优先空格断行。 |
 | [Textf](/components/text/) | `func Textf(format string, args ...any) *Node` | 格式化响应式文本。 |
 | [Button / PrimaryButton](/components/button/) | `func Button[V StringValue](label V) *Node` | 普通 / 强调按钮。 |
@@ -107,7 +109,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | ContextMenu | `func (n *Node) ContextMenu(items ...MenuItem) *Node` | 设置静态原生右键菜单；后代未设置菜单时继承最近祖先菜单。无参数清空；条目与嵌套子项会被拷贝，更新勾选/禁用态时重新调用。 |
 | Disabled | `func (n *Node) Disabled(disabled ...bool) *Node` | 静态禁用节点及其后代（无参数等价于 true，false 恢复）；禁用时忽略指针/键盘、不参与焦点链、灰化绘制。 |
 | Placeholder / Password | `func (n *Node) Placeholder(text string) *Node · Password(mask ...bool) *Node` | Placeholder 为 TextInput 与 TextArea 共用的空值提示文字；Password 为 TextInput 密码掩码；`Password()` 无参数开启圆点掩码并禁用复制/剪切（保留粘贴），`Password(false)` 恢复明文显示。 |
-| MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | Text/Wrap 行数限制与 `…` 省略（Text 固定 1 行）；第二个参数传 false 改为硬裁剪，`lines <= 0` 清除限制。 |
+| MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | Text/Wrap/RichText 行数限制与 `…` 省略（Text 固定 1 行）；第二个参数传 false 改为硬裁剪，`lines <= 0` 清除限制。 |
+| SetSpans | `func (n *Node) SetSpans(spans ...Span) *Node` | 替换 RichText 的片段列表并触发重测重排（拷贝入参）；非 RichText 忽略。 |
 | 链式样式 | `Width · Height · Fill · FillWidth · FillHeight · Pad · PadXY · Gap · Align · Justify · Radius · Border · Background · Foreground · FontSize · Bold · TextAlign` | 与样式属性同名的便捷方法；颜色与字号方法接受具体值、函数、信号或 memo。 |
 
 ## 无窗口测试

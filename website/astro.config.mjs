@@ -66,7 +66,7 @@ export default defineConfig({
             },
             {
               label: '文本',
-              items: ['components/text', 'components/wrap'],
+              items: ['components/text', 'components/wrap', 'components/rich-text'],
             },
             {
               label: '操作',
