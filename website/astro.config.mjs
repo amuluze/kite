@@ -42,7 +42,7 @@ export default defineConfig({
         },
         {
           label: '指南',
-          items: ['docs/layout', 'docs/styling', 'docs/input', 'docs/testing'],
+          items: ['docs/layout', 'docs/styling', 'docs/input', 'docs/testing', 'docs/packaging'],
         },
         {
           label: '原理',

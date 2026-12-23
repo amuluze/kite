@@ -193,6 +193,21 @@ tt.Pump() // 执行后台 Post 的工作并重建场景
 _ = tt.FindKey("name").Bounds() // 绝对布局矩形
 ```
 
+## 打包为 .app
+
+仓库内置纯 Go 打包工具 `cmd/kite`，强制 `CGO_ENABLED=0` 编译并生成带 Retina `Info.plist` 的标准 `.app` 目录，可选执行 codesign 与 `--verify --strict` 校验：
+
+```sh
+# 本地 ad-hoc 签名（适合本机运行，无需证书）
+go run ./cmd/kite build -o dist/Counter.app -name "Kite Counter" \
+  -id com.amuluze.kite.counter -version 1.0.0 -build-version 1 \
+  -sign - ./examples/counter
+
+# 也可安装命令后使用：go install ./cmd/kite && kite build -h
+```
+
+支持 `.icns` 图标、`-min-macos`、`-version`、`-build-version` 与指定签名身份（`-sign "Developer ID Application: ..."`）。输出先在同文件系统的临时目录构建并验签，成功后才替换旧 bundle；不会覆盖没有 `Contents/Info.plist` 标记的普通目录。Developer ID 公证、DMG 与 universal2 合并尚未集成，详见文档站“打包与代码签名”页（站点路径 `/docs/packaging/`，源文件 `website/src/content/docs/docs/packaging.md`）。
+
 ## 架构
 
 ```text
@@ -220,7 +235,7 @@ _ = tt.FindKey("name").Bounds() // 绝对布局矩形
 - 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
 - `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行；两者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），暂不支持富文本或展示文本选择。
 - 高级 IME 能力（replacementRange 精确替换、输入上下文查询、自动填充）与无障碍语义树尚未接入。
-- 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（无闲置自动隐藏、惯性或回弹）；暂无动画、代码编辑器、打包签名或自动更新；这些是后续增量，不影响已提供 API 的使用。
+- 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（无闲置自动隐藏、惯性或回弹）；`kite build` 支持 `.app` 打包与 ad-hoc/指定 identity 的 codesign 签名及校验；暂无动画、代码编辑器、DMG/安装器、公证（notarization）或自动更新。
 
 ## 文档站
 
