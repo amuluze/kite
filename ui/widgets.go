@@ -256,6 +256,7 @@ func (n *Node) Indeterminate(v ...bool) *Node {
 	if n == nil || n.kind != kindCheckbox {
 		return n
 	}
+	n.claimStyleProp(stylePropIndeterminate)
 	b := true
 	if len(v) > 0 {
 		b = v[0]
@@ -374,7 +375,10 @@ func HorizontalScroll() *Node {
 
 // Show builds then when cond is true and otherwise (when provided) when it is
 // false. It rebuilds that branch whenever cond changes and disposes the old
-// branch's bindings.
+// branch's bindings and OnCleanup callbacks. Show is layout-transparent: its
+// children participate directly in the nearest non-dynamic parent's axis and
+// Gap (like CSS display: contents). Bounds is the union of current child bounds.
+// Put Padding/Gap/Fill on an inner container or on the branch children.
 func Show[V BoolValue](cond V, then func(), otherwise ...func()) *Node {
 	n := newElement(kindDynamic)
 	n.dir = Vertical

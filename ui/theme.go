@@ -140,8 +140,9 @@ func (th *Theme) color(t ThemeColor) Color {
 	return Color{}
 }
 
-// SetTheme replaces the default theme for new elements and existing live
-// engines, repainting them without rebuilding their view trees.
+// SetTheme replaces the process default theme for new elements and repaints
+// existing live engines that have not pinned a theme via Engine.SetTheme.
+// Engines explicitly themed with Engine.SetTheme keep their pinned theme.
 func SetTheme(t Theme) {
 	DefaultTheme = t
 	broadcastThemeSnapshot(snapshotTheme(t))
@@ -189,7 +190,11 @@ func broadcastThemeSnapshot(th *Theme) {
 	themeEngines = live
 	themeEnginesMu.Unlock()
 	for _, e := range engines {
-		e.setThemeSnapshot(th)
+		// Engines explicitly themed with Engine.SetTheme keep their chosen theme;
+		// un-pinned engines continue to follow the process default.
+		if !e.themeExplicit {
+			e.setThemeSnapshot(th)
+		}
 	}
 }
 

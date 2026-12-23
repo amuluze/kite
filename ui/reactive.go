@@ -124,9 +124,9 @@ func NewMemoFunc[T any](fn func() T, equal func(a, b T) bool) *Memo[T] {
 	}
 	m := &Memo[T]{fn: fn, equal: equal}
 	m.c = &computation{fn: m.recompute, dirty: true, memoDep: &m.dep}
-	registerOwned(func() {
+	m.c.initOwners(func() {
 		m.off = true
-		m.c.dispose()
+		m.c.disposeLinks()
 	})
 	return m
 }
@@ -196,9 +196,26 @@ type computation struct {
 	// memoDep is the memo's own readers; a memo nothing reads stays lazy
 	// and is only recomputed when read.
 	memoDep *depNode
-	seen    map[*depNode]struct{}
-	newDeps []*depNode
-	oldDeps []*depNode
+	// lifeOwner owns this computation across runs; runScope is reset before
+	// each run and owns child computations and OnCleanup callbacks made by it.
+	// Embedded structs avoid heap allocations per computation and per rerun.
+	lifeOwner owner
+	runScope  owner
+	seen      map[*depNode]struct{}
+	newDeps   []*depNode
+	oldDeps   []*depNode
+}
+
+func (c *computation) initOwners(before func()) {
+	life := &c.lifeOwner
+	life.children = append(life.children, &c.runScope)
+	c.runScope.parent = life
+	if before != nil {
+		life.beforeDispose = before
+	} else {
+		life.beforeDispose = c.disposeLinks
+	}
+	registerOwned(life.dispose)
 }
 
 func (c *computation) markDirty() {
@@ -228,11 +245,19 @@ func (c *computation) execute() {
 	if c.disposed || c.running {
 		return
 	}
+	// Dispose the previous run's owned child scopes before touching this run's
+	// dependency lists, so a cleanup panic leaves c's own subscriptions intact.
+	c.runScope.clearOwned()
+	if c.disposed {
+		return
+	}
 	c.running = true
 	c.dirty = false
 	computeDepth++
 	prev := current
+	prevOwner := currentOwner
 	current = c
+	currentOwner = &c.runScope
 	clear(c.seen)
 	if c.seen == nil {
 		c.seen = make(map[*depNode]struct{})
@@ -241,6 +266,7 @@ func (c *computation) execute() {
 	panicked := true
 	defer func() {
 		current = prev
+		currentOwner = prevOwner
 		c.running = false
 		computeDepth--
 		if c.disposed {
@@ -273,6 +299,13 @@ func (c *computation) execute() {
 }
 
 func (c *computation) dispose() {
+	if c == nil {
+		return
+	}
+	c.lifeOwner.dispose()
+}
+
+func (c *computation) disposeLinks() {
 	if c.disposed {
 		return
 	}
@@ -293,15 +326,44 @@ type Effect struct {
 	c *computation
 }
 
-// NewEffect runs fn now and again whenever what it read changes.
+// NewEffect runs fn now and again whenever what it read changes. Child effects,
+// memos and OnCleanup callbacks created by one run belong to that run and are
+// disposed before the next run or when the effect stops or its owner is disposed.
 func NewEffect(fn func()) *Effect {
 	c := &computation{fn: fn, dirty: true}
-	registerOwned(func() { c.dispose() })
+	c.initOwners(nil)
+	if c.lifeOwner.disposed {
+		c.disposeLinks()
+		return &Effect{c: c}
+	}
+	completed := false
+	defer func() {
+		if !completed {
+			c.lifeOwner.dispose()
+		}
+	}()
 	c.execute()
+	completed = true
 	return &Effect{c: c}
 }
 
-// Stop unsubscribes the effect.
+// OnCleanup registers fn to run on the UI/main thread when the current owner is
+// disposed: a Show branch switch, an Each row removal, an Effect re-run or Stop,
+// or Engine.Close. Calling with fn == nil is a no-op. A non-nil fn outside an
+// active owner panics. Registered callbacks run in LIFO order; during callbacks
+// no new owner is current, so cleanup closures must not create new UI bindings.
+func OnCleanup(fn func()) {
+	if fn == nil {
+		return
+	}
+	if currentOwner == nil {
+		panic("ui: OnCleanup called without an active owner")
+	}
+	registerOwned(fn)
+}
+
+// Stop disposes the effect, unsubscribing its dependencies and running the
+// cleanups and child scopes owned by its current run. Stop is idempotent.
 func (e *Effect) Stop() {
 	if e != nil && e.c != nil {
 		e.c.dispose()
@@ -393,10 +455,11 @@ func flush() {
 // --- owner tree ---
 
 type owner struct {
-	parent   *owner
-	children []*owner
-	cleanups []func()
-	disposed bool
+	parent        *owner
+	children      []*owner
+	cleanups      []func()
+	beforeDispose func() // computation unlink hook, runs before child scopes/cleanups
+	disposed      bool
 }
 
 var currentOwner *owner
@@ -420,6 +483,17 @@ func registerOwned(cleanup func()) {
 	currentOwner.cleanups = append(currentOwner.cleanups, cleanup)
 }
 
+// clearOwned disposes the scope's contents for a computation rerun while
+// keeping the reusable run scope itself attached and alive.
+func (o *owner) clearOwned() {
+	if o == nil || o.disposed {
+		return
+	}
+	children, cleanups := o.children, o.cleanups
+	o.children, o.cleanups = nil, nil
+	disposeOwned(nil, children, cleanups)
+}
+
 func (o *owner) dispose() {
 	if o == nil || o.disposed {
 		return
@@ -436,12 +510,59 @@ func (o *owner) dispose() {
 		}
 		o.parent = nil
 	}
-	for _, c := range o.children {
-		c.dispose()
-	}
+	before := o.beforeDispose
+	o.beforeDispose = nil
+	children := o.children
+	cleanups := o.cleanups
 	o.children = nil
-	for i := len(o.cleanups) - 1; i >= 0; i-- {
-		o.cleanups[i]()
-	}
 	o.cleanups = nil
+	disposeOwned(before, children, cleanups)
+}
+
+func disposeOwned(before func(), children []*owner, cleanups []func()) {
+	prevOwner := currentOwner
+	currentOwner = nil
+	batchDepth++
+	var firstPanic any
+	// Hold batchDepth for the entire disposal so signal writes from cleanup
+	// callbacks flush only after every scope in this tree is disposed/unlinked.
+	func() {
+		defer func() {
+			batchDepth--
+			currentOwner = prevOwner
+		}()
+		runSafe := func(fn func()) {
+			defer func() {
+				if r := recover(); r != nil && firstPanic == nil {
+					firstPanic = r
+				}
+			}()
+			fn()
+		}
+		if before != nil {
+			runSafe(before)
+		}
+		for _, c := range children {
+			if c != nil {
+				runSafe(c.dispose)
+			}
+		}
+		for i := len(cleanups) - 1; i >= 0; i-- {
+			if cleanups[i] != nil {
+				runSafe(cleanups[i])
+			}
+		}
+	}()
+	if batchDepth == 0 {
+		if firstPanic != nil {
+			// Flush surviving external subscribers, but keep the first cleanup
+			// panic authoritative if a deferred effect also panics.
+			func() {
+				defer func() { _ = recover() }()
+				flush()
+			}()
+			panic(firstPanic)
+		}
+		flush()
+	}
 }

@@ -304,6 +304,13 @@ func renderInfoPlist(c config) string {
 	return b.String()
 }
 
+// lipoVerifyArchArgs follows lipo's documented syntax
+// `lipo <input_file> -verify_arch <arch>`; Xcode 16's lipo rejects putting
+// -verify_arch before the input path (older/newer builds may tolerate it).
+func lipoVerifyArchArgs(execPath, arch string) []string {
+	return []string{execPath, "-verify_arch", arch}
+}
+
 // Build compiles a pure-Go binary with CGO_ENABLED=0 and packages it into a
 // macOS .app bundle. Builds and signs happen in a staging directory before the
 // existing verified bundle is replaced, so a failed build leaves the previous
@@ -362,7 +369,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 			return Result{}, fmt.Errorf("lipo create failed: %w\n%s", err, strings.TrimSpace(string(out)))
 		}
 		for _, arch := range []string{"arm64", "x86_64"} {
-			verifyArch := exec.CommandContext(ctx, lipo, "-verify_arch", arch, execPath)
+			verifyArch := exec.CommandContext(ctx, lipo, lipoVerifyArchArgs(execPath, arch)...)
 			if out, err := verifyArch.CombinedOutput(); err != nil {
 				return Result{}, fmt.Errorf("lipo verify_arch %s failed: %w\n%s", arch, err, strings.TrimSpace(string(out)))
 			}

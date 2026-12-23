@@ -66,7 +66,15 @@ ui.Textf("Hello, %s", full)
 
 ## Effect 与 Bind
 
-`NewEffect(fn)` 立即运行一次 `fn`，记录读取过的 Signal / Memo，并在它们变化时重新运行；`Effect.Stop()` 取消订阅。`Bind(read, write)` 是 Effect 的常见封装：首次立即写入，之后只有 `read()` 结果变化时才调用 `write`。
+`NewEffect(fn)` 立即运行一次 `fn`，记录读取过的 Signal / Memo，并在它们变化时重新运行；`Effect.Stop()` 退订并释放本次运行拥有的子计算与清理回调（幂等）。`Bind(read, write)` 是 Effect 的常见封装：首次立即写入，之后只有 `read()` 结果变化时才调用 `write`。
+
+### 运行作用域与 OnCleanup
+
+Effect 或 Memo 的每一次执行都拥有独立的 run scope：在这次执行期间创建的子 `NewEffect`、`NewMemo` 以及通过 `OnCleanup(fn)` 注册的清理函数都归属本次 run。在下一次重跑开始前（或在 `Effect.Stop`、分支移除、`Engine.Close` 销毁时），框架先释放上一轮 run scope 的内容，再执行新一次 `fn`。
+
+- `OnCleanup` 覆盖典型资源回收：关闭 goroutine 的 `cancel()`、停止 ticker、注销外部订阅。不需要手写配对清理时传 `OnCleanup(nil)` 是安全的 no-op；非 nil 回调在没有 active owner 的上下文（例如事件回调里直接调用，而不是在视图构建、`Show`/`Each` 分支构建或 Effect/Memo 执行体内）调用会 panic。
+- 清理按 LIFO（后注册先执行）运行。清理回调执行期间 `currentOwner` 为 `nil`：不要在清理回调里新建 UI 绑定或再次注册 `OnCleanup`（再次注册非 nil 回调会 panic）。
+- 即使某个清理回调发生 panic，框架仍会尝试执行同一 owner 下其余子作用域和清理回调，全部释放完毕后重抛首个 panic；`Show` 容器会先摘除旧节点引用并标脏布局/Scene，再运行清理，因此异常后缓存场景不会继续画旧分支、容器保持可重试状态。清理期间由 `Signal.Set` 触发的队列刷新也会作为批次推迟到该 owner 清理完毕后再执行，避免在销毁中途重跑同树内的兄弟 Effect。
 
 ```go
 stop := ui.NewEffect(func() {
@@ -105,14 +113,17 @@ ui.Batch(func() {
 | --- | --- |
 | `StringValue` | `string`、`func() string`、`*Signal[string]`、`*Memo[string]` |
 | `BoolValue` | `bool`、`func() bool`、`*Signal[bool]`、`*Memo[bool]` |
-| `NumberValue` | `int`、`float64`、`func() float64`、`*Signal[float64]`、`*Memo[float64]` |
+| `NumberValue` | `int`、`float64`、`func() float64`、`func() int`、`*Signal[float64]`、`*Signal[int]`、`*Memo[float64]`、`*Memo[int]` |
 | `ColorValue` | `Color`、`ThemeColor`、`func() Color`、`*Signal[Color]`、`*Memo[Color]` |
+| `LengthValue`（Width/Height） | `Dim`、`int`、`float64`、字符串 `"fill"`、`func() Dim`、`func() float64`、`func() int` 及对应的 `*Signal[...]`/`*Memo[...]` |
+
+顶层 `ui.Width(...)`/`ui.Height(...)` 由泛型 `LengthValue` 在编译期约束输入并支持响应式更新；后声明的静态尺寸会接管属性所有权，屏蔽更早的尺寸绑定。链式 `.Width(any)`/`.Height(any)`/`.FontSize(any)`/`.Background(any)`/`.Foreground(any)`/`.Border(w, any)` 因 Go 方法不支持自有类型参数保留 `any` 参数，但同样覆盖上述类型集合并对不支持的类型在声明时 panic，不再静默忽略。
 
 例如 `ui.TextInput` 的值是 `*Signal[string]`，`ui.Checkbox` 与 `ui.Switch` 的值是 `*Signal[bool]`，`ui.Slider` 与 `ui.Progress` 的值是浮点数值（`Progress` 也接受 `int`、`float64` 等 `NumberValue`），而 `ui.Textf` 会读取格式化参数中的任何 Signal / Memo。
 
 ## Show：条件结构
 
-`Show(cond, then, otherwise...)` 只在条件选中的分支创建子元素；条件变化时销毁旧分支的绑定与效果，再重建新分支：
+`Show(cond, then, otherwise...)` 只在条件选中的分支创建子元素；条件变化时销毁旧分支的绑定、Effect 与 `OnCleanup`，再重建新分支。`Show` 与 `Each` 都是**布局透明片段**：子项直接排进最近非动态父容器的方向与 `Gap`，不额外形成一层纵向包裹盒（见 [`Show`](/components/show/) 与 [`Each`](/components/each/) 页的迁移说明）：
 
 ```go
 showAdvanced := ui.NewSignal(false)
@@ -245,6 +256,8 @@ ui.Button("导入图片…").OnClick(func() {
 ## 常见陷阱
 
 - **在 Show 分支里创建信号。** 分支重建时会重新执行构建函数，新信号会重置状态；状态应定义在视图函数外。
+- **给 Show 外层设置内部排布样式。** `Show`/`Each` 布局透明，不把子项包进一个可设 `Gap`/`Pad` 的纵向盒子；需要分支内部间距或内边距时，在分支里显式创建 `Column()`/`Row()`。
+- **在清理回调里创建新绑定。** `OnCleanup` 运行期间没有 active owner，非 nil 的再注册会 panic；清理回调只释放已有资源。
 - **用普通变量代替信号。** 修改普通变量不会触发绑定或重绘。
 - **忘记 `Notify`。** 就地修改切片/map 后调用 `Notify()`，或改用不可变值 + `Set`。
 - **后台 goroutine 直接写 UI。** 当前主线程单线程模型下，UI 写入应与事件处理一样停留在主线程。

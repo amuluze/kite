@@ -24,7 +24,7 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `TEST.md` | Kite 测试与验证规范（分层、断言隔离、命令与证据四态） |
 | `website/README.md` | 文档站维护手册（命令、页面契约、默认预设约束、品牌资产、容器部署与验证记录） |
 | `website/src/content/docs/` | 文档站内容源：指南 `docs/`、组件页 `components/`、`api.mdx`、`docs.mdx`、`components.mdx` |
-| `.github/workflows/ci.yml` | CI 矩阵（`macos-latest`：Go `CGO_ENABLED=0` build/vet/test 与网站 `npm run doc:check`） |
+| `.github/workflows/ci.yml` | CI（`go` 在 `macos-15-intel`：原生 x86_64 AppKit 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`-race ./ui`、darwin/arm64 及 linux/windows 交叉构建；`docs` 在 `ubuntu-latest`：bun 锁定安装与 `doc:check`） |
 | `.omp/skills/` | 从本地 skills 仓库安装的 Agent 技能集（domain、brainstorm、plan、implement、finish 等） |
 
 ## 文档健康
@@ -42,7 +42,7 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `ui/` | 信号/绑定、元素与组件、样式与主题、布局、场景、事件引擎、无窗口 Tester |
 | `internal/macos/` | purego + Objective-C Runtime 的 AppKit 窗口/事件；CoreGraphics/CoreText 绘制与度量 |
 | `cmd/kite/` | 纯 Go 打包 CLI 入口（`kite build` 参数解析与命令行输出） |
-| `internal/bundle/` | 打包实现：`.app` 与 `Info.plist` 生成、构建环境隔离、`universal2` lipo 合并、codesign 签名与原子替换校验 |
+| `internal/bundle/` | 打包实现：`.app` 与 `Info.plist` 生成、构建环境隔离、`universal2` lipo 合并、codesign 签名、staging 构建验签后替换与目录覆盖保护 |
 | `examples/counter/` | 参考应用，覆盖计数、文本输入、勾选、滑块与 `Show` |
 | `examples/gallery/` | 综合示例应用，覆盖 Tabs、Select、Slider.Step、Progress、混合态 Checkbox、RichText 链接、静态文本选择与菜单栏/右键菜单 |
 | `website/` | Astro 6 + Starlight 0.40 默认预设中文文档站：首页、指南、组件目录/详情、API、案例；内容在 `src/content/docs/` |
@@ -53,10 +53,14 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 ## 开发命令
 
 ```bash
-# 验证（与 CI 一致）
-CGO_ENABLED=0 go test ./...
-CGO_ENABLED=0 go vet ./...
+# 验证（与 CI 一致；另需 gofmt 与零 import "C"）
 CGO_ENABLED=0 go build ./...
+CGO_ENABLED=0 go vet ./...
+CGO_ENABLED=0 go test ./...
+CGO_ENABLED=0 go test -race ./ui
+GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./...
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
 # 运行参考应用（会打开原生窗口，不用于 CI）
 CGO_ENABLED=0 go run ./examples/counter
@@ -69,8 +73,9 @@ go version -m /tmp/kite-counter | grep CGO_ENABLED
 CGO_ENABLED=0 go test ./cmd/kite ./internal/bundle
 go run ./cmd/kite build -h
 
-# 文档站（Astro 6 + Starlight 0.40 默认预设；Node >= 22.12；类型检查需 TypeScript 6；需本机 Go 供 go doc 对账）
+# 文档站（Astro 6 + Starlight 0.40 默认预设；Node >= 22.12；CI 以 bun.lock 锁定安装；需本机 Go 供 go doc 对账）
 cd website
+bun install --frozen-lockfile
 npm run check
 npm run build
 npm run check:docs   # 仅源级结构、链接与 go doc 签名对账（快速回路）
@@ -104,7 +109,8 @@ npm run doc:check    # 门禁自测 + 源级对账 + 类型检查 + 构建 + 站
 - **文档与测试按 `DOCUMENT.md` / `TEST.md`**：事实写当前内容；验证结果四态为 `通过` / `失败` / `未执行` / `不可验证`（`TEST.md` §8.1），未执行不得写通过，无证据的事实判断标 `INCONCLUSIVE`（`DOCUMENT.md` §6.1）。
 - **文档站默认预设**：不要给 Starlight 添加 `customCss`、主题/颜色 token 定制、布局/组件覆盖或自定义预览样式；页面内容使用 Starlight 默认布局与内置组件（`Card`/`CardGrid`/`LinkCard`/`Aside` 等），详见 `website/README.md`。
 - **品牌标识语义**：Kite 对应“鸢”（翱翔的猛禽），不是纸鸢；`website/src/assets/logo.svg`（页眉 logo）、`website/public/favicon.svg`、`website/public/apple-touch-icon.png` 均使用展翅、深叉尾、带钩喙的鸢形（俯视滑翔猛禽），新增品牌资产沿用该语义。
+- **分支保护与合并门禁**：`main` 开启分支保护，要求通过 PR 且 `go`、`docs` 两个必需 CI job 成功（0 审批人数，strict 要求分支最新；管理员保留紧急绕过）。远端 CI 未实际通过时不得打 tag 或创建正式 Release。
 
 ## 发布与版本
 
-尚未发布；版本号在 README 与后续 tag 中声明。分发形式为 Go module 与示例二进制，当前不做安装包、签名与自动更新。
+当前版本为 `v0.1.0`，采用 Apache License 2.0（见 `LICENSE`）。分发形式为源码与 Go module（GitHub Release 附源码归档与发行说明），不在 `v0.1.0` 分发未公证 `.app`。内置 `kite build` 已支持 `.app` 打包、`universal2` 合并与 ad-hoc/指定 identity 的 codesign 签名校验；Developer ID 公证、DMG、签名 Release 流水线与自动更新尚未集成。后续 P1–P3 版本迭代方案见 `.plans/roadmap-v0-2-v1.md`。

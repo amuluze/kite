@@ -3,7 +3,7 @@ title: "Show 条件渲染"
 description: "按布尔条件选择分支；条件变化时重建分支并释放旧绑定。"
 ---
 
-Show(cond, then, otherwise...) 只在条件选中的分支创建子元素。cond 可以是 bool、*Signal[bool]、*Memo[bool] 或 func() bool。条件变化时销毁旧分支的绑定与效果，再运行新分支的构建函数并触发布局重算。
+Show(cond, then, otherwise...) 只在条件选中的分支创建子元素，是一个**布局透明片段**（类似 CSS `display: contents`）：分支子节点直接参与最近的非动态父容器（Row / Column / Stack / Scroll 等）的主轴方向与 `Gap`。cond 可以是 bool、*Signal[bool]、*Memo[bool] 或 func() bool。条件变化时先释放旧分支的 Effect、Memo、订阅与 `OnCleanup` 回调，再运行新分支的构建函数并触发布局重算。
 
 [页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go)
 
@@ -50,9 +50,10 @@ ui.Column().Gap(10).Children(func() {
 
 ## 键盘与状态
 
-- 条件变化会重建整个分支：分支内创建的绑定与 Memo 会被释放；需要跨切换保留的状态请在视图函数外创建信号。
-- 初始条件为 false 且未提供 otherwise 时，Show 不创建子元素，布局高度为 0。
-- 分支构建函数内使用 .Children 风格的控件构造即可自动挂到 Show 容器；分支重建后布局脏标记会触发下一次绘制重算。
+- 条件变化会重建整个分支：分支内创建的绑定、Memo、Effect 与 `OnCleanup` 回调会被释放；需要跨切换保留的状态请在视图函数外创建信号。
+- 初始条件为 false 且未提供 otherwise 时，Show 不产出布局子项；在父容器中既不占高度/宽度，也不额外占用父 `Gap`。
+- Show 的返回节点 `Bounds()` 是当前分支所有可见子节点外框的并集（无子节点时为零值矩形），`.Key(k)` 可用于 Tester 查找该节点；分支内的多个子元素各自平铺进父布局，不会为它们额外建立一层纵向排列盒。
+- **v0.1.0 行为变更与迁移**：早期快照曾把 Show 当作一个纵向包裹容器。v0.1.0 起改为布局透明片段：若之前依赖 `Show(...).Gap(...)` 或 `Show(...).Pad(...)` 在分支内部排布，请把 `Column()`/`Row()` 显式放进 `then` 分支内部并设置样式；若之前在 `Row` 中放含多个子项的 `Show` 导致子项竖排，v0.1.0 起会自然横向平铺。
 
 ## API
 
@@ -66,7 +67,7 @@ ui.Column().Gap(10).Children(func() {
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
-| Key / Style（通用节点方法） | `func (n *Node) Key(k string) *Node · Style(attrs ...Attr) *Node` | Show 返回普通容器节点，可继续设置 Gap、Padding 等布局样式；注意重新渲染分支不会重置容器自身样式。 |
+| Key / Style（通用节点方法） | `func (n *Node) Key(k string) *Node · Style(attrs ...Attr) *Node` | Key 可用于 Tester 查找片段节点；分支的 Padding/Gap/Width/Height 等布局样式请设在分支内部的显式容器上，而非依赖 Show 外层包裹盒。 |
 
 ## 相关组件
 

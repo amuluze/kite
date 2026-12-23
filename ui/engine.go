@@ -42,6 +42,7 @@ type Engine struct {
 	textMeasure   TextMeasurer
 	textCache     map[textKey]TextMetrics
 	theme         *Theme
+	themeExplicit bool // set via Engine.SetTheme; global SetTheme skips explicit engines
 	layoutDirty   bool
 	paintDirty    bool
 	layoutGen     uint64
@@ -119,13 +120,15 @@ func NewEngine(view func(), width, height int) *Engine {
 	return e
 }
 
-// SetTheme rethemes this engine's existing tree and future dynamic branches.
-// It only marks paint dirty; layout is unchanged because theme tokens are
-// colors, not geometry.
+// SetTheme rethemes this engine's existing tree and future dynamic branches and
+// pins that theme on this engine: later global ui.SetTheme calls do not override
+// it. Un-pinned engines continue to follow global SetTheme. It only marks paint
+// dirty; layout is unchanged because Theme currently holds colors only.
 func (e *Engine) SetTheme(t Theme) {
-	if e == nil {
+	if e == nil || e.closed.Load() {
 		return
 	}
+	e.themeExplicit = true
 	e.setThemeSnapshot(newThemeSnapshot(t))
 }
 

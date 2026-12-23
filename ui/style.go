@@ -1,5 +1,7 @@
 package ui
 
+import "fmt"
+
 // Dim is a width or height specification.
 type Dim struct {
 	Mode  DimMode
@@ -80,7 +82,20 @@ const (
 	stylePropBorderColor
 	stylePropFontSize
 	stylePropDisabled
+	stylePropWidth
+	stylePropHeight
+	stylePropIndeterminate
 )
+
+// LengthValue is what Width and Height accept: a Dim, a point number (int or
+// float64), the string "fill", or a function, Signal or Memo producing a Dim,
+// float64 or int. The string form only accepts "fill"; other strings panic.
+type LengthValue interface {
+	Dim | int | float64 | string |
+		func() Dim | func() float64 | func() int |
+		*Signal[Dim] | *Signal[float64] | *Signal[int] |
+		*Memo[Dim] | *Memo[float64] | *Memo[int]
+}
 
 // Disabled sets whether the node and its descendants accept input. Accepts a
 // bool, signal, memo or function.
@@ -104,7 +119,11 @@ func Indeterminate[V BoolValue](v V) Attr {
 		if n.kind != kindCheckbox {
 			return
 		}
+		layer := n.bindStyleProp(stylePropIndeterminate)
 		bindBool(v, func(b bool) {
+			if !n.ownsStyleProp(stylePropIndeterminate, layer) {
+				return
+			}
 			if n.indeterminate != b {
 				n.indeterminate = b
 				n.paintChanged()
@@ -193,24 +212,76 @@ func defaultStyleFor(th *Theme) styleState {
 
 // --- style attributes ---
 
-// Width sets the element width. Accepts a Dim, a fixed number of points, or
-// the string "fill".
-func Width(v any) Attr {
-	return Attr{apply: func(n *Node) {
-		n.st.Width = toDim(v)
+// Width sets the element width. Accepts Dim, int, float64, the string "fill",
+// or a function, Signal or Memo producing Dim, float64 or int. Unsupported
+// values and strings other than "fill" panic at declaration time.
+func Width[V LengthValue](v V) Attr {
+	return lengthAttr(stylePropWidth, "Width", v)
+}
+
+// Height sets the element height; accepted values match Width.
+func Height[V LengthValue](v V) Attr {
+	return lengthAttr(stylePropHeight, "Height", v)
+}
+
+func lengthAttr(prop styleProp, name string, v any) Attr {
+	setDim := func(n *Node, d Dim) {
+		if prop == stylePropWidth {
+			n.st.Width = d
+		} else {
+			n.st.Height = d
+		}
 		n.styleChanged()
+	}
+	if isStaticLength(v) {
+		d := staticDim(v, name)
+		return Attr{apply: func(n *Node) {
+			n.claimStyleProp(prop)
+			setDim(n, d)
+		}}
+	}
+	var bindFn func(func(Dim))
+	switch x := v.(type) {
+	case func() Dim:
+		bindFn = func(set func(Dim)) { Bind(x, set) }
+	case func() float64:
+		bindFn = func(set func(Dim)) { Bind(func() Dim { return Px(x()) }, set) }
+	case func() int:
+		bindFn = func(set func(Dim)) { Bind(func() Dim { return Px(float64(x())) }, set) }
+	case *Signal[Dim]:
+		bindFn = func(set func(Dim)) { Bind(x.Get, set) }
+	case *Signal[float64]:
+		bindFn = func(set func(Dim)) { Bind(func() Dim { return Px(x.Get()) }, set) }
+	case *Signal[int]:
+		bindFn = func(set func(Dim)) { Bind(func() Dim { return Px(float64(x.Get())) }, set) }
+	case *Memo[Dim]:
+		bindFn = func(set func(Dim)) { Bind(x.Get, set) }
+	case *Memo[float64]:
+		bindFn = func(set func(Dim)) { Bind(func() Dim { return Px(x.Get()) }, set) }
+	case *Memo[int]:
+		bindFn = func(set func(Dim)) { Bind(func() Dim { return Px(float64(x.Get())) }, set) }
+	default:
+		panic(fmt.Sprintf("ui: %s: unsupported value type %T (want Dim, int, float64, \"fill\", or reactive source)", name, v))
+	}
+	return Attr{apply: func(n *Node) {
+		layer := n.bindStyleProp(prop)
+		bindFn(func(d Dim) {
+			if n.ownsStyleProp(prop, layer) {
+				setDim(n, d)
+			}
+		})
 	}}
 }
 
-// Height sets the element height.
-func Height(v any) Attr {
-	return Attr{apply: func(n *Node) {
-		n.st.Height = toDim(v)
-		n.styleChanged()
-	}}
+func isStaticLength(v any) bool {
+	switch v.(type) {
+	case Dim, float64, int, string:
+		return true
+	}
+	return false
 }
 
-func toDim(v any) Dim {
+func staticDim(v any, name string) Dim {
 	switch x := v.(type) {
 	case Dim:
 		return x
@@ -222,13 +293,17 @@ func toDim(v any) Dim {
 		if x == "fill" {
 			return FillDim
 		}
+		panic(fmt.Sprintf("ui: %s string value %q must be \"fill\" (use Px for points)", name, x))
+	default:
+		panic(fmt.Sprintf("ui: %s: unsupported value type %T", name, v))
 	}
-	return Dim{}
 }
 
 // Fill sets both width and height to fill the parent.
 func Fill() Attr {
 	return Attr{apply: func(n *Node) {
+		n.claimStyleProp(stylePropWidth)
+		n.claimStyleProp(stylePropHeight)
 		n.st.Width = FillDim
 		n.st.Height = FillDim
 		n.styleChanged()
@@ -238,6 +313,7 @@ func Fill() Attr {
 // FillWidth sets width to fill the parent.
 func FillWidth() Attr {
 	return Attr{apply: func(n *Node) {
+		n.claimStyleProp(stylePropWidth)
 		n.st.Width = FillDim
 		n.styleChanged()
 	}}
@@ -246,6 +322,7 @@ func FillWidth() Attr {
 // FillHeight sets height to fill the parent.
 func FillHeight() Attr {
 	return Attr{apply: func(n *Node) {
+		n.claimStyleProp(stylePropHeight)
 		n.st.Height = FillDim
 		n.styleChanged()
 	}}
@@ -464,8 +541,8 @@ func TextAlignment(a TextAlign) Attr {
 
 // --- chaining helpers mirroring Viva's ergonomic widget API ---
 
-func (n *Node) Width(v any) *Node           { return n.Style(Width(v)) }
-func (n *Node) Height(v any) *Node          { return n.Style(Height(v)) }
+func (n *Node) Width(v any) *Node           { return n.Style(lengthAttr(stylePropWidth, "Width", v)) }
+func (n *Node) Height(v any) *Node          { return n.Style(lengthAttr(stylePropHeight, "Height", v)) }
 func (n *Node) Fill() *Node                 { return n.Style(Fill()) }
 func (n *Node) FillWidth() *Node            { return n.Style(FillWidth()) }
 func (n *Node) FillHeight() *Node           { return n.Style(FillHeight()) }
@@ -503,6 +580,8 @@ func borderAttr(width float64, v any) Attr {
 	case *Memo[Color]:
 		fn = x.Get
 		reactive = true
+	default:
+		panic(fmt.Sprintf("ui: Border: unsupported color value type %T", v))
 	}
 	return Attr{apply: func(n *Node) {
 		n.st.BorderWidth = width
@@ -535,12 +614,19 @@ func (n *Node) FontSize(v any) *Node {
 		return n.Style(FontSize(x))
 	case func() float64:
 		return n.Style(FontSize(x))
+	case func() int:
+		return n.Style(FontSize(x))
 	case *Signal[float64]:
+		return n.Style(FontSize(x))
+	case *Signal[int]:
 		return n.Style(FontSize(x))
 	case *Memo[float64]:
 		return n.Style(FontSize(x))
+	case *Memo[int]:
+		return n.Style(FontSize(x))
+	default:
+		panic(fmt.Sprintf("ui: FontSize: unsupported value type %T", v))
 	}
-	return n
 }
 func (n *Node) Bold() *Node                 { return n.Style(FontWeightOf(WeightBold)) }
 func (n *Node) TextAlign(a TextAlign) *Node { return n.Style(TextAlignment(a)) }
@@ -548,8 +634,10 @@ func (n *Node) TextAlign(a TextAlign) *Node { return n.Style(TextAlignment(a)) }
 // colorAttr resolves a dynamically typed color value for ergonomic methods.
 func colorAttr(v any, background bool) Attr {
 	prop := stylePropForeground
+	name := "Foreground"
 	if background {
 		prop = stylePropBackground
+		name = "Background"
 	}
 	set := func(n *Node, c Color) {
 		if background {
@@ -600,6 +688,7 @@ func colorAttr(v any, background bool) Attr {
 				}
 			})
 		}}
+	default:
+		panic(fmt.Sprintf("ui: %s: unsupported color value type %T", name, v))
 	}
-	return Attr{}
 }

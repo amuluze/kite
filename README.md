@@ -2,6 +2,8 @@
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它同时吸收 MyGo 1.0 原生 UI 与 Viva 的优点：视图只运行一次、状态用信号绑定；组件与样式类型化、无反射、无运行时样式解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
+当前版本：`v0.1.0`（早期预览）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
+
 ```go
 count := ui.NewSignal(0)
 
@@ -33,17 +35,19 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **原生 macOS 窗口与菜单**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义；`App.SetMenu` 创建原生应用菜单栏、子菜单、快捷键与勾选态；`Window.Alert` 显示原生模态 `NSAlert`；`Window.OpenFile` / `Window.SaveFile` 弹出原生文件打开/保存面板；任意节点可挂 `.OnDropFiles(fn)` 接收 Finder 文件拖入（悬停 Accent 描边反馈）；输入框悬停自动显示 I 型光标，链接悬停显示手型光标。
 - **原生绘制**：CoreGraphics 画圆角矩形、描边与线段；CoreText 排版并绘制文字（含中文），布局与绘制共用同一套度量。
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
-- **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`；写入相等值不触发；Memo 值未变时截断传播。
+- **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`、`OnCleanup`；写入相等值不触发；Memo 值未变时截断传播。Effect 每次重跑或 `Stop` 前释放本次运行创建的子 Effect/Memo 与清理回调；`Show`/`Each` 分支或行移除、窗口关闭均释放所属 owner。
 - **跨线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 从任意 goroutine 把 UI 工作排到 UI 线程；AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
 - **控件集**：`Column`、`Row`、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`ColorPicker`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`Show`、`Each`。
-- **样式**：`Style(attrs...)` 可复用；`Width/Height/Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`；`ui.Theme*` 语义令牌随窗口主题解析，`ui.SetTheme`/`Engine.SetTheme` 运行时重绘而不重建视图。
-- **布局**：列/行/覆盖/垂直与横向滚动；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`；滚动容器裁剪、叠加滚动条与贴底跟随。
+- **样式**：`Style(attrs...)` 可复用；`Width/Height`（顶层 Attr 泛型约束 `LengthValue`，支持响应式）/`Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`；链式 `Width/Height/FontSize/Background/Foreground/Border` 遇到不支持的类型在构造时 panic（不静默忽略）；`ui.Theme*` 语义令牌随窗口主题解析，`ui.SetTheme` 重绘未固定主题的引擎，`Engine.SetTheme` 固定单引擎主题并只重绘该引擎而不重建视图。
+- **布局**：列/行/覆盖/垂直与横向滚动；`Show`/`Each` 为布局透明片段，子节点直接参与最近非动态父容器的方向与 `Gap`（类似 CSS `display: contents`）；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`；滚动容器裁剪、叠加滚动条与贴底跟随。
 - **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发；禁用控件吞掉按下避免穿透）、文本鼠标定位与拖选、Shift+点击扩展选区、双击选词/三击选行与按词/行拖选、滚轮滚动、右键原生上下文菜单（.ContextMenu）、滑块点击与拖拽及方向键/Home/End/PageUp/PageDown、单行/多行文本编辑（字符、Backspace、Delete、方向键、Home/End、Option 按词移动与删除、Cmd 行/文档移动与删除、Shift 选区、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Tab/Shift+Tab 焦点遍历、Escape 失焦；单行 Enter 提交，多行 Enter 换行、Cmd/Ctrl+Enter 提交）、按钮键盘激活（聚焦后按 Enter 或空格）、复选框/开关空格切换、禁用态（指针与键盘忽略、灰化绘制并级联到后代）、IME 组合输入（NSTextInputClient 预编辑/提交与候选窗定位）、剪贴板快捷键（Cmd/Ctrl+A/C/X/V）。
 - **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Click`、`ClickCount`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`、`Pump`；`FindKey` 返回的节点可用 `Bounds()` 读取绝对布局矩形。
 
 ## 快速开始
 
 要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
+
+作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v0.1.0`；在本仓库检出中直接构建与运行：
 
 ```bash
 CGO_ENABLED=0 go build ./...
@@ -240,7 +244,7 @@ go run ./cmd/kite build -o dist/Counter.app -name "Kite Counter" \
 
 ## 当前边界
 
-- 仅桌面 macOS（arm64 开发验证；`CGO_ENABLED=0`）；其它平台编译为明确报错的桩。
+- 仅桌面 macOS（arm64 本机开发验证；CI 在 `macos-15-intel` 原生执行 x86_64 测试并交叉编译 arm64，`CGO_ENABLED=0`）；其它平台编译为明确报错的桩。
 - 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
 - `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行，`RichText` 支持多个 Span 行内混排字号、字重与颜色/主题令牌并跨片段换行；三者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），Text 与 Wrap 支持 `.Selectable()` 只读拖选与 `Cmd/Ctrl+C` 复制（RichText 支持 `LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 链接点击（默认经 `NSWorkspace openURL:` 打开 URL，可用 `Engine.SetURLOpener` 覆盖）但不支持拖选；支持 Tab 聚焦链接组并用方向键切换、Enter/Space 激活（含 URL 链接）；行内图片暂不支持）。
 - IME 预编辑/提交、`replacementRange` 精确替换（UTF-16 组合文本坐标空间）、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑、组合文本上下文查询（`attributedSubstring` 与 `selectedRange` 同下标空间）、鼠标点选字符索引（`characterIndexForPoint`）已接入；无障碍已提供语义快照并桥接原生 AppKit 无障碍树（角色、标签、值、启用状态、屏幕坐标与 Press/Increment/Decrement 动作，密码控件值以掩码暴露）；自动填充与完整 VoiceOver 实机交互覆盖（需在辅助功能权限环境验证）尚未完整实现。

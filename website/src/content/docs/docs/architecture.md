@@ -47,7 +47,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 - **Memo** 是带缓存的惰性计算：没有读者时依赖变化只标脏、不主动重算；有读者时在 flush 中重算，只有结果变化才唤醒下游。
 - **Effect / Bind** 立即运行并收集读取过的 Signal / Memo；依赖变化时进入队列，由同步 `flush` 统一执行。`Bind` 的 write 以 untracked 方式运行，不跟随 write 中读取的值；计算运行期间产生的写入延后到当前计算结束再通知下游。
 - **Batch** 通过延迟队列刷新合并多次写入；`Signal.Set` 在批次外会立即刷新。
-- **Owner 树** 在构建视图与 `Show` 分支时记录清理回调；`Show` 分支切换时释放旧分支的 Effect、Memo 与订阅，避免泄漏。窗口关闭或 `Engine.Close()` 时释放根 owner 的所有绑定，并注销窗口唤醒回调。
+- **Owner 与 run scope**：静态分支与 `Show`/`Each` 拥有 owner 树，每个 Effect/Memo 拥有内嵌的持久 life scope 与每次执行复用的 run scope。Effect 重跑前清空上一轮 run scope 中的子 Effect/Memo 与 `OnCleanup` 回调；`Show` 切换或 `Each` 行移除释放对应子 owner；`Effect.Stop` 或窗口关闭/`Engine.Close()` 释放整棵计算 owner 并注销窗口唤醒回调。公开 `OnCleanup(fn)` 注册到当前 owner（无 active owner 时非 nil 回调 panic），全部清理均被尝试执行后再传播首个 panic。
 - **UI 线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 使用互斥保护的进程级 FIFO 队列，可从任意 goroutine 调用且不内联执行；`Scene`、输入处理、`Tester.Pump` 与原生主线程唤醒都会排空队列。`Signal` 自身仍保持单线程语义，后台更新应通过 `Post` 提交。
 
 响应式绑定直接更新节点字段并标记失效：布局、文本或结构变化沿节点到根的路径设置 `layoutDirty`/`measureDirty`、引擎 `layoutDirty` 与 `paintDirty`，并调用 `Invalidate`；颜色、圆角、禁用等纯绘制样式只设置 `paintDirty` 并调用 `Invalidate`。绑定不重建节点树，因此视图函数不会再次运行。
@@ -59,7 +59,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 引擎在 `Scene(width, height, scale)` 时按需执行：
 
 1. `ensureBuilt()`：首次调用时运行视图函数，创建 `Node` 树并挂到合成根节点。
-2. `ensureLayout()`：仅当引擎 `layoutDirty` 时执行增量布局。`placeTree` 只进入 `layoutDirty` 或分配矩形发生变化的节点；`measure` 用 `measureDirty`、约束尺寸与测量器 epoch 校验缓存，`placeChildren` 仅重排脏路径，纯位置变化通过子树平移更新绝对坐标；结构变化（`Show`/`Each`）会把新分支标脏。文本测量通过 `TextMeasurer`；原生后端使用 CoreText，Tester 使用确定性启发式度量。
+2. `ensureLayout()`：仅当引擎 `layoutDirty` 时执行增量布局。`Show`/`Each` 作为布局透明片段在 `layoutChildren` 中展平为父容器直接子项（保持原节点与 parent 链不变，并同步片段并集 `Bounds`），因此子项直接参与父主轴、对齐和 Gap；`placeTree` 只进入 `layoutDirty` 或分配矩形发生变化的节点，`measure` 用 `measureDirty`、约束尺寸与测量器 epoch 校验缓存，`placeChildren` 仅重排脏路径，纯位置变化通过子树平移更新绝对坐标；结构变化（`Show`/`Each`）会把祖先路径标脏。文本测量通过 `TextMeasurer`；原生后端使用 CoreText，Tester 使用确定性启发式度量。
 3. `buildScene()`：仅当 `paintDirty` 时深度优先遍历节点，把背景、圆角、边框、文本、滑块、复选框与分隔线转换为 `ui.Op` 列表。没有变化时 `Scene` 直接复用上次结果；重建时场景坐标以点为单位、原点在左上角，引擎交替复用两块 `[]Op` 缓冲，稳态下重建不分配新的绘制列表，上一帧场景在本次重建后仍可读取。
 
 场景操作：`OpRect`（填充圆角矩形）、`OpStrokeRect`（描边圆角矩形）、`OpLine`（线段与光标）、`OpText`（基线文本）、`OpClip`（保存状态并与 `Rect` 相交裁剪）与 `OpUnclip`（恢复匹配的保存状态）。原生后端不需要理解控件语义，只按顺序绘制；`OpClip`/`OpUnclip` 必须成对出现。
@@ -89,12 +89,12 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 | 范围 | 已支持 | 尚未支持 |
 | --- | --- | --- |
-| 平台 | macOS 桌面（arm64 验证） | Linux、Windows、iOS |
+| 平台 | macOS 桌面（arm64 开发验证；CI 在 `macos-15-intel` 原生验证 x86_64） | Linux、Windows、iOS |
 | 绘制 | CoreGraphics 圆角矩形/描边/线段、CoreText 单行文本、Retina 点坐标 | Metal 自定义管线、阴影、渐变、动画 |
 | 文本 | 单行 Text、Wrap 自动换行、Text/Wrap 支持 `.Selectable()` 只读选择与剪贴板复制、RichText 多段行内混排（字号/字重/颜色与主题令牌、MaxLines 省略、`OnClick`/`LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 默认 URL 打开（NSWorkspace）、链接键盘 Tab 聚焦与 Enter/Space 激活）、Textf 响应式格式化、行数限制与省略号（MaxLines）、选区高亮、系统字体回退、CoreText 精确度量 | 行内图片与富文本编辑 |
 | 输入 | 鼠标、悬停/按下/拖拽、文本鼠标定位与拖选、双击选词与三击选行及按词/行拖选、滚轮滚动、单行/多行文本编辑（TextInput 超宽文本裁剪与随光标水平滚动、TextArea 手动横纵滚轮滚动与程序化偏移）、Shift 选区（键盘与 Shift+点击/拖动）、禁用控件吞掉点击不穿透、Option/Cmd 词/行/文档导航与删除、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Cmd/Ctrl+A/C/X/V 剪贴板、IME 预编辑/提交（含 `replacementRange` 精确替换、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑）、Tab/Shift+Tab 焦点遍历、按钮 Enter/空格激活与焦点环、Checkbox（含不确定态短横线）/Switch 空格切换、Tabs Left/Right/Home/End 切换、Select 上下/Home/End 与 Space/Enter 弹原生菜单、Slider 方向/Home/End/PageUp/PageDown、禁用态、Enter 提交 | 自动填充与高级密码自动完成、完整 VoiceOver 实机交互覆盖（原生 AX 元素桥接已接入，需辅助功能权限环境实测） |
 | 组件 | 布局/Center、文本/Wrap、按钮、TextInput/TextArea、复选框、Switch、Select、滑块、Progress、ColorPicker（HSV/可选 Alpha/预设色板/键盘子区域导航/`AXColorWell`）、Tabs、分隔线、Spacer、Scroll 与 HorizontalScroll（垂直/横向滚动与可拖拽叠加滚动条）、Show、Each、App.SetMenu 原生应用菜单栏、Node.ContextMenu 原生右键菜单、MenuAction 内置编辑菜单命令（按窗口与焦点路由 + validateMenuItem: 动态启用/禁用校验）、Window.Alert 原生警告弹窗、Window.OpenFile / SaveFile 原生文件打开与保存面板 | 自定义内容表单对话框、日期选择等 |
-| 工程 | `CGO_ENABLED=0` 单文件、无窗口测试、CoreText 测试、CoreText 度量 + CoreGraphics bitmap 多控件像素/裁剪/主题切换测试（Progress/Switch/Checkbox 混合态/Selectable 高亮/滚动条拖拽/RichText 链接下划线与主题变色/省略号宽度与 OpClip 零外溢像素）、`ui.Post` 主线程投递（多生产者并发 FIFO、跨线程原生绘制排空与 Close 后丢弃）、布局/绘制失效分离、增量脏子树布局、原生 CoreText 布局/绘制基准、隐藏窗口主线程全链路冒烟（含真实 `NSAccessibilityElement` 角色/掩码/按下动作断言，子进程 `TestMain` 模式）、`KiteView` 原生 AppKit 无障碍桥接（AXGroup 子树、Press/Increment/Decrement 路由）、`cmd/kite` `.app` 打包、`-universal` universal2（lipo 合并 + 架构校验）与 codesign 签名/校验、响应式反复挂载卸载/行重建零订阅泄漏与中途拆分支手势取消测试 | DMG/安装器、Apple 公证与 staple、自动更新 |
+| 工程 | `CGO_ENABLED=0` 单文件、无窗口测试、CoreText 测试、CoreText 度量 + CoreGraphics bitmap 多控件像素/裁剪/主题切换测试（Progress/Switch/Checkbox 混合态/Selectable 高亮/滚动条拖拽/RichText 链接下划线与主题变色/省略号宽度与 OpClip 零外溢像素）、`ui.Post` 主线程投递（多生产者并发 FIFO、跨线程原生绘制排空与 Close 后丢弃）、布局/绘制失效分离、增量脏子树布局、原生 CoreText 布局/绘制基准、隐藏窗口主线程全链路冒烟（含真实 `NSAccessibilityElement` 角色/掩码/按下动作断言，子进程 `TestMain` 模式）、`KiteView` 原生 AppKit 无障碍桥接（AXGroup 子树、Press/Increment/Decrement 路由）、`cmd/kite` `.app` 打包、`-universal` universal2（lipo 合并 + 架构校验）与 codesign 签名/校验、响应式反复挂载卸载/行重建零订阅泄漏与中途拆分支手势取消测试、arm64 本机与 x86_64 CI 原生主线程窗口/IME 桥接冒烟（含 `objc_msgSend_stret` 与 SysV 参数槽） | DMG/安装器、Apple 公证与 staple、自动更新 |
 
 这些边界不影响当前已提供 API 的稳定使用，后续新增能力应保持 `ui` 平台无关与 `Scene` 协议不变。
 

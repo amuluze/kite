@@ -30,3 +30,10 @@ func TestBuildArchEnvOverridesTargetAndCGO(t *testing.T) {
 		t.Fatalf("GOARCH appeared %d times, want exactly once: %v", count, got)
 	}
 }
+
+func TestLipoVerifyArchArgsPutsInputBeforeCommand(t *testing.T) {
+	args := lipoVerifyArchArgs("/tmp/Uni.app/Contents/MacOS/Uni", "arm64")
+	if len(args) != 3 || args[0] != "/tmp/Uni.app/Contents/MacOS/Uni" || args[1] != "-verify_arch" || args[2] != "arm64" {
+		t.Fatalf("lipoVerifyArchArgs = %q, want [<input> -verify_arch arm64]", args)
+	}
+}

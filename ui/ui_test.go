@@ -1245,13 +1245,15 @@ func TestScrollOffsetsClipsAndSticks(t *testing.T) {
 		t.Fatalf("clip ops = %d/%d, want 1/1", clips, unclips)
 	}
 
+	// The hidden Show is a layout-transparent fragment: when empty it adds
+	// neither height nor an extra Gap, so scrollMax is (60+10+60)-100 = 30.
 	scroll.ScrollToBottom()
 	tt.Scene()
-	if got := scroll.ScrollOffset(); got != 40 {
-		t.Fatalf("bottom offset = %v, want 40", got)
+	if got := scroll.ScrollOffset(); got != 30 {
+		t.Fatalf("bottom offset = %v, want 30", got)
 	}
-	if got := first.Bounds().Y; got != -40 {
-		t.Fatalf("first Y at bottom = %v, want -40", got)
+	if got := first.Bounds().Y; got != -30 {
+		t.Fatalf("first Y at bottom = %v, want -30", got)
 	}
 	show.Set(true)
 	tt.Scene()
@@ -1270,8 +1272,8 @@ func TestScrollOffsetsClipsAndSticks(t *testing.T) {
 	}
 	show.Set(false)
 	tt.Scene()
-	if got := scroll.ScrollOffset(); got != 40 {
-		t.Fatalf("clamped offset = %v, want 40", got)
+	if got := scroll.ScrollOffset(); got != 30 {
+		t.Fatalf("clamped offset = %v, want 30 (hidden Show contributes no height or gap)", got)
 	}
 }
 
