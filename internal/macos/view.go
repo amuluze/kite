@@ -332,6 +332,8 @@ func keyEvent(code uint16, chars string, mods ui.Modifiers, repeat bool) ui.KeyE
 			ke.Text = "v"
 		case 6:
 			ke.Text = "z"
+		case 25:
+			ke.Text = "y"
 		}
 	}
 	return ke

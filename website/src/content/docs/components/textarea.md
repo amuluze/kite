@@ -34,7 +34,14 @@ ui.Column().Gap(8).Children(func() {
 | `Left` / `Right` | 跨行移动光标一个 rune。 |
 | `Up` / `Down` | 移到上一行 / 下一行并尽量保持列。 |
 | `Home` / `End` | 移到当前行首 / 行尾。 |
-| `Shift + Left/Right/Up/Down/Home/End` | 扩展或收缩选区；选区跨行高亮。 |
+| `Option + Left/Right` | 按词移动光标。 |
+| `Cmd + Left/Right` | 移到当前行首 / 行尾。 |
+| `Cmd + Up/Down` | 移到文档开头 / 末尾。 |
+| `Option + Backspace/Delete` | 按词删除光标前 / 后的文本。 |
+| `Cmd + Backspace/Delete` | 删除到当前行首 / 行尾。 |
+| `Shift` 加方向 / 行首尾 / 词移动键 | 扩展或收缩选区；选区跨行高亮。 |
+| `Cmd/Ctrl + Z` | 撤销文本编辑（含 IME 提交，最多 100 步）。 |
+| `Shift + Cmd + Z`、`Cmd/Ctrl + Y` | 重做文本编辑。 |
 | `Cmd/Ctrl + A` | 全选。 |
 | `Cmd/Ctrl + C / X / V` | 复制、剪切、粘贴选区或光标位置；通过 `Engine.SetClipboard` 注入。 |
 | 点击 / 拖拽 | 在对应行与字符边界放置光标，拖动扩展选区；拖出内容区会夹紧到首尾行。 |

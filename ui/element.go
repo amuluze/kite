@@ -42,6 +42,9 @@ type Node struct {
 	caret       int
 	selAnchor   int
 	marked      string
+	syncingText bool
+	undoStack   []textSnapshot
+	redoStack   []textSnapshot
 
 	// Handlers.
 	onClick  func()
@@ -147,11 +150,53 @@ func (n *Node) paintChanged() {
 	}
 }
 
+const maxTextHistory = 100
+
+type textSnapshot struct {
+	text          string
+	caret, anchor int
+}
+
+func (n *Node) textSnapshot() textSnapshot {
+	return textSnapshot{text: n.text, caret: n.caret, anchor: n.selAnchor}
+}
+
+func appendTextHistory(stack []textSnapshot, s textSnapshot) []textSnapshot {
+	stack = append(stack, s)
+	if len(stack) > maxTextHistory {
+		copy(stack, stack[len(stack)-maxTextHistory:])
+		for i := maxTextHistory; i < len(stack); i++ {
+			stack[i] = textSnapshot{}
+		}
+		stack = stack[:maxTextHistory]
+	}
+	return stack
+}
+
+func (n *Node) pushTextUndo(s textSnapshot) {
+	n.undoStack = appendTextHistory(n.undoStack, s)
+	n.redoStack = nil
+}
+
+func (n *Node) pushTextRedo(s textSnapshot) {
+	n.redoStack = appendTextHistory(n.redoStack, s)
+}
+
+func (n *Node) clearTextHistory() {
+	n.undoStack = nil
+	n.redoStack = nil
+}
+
 func (n *Node) setText(s string) {
 	if n.text == s {
 		return
 	}
 	n.text = s
+	if !n.syncingText {
+		// External signal updates start a fresh history branch rather than
+		// being undone back to text the user did not type.
+		n.clearTextHistory()
+	}
 	if n.engine != nil {
 		n.engine.layoutNodeChanged(n, true)
 	}

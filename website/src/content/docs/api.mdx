@@ -104,7 +104,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | NewTester | `func NewTester(view func(), width, height int) *Tester` | 构建视图、完成首次布局并返回 Tester。 |
 | ClickText / ClickKey | `func (t *Tester) ClickText(text string) bool · ClickKey(key string) bool` | 点击标签匹配的控件或指定 Key 控件的中心；找不到返回 false。 |
 | Click / Move / Drag | `Click(x, y float64) · Move(x, y float64) · Drag(x1, y1, x2, y2 float64)` | 派发指针移动、按下、释放与拖拽事件（用于滑块与悬停断言）。 |
-| Type / Press | `Type(text string) · Press(key string) · PressWithMods(key string, mods Modifiers)` | 向聚焦输入框插入文本或发送命名按键（Backspace、Enter、Tab、Left、Right、Up、Down、Home、End、Escape）；`PressWithMods` 对单字符按键作为 Text 并携带修饰键（用于 Cmd/Ctrl+A/C/X/V 与 Shift 选区）。 |
+| Type / Press | `Type(text string) · Press(key string) · PressWithMods(key string, mods Modifiers)` | 向聚焦输入框插入文本或发送命名按键（Backspace、Enter、Tab、Left、Right、Up、Down、Home、End、Escape）；`PressWithMods` 对单字符按键作为 Text 并携带修饰键（用于 Cmd/Ctrl+A/C/X/V/Z、Shift 选区及 Option/Command 导航快捷键）。 |
 | 断言辅助 | `Scene() Scene · Texts() []string · HasText(s string) bool · HasTextContaining(s string) bool · FindKey(k string) *Node · FindText(s string) *Node · FocusedKey() string` | 检查绘制列表、文本内容、节点定位与焦点状态；Resize(w, h) 改变视口并重算布局；`FindKey(...).Bounds()` 可读取节点绝对矩形。 |
 | Pump | `func (t *Tester) Pump()` | 排空 `Post` 队列并重建当前场景，用于后台 goroutine 投递后的同步断言。 |
 | Scroll / ScrollKey | `Scroll(dy float64) · ScrollKey(key string, dy float64) bool` | 向视口中心或指定滚动容器派发垂直滚轮增量并刷新场景。 |

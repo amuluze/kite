@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"sync/atomic"
+	"unicode"
 )
 
 // Modifiers are keyboard modifier flags.
@@ -618,11 +619,90 @@ func (e *Engine) moveFocus(delta int) {
 }
 
 func (e *Engine) setTextValue(n *Node, s string) {
+	n.syncingText = true
+	defer func() { n.syncingText = false }()
 	if n.value != nil {
 		n.value.Set(s)
 	} else {
 		n.setText(s)
 	}
+}
+
+func (e *Engine) restoreTextSnapshot(n *Node, s textSnapshot) {
+	runes := []rune(s.text)
+	n.caret, n.selAnchor = s.caret, s.anchor
+	if n.caret < 0 {
+		n.caret = 0
+	} else if n.caret > len(runes) {
+		n.caret = len(runes)
+	}
+	if n.selAnchor < 0 {
+		n.selAnchor = 0
+	} else if n.selAnchor > len(runes) {
+		n.selAnchor = len(runes)
+	}
+	n.marked = ""
+	e.setTextValue(n, s.text)
+	if n.kind == kindTextArea {
+		e.markNodeLayout(n, false)
+	}
+	e.invalidateNow()
+}
+
+func (e *Engine) undoText(n *Node) {
+	if len(n.undoStack) == 0 {
+		// HandleKey may have just cleared an IME preedit; ensure that repaint
+		// reaches the screen even when there is no history entry to restore.
+		e.invalidateNow()
+		return
+	}
+	prev := n.undoStack[len(n.undoStack)-1]
+	n.undoStack[len(n.undoStack)-1] = textSnapshot{}
+	n.undoStack = n.undoStack[:len(n.undoStack)-1]
+	n.pushTextRedo(n.textSnapshot())
+	e.restoreTextSnapshot(n, prev)
+}
+
+func (e *Engine) redoText(n *Node) {
+	if len(n.redoStack) == 0 {
+		e.invalidateNow()
+		return
+	}
+	next := n.redoStack[len(n.redoStack)-1]
+	n.redoStack[len(n.redoStack)-1] = textSnapshot{}
+	n.redoStack = n.redoStack[:len(n.redoStack)-1]
+	n.undoStack = appendTextHistory(n.undoStack, n.textSnapshot())
+	e.restoreTextSnapshot(n, next)
+}
+
+func isWordRune(r rune) bool {
+	return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r)
+}
+
+func wordLeft(runes []rune, at int) int {
+	if at > len(runes) {
+		at = len(runes)
+	}
+	for at > 0 && !isWordRune(runes[at-1]) {
+		at--
+	}
+	for at > 0 && isWordRune(runes[at-1]) {
+		at--
+	}
+	return at
+}
+
+func wordRight(runes []rune, at int) int {
+	if at < 0 {
+		at = 0
+	}
+	for at < len(runes) && !isWordRune(runes[at]) {
+		at++
+	}
+	for at < len(runes) && isWordRune(runes[at]) {
+		at++
+	}
+	return at
 }
 
 // HandleKey processes a named key or printable text for the focused widget.
@@ -705,6 +785,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 		}
 	}
 	oldCaret, oldAnchor := n.caret, n.selAnchor
+	oldText := n.text
 	changed := false
 	replaceSelection := func(text string) {
 		start, end := n.selectionBounds(len(runes))
@@ -729,8 +810,27 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 		changed = true
 		return true
 	}
+	commitEdit := func() {
+		if !changed {
+			return
+		}
+		if string(runes) != oldText {
+			n.pushTextUndo(textSnapshot{text: oldText, caret: oldCaret, anchor: oldAnchor})
+		}
+		e.setTextValue(n, string(runes))
+	}
 	if ev.Key == "" && ev.Mods&(ModCmd|ModCtrl) != 0 {
 		switch strings.ToLower(ev.Text) {
+		case "z":
+			if ev.Mods&ModShift != 0 {
+				e.redoText(n)
+			} else {
+				e.undoText(n)
+			}
+			return
+		case "y":
+			e.redoText(n)
+			return
 		case "a":
 			n.selAnchor = 0
 			n.caret = len(runes)
@@ -760,9 +860,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 				}
 			}
 		}
-		if changed {
-			e.setTextValue(n, string(runes))
-		}
+		commitEdit()
 		if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
 			e.markNodeLayout(n, false)
 		}
@@ -774,77 +872,129 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 		n.caret = to
 		n.selAnchor = to
 	}
+	moveTo := func(to int) {
+		if to < 0 {
+			to = 0
+		} else if to > len(runes) {
+			to = len(runes)
+		}
+		if shift {
+			n.caret = to
+		} else {
+			moveNoShift(to)
+		}
+	}
 	switch ev.Key {
 	case "Backspace":
-		if !deleteSelection() && n.caret > 0 {
-			runes = append(runes[:n.caret-1], runes[n.caret:]...)
-			n.caret--
-			n.selAnchor = n.caret
-			changed = true
+		if !deleteSelection() {
+			target := n.caret
+			switch {
+			case ev.Mods&ModCmd != 0:
+				target = 0
+				if multiline {
+					target, _ = lineBounds(runes, n.caret)
+				}
+			case ev.Mods&ModAlt != 0:
+				target = wordLeft(runes, n.caret)
+			case n.caret > 0:
+				target = n.caret - 1
+			}
+			if target < n.caret {
+				runes = append(runes[:target], runes[n.caret:]...)
+				n.caret = target
+				n.selAnchor = target
+				changed = true
+			}
 		}
 	case "Delete":
-		if !deleteSelection() && n.caret < len(runes) {
-			runes = append(runes[:n.caret], runes[n.caret+1:]...)
-			changed = true
+		if !deleteSelection() {
+			target := n.caret
+			switch {
+			case ev.Mods&ModCmd != 0:
+				target = len(runes)
+				if multiline {
+					_, target = lineBounds(runes, n.caret)
+				}
+			case ev.Mods&ModAlt != 0:
+				target = wordRight(runes, n.caret)
+			case n.caret < len(runes):
+				target = n.caret + 1
+			}
+			if target > n.caret {
+				runes = append(runes[:n.caret], runes[target:]...)
+				changed = true
+			}
 		}
 	case "Left":
-		if shift {
+		switch {
+		case ev.Mods&ModAlt != 0:
+			moveTo(wordLeft(runes, n.caret))
+		case ev.Mods&ModCmd != 0:
+			to := 0
+			if multiline {
+				to, _ = lineBounds(runes, n.caret)
+			}
+			moveTo(to)
+		case shift:
 			if n.caret > 0 {
 				n.caret--
 			}
-		} else if start, end := n.selectionBounds(len(runes)); start < end {
-			moveNoShift(start)
-		} else if n.caret > 0 {
-			moveNoShift(n.caret - 1)
+		default:
+			if start, end := n.selectionBounds(len(runes)); start < end {
+				moveNoShift(start)
+			} else if n.caret > 0 {
+				moveNoShift(n.caret - 1)
+			}
 		}
 	case "Right":
-		if shift {
+		switch {
+		case ev.Mods&ModAlt != 0:
+			moveTo(wordRight(runes, n.caret))
+		case ev.Mods&ModCmd != 0:
+			to := len(runes)
+			if multiline {
+				_, to = lineBounds(runes, n.caret)
+			}
+			moveTo(to)
+		case shift:
 			if n.caret < len(runes) {
 				n.caret++
 			}
-		} else if start, end := n.selectionBounds(len(runes)); start < end {
-			moveNoShift(end)
-		} else if n.caret < len(runes) {
-			moveNoShift(n.caret + 1)
+		default:
+			if start, end := n.selectionBounds(len(runes)); start < end {
+				moveNoShift(end)
+			} else if n.caret < len(runes) {
+				moveNoShift(n.caret + 1)
+			}
 		}
 	case "Up":
 		if multiline {
-			to := moveCaretVertical(runes, n.caret, -1)
-			if shift {
-				n.caret = to
+			if ev.Mods&ModCmd != 0 {
+				moveTo(0)
 			} else {
-				moveNoShift(to)
+				moveTo(moveCaretVertical(runes, n.caret, -1))
 			}
 		}
 	case "Down":
 		if multiline {
-			to := moveCaretVertical(runes, n.caret, 1)
-			if shift {
-				n.caret = to
+			if ev.Mods&ModCmd != 0 {
+				moveTo(len(runes))
 			} else {
-				moveNoShift(to)
+				moveTo(moveCaretVertical(runes, n.caret, 1))
 			}
 		}
 	case "Home":
 		to := 0
-		if multiline {
+		if multiline && ev.Mods&ModCmd == 0 {
 			to, _ = lineBounds(runes, n.caret)
 		}
-		if shift {
-			n.caret = to
-		} else {
-			moveNoShift(to)
-		}
+		moveTo(to)
 	case "End":
 		to := len(runes)
-		if multiline {
+		if multiline && ev.Mods&ModCmd == 0 {
 			_, to = lineBounds(runes, n.caret)
 		}
-		if shift {
-			n.caret = to
-		} else {
-			moveNoShift(to)
-		}
+		moveTo(to)
 	case "Tab":
 		delta := 1
 		if ev.Mods&ModShift != 0 {
@@ -882,9 +1032,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			replaceSelection(string(r))
 		}
 	}
-	if changed {
-		e.setTextValue(n, string(runes))
-	}
+	commitEdit()
 	if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
 		e.markNodeLayout(n, false)
 	}

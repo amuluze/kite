@@ -55,6 +55,12 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 | `Shift + Left/Right/Home/End` | 扩展选区；光标移动并保留锚点，选区以 `Accent` 25% 高亮。 |
 | `Cmd/Ctrl + A` | 全选当前输入框内容。 |
 | `Cmd/Ctrl + C / X / V` | 复制、剪切、粘贴；通过 `Engine.SetClipboard` 注入，macOS 后端使用 NSPasteboard。单行输入框粘贴时换行转为空格。 |
+| `Option + Left/Right` | 按词左移/右移光标。 |
+| `Option + Backspace/Delete` | 按词删除光标前 / 后的文本。 |
+| `Cmd + Left/Right` | 移到当前行首 / 行尾。 |
+| `Cmd + Backspace/Delete` | 删除到当前行首 / 行尾。 |
+| `Cmd/Ctrl + Z` | 撤销文本编辑（含粘贴、剪切与 IME 提交）。 |
+| `Shift + Cmd + Z`、`Cmd/Ctrl + Y` | 重做文本编辑。 |
 | `Enter` | 调用 `.OnSubmit`（如果有），不插入换行。 |
 | `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Slider）之间前后移动；循环。 |
 | `Escape` | 输入框失焦。 |
@@ -70,7 +76,8 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 - 点击在对应的行与最近字符边界放置光标，按住拖动跨行扩展选区；选区范围限制在文本内，拖出裁剪区域会夹紧到首尾行。
 - `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Slider）之间切换焦点；`Escape` 失焦。
 - `Up` / `Down` 在行间移动并尽量保持列；`Home` / `End` 移到当前行首/行尾；`Backspace` / `Delete` 可跨越换行。
-- `Shift` 加方向/行首尾键扩展选区；选区跨行绘制高亮；`Cmd/Ctrl+A/C/X/V` 全选/复制/剪切/粘贴，粘贴保留换行。
+- `Shift` 加方向/行首尾/词移动键扩展选区；选区跨行绘制高亮；`Cmd/Ctrl+A/C/X/V` 全选/复制/剪切/粘贴，粘贴保留换行；`Cmd+Up/Down` 跳文档首尾，`Option` 与 `Backspace/Delete` 组合按词删除。
+- 撤销/重做快捷键同样可用；每个输入框独立保存最近 100 次文本快照，只记录文本变更（纯光标移动不写入历史，新建编辑分支会清空重做栈）。外部程序直接调用 `signal.Set` 写入文本会清空历史，避免把程序化覆盖误撤回到旧输入。
 - 不设置高度时按行数自然增高（最小内容高度 60 pt）；固定高度或 `.FillHeight()` 时内容区域裁剪，内部随光标自动垂直滚动。
 - 没有软换行：超宽行被裁剪；不绘制滚动条，也不响应滚轮。
 
@@ -86,7 +93,7 @@ firstRectFor…:  FocusedCaretRect → convertRectToScreen 定位候选窗
 
 引擎侧对应 API：`SetMarkedText(text)`、`UnmarkText()`、`CommitText(text)`、`FocusedTextState()`、`FocusedCaretRect()`；无窗口测试可直接调用这些方法验证预编辑、提交与选区替换。
 
-**当前边界**：基础 IME 预编辑、候选窗定位与提交已在 macOS 上用 Sogou 输入法实机验证；`replacementRange` 的精确替换、输入上下文查询（`attributedSubstring` 仅做基础文本截取）、其他输入法与自动填充尚未完善。原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义；带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V` 编辑文本）。
+**当前边界**：基础 IME 预编辑、候选窗定位与提交已在 macOS 上用 Sogou 输入法实机验证；`replacementRange` 的精确替换、输入上下文查询（`attributedSubstring` 仅做基础文本截取）、其他输入法与自动填充尚未完善。原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义；带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V/Z` 编辑文本）。
 
 ## 滑块
 
