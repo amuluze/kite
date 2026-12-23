@@ -33,6 +33,8 @@ type Node struct {
 
 	// Content and bound values.
 	text        string
+	placeholder string
+	password    bool
 	value       *Signal[string]
 	checked     *Signal[bool]
 	slider      *Signal[float64]

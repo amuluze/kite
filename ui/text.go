@@ -168,7 +168,8 @@ func (e *Engine) textIndexAtPoint(n *Node, x, y float64) int {
 	}
 	cr := n.contentRect()
 	if n.kind == kindTextInput {
-		return e.textIndexAtX([]rune(n.text), x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight)
+		display, _, _, _ := e.textInputDisplay(n)
+		return e.textIndexAtX([]rune(display), x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight)
 	}
 	lines := splitTextLines(n.text)
 	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
@@ -314,11 +315,7 @@ func (e *Engine) syncTextInputScroll(n *Node) {
 		n.scrollX = 0
 		return
 	}
-	display := n.text
-	caret := n.caret
-	if n.marked != "" {
-		display, _, caret = n.composedText()
-	}
+	display, caret, _, _ := e.textInputDisplay(n)
 	runes := []rune(display)
 	if caret < 0 {
 		caret = 0
@@ -336,4 +333,22 @@ func (e *Engine) syncTextInputScroll(n *Node) {
 		n.scrollX = caretX - (cr.W - pad)
 	}
 	n.scrollX = clamp(n.scrollX, 0, maxScroll)
+}
+
+// textInputDisplay returns the string drawn inside a TextInput (with password
+// masking applied), the caret rune index in that display string, and any
+// visible IME preedit rune range.
+func (e *Engine) textInputDisplay(n *Node) (display string, caret, compStart, compEnd int) {
+	display = n.text
+	caret = n.caret
+	compStart, compEnd = -1, -1
+	if n.focused && !n.effectiveDisabled() && n.marked != "" {
+		display, compStart, compEnd = n.composedText()
+		caret = compEnd
+	}
+	if n.password {
+		display = strings.Repeat("•", len([]rune(display)))
+		compStart, compEnd = -1, -1
+	}
+	return
 }

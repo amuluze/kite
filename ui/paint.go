@@ -231,10 +231,9 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 	}
 	focused := n.focused && !disabled
 	baseX := cr.X - n.scrollX
-	display := n.text
-	compStart, compEnd := -1, -1
-	if focused && n.marked != "" {
-		display, compStart, compEnd = n.composedText()
+	display, caret, compStart, compEnd := e.textInputDisplay(n)
+	if display == "" && n.placeholder != "" {
+		e.emitText(s, n, n.placeholder, cr, TextStart, th.Muted)
 	}
 	if focused && n.marked == "" {
 		runes := []rune(n.text)
@@ -254,7 +253,7 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 	textRect := cr
 	textRect.X = baseX
 	e.emitText(s, n, display, textRect, TextStart, fg)
-	if focused && n.marked != "" {
+	if focused && n.marked != "" && !n.password {
 		if compEnd > compStart {
 			x1 := baseX + e.measureText(runePrefix(display, compStart), n.st.FontSize, n.st.FontWeight).Width
 			x2 := baseX + e.measureText(runePrefix(display, compEnd), n.st.FontSize, n.st.FontWeight).Width
@@ -272,15 +271,14 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 		return
 	}
 	if focused {
-		caret := n.caret
-		runes := []rune(n.text)
+		runes := []rune(display)
 		if caret < 0 {
 			caret = 0
 		}
 		if caret > len(runes) {
 			caret = len(runes)
 		}
-		prefix := runePrefix(n.text, caret)
+		prefix := runePrefix(display, caret)
 		m := e.measureText(prefix, n.st.FontSize, n.st.FontWeight)
 		x := baseX + m.Width
 		s.Ops = append(s.Ops, Op{
