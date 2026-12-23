@@ -291,6 +291,23 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 	w.state.callbacks = savedCB
 
+	// 4c. Native NSAppearance chrome appearance switching on real NSWindow.
+	if !sendBool(class("NSAppearance"), "respondsToSelector:", uintptr(sel("appearanceNamed:"))) {
+		return fmt.Errorf("NSAppearance missing +appearanceNamed:")
+	}
+	w.SetAppearance(true, false)
+	if send(w.ns, "appearance") == 0 || !w.IsDark() {
+		return fmt.Errorf("SetAppearance(dark) did not make window/view dark: appearance=%x IsDark=%v", send(w.ns, "appearance"), w.IsDark())
+	}
+	w.SetAppearance(false, false)
+	if send(w.ns, "appearance") == 0 || w.IsDark() {
+		return fmt.Errorf("SetAppearance(light) did not make window/view light")
+	}
+	w.SetAppearance(true, true)
+	if send(w.ns, "appearance") != 0 {
+		return fmt.Errorf("followSystem appearance should reset NSWindow.appearance to nil, got %x", send(w.ns, "appearance"))
+	}
+
 	// 5. Window close lifecycle, registry cleanup, and OnClosed/OnClose once semantics.
 	w.Close()
 	if !w.closed.Load() || onCloseCalls != 1 {

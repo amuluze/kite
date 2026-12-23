@@ -391,6 +391,31 @@ func (w *Window) SetBackground(c ui.Color) {
 	msgSetColor(w.ns, sel("setBackgroundColor:"), nsColor(c))
 }
 
+// SetAppearance sets the NSWindow native chrome appearance: dark Aqua or light
+// Aqua when followSystem is false, or nil (system default) when followSystem is
+// true. Call on the main thread.
+func (w *Window) SetAppearance(dark bool, followSystem bool) {
+	if w == nil || w.closed.Load() || w.ns == 0 {
+		return
+	}
+	if followSystem {
+		send(w.ns, "setAppearance:", 0)
+		return
+	}
+	name := "NSAppearanceNameAqua"
+	if dark {
+		name = "NSAppearanceNameDarkAqua"
+	}
+	withPool(func() {
+		ns := nsString(name)
+		ap := send(class("NSAppearance"), "appearanceNamed:", uintptr(ns))
+		release(ns)
+		if ap != 0 {
+			send(w.ns, "setAppearance:", uintptr(ap))
+		}
+	})
+}
+
 // SetTitle changes the window title. Call on the main thread.
 func (w *Window) SetTitle(title string) {
 	if w == nil || w.closed.Load() || w.ns == 0 {

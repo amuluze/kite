@@ -70,7 +70,7 @@ a := kite.NewApp()                       // 主 goroutine
  	Width:     480,
  	Height:    520,
  	Resizable: true,
- 	// ThemeMode 默认 kite.ThemeSystem 跟随 macOS 明暗外观
+ 	// ThemeMode 默认 kite.ThemeSystem 跟随 macOS 明暗外观（含原生标题栏与菜单外观，可运行时用 w.SetThemeMode 切换）
  }, view)
 // cfg 还支持 MinWidth/MinHeight（最小内容尺寸，会同时夹取初始尺寸与 Resize）、
 // OnShouldClose func() bool（用户点关闭按钮 / Cmd+W / 关闭菜单时拦截，返回 false 取消关闭，
