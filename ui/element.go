@@ -79,6 +79,7 @@ type Node struct {
 	scrollX      float64
 	scrollY      float64
 	scrollMax    float64
+	scrollXMax   float64
 	scrollFollow bool
 }
 
@@ -338,12 +339,36 @@ func (n *Node) ScrollToBottom() *Node {
 	return n
 }
 
+// ScrollToX sets the horizontal scroll offset of a horizontal Scroll container
+// (clamped to its scroll range at layout).
+func (n *Node) ScrollToX(offset float64) *Node {
+	if n == nil || n.kind != kindScroll || n.dir != Horizontal {
+		return n
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	n.scrollX = offset
+	if n.engine != nil {
+		n.engine.layoutNodeChanged(n, false)
+	}
+	return n
+}
+
 // ScrollOffset returns the current vertical scroll offset in points.
 func (n *Node) ScrollOffset() float64 {
 	if n == nil {
 		return 0
 	}
 	return n.scrollY
+}
+
+// ScrollXOffset returns the current horizontal offset of a Scroll container.
+func (n *Node) ScrollXOffset() float64 {
+	if n == nil || n.kind != kindScroll || n.dir != Horizontal {
+		return 0
+	}
+	return n.scrollX
 }
 
 // selectionBounds returns the normalized selected rune range [start, end),

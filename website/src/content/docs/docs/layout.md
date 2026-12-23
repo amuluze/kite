@@ -100,6 +100,19 @@ ui.Column().Fill().Pad(24).Gap(12).Children(func() {
 
 `Spacer` 与主轴上使用 `Fill` 的兄弟元素共享剩余空间：若一个列容器里有 1 个 `Spacer` 和 1 个 `.FillHeight()` 子元素，二者各分到一半剩余高度。
 
+## 滚动容器
+
+`ui.Scroll()` 沿垂直方向滚动，`ui.HorizontalScroll()` 沿水平方向滚动。两者都把超出视口的内容裁剪到内容区，超出部分的指针命中与 Tab 焦点会被跳过。垂直容器需要固定高度或 `.FillHeight()` 作为视口高度，横向容器需要固定宽度或 `.FillWidth()` 作为视口宽度；主轴上的 `Fill` 子项退化为自然尺寸。
+
+```go
+ui.HorizontalScroll().Key("strip").Width(360).Height(100).Gap(8).Children(func() {
+	ui.Column().Width(120).Height(80)
+	ui.Column().Width(120).Height(80)
+})
+```
+
+滚轮增量按方向路由到指针下可移动的同类滚动容器：纵向滚轮交给垂直容器，触控板横向增量交给横向容器；内层容器在该轴无溢出或已到对应方向边界时向外层容器传递。`ScrollTo` / `ScrollOffset` / `ScrollToBottom` 控制垂直偏移，`ScrollToX` / `ScrollXOffset` 控制横向偏移；暂不绘制可见滚动条。
+
 ## Stack 叠层
 
 ```go

@@ -31,7 +31,7 @@ const (
 type Callbacks struct {
 	OnPaint            func(ctx uintptr, width, height, scale float64)
 	OnWake             func()
-	OnScroll           func(x, y, dy float64)
+	OnScroll           func(x, y, dx, dy float64)
 	OnMouseMove        func(x, y float64)
 	OnMouseDown        func(x, y float64, clickCount int)
 	OnMouseUp          func(x, y float64)

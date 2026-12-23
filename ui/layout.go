@@ -231,7 +231,9 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 	if len(children) == 0 {
 		if parent.kind == kindScroll {
 			parent.scrollMax = 0
+			parent.scrollXMax = 0
 			parent.scrollY = 0
+			parent.scrollX = 0
 		}
 		return
 	}
@@ -370,6 +372,10 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 // shifts them by the clamped scroll offset. Fill main sizes degrade to their
 // natural height because the content itself has no definite height.
 func (e *Engine) placeScrollChildren(parent *Node, cr Rect) {
+	if parent.dir == Horizontal {
+		e.placeHorizontalScrollChildren(parent, cr)
+		return
+	}
 	children := parent.children
 	contentH := 0.0
 	for i, c := range children {
@@ -405,6 +411,40 @@ func (e *Engine) placeScrollChildren(parent *Node, cr Rect) {
 	}
 }
 
+// placeHorizontalScrollChildren lays children left to right with no definite
+// main width, so Width Fill degrades to natural width and long content scrolls.
+func (e *Engine) placeHorizontalScrollChildren(parent *Node, cr Rect) {
+	children := parent.children
+	const unconstrainedW = math.MaxFloat64 / 4
+	contentW := 0.0
+	for i, c := range children {
+		w := e.measure(c, unconstrainedW, cr.H).W
+		if c.st.Width.Mode == DimFixed {
+			w = max(0, c.st.Width.Value)
+		}
+		contentW += w
+		if i > 0 {
+			contentW += parent.st.Gap
+		}
+	}
+	parent.scrollXMax = math.Max(0, contentW-cr.W)
+	parent.scrollX = clamp(parent.scrollX, 0, parent.scrollXMax)
+	cursor := cr.X - parent.scrollX
+	for _, c := range children {
+		nat := e.measure(c, unconstrainedW, cr.H)
+		w := nat.W
+		if c.st.Width.Mode == DimFixed {
+			w = max(0, c.st.Width.Value)
+		}
+		crossH := resolveCrossH(c, nat.H, cr.H, parent.st.Align)
+		crossY := cr.Y
+		if c.kind != kindSpacer {
+			crossY += crossOffset(parent.st.Align, cr.H-crossH)
+		}
+		e.placeTree(c, Rect{X: cursor, Y: crossY, W: w, H: crossH})
+		cursor += w + parent.st.Gap
+	}
+}
 func flexMainHeight(c *Node, definite bool) bool {
 	return definite && (c.st.Height.Mode == DimFill || (c.kind == kindSpacer && c.st.Height.Mode == DimAuto))
 }

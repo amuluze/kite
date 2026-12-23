@@ -143,8 +143,10 @@ func registerViewClass() {
 				return
 			}
 			x, y := eventPoint(self, ev)
+			precise := sendBool(ev, "hasPreciseScrollingDeltas")
+			dx := msgSendFloat(ev, sel("scrollingDeltaX"))
 			dy := msgSendFloat(ev, sel("scrollingDeltaY"))
-			st.callbacks.OnScroll(x, y, normalizeScrollDelta(dy, sendBool(ev, "hasPreciseScrollingDeltas")))
+			st.callbacks.OnScroll(x, y, normalizeScrollDelta(dx, precise), normalizeScrollDelta(dy, precise))
 		}),
 		method("keyDown:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)

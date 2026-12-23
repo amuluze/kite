@@ -273,9 +273,10 @@ func hitNode(n *Node, x, y float64) *Node {
 	return nil
 }
 
-// scrollNodeAt returns the innermost scroll container under (x, y), honoring
-// ancestor scroll viewports.
-func scrollNodeAt(n *Node, x, y float64) *Node {
+// scrollChainAt returns enabled scroll containers under (x, y) ordered from
+// innermost to outermost, pruning children clipped by ancestor viewports.
+func scrollChainAt(n *Node, x, y float64) []*Node {
+	var out []*Node
 	if n == nil || n.effectiveDisabled() {
 		return nil
 	}
@@ -283,14 +284,12 @@ func scrollNodeAt(n *Node, x, y float64) *Node {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {
-		if s := scrollNodeAt(n.children[i], x, y); s != nil {
-			return s
-		}
+		out = append(out, scrollChainAt(n.children[i], x, y)...)
 	}
 	if n.kind == kindScroll {
-		return n
+		out = append(out, n)
 	}
-	return nil
+	return out
 }
 
 func (e *Engine) setHovered(n *Node) {
@@ -1175,28 +1174,71 @@ func (e *Engine) HandleMouseLeave() {
 	e.setHovered(nil)
 }
 
-// HandleScroll applies a vertical scroll delta at (x, y) to the innermost
-// scroll container under the pointer. Positive dy moves toward later content;
-// scrolling up breaks bottom-follow, reaching the end restores it.
+// HandleScroll applies a vertical wheel delta to a scroll container under
+// (x, y). It is equivalent to HandleScrollDelta with dx = 0.
 func (e *Engine) HandleScroll(x, y, dy float64) {
+	e.HandleScrollDelta(x, y, 0, dy)
+}
+
+// HandleScrollDelta routes horizontal and vertical wheel deltas to the
+// innermost scroll container under (x, y) matching each axis and able to move
+// in the requested direction. Containers at a boundary or without overflow on
+// that axis yield to outer containers. Positive dy moves toward later vertical
+// content; upward scrolling breaks bottom-follow, reaching bottom restores it.
+func (e *Engine) HandleScrollDelta(x, y, dx, dy float64) {
 	DrainPosted()
 	e.ensureLayout()
-	if dy == 0 {
+	if dx == 0 && dy == 0 {
 		return
 	}
-	s := scrollNodeAt(e.root, x, y)
-	if s == nil || s.effectiveDisabled() {
-		return
+	chain := scrollChainAt(e.root, x, y)
+	changed := false
+	if dx != 0 {
+		if s := scrollAxisTarget(chain, Horizontal, dx); s != nil {
+			before := s.scrollX
+			s.scrollX = clamp(s.scrollX+dx, 0, s.scrollXMax)
+			if s.scrollX != before {
+				e.markNodeLayout(s, false)
+				changed = true
+			}
+		}
 	}
-	before := s.scrollY
-	s.scrollY = clamp(s.scrollY+dy, 0, s.scrollMax)
-	if dy < 0 {
-		s.scrollFollow = false
-	} else if s.scrollMax > 0 && s.scrollY >= s.scrollMax {
-		s.scrollFollow = true
+	if dy != 0 {
+		if s := scrollAxisTarget(chain, Vertical, dy); s != nil {
+			before := s.scrollY
+			s.scrollY = clamp(s.scrollY+dy, 0, s.scrollMax)
+			if dy < 0 {
+				s.scrollFollow = false
+			} else if s.scrollMax > 0 && s.scrollY >= s.scrollMax {
+				s.scrollFollow = true
+			}
+			if s.scrollY != before {
+				e.markNodeLayout(s, false)
+				changed = true
+			}
+		}
 	}
-	if s.scrollY != before {
-		e.markNodeLayout(s, false)
+	if changed {
 		e.invalidateNow()
 	}
+}
+
+func scrollAxisTarget(chain []*Node, axis Direction, delta float64) *Node {
+	for _, s := range chain {
+		if s.dir != axis {
+			continue
+		}
+		pos, maxOff := s.scrollY, s.scrollMax
+		if axis == Horizontal {
+			pos, maxOff = s.scrollX, s.scrollXMax
+		}
+		if maxOff <= 0 {
+			continue
+		}
+		if (delta < 0 && pos <= 0) || (delta > 0 && pos >= maxOff) {
+			continue
+		}
+		return s
+	}
+	return nil
 }
