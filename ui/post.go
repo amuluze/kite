@@ -126,6 +126,10 @@ func (e *Engine) Close() {
 	e.dragSlider = nil
 	e.dragText = nil
 	e.dragSelect = nil
+	if e.dragTabClose != nil {
+		e.dragTabClose.tabCloseDownIdx = -1
+	}
+	e.dragTabClose = nil
 	e.dragLinkNode = nil
 	e.dragLinkSpan = -1
 	e.roSelDrag = nil

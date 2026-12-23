@@ -35,33 +35,36 @@ type Node struct {
 	styleOwners map[styleProp]uint32
 
 	// Content and bound values.
-	text          string
-	maxLines      int
-	ellipsis      bool
-	placeholder   string
-	password      bool
-	value         *Signal[string]
-	checked       *Signal[bool]
-	slider        *Signal[float64]
-	sliderMin     float64
-	sliderMax     float64
-	sliderValue   float64
-	sliderStep    float64
-	progressMin   float64
-	progressMax   float64
-	progressVal   float64
-	spans         []Span
-	options       []string
-	selectedIndex int
-	tabsReveal    int
-	tabsRevealSet bool
-	caret         int
-	selAnchor     int
-	marked        string
-	contextMenu   []MenuItem
-	syncingText   bool
-	undoStack     []textSnapshot
-	redoStack     []textSnapshot
+	text            string
+	maxLines        int
+	ellipsis        bool
+	placeholder     string
+	password        bool
+	value           *Signal[string]
+	checked         *Signal[bool]
+	slider          *Signal[float64]
+	sliderMin       float64
+	sliderMax       float64
+	sliderValue     float64
+	sliderStep      float64
+	progressMin     float64
+	progressMax     float64
+	progressVal     float64
+	spans           []Span
+	options         []string
+	selectedIndex   int
+	tabsReveal      int
+	tabsRevealSet   bool
+	tabsClosable    bool
+	tabOnClose      func(label string, index int)
+	tabCloseDownIdx int
+	caret           int
+	selAnchor       int
+	marked          string
+	contextMenu     []MenuItem
+	syncingText     bool
+	undoStack       []textSnapshot
+	redoStack       []textSnapshot
 
 	// Handlers.
 	onClick  func()

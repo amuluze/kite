@@ -57,6 +57,7 @@ type Engine struct {
 	dragText       *Node
 	roSelDrag      *Node
 	dragSelect     *Node
+	dragTabClose   *Node
 	dragLinkNode   *Node
 	dragLinkSpan   int
 	selectPopup    SelectPopupHandler
@@ -362,6 +363,15 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 			return
 		}
 	}
+	if e.dragTabClose != nil {
+		if e.dragTabClose.detached || e.dragTabClose.effectiveDisabled() {
+			e.dragTabClose.tabCloseDownIdx = -1
+			e.dragTabClose = nil
+		} else {
+			e.invalidateNow()
+			return
+		}
+	}
 	if e.dragSelect != nil {
 		if e.dragSelect.detached || e.dragSelect.effectiveDisabled() {
 			e.dragSelect.pressed = false
@@ -468,6 +478,14 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 			e.setFocused(nil)
 		} else {
 			e.setFocused(hit)
+			if hit.tabsClosable {
+				if ci := e.tabCloseAtPoint(hit, x, y); ci >= 0 {
+					e.dragTabClose = hit
+					hit.tabCloseDownIdx = ci
+					e.invalidateNow()
+					return
+				}
+			}
 			e.selectTab(hit, e.tabIndexAtPoint(hit, x, y))
 		}
 	case kindRichText:
@@ -535,6 +553,18 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 			if cb != nil {
 				cb()
 			}
+		}
+		e.invalidateNow()
+		return
+	}
+	if e.dragTabClose != nil {
+		n := e.dragTabClose
+		downIdx := n.tabCloseDownIdx
+		n.tabCloseDownIdx = -1
+		e.dragTabClose = nil
+		if !n.detached && !n.effectiveDisabled() && downIdx >= 0 && downIdx < len(n.options) &&
+			n.tabsClosable && n.tabOnClose != nil && e.tabCloseAtPoint(n, x, y) == downIdx {
+			n.tabOnClose(n.options[downIdx], downIdx)
 		}
 		e.invalidateNow()
 		return
@@ -937,6 +967,10 @@ func (e *Engine) disabledChanged(n *Node) {
 		e.dragSelect.pressed = false
 		e.dragSelect = nil
 	}
+	if e.dragTabClose != nil && nodeWithin(e.dragTabClose, n) {
+		e.dragTabClose.tabCloseDownIdx = -1
+		e.dragTabClose = nil
+	}
 	if e.dragLinkNode != nil && nodeWithin(e.dragLinkNode, n) {
 		e.dragLinkNode = nil
 		e.dragLinkSpan = -1
@@ -970,6 +1004,17 @@ func (e *Engine) dropDetached() {
 	}
 	if e.dragSelect != nil && e.dragSelect.detached {
 		e.dragSelect = nil
+	}
+	if e.dragTabClose != nil && e.dragTabClose.detached {
+		e.dragTabClose.tabCloseDownIdx = -1
+		e.dragTabClose = nil
+	}
+	if e.dragLinkNode != nil && e.dragLinkNode.detached {
+		e.dragLinkNode = nil
+		e.dragLinkSpan = -1
+	}
+	if e.roSelDrag != nil && e.roSelDrag.detached {
+		e.roSelDrag = nil
 	}
 }
 
@@ -1117,6 +1162,12 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 					return
 				case "End":
 					e.moveTabSelection(n, len(n.options)-1)
+					return
+				case "Delete", "Backspace":
+					if !ev.Repeat && n.tabsClosable && n.tabOnClose != nil &&
+						n.selectedIndex >= 0 && n.selectedIndex < len(n.options) {
+						n.tabOnClose(n.options[n.selectedIndex], n.selectedIndex)
+					}
 					return
 				}
 			case kindSelect:
