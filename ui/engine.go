@@ -852,6 +852,7 @@ func (e *Engine) clearMarked(n *Node) {
 		return
 	}
 	n.marked = ""
+	n.markCaret, n.markAnchor = 0, 0
 	if n.kind == kindTextArea {
 		e.markNodeLayout(n, true)
 	} else if n.kind == kindTextInput {
@@ -1068,6 +1069,7 @@ func (e *Engine) restoreTextSnapshot(n *Node, s textSnapshot) {
 		n.selAnchor = len(runes)
 	}
 	n.marked = ""
+	n.markCaret, n.markAnchor = 0, 0
 	e.setTextValue(n, s.text)
 	if n.kind == kindTextArea || n.kind == kindTextInput {
 		if n.kind == kindTextArea {

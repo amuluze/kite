@@ -138,11 +138,12 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnCharIndexForPoint: func(x, y float64) uint {
 			return eng.CharacterIndexForPoint(x, y)
 		},
-		OnSetMarkedText: func(text string) { eng.SetMarkedText(text) },
+		OnIMERanges:     eng.FocusedIMERanges,
+		OnSetMarkedText: eng.SetMarkedTextRange,
 		OnUnmarkText:    func() { eng.UnmarkText() },
-		OnInsertText:    func(text string) { eng.CommitText(text) },
-		OnAXSnapshot: eng.AccessibilitySnapshot,
-		OnAXAction:   eng.AccessibilityAction,
+		OnInsertText:    eng.CommitTextRange,
+		OnAXSnapshot:    eng.AccessibilitySnapshot,
+		OnAXAction:      eng.AccessibilityAction,
 		OnCaretRect: func() (float64, float64, float64, float64, bool) {
 			r, ok := eng.FocusedCaretRect()
 			return r.X, r.Y, r.W, r.H, ok

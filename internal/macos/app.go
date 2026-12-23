@@ -49,10 +49,11 @@ type Callbacks struct {
 	OnAXAction          func(index int, action string) bool
 	OnTextState         func() (text string, caret, anchor int, marked string, ok bool)
 	OnIMEText           func() (string, bool)
+	OnIMERanges         func() (marked, selected ui.TextRange, ok bool)
 	OnCharIndexForPoint func(x, y float64) uint
-	OnSetMarkedText     func(text string)
+	OnSetMarkedText     func(text string, selected, replacement ui.TextRange)
 	OnUnmarkText        func()
-	OnInsertText        func(text string)
+	OnInsertText        func(text string, replacement ui.TextRange)
 	OnCaretRect         func() (x, y, w, h float64, ok bool)
 	OnAppearanceChange  func(dark bool)
 	OnShouldClose       func() bool
