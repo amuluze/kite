@@ -6,6 +6,9 @@ import "math"
 // widget. The preedit is not written to the bound signal until CommitText; an
 // empty string cancels the preedit.
 func (e *Engine) SetMarkedText(text string) {
+	if e == nil || e.closed.Load() {
+		return
+	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
 		return
@@ -22,6 +25,9 @@ func (e *Engine) SetMarkedText(text string) {
 
 // UnmarkText clears the IME preedit without changing the bound text.
 func (e *Engine) UnmarkText() {
+	if e == nil || e.closed.Load() {
+		return
+	}
 	n := e.focused
 	if n == nil || n.marked == "" {
 		return
@@ -37,6 +43,9 @@ func (e *Engine) UnmarkText() {
 // CommitText replaces the focused widget's selection with text, clears any IME
 // preedit, and writes the new value to the bound signal.
 func (e *Engine) CommitText(text string) {
+	if e == nil || e.closed.Load() {
+		return
+	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
 		return

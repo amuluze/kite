@@ -198,6 +198,34 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("clearing menu: %w", err)
 	}
 
+	// 3b. Cross-thread ui.Post from a background goroutine is delivered and
+	// executed on the main thread during native draw pumping.
+	postedOnMain := false
+	postedDone := make(chan struct{})
+	go func() {
+		ui.Post(func() {
+			postedOnMain = isMainThread()
+			close(postedDone)
+		})
+	}()
+	postedFlushed := false
+	for i := 0; i < 20; i++ {
+		select {
+		case <-postedDone:
+			postedFlushed = true
+		default:
+		}
+		if postedFlushed {
+			break
+		}
+		send(w.view, "setNeedsDisplay:")
+		send(w.view, "display")
+		pumpRunLoop(0.05)
+	}
+	if !postedFlushed || !postedOnMain {
+		return fmt.Errorf("cross-thread ui.Post did not execute on main thread (flushed=%v onMain=%v)", postedFlushed, postedOnMain)
+	}
+
 	// 4b. Real KiteView NSTextInputClient bridge: composed preedit, selectedRange,
 	// attributedSubstring consistency, characterIndexForPoint, and commit.
 	imeText := ui.NewSignal("a")
