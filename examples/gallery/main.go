@@ -4,6 +4,7 @@ package main
 
 import (
 	"log"
+	"strings"
 
 	"github.com/amuluze/kite"
 	"github.com/amuluze/kite/ui"
@@ -21,6 +22,7 @@ type galleryState struct {
 	note          *ui.Signal[string]
 	linkClicks    *ui.Signal[int]
 	innerTab      *ui.Signal[string]
+	dropped       *ui.Signal[string]
 }
 
 func newGalleryState() *galleryState {
@@ -37,6 +39,7 @@ func newGalleryState() *galleryState {
 		note:          ui.NewSignal(""),
 		linkClicks:    ui.NewSignal(0),
 		innerTab:      ui.NewSignal("General"),
+		dropped:       ui.NewSignal("尚未拖入文件"),
 	}
 	s.partial = ui.NewMemo(func() bool {
 		n := 0
@@ -122,6 +125,11 @@ func galleryView(s *galleryState, builds *int) func() {
 					ui.Text("Drag-select this static label to copy a phrase.").Key("selectable").Selectable().FillWidth().FontSize(14)
 
 					ui.TextArea(s.note).Key("note").FillWidth().Height(110).Placeholder("在此输入多行备注… 支持横向与纵向滚动")
+					ui.Column().Key("dropzone").Width(360).Height(76).Pad(10).Radius(8).Border(1, ui.ThemeBorder).
+						OnDropFiles(func(paths []string) { s.dropped.Set(strings.Join(paths, ", ")) }).Children(func() {
+						ui.Text("把文件拖到这里（原生 NSDraggingDestination）").FontSize(12).Bold()
+						ui.Textf("路径: %s", s.dropped).Key("drop-label").FontSize(11).Foreground(ui.ThemeMuted)
+					})
 				})
 			})
 

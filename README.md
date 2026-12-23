@@ -30,7 +30,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 ## 特性
 
-- **原生 macOS 窗口与菜单**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义；`App.SetMenu` 创建原生应用菜单栏、子菜单、快捷键与勾选态；`Window.Alert` 显示原生模态 `NSAlert`；`Window.OpenFile` / `Window.SaveFile` 弹出原生文件打开/保存面板；输入框悬停自动显示 I 型光标，链接悬停显示手型光标。
+- **原生 macOS 窗口与菜单**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义；`App.SetMenu` 创建原生应用菜单栏、子菜单、快捷键与勾选态；`Window.Alert` 显示原生模态 `NSAlert`；`Window.OpenFile` / `Window.SaveFile` 弹出原生文件打开/保存面板；任意节点可挂 `.OnDropFiles(fn)` 接收 Finder 文件拖入（悬停 Accent 描边反馈）；输入框悬停自动显示 I 型光标，链接悬停显示手型光标。
 - **原生绘制**：CoreGraphics 画圆角矩形、描边与线段；CoreText 排版并绘制文字（含中文），布局与绘制共用同一套度量。
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`；写入相等值不触发；Memo 值未变时截断传播。

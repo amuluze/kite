@@ -104,6 +104,11 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnMouseDown: func(x, y float64, clickCount int, mods ui.Modifiers) {
 			eng.HandleMouseDownWithMods(x, y, 0, clickCount, mods)
 		},
+		OnFilesDragMove: func(x, y float64) bool {
+			return eng.HandleFilesDragMove(x, y)
+		},
+		OnFilesDragExit: func() { eng.HandleFilesDragExit() },
+		OnFilesDrop:     eng.HandleDropFiles,
 		OnWindowDragAt: func(x, y float64, ev uintptr) bool {
 			if !eng.WindowDragAt(x, y) || native == nil {
 				return false
