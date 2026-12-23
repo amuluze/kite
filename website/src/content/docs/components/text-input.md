@@ -3,7 +3,7 @@ title: "TextInput 输入框"
 description: "绑定字符串信号的单行输入框，支持聚焦、编辑与 Enter 提交。"
 ---
 
-TextInput(value)（别名 TextField）把单行输入框绑定到 *Signal[string]。点击后在指针最近的字符边界放置光标并显示插入光标，按住拖动可扩展选区；键入、Backspace / Delete、左右方向键、Home / End 会更新信号，布局与绘制自动跟随。按 Enter 触发 OnSubmit。
+TextInput(value)（别名 TextField）把单行输入框绑定到 *Signal[string]。点击后在指针最近的字符边界放置光标并显示插入光标，按住拖动可扩展选区；双击选中单词、三击选中整行，从双击或三击状态拖动会按词或按行扩展选区；键入、Backspace / Delete、左右方向键、Home / End 会更新信号，布局与绘制自动跟随。按 Enter 触发 OnSubmit。
 
 [页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go)
 
@@ -46,7 +46,7 @@ ui.Column().Gap(10).Children(func() {
 
 ## 键盘与状态
 
-- 点击输入框聚焦并在指针最近的字符边界放置光标，按住拖动扩展选区；Left / Right 移动光标，Home / End 移到首尾，Backspace / Delete 删除字符，Tab 切换焦点，Escape 失焦。
+- 点击输入框聚焦并在指针最近的字符边界放置光标，按住拖动扩展选区；双击选词，三击选整行，继续拖动按对应粒度扩展；Left / Right 移动光标，Home / End 移到首尾，Backspace / Delete 删除字符，Tab 切换焦点，Escape 失焦。
 - 按住 Shift 加 Left / Right / Home / End 扩展选区；选区绘制 `Accent` 25% 透明高亮，输入或删除会替换选区。
 - Cmd/Ctrl+A 全选；Cmd/Ctrl+C / X / V 复制、剪切、粘贴（通过 `Engine.SetClipboard` 注入，macOS 使用 NSPasteboard）。单行输入框粘贴时把换行规范为空格。
 - Option+Left/Right 按词移动光标，Option+Backspace/Delete 按词删除；Cmd+Left/Right 移到首尾，Cmd+Backspace/Delete 删除到光标前/后的全部内容；以上移动键与 Shift 组合扩展选区。

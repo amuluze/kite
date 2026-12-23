@@ -47,12 +47,15 @@ type Engine struct {
 	layoutVisits  int
 	invalidate    func()
 
-	hovered    *Node
-	pressed    *Node
-	focused    *Node
-	dragSlider *Node
-	dragText   *Node
-	clipboard  Clipboard
+	hovered      *Node
+	pressed      *Node
+	focused      *Node
+	dragSlider   *Node
+	dragText     *Node
+	textSelMode  int // 0 = character, 1 = word, 2 = line while dragging text
+	textSelStart int
+	textSelEnd   int
+	clipboard    Clipboard
 
 	closed atomic.Bool
 	wakeID uint64
@@ -321,8 +324,9 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 	if e.dragText != nil {
 		if e.dragText.detached || e.dragText.effectiveDisabled() {
 			e.dragText = nil
+			e.textSelMode = 0
 		} else {
-			e.moveTextCaretToPoint(e.dragText, x, y, true)
+			e.dragTextSelectionToPoint(e.dragText, x, y)
 			e.setHovered(e.hitTest(x, y))
 			return
 		}
@@ -330,13 +334,20 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 	e.setHovered(e.hitTest(x, y))
 }
 
-// HandleMouseDown begins a press, focus change or slider drag.
+// HandleMouseDown begins a single-click press, focus change or slider drag.
 func (e *Engine) HandleMouseDown(x, y float64, button int) {
+	e.HandleMouseDownCount(x, y, button, 1)
+}
+
+// HandleMouseDownCount begins a press with a platform click count: 1 places
+// the caret, 2 selects a word and 3 or more select a line.
+func (e *Engine) HandleMouseDownCount(x, y float64, button, clickCount int) {
 	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
 		return
 	}
+	e.textSelMode = 0
 	hit := e.hitTest(x, y)
 	if hit == nil {
 		e.setFocused(nil)
@@ -345,7 +356,7 @@ func (e *Engine) HandleMouseDown(x, y float64, button int) {
 	switch hit.kind {
 	case kindTextInput, kindTextArea:
 		e.setFocused(hit)
-		e.moveTextCaretToPoint(hit, x, y, false)
+		e.beginTextMouseSelection(hit, x, y, clickCount)
 		e.dragText = hit
 	case kindButton, kindCheckbox:
 		e.setFocused(hit)
@@ -387,8 +398,9 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 		n := e.dragText
 		e.dragText = nil
 		if !n.detached && !n.effectiveDisabled() {
-			e.moveTextCaretToPoint(n, x, y, true)
+			e.dragTextSelectionToPoint(n, x, y)
 		}
+		e.textSelMode = 0
 		e.invalidateNow()
 	}
 	p := e.pressed
@@ -424,6 +436,104 @@ func (e *Engine) moveTextCaretToPoint(n *Node, x, y float64, keepAnchor bool) {
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
+}
+
+func (e *Engine) beginTextMouseSelection(n *Node, x, y float64, clickCount int) {
+	oldCaret, oldAnchor, oldMarked := n.caret, n.selAnchor, n.marked
+	e.clearMarked(n)
+	idx := e.textIndexAtPoint(n, x, y)
+	e.textSelStart, e.textSelEnd = idx, idx
+	e.textSelMode = 0
+	n.caret, n.selAnchor = idx, idx
+	if clickCount >= 2 {
+		mode := 1
+		if clickCount >= 3 {
+			mode = 2
+		}
+		start, end := textUnitBounds([]rune(n.text), idx, mode)
+		n.selAnchor, n.caret = start, end
+		e.textSelStart, e.textSelEnd = start, end
+		e.textSelMode = mode
+	}
+	if n.kind == kindTextArea && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
+		e.markNodeLayout(n, false)
+	}
+	e.invalidateNow()
+}
+
+func (e *Engine) dragTextSelectionToPoint(n *Node, x, y float64) {
+	if e.textSelMode == 0 {
+		e.moveTextCaretToPoint(n, x, y, true)
+		return
+	}
+	oldCaret, oldAnchor, oldMarked := n.caret, n.selAnchor, n.marked
+	e.clearMarked(n)
+	idx := e.textIndexAtPoint(n, x, y)
+	s, end := textUnitBounds([]rune(n.text), idx, e.textSelMode)
+	switch {
+	case s == e.textSelStart && end == e.textSelEnd:
+		n.selAnchor, n.caret = e.textSelStart, e.textSelEnd
+	case end <= e.textSelStart:
+		n.selAnchor, n.caret = e.textSelEnd, s
+	case s >= e.textSelEnd:
+		n.selAnchor, n.caret = e.textSelStart, end
+	default:
+		n.selAnchor, n.caret = e.textSelStart, e.textSelEnd
+	}
+	if n.kind == kindTextArea && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
+		e.markNodeLayout(n, false)
+	}
+	e.invalidateNow()
+}
+
+func textUnitBounds(runes []rune, at, mode int) (int, int) {
+	if len(runes) == 0 {
+		return 0, 0
+	}
+	if at < 0 {
+		at = 0
+	} else if at > len(runes) {
+		at = len(runes)
+	}
+	if mode >= 2 {
+		start, end := lineBounds(runes, at)
+		if end < len(runes) && runes[end] == '\n' {
+			end++
+		}
+		return start, end
+	}
+	probe := at
+	if probe >= len(runes) {
+		probe = len(runes) - 1
+	}
+	// A click in the right half of a word maps to the boundary after it;
+	// bias that boundary to the word on its left rather than the space.
+	if probe > 0 && !isWordRune(runes[probe]) && isWordRune(runes[probe-1]) {
+		probe--
+	}
+	cls := textUnitClass(runes[probe])
+	start := probe
+	for start > 0 && runes[start-1] != '\n' && textUnitClass(runes[start-1]) == cls {
+		start--
+	}
+	end := probe + 1
+	for end < len(runes) && runes[end] != '\n' && textUnitClass(runes[end]) == cls {
+		end++
+	}
+	return start, end
+}
+
+func textUnitClass(r rune) int {
+	switch {
+	case r == '\n':
+		return 3
+	case isWordRune(r):
+		return 0
+	case r == ' ' || r == '\t':
+		return 1
+	default:
+		return 2
+	}
 }
 
 func (e *Engine) toggleCheckbox(n *Node) {
@@ -578,6 +688,7 @@ func (e *Engine) disabledChanged(n *Node) {
 	}
 	if e.dragText != nil && nodeWithin(e.dragText, n) {
 		e.dragText = nil
+		e.textSelMode = 0
 	}
 }
 
@@ -598,6 +709,7 @@ func (e *Engine) dropDetached() {
 	}
 	if e.dragText != nil && e.dragText.detached {
 		e.dragText = nil
+		e.textSelMode = 0
 	}
 }
 

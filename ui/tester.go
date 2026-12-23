@@ -143,10 +143,16 @@ func (t *Tester) ClickKey(key string) bool {
 	return true
 }
 
-// Click dispatches a pointer move, press and release at (x, y).
+// Click dispatches a single-click press and release at (x, y).
 func (t *Tester) Click(x, y float64) {
+	t.ClickCount(x, y, 1)
+}
+
+// ClickCount dispatches a press and release with a platform click count,
+// allowing word (2) and line (3) selection tests.
+func (t *Tester) ClickCount(x, y float64, count int) {
 	t.Move(x, y)
-	t.e.HandleMouseDown(x, y, 0)
+	t.e.HandleMouseDownCount(x, y, 0, count)
 	t.e.HandleMouseUp(x, y, 0)
 	t.Scene()
 }
