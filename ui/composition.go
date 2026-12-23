@@ -115,13 +115,8 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 		lineH = n.st.FontSize
 	}
 	if n.kind == kindTextInput {
-		display := n.text
-		caret := n.caret
+		display, caret, _, _ := e.textInputDisplay(n)
 		runes := []rune(display)
-		if n.marked != "" {
-			display, _, caret = n.composedText()
-			runes = []rune(display)
-		}
 		if caret < 0 {
 			caret = 0
 		}

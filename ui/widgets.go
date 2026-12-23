@@ -118,6 +118,37 @@ func TextInput(value *Signal[string]) *Node {
 // TextField is an alias for TextInput.
 func TextField(value *Signal[string]) *Node { return TextInput(value) }
 
+// Placeholder sets muted hint text for a TextInput when its value is empty.
+func (n *Node) Placeholder(text string) *Node {
+	if n == nil {
+		return n
+	}
+	if n.placeholder != text {
+		n.placeholder = text
+		n.paintChanged()
+	}
+	return n
+}
+
+// Password enables bullet masking and disables copy/cut of the value for a
+// TextInput (calling with no arguments enables it). Paste remains enabled.
+func (n *Node) Password(mask ...bool) *Node {
+	v := true
+	if len(mask) > 0 {
+		v = mask[0]
+	}
+	if n == nil || n.password == v {
+		return n
+	}
+	n.password = v
+	if n.engine != nil {
+		n.engine.layoutNodeChanged(n, false)
+	} else {
+		n.paintChanged()
+	}
+	return n
+}
+
 // TextArea returns a multi-line text field bound to value. Enter inserts a
 // newline; Cmd/Ctrl+Enter triggers OnSubmit. Long content scrolls vertically
 // inside a fixed-height area, and long lines are clipped.

@@ -949,12 +949,12 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			n.caret = len(runes)
 		case "c":
 			start, end := n.selectionBounds(len(runes))
-			if start < end && e.clipboard != nil {
+			if !n.password && start < end && e.clipboard != nil {
 				e.clipboard.WriteText(string(runes[start:end]))
 			}
 		case "x":
 			start, end := n.selectionBounds(len(runes))
-			if start < end {
+			if !n.password && start < end {
 				if e.clipboard != nil {
 					e.clipboard.WriteText(string(runes[start:end]))
 				}

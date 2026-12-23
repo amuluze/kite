@@ -93,6 +93,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Center | `func (n *Node) Center() *Node` | 链式设置 `AlignCenter` + `JustifyCenter`。 |
 | OnClick / OnSubmit | `func (n *Node) OnClick(fn func()) *Node · OnSubmit(fn func()) *Node` | 设置点击回调（任意节点，指针在节点内按下并释放才触发；悬停与按下时该节点绘制 `Hover` / `Pressed` 背景）或输入框提交回调（TextInput 为 Enter，TextArea 为 Cmd/Ctrl+Enter）。 |
 | Disabled | `func (n *Node) Disabled(disabled ...bool) *Node` | 静态禁用节点及其后代（无参数等价于 true，false 恢复）；禁用时忽略指针/键盘、不参与焦点链、灰化绘制。 |
+| Placeholder / Password | `func (n *Node) Placeholder(text string) *Node · Password(mask ...bool) *Node` | TextInput 空值占位提示与密码掩码；`Password()` 无参数开启圆点掩码并禁用复制/剪切（保留粘贴），`Password(false)` 恢复明文显示。 |
 | 链式样式 | `Width · Height · Fill · FillWidth · FillHeight · Pad · PadXY · Gap · Align · Justify · Radius · Border · Background · Foreground · FontSize · Bold · TextAlign` | 与样式属性同名的便捷方法；颜色与字号方法接受具体值、函数、信号或 memo。 |
 
 ## 无窗口测试
