@@ -52,9 +52,74 @@ func (e *Engine) placeTree(n *Node, r Rect) {
 		e.syncTabsScroll(n)
 	}
 	switch n.kind {
-	case kindBox, kindRoot, kindDynamic, kindScroll:
+	case kindBox, kindRoot, kindScroll:
 		e.placeChildren(n, n.contentRect())
 	}
+}
+
+// layoutChildren returns the direct layout participants of n. Dynamic Show/Each
+// containers are layout-transparent groups (like CSS display: contents): their
+// leaf children participate directly in the nearest non-dynamic ancestor's axis
+// and Gap. Nodes without dynamic children return their original slice unchanged.
+func layoutChildren(n *Node) []*Node {
+	direct := n.children
+	for _, c := range direct {
+		if c.kind == kindDynamic {
+			out := n.layoutKids[:0]
+			for _, child := range direct {
+				out = appendFlattened(out, child)
+			}
+			n.layoutKids = out
+			return out
+		}
+	}
+	return direct
+}
+
+func appendFlattened(out []*Node, c *Node) []*Node {
+	if c.kind == kindDynamic {
+		for _, child := range c.children {
+			out = appendFlattened(out, child)
+		}
+		return out
+	}
+	return append(out, c)
+}
+
+// syncDynamicGroupBounds updates each direct dynamic group's abs to the union
+// of its laid-out descendants (post-order so nested fragments have bounds too).
+func syncDynamicGroupBounds(parent *Node) {
+	for _, c := range parent.children {
+		if c.kind == kindDynamic {
+			syncDynamicNodeBounds(c)
+		}
+	}
+}
+
+func syncDynamicNodeBounds(n *Node) {
+	for _, c := range n.children {
+		if c.kind == kindDynamic {
+			syncDynamicNodeBounds(c)
+		}
+	}
+	var r Rect
+	found := false
+	for _, c := range n.children {
+		cr := c.abs
+		if !found {
+			r, found = cr, true
+			continue
+		}
+		x0 := min(r.X, cr.X)
+		y0 := min(r.Y, cr.Y)
+		r.W = max(r.X+r.W, cr.X+cr.W) - x0
+		r.H = max(r.Y+r.H, cr.Y+cr.H) - y0
+		r.X, r.Y = x0, y0
+	}
+	if !found {
+		r = Rect{}
+	}
+	n.abs = r
 }
 
 func (e *Engine) translateSubtree(n *Node, dx, dy float64) {
@@ -242,9 +307,10 @@ func applyDims(n *Node, w, h float64) Size {
 func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 	cw := math.Max(0, maxW-n.padX())
 	ch := math.Max(0, maxH-n.padY())
+	children := layoutChildren(n)
 	switch n.dir {
 	case Vertical:
-		for i, c := range n.children {
+		for i, c := range children {
 			cs := e.measure(c, cw, ch)
 			if cs.W > w {
 				w = cs.W
@@ -255,7 +321,7 @@ func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 			}
 		}
 	case Horizontal:
-		for i, c := range n.children {
+		for i, c := range children {
 			cs := e.measure(c, cw, ch)
 			w += cs.W
 			if cs.H > h {
@@ -266,7 +332,7 @@ func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 			}
 		}
 	case Overlay:
-		for _, c := range n.children {
+		for _, c := range children {
 			cs := e.measure(c, cw, ch)
 			if cs.W > w {
 				w = cs.W
@@ -282,7 +348,8 @@ func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 }
 
 func (e *Engine) placeChildren(parent *Node, cr Rect) {
-	children := parent.children
+	children := layoutChildren(parent)
+	defer syncDynamicGroupBounds(parent)
 	if len(children) == 0 {
 		if parent.kind == kindScroll {
 			parent.scrollMax = 0
@@ -431,7 +498,7 @@ func (e *Engine) placeScrollChildren(parent *Node, cr Rect) {
 		e.placeHorizontalScrollChildren(parent, cr)
 		return
 	}
-	children := parent.children
+	children := layoutChildren(parent)
 	contentH := 0.0
 	for i, c := range children {
 		h := e.measure(c, cr.W, cr.H).H
@@ -469,7 +536,7 @@ func (e *Engine) placeScrollChildren(parent *Node, cr Rect) {
 // placeHorizontalScrollChildren lays children left to right with no definite
 // main width, so Width Fill degrades to natural width and long content scrolls.
 func (e *Engine) placeHorizontalScrollChildren(parent *Node, cr Rect) {
-	children := parent.children
+	children := layoutChildren(parent)
 	const unconstrainedW = math.MaxFloat64 / 4
 	contentW := 0.0
 	for i, c := range children {

@@ -12,7 +12,7 @@ type BoolValue interface {
 }
 
 type NumberValue interface {
-	int | float64 | func() float64 | *Signal[float64] | *Memo[float64]
+	int | float64 | func() float64 | func() int | *Signal[float64] | *Signal[int] | *Memo[float64] | *Memo[int]
 }
 
 type ColorValue interface {
@@ -57,9 +57,15 @@ func bindNumber[V NumberValue](v V, set func(float64)) {
 		set(x)
 	case func() float64:
 		Bind(x, set)
+	case func() int:
+		Bind(func() float64 { return float64(x()) }, set)
 	case *Signal[float64]:
 		Bind(x.Get, set)
+	case *Signal[int]:
+		Bind(func() float64 { return float64(x.Get()) }, set)
 	case *Memo[float64]:
 		Bind(x.Get, set)
+	case *Memo[int]:
+		Bind(func() float64 { return float64(x.Get()) }, set)
 	}
 }

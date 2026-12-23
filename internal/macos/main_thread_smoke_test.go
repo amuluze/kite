@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
@@ -59,7 +60,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 	a := NewApp()
 
 	var getMinSizeFn func(obj id, sel objc.SEL) NSSize
-	purego.RegisterFunc(&getMinSizeFn, msgSendAddr)
+	purego.RegisterFunc(&getMinSizeFn, msgSendForStructResult(unsafe.Sizeof(NSSize{})))
 	getContentSize := func(obj id, selector string) NSSize {
 		if selector == "contentMinSize" {
 			return getMinSizeFn(obj, sel("contentMinSize"))
@@ -279,8 +280,6 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 	w.state.callbacks.OnCharIndexForPoint = imeEng.CharacterIndexForPoint
 
-	var setMarkedFn func(obj id, s objc.SEL, text id, selected, replacement NSRange)
-	purego.RegisterFunc(&setMarkedFn, msgSendAddr)
 	var insertFn func(obj id, s objc.SEL, text id, replacement NSRange)
 	purego.RegisterFunc(&insertFn, msgSendAddr)
 	var attrSubFn func(obj id, s objc.SEL, r NSRange, actual *NSRange) id
@@ -290,15 +289,27 @@ func runWindowLifecycleMainThreadSmoke() error {
 	var charIdxFn func(obj id, s objc.SEL, p NSPoint) uint
 	purego.RegisterFunc(&charIdxFn, msgSendAddr)
 
+	var bridgeText string
+	var bridgeSel, bridgeRepl ui.TextRange
+	prevSetMarkedCB := w.state.callbacks.OnSetMarkedText
+	w.state.callbacks.OnSetMarkedText = func(text string, s, r ui.TextRange) {
+		bridgeText, bridgeSel, bridgeRepl = text, s, r
+		prevSetMarkedCB(text, s, r)
+	}
 	sMark := nsString("拼")
-	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark, NSRange{Location: 2, Length: 0}, NSRange{Location: nsNotFound, Length: 0})
+	callSetMarkedTextSysV(msgSendAddr, w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark, NSRange{Location: 2, Length: 0}, NSRange{Location: nsNotFound, Length: 0})
 	release(sMark)
+	w.state.callbacks.OnSetMarkedText = prevSetMarkedCB
+	if bridgeText != "拼" || bridgeSel.Location != 2 || bridgeSel.Length != 0 || bridgeRepl.Location != ui.TextRangeNotFound {
+		return fmt.Errorf("native setMarkedText bridge delivered wrong args: text=%q sel=%+v repl=%+v, want 拼 / {2,0} / NSNotFound", bridgeText, bridgeSel, bridgeRepl)
+	}
 	if _, _, _, marked, ok := imeEng.FocusedTextState(); !ok || marked != "拼" || !sendBool(w.view, "hasMarkedText") {
 		return fmt.Errorf("setMarkedText did not produce active preedit: marked=%q ok=%v", marked, ok)
 	}
+	_, engineSel, engineSelOK := imeEng.FocusedIMERanges()
 	sr := selRangeFn(w.view, sel("selectedRange"))
-	if sr.Location != 2 {
-		return fmt.Errorf("selectedRange after preedit = %+v, want Location 2 (after 'a拼')", sr)
+	if sr.Location != 2 || !engineSelOK || sr != (NSRange{Location: uint(engineSel.Location), Length: uint(engineSel.Length)}) {
+		return fmt.Errorf("selectedRange mismatch: native=%+v engineSel=%+v(ok=%v), want Location 2 after 'a拼'", sr, engineSel, engineSelOK)
 	}
 	var actualSub NSRange
 	attrStr := attrSubFn(w.view, sel("attributedSubstringForProposedRange:actualRange:"), NSRange{Location: 0, Length: 2}, &actualSub)
@@ -311,7 +322,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 
 	// firstRect and characterIndexForPoint through real view/window coordinate conversion.
 	var firstRectFn func(obj id, s objc.SEL, r NSRange, actual *NSRange) cgRect
-	purego.RegisterFunc(&firstRectFn, msgSendAddr)
+	purego.RegisterFunc(&firstRectFn, msgSendForStructResult(unsafe.Sizeof(cgRect{})))
 	caretScreen := firstRectFn(w.view, sel("firstRectForCharacterRange:actualRange:"), sr, nil)
 	if caretScreen.W <= 0 || caretScreen.H <= 0 {
 		return fmt.Errorf("firstRectForCharacterRange returned degenerate rect %+v", caretScreen)
@@ -349,7 +360,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 	// Caret is between "字" and trailing "拼" (UTF-16 offset 1). Preedit "拼音" is 2 UTF-16 units at [1,3),
 	// so markedRange = {1,2} and intra-preedit selected {1,1} -> selectedRange = {2,1}.
 	sPre := nsString("拼音")
-	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPre,
+	callSetMarkedTextSysV(msgSendAddr, w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPre,
 		NSRange{Location: 1, Length: 1}, NSRange{Location: nsNotFound, Length: 0})
 	release(sPre)
 	mr := selRangeFn(w.view, sel("markedRange"))
@@ -365,7 +376,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 
 	// Partial setMarkedText replacing only last preedit char (composed UTF-16 [2,3) = "音") with "声".
 	sPart := nsString("声")
-	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPart,
+	callSetMarkedTextSysV(msgSendAddr, w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPart,
 		NSRange{Location: 0, Length: 2}, NSRange{Location: 2, Length: 1})
 	release(sPart)
 	if imeText.Peek() != "字拼" {
@@ -398,7 +409,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 
 	sMark2 := nsString("に")
-	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark2, NSRange{}, NSRange{})
+	callSetMarkedTextSysV(msgSendAddr, w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark2, NSRange{}, NSRange{})
 	release(sMark2)
 	send(w.view, "unmarkText")
 	if sendBool(w.view, "hasMarkedText") {
@@ -501,12 +512,21 @@ func runWindowLifecycleMainThreadSmoke() error {
 	w.state.axCacheValid = false
 
 	arrA := send(w.view, "accessibilityChildren")
+	if arrA == 0 || sendInt(arrA, "count") < 3 || !w.state.axCacheValid {
+		return fmt.Errorf("initial accessibilityChildren cache invalid: arrA=%x count=%d valid=%v", arrA, sendInt(arrA, "count"), w.state.axCacheValid)
+	}
+	// This smoke runs on the initial OS main thread, exercising Invalidate's main-thread fast path.
+	w.Invalidate()
+	if w.state.axCacheValid {
+		return fmt.Errorf("main-thread Invalidate left axCacheValid=true (stale AX metadata until drawRect)")
+	}
 	arrB := send(w.view, "accessibilityChildren")
-	if arrA == 0 || sendInt(arrA, "count") < 3 || arrA != arrB {
-		return fmt.Errorf("accessibilityChildren cache mismatch: arrA=%x arrB=%x count=%d snapLen=%d", arrA, arrB, sendInt(arrA, "count"), len(axEng.AccessibilitySnapshot()))
+	arrB2 := send(w.view, "accessibilityChildren")
+	if arrB == 0 || sendInt(arrB, "count") < 3 || arrB != arrB2 {
+		return fmt.Errorf("rebuilt accessibilityChildren cache mismatch: arrB=%x arrB2=%x count=%d", arrB, arrB2, sendInt(arrB, "count"))
 	}
 	var frameFn func(obj id, s objc.SEL) NSRect
-	purego.RegisterFunc(&frameFn, msgSendAddr)
+	purego.RegisterFunc(&frameFn, msgSendForStructResult(unsafe.Sizeof(NSRect{})))
 	var roleFn func(obj id, s objc.SEL) id
 	purego.RegisterFunc(&roleFn, msgSendAddr)
 	if goString(roleFn(w.view, sel("accessibilityRole"))) != "AXGroup" {
@@ -514,8 +534,8 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 	btnElem := id(0)
 	foundMaskedPw := false
-	for i := 0; i < sendInt(arrA, "count"); i++ {
-		el := send(arrA, "objectAtIndex:", uintptr(i))
+	for i := 0; i < sendInt(arrB, "count"); i++ {
+		el := send(arrB, "objectAtIndex:", uintptr(i))
 		role := goString(roleFn(el, sel("accessibilityRole")))
 		fr := frameFn(el, sel("accessibilityFrame"))
 		if role == "" || fr.Size.Width <= 0 || fr.Size.Height <= 0 {
@@ -541,7 +561,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 	w.state.axCacheValid = false
 	arrC := send(w.view, "accessibilityChildren")
-	if arrC == 0 || sendInt(arrC, "count") != sendInt(arrA, "count") {
+	if arrC == 0 || sendInt(arrC, "count") != sendInt(arrB, "count") {
 		return fmt.Errorf("AX rebuild after invalidation count mismatch")
 	}
 	cleanupViewAX(w.state)
@@ -606,4 +626,17 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("save panel canCreateDirectories not enabled")
 	}
 	return nil
+}
+
+// callSetMarkedTextSysV sends setMarkedText:selectedRange:replacementRange: via
+// explicit SysV/ARM64 argument slots. purego v0.11.1's typed RegisterFunc can split
+// a trailing 16B struct across the last GPR (R9) and stack on amd64 instead of
+// placing the whole aggregate on the stack per SysV, so we pass slots directly.
+func callSetMarkedTextSysV(fn uintptr, obj id, s objc.SEL, text id, selected, replacement NSRange) {
+	if runtime.GOARCH == "amd64" {
+		// a6 (R9) is intentionally unused: replacement overflows whole to stack.
+		purego.SyscallN(fn, uintptr(obj), uintptr(s), uintptr(text), uintptr(selected.Location), uintptr(selected.Length), 0, uintptr(replacement.Location), uintptr(replacement.Length))
+		return
+	}
+	purego.SyscallN(fn, uintptr(obj), uintptr(s), uintptr(text), uintptr(selected.Location), uintptr(selected.Length), uintptr(replacement.Location), uintptr(replacement.Length))
 }

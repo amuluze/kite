@@ -45,7 +45,7 @@
 | 文档门禁命令 | `cd website && npm run doc:check` | 门禁自测（`node --test scripts/*.test.mjs`）+ 源级对账（`check-docs.mjs`）+ `astro check` + `astro build` + 产物链接/锚点扫描（`check-links.mjs`） |
 | 执行验证命令 | 根目录 `CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...` | 对应通用规范的 `doc:verify` 执行子集 |
 | 文档站维护说明 | `website/README.md` | 站点命令、内容契约、品牌资产、容器部署与带日期验证记录 |
-| CI | `.github/workflows/ci.yml`（macos-latest） | `go` job（build/vet/test，CGO_ENABLED=0）与 `docs` job（`npm run doc:check`） |
+| CI | `.github/workflows/ci.yml`（`go` 在 macos-15-intel，`docs` 在 ubuntu-latest） | `go` job（原生 x86_64 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`go test -race ./ui`、darwin/arm64 与 linux/windows 交叉 build）与 `docs` job（`bun install --frozen-lockfile` + `bun run doc:check`）；`main` 分支保护要求 PR 与 `go`/`docs` 必需检查通过 |
 | 正文语言 | 简体中文；标识符、命令、配置键保留原样 | 与使用者一致 |
 | Domain Spec 状态 | `draft` / `stable` / `deprecated` | 见 §7 |
 | 任务状态 | `planned` / `in_progress` / `done` / `dropped` | 见 §7；元数据统一用引用块 `> 状态:` |
@@ -235,7 +235,7 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 
 ### 3.8 打包、代码签名与部署文档
 
-- `docs/packaging.md` 的参数名、默认值与约束必须与 `go run ./cmd/kite build -h` 及 `cmd/kite` 校验逻辑一致；写清 `-dir` 与相对路径解析规则、`CGO_ENABLED=0` 行为、`universal2` 合并顺序与签名时机、临时目录原子替换与不覆盖非 `.app` 目录的安全边界。
+- `docs/packaging.md` 的参数名、默认值与约束必须与 `go run ./cmd/kite build -h` 及 `cmd/kite` 校验逻辑一致；写清 `-dir` 与相对路径解析规则、`CGO_ENABLED=0` 行为、`universal2` 合并顺序与签名时机、临时 staging 目录构建验签后替换（当前发布步骤为先删除再改名、非事务替换）与不覆盖非 `.app` 目录的安全边界。
 - 公证（notarization）、DMG、自动更新等未实现项必须明确标为未支持，不得写成可用命令。
 - `website/README.md` 容器章节与 `Dockerfile`、`compose.yml`、`nginx.conf` 保持一致（基础镜像、构建命令、端口映射与环境变量 `KITE_WEBSITE_PORT`、缓存策略）；未执行过的部署验证不得写成通过。
 

@@ -19,7 +19,10 @@ type eachRow[T comparable, K comparable] struct {
 // item changed under the same key are rebuilt, rows whose keys disappear are
 // detached with their bindings disposed, and new keys get new rows. The row
 // builder runs inside the current view only for newly built rows; use Children
-// or direct widget constructors there. The container lays rows out vertically.
+// or direct widget constructors there. Each is layout-transparent: spliced row
+// nodes participate in the nearest non-dynamic parent container's axis and Gap
+// (like CSS display: contents). Bounds of the returned node is the union of its
+// current rows' bounds; put padding/layout styles on row nodes rather than Each.
 func Each[T comparable, K comparable, V ListValue[T]](items V, key func(T) K, row func(T)) *Node {
 	n := newElement(kindDynamic)
 	n.dir = Vertical

@@ -340,6 +340,12 @@ func (w *Window) Invalidate() {
 		return
 	}
 	if isMainThread() {
+		// Keep accessibilityChildren's cached AX objects and the engine's AX
+		// snapshot target slice in lockstep before VoiceOver queries again,
+		// rather than waiting for the next drawRect.
+		if w.state != nil {
+			w.state.axCacheValid = false
+		}
 		send(w.view, "setNeedsDisplay:", 1)
 		return
 	}
