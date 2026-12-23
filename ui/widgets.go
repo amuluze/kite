@@ -1,6 +1,9 @@
 package ui
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // Column returns a vertical container. Chain .Fill() to fill the window or
 // .Children to add children inline.
@@ -216,8 +219,13 @@ func Checkbox[V StringValue](value *Signal[bool], label V) *Node {
 	return n
 }
 
-// Slider returns a horizontal slider bound to value in [min, max].
+// Slider returns a horizontal slider bound to value in [min, max]. When min > max
+// the bounds are swapped, matching Progress. Use Step to snap user input to a
+// fixed increment anchored at min.
 func Slider(value *Signal[float64], min, max float64) *Node {
+	if max < min {
+		min, max = max, min
+	}
 	n := newElement(kindSlider)
 	n.slider = value
 	n.sliderMin, n.sliderMax = min, max
@@ -229,6 +237,22 @@ func Slider(value *Signal[float64], min, max float64) *Node {
 			n.paintChanged()
 		})
 	}
+	return n
+}
+
+// Step sets the increment for user-driven Slider changes (arrow keys, PageUp/
+// PageDown, track clicks, and dragging). A step <= 0 or non-finite value clears
+// the step and restores continuous range-based movement. External signal writes
+// are clamped to [min, max] for display but are not rewritten to the signal.
+func (n *Node) Step(step float64) *Node {
+	if n == nil || n.kind != kindSlider {
+		return n
+	}
+	if step <= 0 || math.IsNaN(step) || math.IsInf(step, 0) {
+		n.sliderStep = 0
+		return n
+	}
+	n.sliderStep = step
 	return n
 }
 

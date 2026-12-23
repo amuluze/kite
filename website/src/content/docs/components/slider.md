@@ -41,10 +41,10 @@ ui.Row().Gap(10).Align(ui.AlignCenter).Children(func() {
 
 - 点击轨道立刻跳转到对应比例并聚焦滑块；按住滑块拖动时持续写入信号，释放后结束拖拽。
 - 滑块参与 `Tab` / `Shift+Tab` 焦点遍历，聚焦时在滑块外绘制 2 pt `Focus` 焦点环。
-- 聚焦后 `Left` / `Down` 减少 1% 量程，`Right` / `Up` 增加 1% 量程，`PageDown` / `PageUp` 减少/增加 10% 量程，`Home` / `End` 跳到最小/最大值。
-- 写入与显示都会把值限制在 [min, max]；外部信号超界时显示被 clamp。
+- 聚焦后 `Left` / `Down` 减少 1% 量程，`Right` / `Up` 增加 1% 量程，`PageDown` / `PageUp` 减少/增加 10% 量程，`Home` / `End` 跳到最小/最大值；配置 `.Step(step)` 后方向键移动到严格高于/低于当前值的最近步进网格点（网格以 `min` 为锚点，外部非网格值如 `2.3` 按 `0.5` 步进先落到 `2.5` 再到 `2.0`），`PageUp`/`PageDown` 移动 10 个步进并夹取/吸附到网格，`Home`/`End` 仍精确落到 `min`/`max`（下次方向键回到网格）。
+- 写入与显示都会把值限制在 `[min, max]`（`min > max` 自动交换上下界，与 `Progress` 一致）；外部信号超界时仅显示夹取值、不改写信号。`.Step` 只对用户输入（点击、拖动、键盘）做吸附，外部 `signal.Set` 写入的非网格值保持原值显示。
 - 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时点击与拖动不改变数值，轨道填充与滑块绘制为 Track/Border 灰化样式，并级联到后代。
-- 当前仅支持水平方向，没有步进（Step）配置与刻度（Marks）API（当前边界）。
+- 当前仅支持水平方向，支持 `.Step` 步进吸附，但没有刻度（Marks）API（当前边界）。
 - 滑块区域高度 22 pt，轨道左右各留 8 pt 给圆形滑块；建议设置宽度（默认 180 pt）或使用 FillWidth()。
 
 ## API
@@ -53,12 +53,13 @@ ui.Row().Gap(10).Align(ui.AlignCenter).Children(func() {
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
-| Slider | `func Slider(value *Signal[float64], min, max float64) *Node` | 创建绑定到 *Signal[float64] 的水平滑块。 |
+| Slider | `func Slider(value *Signal[float64], min, max float64) *Node` | 创建绑定到 *Signal[float64] 的水平滑块（`min > max` 自动交换）。 |
 
 ### 方法与样式
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
+| Step | `func (n *Node) Step(step float64) *Node` | 设置步进增量（方向键、PageUp/PageDown、点击轨道与拖动吸附到以 min 为锚点的步进网格）；传 `<= 0`、`NaN` 或无穷值恢复连续滑动。 |
 | Key | `func (n *Node) Key(k string) *Node` | 设置查找键；Tester.Drag 可模拟拖动。 |
 | Width / FillWidth | `func (n *Node) Width(v any) *Node · FillWidth() *Node` | 设置滑块宽度；默认自然宽度 180 pt。 |
 
