@@ -121,6 +121,7 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 	case kindRichText:
 		e.paintRichText(n, s)
 	case kindText:
+		e.paintStaticSelection(n, s)
 		cr := n.contentRect()
 		if n.maxLines > 0 {
 			display := n.text
@@ -174,6 +175,7 @@ func (e *Engine) paintWrap(n *Node, s *Scene) {
 	if n.text == "" || cr.W <= 0 {
 		return
 	}
+	e.paintStaticSelection(n, s)
 	th := n.resolvedTheme()
 	color := n.st.Foreground
 	if n.effectiveDisabled() {

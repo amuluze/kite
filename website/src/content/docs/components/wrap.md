@@ -30,7 +30,8 @@ ui.Wrap(summary).FillWidth().MaxLines(2)
 ## 行为与边界
 
 - 每次布局/绘制按字号与字重独立计算换行；未做缓存，避免跨字号/宽度误用结果。
-- 只按 rune 与空格断行：暂不支持连字符、UAX #14 复杂断行、字距调整跨行或展示文本拖选。行数限制为静态链式配置（修改限制时重新调用 `.MaxLines`），不支持省略号自定义字符串。
+- 只按 rune 与空格断行：暂不支持连字符、UAX #14 复杂断行或字距调整跨行。行数限制为静态链式配置（修改限制时重新调用 `.MaxLines`），不支持省略号自定义字符串。
+- 链式调用 `.Selectable()`（默认 true，可传 false）开启只读拖选：支持跨换行拖选、双击选词、三击选全文、Shift+点击/方向键扩展选区，以及聚焦后的 `Cmd/Ctrl+A` 全选与 `Cmd/Ctrl+C` 复制（只复制选中文字，不改动源文本或信号）。选区高亮为 `Accent` 25% 透明并随文本换行分段绘制，`MaxLines` 截断后仅在可见行内选中和复制。开启 Selectable 的 Wrap 悬停显示 I 型光标，但不进入 Tab 焦点链；未开启 Selectable 时点击仍会穿透到外层可点击容器。
 - `Wrap` 与 `Text` 共用 `TextMeasurer`，macOS 后端由 CoreText 度量，Tester 使用确定性回退度量。
 
 ## API
@@ -38,6 +39,7 @@ ui.Wrap(summary).FillWidth().MaxLines(2)
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | Wrap | `func Wrap[V StringValue](v V) *Node` | 自动换行文本；绑定字符串、Signal、Memo 或函数。 |
+| Selectable | `func (n *Node) Selectable(on ...bool) *Node` | 开启/关闭只读选择（默认 true），支持跨行拖选与剪贴板复制。 |
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | 限制最大绘制行数与受约束的自然高度；默认最后一行加 `…`（第二个参数可传 false 关闭），`lines <= 0` 取消。 |
 
 ## 相关组件
