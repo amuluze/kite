@@ -4,6 +4,7 @@ package kite
 
 import (
 	"errors"
+	"sync/atomic"
 
 	"github.com/amuluze/kite/internal/macos"
 	"github.com/amuluze/kite/ui"
@@ -17,8 +18,11 @@ type App struct {
 
 // Window is a native window running a ui.Engine.
 type Window struct {
-	eng    *ui.Engine
-	native *macos.Window
+	eng       *ui.Engine
+	native    *macos.Window
+	minWidth  int
+	minHeight int
+	closed    atomic.Bool
 }
 
 // NewApp initializes the macOS application and installs its delegate. It
@@ -50,6 +54,12 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	if cfg.Height <= 0 {
 		cfg.Height = 480
 	}
+	if cfg.MinWidth > 0 && cfg.Width < cfg.MinWidth {
+		cfg.Width = cfg.MinWidth
+	}
+	if cfg.MinHeight > 0 && cfg.Height < cfg.MinHeight {
+		cfg.Height = cfg.MinHeight
+	}
 	if view == nil {
 		view = func() {}
 	}
@@ -68,6 +78,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	}
 
 	var native *macos.Window
+	var rootW *Window
 	applyAppearance := func(dark bool) {
 		if cfg.ThemeMode != ThemeSystem {
 			return
@@ -113,13 +124,29 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			return r.X, r.Y, r.W, r.H, ok
 		},
 		OnAppearanceChange: applyAppearance,
-		OnClose:            func() { eng.Close() },
+		OnShouldClose: func() bool {
+			if cfg.OnShouldClose == nil {
+				return true
+			}
+			return cfg.OnShouldClose()
+		},
+		OnClose: func() {
+			eng.Close()
+			if rootW != nil {
+				rootW.closed.Store(true)
+			}
+			if cfg.OnClosed != nil {
+				cfg.OnClosed()
+			}
+		},
 	}
 
 	nw, err := a.app.NewWindow(macos.WindowOptions{
 		Title:      cfg.Title,
 		Width:      cfg.Width,
 		Height:     cfg.Height,
+		MinWidth:   cfg.MinWidth,
+		MinHeight:  cfg.MinHeight,
 		Resizable:  cfg.Resizable,
 		Background: bg,
 	}, cb)
@@ -136,7 +163,13 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	if cfg.ThemeMode == ThemeSystem {
 		applyAppearance(native.IsDark())
 	}
-	w := &Window{eng: eng, native: native}
+	w := &Window{
+		eng:       eng,
+		native:    native,
+		minWidth:  max(0, cfg.MinWidth),
+		minHeight: max(0, cfg.MinHeight),
+	}
+	rootW = w
 	eng.SetInvalidator(native.Invalidate)
 	return w, nil
 }
@@ -208,11 +241,24 @@ func (w *Window) Engine() *ui.Engine { return w.eng }
 // Resize changes the window content size in points. Call it on the main
 // goroutine: it writes engine state the draw pass reads.
 func (w *Window) Resize(width, height int) {
-	if w == nil || w.native == nil {
+	if w == nil || w.native == nil || w.closed.Load() {
 		return
 	}
+	width = max(width, w.minWidth)
+	height = max(height, w.minHeight)
 	w.native.Resize(width, height)
 	w.eng.Resize(float64(width), float64(height))
+}
+
+// SetMinSize updates the window's minimum content size in points. Non-positive
+// dimensions reset that axis to 0. Call it on the main goroutine.
+func (w *Window) SetMinSize(width, height int) {
+	if w == nil || w.native == nil || w.closed.Load() {
+		return
+	}
+	w.minWidth = max(0, width)
+	w.minHeight = max(0, height)
+	w.native.SetMinSize(width, height)
 }
 
 // SetTitle changes the window title. Call it on the main goroutine.
@@ -231,6 +277,9 @@ func (w *Window) SetTitle(title string) {
 func (w *Window) Alert(opts AlertOptions) (int, error) {
 	if w == nil || w.native == nil {
 		return -1, errors.New("kite: window not available")
+	}
+	if w.closed.Load() {
+		return -1, errors.New("kite: window is closed")
 	}
 	buttons := append([]string(nil), opts.Buttons...)
 	return w.native.Alert(macos.AlertSpec{
@@ -252,9 +301,10 @@ func alertStyleValue(style AlertStyle) uintptr {
 	}
 }
 
-// Close closes the window. Call it on the main goroutine.
+// Close closes the window programmatically, bypassing OnShouldClose; OnClosed
+// still runs. Call it on the main goroutine.
 func (w *Window) Close() {
-	if w == nil || w.native == nil {
+	if w == nil || w.native == nil || w.closed.Load() {
 		return
 	}
 	w.native.Close()

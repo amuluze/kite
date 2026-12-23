@@ -40,6 +40,9 @@ func (w *Window) Engine() *ui.Engine { return nil }
 // Resize is a no-op on unsupported platforms.
 func (w *Window) Resize(width, height int) {}
 
+// SetMinSize is a no-op on unsupported platforms.
+func (w *Window) SetMinSize(width, height int) {}
+
 // SetTitle is a no-op on unsupported platforms.
 func (w *Window) SetTitle(title string) {}
 

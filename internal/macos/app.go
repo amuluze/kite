@@ -45,6 +45,7 @@ type Callbacks struct {
 	OnInsertText       func(text string)
 	OnCaretRect        func() (x, y, w, h float64, ok bool)
 	OnAppearanceChange func(dark bool)
+	OnShouldClose      func() bool
 	OnClose            func()
 }
 
@@ -53,6 +54,8 @@ type WindowOptions struct {
 	Title      string
 	Width      int
 	Height     int
+	MinWidth   int
+	MinHeight  int
 	Resizable  bool
 	Background ui.Color
 }
@@ -102,6 +105,13 @@ func registerNativeClasses() {
 					if w := lookupWindowByNotification(notification); w != nil {
 						w.Invalidate()
 					}
+				}),
+				method("windowShouldClose:", func(self id, _ objc.SEL, sender id) bool {
+					w, ok := windowStates.Load(uintptr(sender))
+					if !ok || sender == 0 {
+						return true
+					}
+					return w.(*Window).shouldClose()
 				}),
 				method("windowWillClose:", func(self id, _ objc.SEL, notification id) {
 					if w := lookupWindowByNotification(notification); w != nil {
@@ -181,6 +191,8 @@ func (a *App) NewWindow(opts WindowOptions, cb Callbacks) (*Window, error) {
 	if opts.Resizable {
 		style |= nsWindowStyleResizable
 	}
+	wMinW, wMinH := minDimensions(opts.MinWidth, opts.MinHeight)
+	opts.Width, opts.Height = clampMinDimensions(opts.Width, opts.Height, wMinW, wMinH)
 	rect := NSRect{Size: NSSize{Width: float64(opts.Width), Height: float64(opts.Height)}}
 	win := msgInitWindow(
 		send(class("NSWindow"), "alloc"),
@@ -195,6 +207,7 @@ func (a *App) NewWindow(opts WindowOptions, cb Callbacks) (*Window, error) {
 	release(title)
 	msgSetColor(win, sel("setBackgroundColor:"), nsColor(opts.Background))
 	send(win, "setAcceptsMouseMovedEvents:", 1)
+	msgSetSize(win, sel("setContentMinSize:"), NSSize{Width: float64(wMinW), Height: float64(wMinH)})
 
 	view := msgInitRect(send(class("KiteView"), "alloc"), sel("initWithFrame:"), rect)
 	if view == 0 {
@@ -216,7 +229,7 @@ func (a *App) NewWindow(opts WindowOptions, cb Callbacks) (*Window, error) {
 	send(win, "makeFirstResponder:", uintptr(view))
 	send(win, "center")
 
-	w := &Window{app: a, ns: win, view: view, state: &viewState{callbacks: cb}}
+	w := &Window{app: a, ns: win, view: view, minWidth: wMinW, minHeight: wMinH, state: &viewState{callbacks: cb}}
 	w.state.window = w
 	viewStates.Store(uintptr(view), w.state)
 	windowStates.Store(uintptr(win), w)
@@ -278,13 +291,16 @@ func (a *App) Quit() {
 
 // Window is a native macOS window backed by a KiteView.
 type Window struct {
-	app   *App
-	ns    id
-	view  id
-	state *viewState
+	app       *App
+	ns        id
+	view      id
+	state     *viewState
+	minWidth  int
+	minHeight int
 	// closed is set on the main thread and read from any goroutine that
 	// invalidates or closes the window.
-	closed atomic.Bool
+	closed  atomic.Bool
+	closing atomic.Bool
 }
 
 func (w *Window) show() {
@@ -308,12 +324,52 @@ func (w *Window) Invalidate() {
 		uintptr(sel("kiteInvalidate:")), 0, 0)
 }
 
-// Resize sets the window's content size in points. Call on the main thread.
+// Resize sets the window's content size in points (clamped to minimum size).
+// Call on the main thread.
 func (w *Window) Resize(width, height int) {
 	if w == nil || w.closed.Load() || w.ns == 0 {
 		return
 	}
+	width, height = clampMinDimensions(width, height, w.minWidth, w.minHeight)
 	msgSetSize(w.ns, sel("setContentSize:"), NSSize{Width: float64(width), Height: float64(height)})
+}
+
+func minDimensions(width, height int) (int, int) {
+	return max(0, width), max(0, height)
+}
+
+func clampMinDimensions(width, height, minW, minH int) (int, int) {
+	if minW > 0 && width < minW {
+		width = minW
+	}
+	if minH > 0 && height < minH {
+		height = minH
+	}
+	return width, height
+}
+
+// SetMinSize updates the minimum content size in points (negative values are
+// treated as 0). Call on the main thread.
+func (w *Window) SetMinSize(width, height int) {
+	if w == nil || w.closed.Load() || w.ns == 0 {
+		return
+	}
+	w.minWidth, w.minHeight = minDimensions(width, height)
+	msgSetSize(w.ns, sel("setContentMinSize:"), NSSize{Width: float64(w.minWidth), Height: float64(w.minHeight)})
+}
+
+func (w *Window) shouldClose() bool {
+	if w == nil || w.closed.Load() {
+		return false
+	}
+	if w.state == nil || w.state.callbacks.OnShouldClose == nil {
+		return true
+	}
+	if !w.closing.CompareAndSwap(false, true) {
+		return false
+	}
+	defer w.closing.Store(false)
+	return w.state.callbacks.OnShouldClose()
 }
 
 // IsDark reports whether the window's effective appearance is dark.
