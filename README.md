@@ -213,7 +213,7 @@ go run ./cmd/kite build -o dist/Counter.app -name "Kite Counter" \
 # 也可安装命令后使用：go install ./cmd/kite && kite build -h
 ```
 
-支持 `.icns` 图标、`-min-macos`、`-version`、`-build-version` 与指定签名身份（`-sign "Developer ID Application: ..."`）。输出先在同文件系统的临时目录构建并验签，成功后才替换旧 bundle；不会覆盖没有 `Contents/Info.plist` 标记的普通目录。Developer ID 公证、DMG 与 universal2 合并尚未集成，详见文档站“打包与代码签名”页（站点路径 `/docs/packaging/`，源文件 `website/src/content/docs/docs/packaging.md`）。
+支持 `.icns` 图标、`-min-macos`、`-version`、`-build-version`、`-universal`（构建 arm64 + x86_64 并用 `lipo` 合并校验 universal2 二进制，签名在合并后进行）与指定签名身份（`-sign "Developer ID Application: ..."`）。输出先在同文件系统的临时目录构建并验签，成功后才替换旧 bundle；不会覆盖没有 `Contents/Info.plist` 标记的普通目录。Developer ID 公证与 DMG 尚未集成，详见文档站“打包与代码签名”页（站点路径 `/docs/packaging/`，源文件 `website/src/content/docs/docs/packaging.md`）。
 
 ## 架构
 
