@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"math"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -640,6 +642,14 @@ func (e *Engine) setSliderValue(n *Node, v float64) {
 	if n == nil {
 		return
 	}
+	e.setSliderRawValue(n, snapSliderValue(n, v))
+}
+
+// setSliderRawValue clamps to range without step snapping (used by Home/End).
+func (e *Engine) setSliderRawValue(n *Node, v float64) {
+	if n == nil {
+		return
+	}
 	v = clamp(v, n.sliderMin, n.sliderMax)
 	if v == n.sliderValue {
 		return
@@ -652,6 +662,41 @@ func (e *Engine) setSliderValue(n *Node, v float64) {
 	e.invalidateNow()
 }
 
+func snapSliderValue(n *Node, v float64) float64 {
+	if n.sliderStep <= 0 {
+		return clamp(v, n.sliderMin, n.sliderMax)
+	}
+	span := n.sliderMax - n.sliderMin
+	if span <= 0 {
+		return n.sliderMin
+	}
+	steps := math.Round((v - n.sliderMin) / n.sliderStep)
+	snapped := n.sliderMin + steps*n.sliderStep
+	snapped = clamp(snapped, n.sliderMin, n.sliderMax)
+	// Strip float64 accumulation noise such as 0.30000000000000004 without
+	// assuming a fixed decimal precision.
+	if cleaned, err := strconv.ParseFloat(strconv.FormatFloat(snapped, 'g', 15, 64), 64); err == nil {
+		snapped = cleaned
+	}
+	return clamp(snapped, n.sliderMin, n.sliderMax)
+}
+
+func sliderArrowTarget(n *Node, dir, fallbackStep float64) float64 {
+	if n.sliderStep <= 0 {
+		return n.sliderValue + dir*fallbackStep
+	}
+	off := (n.sliderValue - n.sliderMin) / n.sliderStep
+	// Epsilon guards float64 division noise like 2.5/0.5 = 4.999999999999999.
+	const eps = 1e-9
+	var idx float64
+	if dir > 0 {
+		idx = math.Floor(off+eps) + 1
+	} else {
+		idx = math.Ceil(off-eps) - 1
+	}
+	return n.sliderMin + idx*n.sliderStep
+}
+
 func (e *Engine) setSliderFromX(n *Node, x float64) {
 	cr := n.contentRect()
 	const thumb = 16.0
@@ -662,12 +707,7 @@ func (e *Engine) setSliderFromX(n *Node, x float64) {
 	}
 	frac := clamp((x-trackX)/trackW, 0, 1)
 	v := n.sliderMin + frac*(n.sliderMax-n.sliderMin)
-	if n.slider != nil {
-		n.slider.Set(v)
-	} else {
-		n.sliderValue = v
-	}
-	e.invalidateNow()
+	e.setSliderValue(n, v)
 }
 
 // --- keyboard input ---
@@ -1006,18 +1046,22 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			case kindSlider:
 				step := (n.sliderMax - n.sliderMin) / 100
 				page := (n.sliderMax - n.sliderMin) / 10
+				if n.sliderStep > 0 {
+					step = n.sliderStep
+					page = n.sliderStep * 10
+				}
 				switch ev.Key {
 				case "Left", "Down":
-					e.setSliderValue(n, n.sliderValue-step)
+					e.setSliderValue(n, sliderArrowTarget(n, -1, step))
 					return
 				case "Right", "Up":
-					e.setSliderValue(n, n.sliderValue+step)
+					e.setSliderValue(n, sliderArrowTarget(n, 1, step))
 					return
 				case "Home":
-					e.setSliderValue(n, n.sliderMin)
+					e.setSliderRawValue(n, n.sliderMin)
 					return
 				case "End":
-					e.setSliderValue(n, n.sliderMax)
+					e.setSliderRawValue(n, n.sliderMax)
 					return
 				case "PageUp":
 					e.setSliderValue(n, n.sliderValue+page)

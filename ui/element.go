@@ -43,6 +43,7 @@ type Node struct {
 	sliderMin     float64
 	sliderMax     float64
 	sliderValue   float64
+	sliderStep    float64
 	progressMin   float64
 	progressMax   float64
 	progressVal   float64
