@@ -1,0 +1,219 @@
+//go:build darwin && !ios
+
+package macos
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"os"
+	"os/exec"
+	"runtime"
+	"testing"
+	"time"
+
+	"github.com/ebitengine/purego"
+	"github.com/ebitengine/purego/objc"
+
+	"github.com/amuluze/kite/ui"
+)
+
+const windowSmokeEnv = "KITE_NATIVE_WINDOW_SMOKE"
+
+// TestMain provides an opt-in main-OS-thread execution mode for real NSWindow
+// integration checks. Normal test runs are unchanged.
+func TestMain(m *testing.M) {
+	if os.Getenv(windowSmokeEnv) == "1" {
+		runtime.LockOSThread()
+		if err := runWindowLifecycleMainThreadSmoke(); err != nil {
+			fmt.Fprintln(os.Stderr, "KITE_WINDOW_SMOKE_FAIL:", err)
+			os.Exit(1)
+		}
+		fmt.Println("KITE_WINDOW_SMOKE_OK")
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+func TestNativeMainThreadWindowLifecycleSmoke(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^$")
+	cmd.Env = append(os.Environ(), windowSmokeEnv+"=1")
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("main-thread window smoke timed out: %v\n%s", ctx.Err(), out)
+	}
+	if err != nil {
+		t.Fatalf("main-thread window smoke failed: %v\n%s", err, out)
+	}
+	t.Logf("child smoke output:\n%s", out)
+}
+
+func runWindowLifecycleMainThreadSmoke() error {
+	load()
+	if !isMainThread() {
+		return fmt.Errorf("smoke entry point is not running on the main OS thread")
+	}
+	a := NewApp()
+
+	var getMinSizeFn func(obj id, sel objc.SEL) NSSize
+	purego.RegisterFunc(&getMinSizeFn, msgSendAddr)
+	getContentSize := func(obj id, selector string) NSSize {
+		if selector == "contentMinSize" {
+			return getMinSizeFn(obj, sel("contentMinSize"))
+		}
+		// NSWindow has setContentSize: but reads its content size via contentView.bounds.
+		return msgRect(send(obj, "contentView"), sel("bounds")).Size
+	}
+
+	var dateSinceFn func(cls id, s objc.SEL, interval float64) id
+	purego.RegisterFunc(&dateSinceFn, msgSendAddr)
+	mainLoop := send(class("NSRunLoop"), "mainRunLoop")
+	pumpRunLoop := func(seconds float64) {
+		deadline := dateSinceFn(class("NSDate"), sel("dateWithTimeIntervalSinceNow:"), seconds)
+		send(mainLoop, "runUntilDate:", uintptr(deadline))
+	}
+
+	eng := ui.NewEngine(func() {
+		ui.Column().Pad(12).Gap(6).Children(func() {
+			ui.RichText(
+				ui.Span{Text: "Native "},
+				ui.Span{Text: "CoreText", FontWeight: ui.WeightBold, Color: ui.ThemeAccent},
+			)
+			ui.Progress(ui.NewSignal(0.4), 0, 1)
+		})
+	}, 480, 360)
+	eng.SetTextMeasurer(TextMeasurer{})
+	eng.SetTheme(ui.DefaultTheme)
+	eng.Build()
+
+	allowClose := false
+	shouldCloseCalls := 0
+	onCloseCalls := 0
+	paintCalls := 0
+	var lastPaintW, lastPaintH float64
+
+	w, err := a.NewWindow(WindowOptions{
+		Title:     "Kite Smoke (hidden)",
+		Width:     300,
+		Height:    200,
+		MinWidth:  360,
+		MinHeight: 240,
+		Resizable: true,
+	}, Callbacks{
+		OnPaint: func(ctx uintptr, width, height, scale float64) {
+			paintCalls++
+			lastPaintW, lastPaintH = width, height
+			scene := eng.Scene(width, height, scale)
+			PaintScene(ctx, width, height, scene)
+		},
+		OnShouldClose: func() bool {
+			shouldCloseCalls++
+			return allowClose
+		},
+		OnClose: func() {
+			onCloseCalls++
+			eng.Close()
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("NewWindow on main thread: %w", err)
+	}
+	if sendBool(w.ns, "isVisible") {
+		return fmt.Errorf("smoke window became visible on screen; expected hidden")
+	}
+
+	// 1. contentMinSize and initial size clamping on a real NSWindow.
+	minSize := getContentSize(w.ns, "contentMinSize")
+	if math.Abs(minSize.Width-360) > 0.5 || math.Abs(minSize.Height-240) > 0.5 {
+		return fmt.Errorf("contentMinSize = %+v, want 360x240", minSize)
+	}
+	size := getContentSize(w.ns, "contentSize")
+	if size.Width < 360 || size.Height < 240 {
+		return fmt.Errorf("initial contentSize %+v not clamped to minimum 360x240", size)
+	}
+	w.Resize(200, 150)
+	size = getContentSize(w.ns, "contentSize")
+	if size.Width < 360 || size.Height < 240 {
+		return fmt.Errorf("Resize below minimum produced contentSize %+v", size)
+	}
+	w.Resize(480, 360)
+	size = getContentSize(w.ns, "contentSize")
+	if math.Abs(size.Width-480) > 0.5 || math.Abs(size.Height-360) > 0.5 {
+		return fmt.Errorf("Resize(480,360) produced contentSize %+v", size)
+	}
+	w.SetMinSize(400, 300)
+	minSize = getContentSize(w.ns, "contentMinSize")
+	if math.Abs(minSize.Width-400) > 0.5 || math.Abs(minSize.Height-300) > 0.5 {
+		return fmt.Errorf("SetMinSize contentMinSize = %+v, want 400x300", minSize)
+	}
+
+	// 2. windowShouldClose delegate veto on the real delegate.
+	if sendBool(a.delegate, "windowShouldClose:", uintptr(w.ns)) {
+		return fmt.Errorf("windowShouldClose should return false when OnShouldClose returns false")
+	}
+	if shouldCloseCalls != 1 {
+		return fmt.Errorf("OnShouldClose calls = %d, want 1", shouldCloseCalls)
+	}
+	allowClose = true
+	if !sendBool(a.delegate, "windowShouldClose:", uintptr(w.ns)) {
+		return fmt.Errorf("windowShouldClose should return true when OnShouldClose returns true")
+	}
+
+	// 3. Real drawRect pipeline on hidden window backing store.
+	send(w.view, "setNeedsDisplay:", 1)
+	send(w.view, "display")
+	pumpRunLoop(0.05)
+	if paintCalls == 0 {
+		return fmt.Errorf("real drawRect did not invoke OnPaint (paintCalls=0)")
+	}
+	if lastPaintW <= 0 || lastPaintH <= 0 {
+		return fmt.Errorf("OnPaint dimensions invalid: %v x %v", lastPaintW, lastPaintH)
+	}
+
+	// 4. Main menu installation and tag callback dispatch on real main thread.
+	menuClicked := 0
+	if err := a.SetMenu([]MenuSpec{{
+		Title: "Smoke",
+		Items: []MenuItemSpec{{Title: "Ping", Shortcut: "p", OnClick: func() { menuClicked++ }}},
+	}}); err != nil {
+		return fmt.Errorf("SetMenu on main thread: %w", err)
+	}
+	mainMenu := send(a.app, "mainMenu")
+	if mainMenu == 0 || sendInt(mainMenu, "numberOfItems") != 1 {
+		return fmt.Errorf("NSApplication mainMenu not installed")
+	}
+	topItem := send(mainMenu, "itemAtIndex:", 0)
+	subMenu := send(topItem, "submenu")
+	if subMenu == 0 || sendInt(subMenu, "numberOfItems") != 1 {
+		return fmt.Errorf("top menu submenu missing")
+	}
+	menuItem := send(subMenu, "itemAtIndex:", 0)
+	send(a.delegate, "kiteMenuItemAction:", uintptr(menuItem))
+	if menuClicked != 1 {
+		return fmt.Errorf("menu callback fired %d times, want 1", menuClicked)
+	}
+	if err := a.SetMenu(nil); err != nil {
+		return fmt.Errorf("clearing menu: %w", err)
+	}
+
+	// 5. Window close lifecycle, registry cleanup, and OnClosed/OnClose once semantics.
+	w.Close()
+	if !w.closed.Load() || onCloseCalls != 1 {
+		return fmt.Errorf("after Close: closed=%v onCloseCalls=%d, want true/1", w.closed.Load(), onCloseCalls)
+	}
+	if _, ok := windowStates.Load(uintptr(w.ns)); ok {
+		return fmt.Errorf("closed window still present in windowStates registry")
+	}
+	if _, ok := viewStates.Load(uintptr(w.view)); ok {
+		return fmt.Errorf("closed window view still present in viewStates registry")
+	}
+	w.Close()
+	w.Invalidate()
+	if onCloseCalls != 1 {
+		return fmt.Errorf("second Close triggered extra OnClose calls: %d", onCloseCalls)
+	}
+	pumpRunLoop(0.05) // drain releaseOnMainThread tasks before exit
+	return nil
+}
