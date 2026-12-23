@@ -33,6 +33,7 @@ type Callbacks struct {
 	OnWake             func()
 	OnScroll           func(x, y, dx, dy float64)
 	OnMouseMove        func(x, y float64)
+	OnCursorKind       func(x, y float64) ui.CursorKind
 	OnMouseDown        func(x, y float64, clickCount int, mods ui.Modifiers)
 	OnRightMouseDown   func(x, y float64, event uintptr)
 	OnMouseUp          func(x, y float64)

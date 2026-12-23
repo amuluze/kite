@@ -127,6 +127,16 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 
 `Tabs(options, selected)` 作为一个整体获得焦点：点击任一标签在按下时直接写入 `selected` 并聚焦标签条；聚焦后 `Left` / `Right` 选择上一个/下一个标签（首尾不循环），`Home` / `End` 跳到首尾；按 `Tab` 离开到下一个可聚焦控件，不需要逐个标签按 Tab。外部信号写入不在 `options` 中的字符串时界面回退高亮第一项，但不会改写信号，直到用户做出选择。
 
+## 指针光标（macOS 原生）
+
+原生 `KiteView` 在 `mouseMoved:`、`mouseDragged:` 与 `mouseExited:` 中根据 `Engine.CursorKindAt(x, y)` 自动切换 AppKit `NSCursor`：
+
+- **I 型光标（`CursorIBeam`）**：悬停在启用的 `TextInput`、`TextArea` 上；正在拖动选择文本时即使指针移出输入框仍保持 I 型光标。
+- **手型光标（`CursorPointingHand`）**：悬停在 `RichText` 中可点击的链接 Span 文字上（普通文本片段或禁用的链接仍为箭头）。普通按钮按 macOS 习惯保持箭头，不改成手型。
+- **箭头（`CursorArrow`）**：其余区域（含禁用输入框、空白、按钮、复选框、滑块等）。指针移出视图时恢复箭头光标。
+
+自定义后端或不支持光标切换的平台可忽略该信息；`Engine.CursorKindAt` 是纯几何查询，无窗口测试中可直接断言。
+
 ## 下拉选择
 
 `Select(options, selected)` 作为单个焦点项参与 Tab 链。鼠标在控件内按下并释放会弹出原生 AppKit 菜单（当前项带勾选）；取消或移出后释放不修改信号。聚焦时按 `Up`/`Down` 直接切换前后选项（首尾夹紧不循环），`Home`/`End` 跳首尾而不打开菜单；按非重复的 `Space` 或 `Enter` 打开原生菜单。聚焦时直接输入可打印字符还支持**前缀跳转（type-to-select）**：大小写不敏感，700 ms 内不同字符拼成多字符前缀，重复同一字符循环匹配同首字母选项；空格、方向键、焦点切换或超时清空前缀，Ctrl/Cmd/Alt 组合键忽略。无窗口测试通过 `Engine.SetSelectPopupHandler` 注入同步模拟弹出器来测试“弹出选择/取消”分支，或直接测试键盘选择与 `Tester.Type` 前缀跳转。
