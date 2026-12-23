@@ -115,3 +115,4 @@ CGO_ENABLED=0 go run ./examples/counter
 - [组件目录](/components/)：全部组件的示例、可交互预览与 API。
 - [无窗口测试](/docs/testing/)：用 `ui.NewTester` 在 `go test` 中验证交互与布局。
 - [架构与边界](/docs/architecture/)：purego 后端、场景绘制与当前限制。
+- [打包与代码签名](/docs/packaging/)：用 `kite build` 生成 `.app`、执行 codesign 签名并验证 Retina 与无 cgo 配置。
