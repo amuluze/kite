@@ -11,12 +11,56 @@ func (e *Engine) layout() {
 	e.ensureBuilt()
 	e.layoutDirty = false
 	e.paintDirty = true
-	e.layoutGen++ // measurements memoized by the previous pass are stale
+	e.layoutGen++
+	e.layoutVisits = 0
+	if !e.laidOut {
+		e.laidOut = true
+		traverse(e.root, func(n *Node) {
+			n.layoutDirty = true
+			n.measureDirty = true
+		})
+	}
+	e.root.measureDirty = false
 	// The synthetic root always fills the window and stacks top-level
 	// widgets vertically, stretching their cross axis.
-	e.root.abs = Rect{X: 0, Y: 0, W: e.width, H: e.height}
-	cr := e.root.contentRect()
-	e.placeChildren(e.root, cr)
+	e.placeTree(e.root, Rect{X: 0, Y: 0, W: e.width, H: e.height})
+}
+
+// placeTree updates the dirty part of the tree. Clean subtrees are skipped when
+// their assigned rectangle is unchanged; pure translations shift the stored
+// absolute frames without re-running layout inside the subtree.
+func (e *Engine) placeTree(n *Node, r Rect) {
+	if n == nil {
+		return
+	}
+	if !n.layoutDirty && n.abs == r {
+		return
+	}
+	if !n.layoutDirty && n.abs.W == r.W && n.abs.H == r.H {
+		e.translateSubtree(n, r.X-n.abs.X, r.Y-n.abs.Y)
+		return
+	}
+	e.layoutVisits++
+	n.abs = r
+	n.layoutDirty = false
+	if n.kind == kindTextArea {
+		e.syncTextAreaScroll(n)
+	}
+	switch n.kind {
+	case kindBox, kindRoot, kindDynamic, kindScroll:
+		e.placeChildren(n, n.contentRect())
+	}
+}
+
+func (e *Engine) translateSubtree(n *Node, dx, dy float64) {
+	if n == nil || (dx == 0 && dy == 0) {
+		return
+	}
+	n.abs.X += dx
+	n.abs.Y += dy
+	for _, c := range n.children {
+		e.translateSubtree(c, dx, dy)
+	}
 }
 
 // measure returns a node's natural outer size, honoring fixed dimensions.
@@ -26,7 +70,8 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 	}
 	// A node is measured once per ancestor level and again when it is placed;
 	// one memo per layout pass leaves one measure per node.
-	if n.measuredGen == e.layoutGen && n.measuredMaxW == maxW && n.measuredMaxH == maxH {
+	if !n.measureDirty && n.measuredEpoch == e.measureEpoch &&
+		n.measuredMaxW == maxW && n.measuredMaxH == maxH {
 		return n.measured
 	}
 	var w, h float64
@@ -120,7 +165,9 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		h += n.padY()
 	}
 	s := applyDims(n, w, h)
-	n.measured, n.measuredMaxW, n.measuredMaxH, n.measuredGen = s, maxW, maxH, e.layoutGen
+	n.measured, n.measuredMaxW, n.measuredMaxH = s, maxW, maxH
+	n.measuredEpoch = e.measureEpoch
+	n.measureDirty = false
 	return s
 }
 
@@ -179,18 +226,6 @@ func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 	return w, h
 }
 
-// place assigns a node and its subtree their absolute frames.
-func (e *Engine) place(n *Node, r Rect) {
-	n.abs = r
-	if n.kind == kindTextArea {
-		e.syncTextAreaScroll(n)
-	}
-	switch n.kind {
-	case kindBox, kindRoot, kindDynamic, kindScroll:
-		e.placeChildren(n, n.contentRect())
-	}
-}
-
 func (e *Engine) placeChildren(parent *Node, cr Rect) {
 	children := parent.children
 	if len(children) == 0 {
@@ -211,37 +246,21 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 			cw := resolveCrossW(c, nat.W, cr.W, parent.st.Align)
 			ch := resolveDim(c.st.Height, nat.H, cr.H)
 			ox, oy := crossOffset(parent.st.Align, cr.W-cw), mainOffset(parent.st.Justify, cr.H-ch)
-			e.place(c, Rect{X: cr.X + ox, Y: cr.Y + oy, W: cw, H: ch})
+			e.placeTree(c, Rect{X: cr.X + ox, Y: cr.Y + oy, W: cw, H: ch})
 		}
 	case Vertical:
 		definite := parent.kind == kindRoot || parent.st.Height.Mode != DimAuto
 		flexCount := 0
 		fixedMain := 0.0
-		natSizes := make([]Size, len(children))
-		flex := make([]bool, len(children))
-		for i, c := range children {
+		for _, c := range children {
 			nat := e.measure(c, cr.W, cr.H)
-			natSizes[i] = nat
-			if c.kind == kindSpacer && c.st.Height.Mode == DimAuto {
-				if definite {
-					flex[i] = true
-					flexCount++
-				} else {
-					fixedMain += nat.H
-				}
+			if flexMainHeight(c, definite) {
+				flexCount++
 				continue
 			}
-			switch c.st.Height.Mode {
-			case DimFixed:
+			if c.st.Height.Mode == DimFixed {
 				fixedMain += max(0, c.st.Height.Value)
-			case DimFill:
-				if definite {
-					flex[i] = true
-					flexCount++
-				} else {
-					fixedMain += nat.H
-				}
-			default:
+			} else {
 				fixedMain += nat.H
 			}
 		}
@@ -251,20 +270,17 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 		if flexCount > 0 {
 			flexSize = extra / float64(flexCount)
 		}
-		mainSizes := make([]float64, len(children))
 		totalMain := 0.0
-		for i, c := range children {
-			if flex[i] {
-				mainSizes[i] = flexSize
+		for _, c := range children {
+			main := 0.0
+			if flexMainHeight(c, definite) {
+				main = flexSize
+			} else if c.st.Height.Mode == DimFixed {
+				main = max(0, c.st.Height.Value)
 			} else {
-				switch c.st.Height.Mode {
-				case DimFixed:
-					mainSizes[i] = max(0, c.st.Height.Value)
-				default:
-					mainSizes[i] = natSizes[i].H
-				}
+				main = e.measure(c, cr.W, cr.H).H
 			}
-			totalMain += mainSizes[i]
+			totalMain += main
 		}
 		gap := parent.st.Gap
 		startOffset := mainOffset(parent.st.Justify, cr.H-totalMain-gapTotal)
@@ -273,44 +289,37 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 			startOffset = 0
 		}
 		cursor := cr.Y + startOffset
-		for i, c := range children {
-			crossW := resolveCrossW(c, natSizes[i].W, cr.W, parent.st.Align)
+		for _, c := range children {
+			nat := e.measure(c, cr.W, cr.H)
+			main := 0.0
+			if flexMainHeight(c, definite) {
+				main = flexSize
+			} else if c.st.Height.Mode == DimFixed {
+				main = max(0, c.st.Height.Value)
+			} else {
+				main = nat.H
+			}
+			crossW := resolveCrossW(c, nat.W, cr.W, parent.st.Align)
 			crossX := cr.X
 			if c.kind != kindSpacer {
 				crossX += crossOffset(parent.st.Align, cr.W-crossW)
 			}
-			e.place(c, Rect{X: crossX, Y: cursor, W: crossW, H: mainSizes[i]})
-			cursor += mainSizes[i] + gap
+			e.placeTree(c, Rect{X: crossX, Y: cursor, W: crossW, H: main})
+			cursor += main + gap
 		}
 	case Horizontal:
 		definite := parent.kind == kindRoot || parent.st.Width.Mode != DimAuto
 		flexCount := 0
 		fixedMain := 0.0
-		natSizes := make([]Size, len(children))
-		flex := make([]bool, len(children))
-		for i, c := range children {
+		for _, c := range children {
 			nat := e.measure(c, cr.W, cr.H)
-			natSizes[i] = nat
-			if c.kind == kindSpacer && c.st.Width.Mode == DimAuto {
-				if definite {
-					flex[i] = true
-					flexCount++
-				} else {
-					fixedMain += nat.W
-				}
+			if flexMainWidth(c, definite) {
+				flexCount++
 				continue
 			}
-			switch c.st.Width.Mode {
-			case DimFixed:
+			if c.st.Width.Mode == DimFixed {
 				fixedMain += max(0, c.st.Width.Value)
-			case DimFill:
-				if definite {
-					flex[i] = true
-					flexCount++
-				} else {
-					fixedMain += nat.W
-				}
-			default:
+			} else {
 				fixedMain += nat.W
 			}
 		}
@@ -320,20 +329,17 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 		if flexCount > 0 {
 			flexSize = extra / float64(flexCount)
 		}
-		mainSizes := make([]float64, len(children))
 		totalMain := 0.0
-		for i, c := range children {
-			if flex[i] {
-				mainSizes[i] = flexSize
+		for _, c := range children {
+			main := 0.0
+			if flexMainWidth(c, definite) {
+				main = flexSize
+			} else if c.st.Width.Mode == DimFixed {
+				main = max(0, c.st.Width.Value)
 			} else {
-				switch c.st.Width.Mode {
-				case DimFixed:
-					mainSizes[i] = max(0, c.st.Width.Value)
-				default:
-					mainSizes[i] = natSizes[i].W
-				}
+				main = e.measure(c, cr.W, cr.H).W
 			}
-			totalMain += mainSizes[i]
+			totalMain += main
 		}
 		gap := parent.st.Gap
 		startOffset := mainOffset(parent.st.Justify, cr.W-totalMain-gapTotal)
@@ -342,11 +348,20 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 			startOffset = 0
 		}
 		cursor := cr.X + startOffset
-		for i, c := range children {
-			crossH := resolveCrossH(c, natSizes[i].H, cr.H, parent.st.Align)
+		for _, c := range children {
+			nat := e.measure(c, cr.W, cr.H)
+			main := 0.0
+			if flexMainWidth(c, definite) {
+				main = flexSize
+			} else if c.st.Width.Mode == DimFixed {
+				main = max(0, c.st.Width.Value)
+			} else {
+				main = nat.W
+			}
+			crossH := resolveCrossH(c, nat.H, cr.H, parent.st.Align)
 			crossY := cr.Y + crossOffset(parent.st.Align, cr.H-crossH)
-			e.place(c, Rect{X: cursor, Y: crossY, W: mainSizes[i], H: crossH})
-			cursor += mainSizes[i] + gap
+			e.placeTree(c, Rect{X: cursor, Y: crossY, W: main, H: crossH})
+			cursor += main + gap
 		}
 	}
 }
@@ -356,17 +371,12 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 // natural height because the content itself has no definite height.
 func (e *Engine) placeScrollChildren(parent *Node, cr Rect) {
 	children := parent.children
-	natSizes := make([]Size, len(children))
-	heights := make([]float64, len(children))
 	contentH := 0.0
 	for i, c := range children {
-		nat := e.measure(c, cr.W, cr.H)
-		natSizes[i] = nat
-		h := nat.H
+		h := e.measure(c, cr.W, cr.H).H
 		if c.st.Height.Mode == DimFixed {
 			h = max(0, c.st.Height.Value)
 		}
-		heights[i] = h
 		contentH += h
 		if i > 0 {
 			contentH += parent.st.Gap
@@ -379,15 +389,28 @@ func (e *Engine) placeScrollChildren(parent *Node, cr Rect) {
 		parent.scrollY = clamp(parent.scrollY, 0, parent.scrollMax)
 	}
 	cursor := cr.Y - parent.scrollY
-	for i, c := range children {
-		crossW := resolveCrossW(c, natSizes[i].W, cr.W, parent.st.Align)
+	for _, c := range children {
+		nat := e.measure(c, cr.W, cr.H)
+		h := nat.H
+		if c.st.Height.Mode == DimFixed {
+			h = max(0, c.st.Height.Value)
+		}
+		crossW := resolveCrossW(c, nat.W, cr.W, parent.st.Align)
 		crossX := cr.X
 		if c.kind != kindSpacer {
 			crossX += crossOffset(parent.st.Align, cr.W-crossW)
 		}
-		e.place(c, Rect{X: crossX, Y: cursor, W: crossW, H: heights[i]})
-		cursor += heights[i] + parent.st.Gap
+		e.placeTree(c, Rect{X: crossX, Y: cursor, W: crossW, H: h})
+		cursor += h + parent.st.Gap
 	}
+}
+
+func flexMainHeight(c *Node, definite bool) bool {
+	return definite && (c.st.Height.Mode == DimFill || (c.kind == kindSpacer && c.st.Height.Mode == DimAuto))
+}
+
+func flexMainWidth(c *Node, definite bool) bool {
+	return definite && (c.st.Width.Mode == DimFill || (c.kind == kindSpacer && c.st.Width.Mode == DimAuto))
 }
 
 func resolveDim(d Dim, natural, available float64) float64 {

@@ -400,6 +400,105 @@ func TestPaintOnlyStyleSkipsLayout(t *testing.T) {
 	}
 }
 
+func TestIncrementalLayoutSkipsCleanSubtrees(t *testing.T) {
+	left := NewSignal("a")
+	tt := NewTester(func() {
+		Column().Fill().Gap(4).Children(func() {
+			Column().Key("left").Children(func() {
+				Textf("%s", left).Key("left-text")
+			})
+			Column().Key("right").Children(func() {
+				for i := 0; i < 8; i++ {
+					Textf("row %d", i).Key(fmt.Sprintf("r%d", i))
+				}
+			})
+		})
+	}, 240, 300)
+	eng := tt.Engine()
+	fullVisits := eng.layoutVisits
+	if fullVisits < 10 {
+		t.Fatalf("initial layout visits = %d, want >= 10", fullVisits)
+	}
+	gen := eng.layoutGen
+	left.Set("a much longer label")
+	tt.Scene()
+	if eng.layoutGen <= gen {
+		t.Fatal("text change did not run incremental layout")
+	}
+	if eng.layoutVisits >= fullVisits {
+		t.Fatalf("incremental visits = %d, full = %d; clean subtree was visited", eng.layoutVisits, fullVisits)
+	}
+	if !tt.HasText("a much longer label") {
+		t.Fatalf("texts after layout = %v", tt.Texts())
+	}
+}
+
+func TestIncrementalLayoutShiftsSiblings(t *testing.T) {
+	left := NewSignal("a")
+	tt := NewTester(func() {
+		Column().Fill().Children(func() {
+			Row().Key("row").Gap(8).Children(func() {
+				Text(left).Key("left")
+				Text("right").Key("right")
+			})
+		})
+	}, 300, 100)
+	right := tt.FindKey("right")
+	before := right.Bounds()
+	left.Set("aaaaa")
+	tt.Scene()
+	after := tt.FindKey("right").Bounds()
+	if after.X <= before.X {
+		t.Fatalf("right sibling X = %v, want > %v", after.X, before.X)
+	}
+	if after.Y != before.Y || after.W != before.W || after.H != before.H {
+		t.Fatalf("right sibling rect changed unexpectedly: %v -> %v", before, after)
+	}
+}
+
+func TestScrollUpdateTranslatesChildren(t *testing.T) {
+	tt := NewTester(func() {
+		Column().Fill().Children(func() {
+			Scroll().Key("scroll").Fill().Align(AlignStretch).Children(func() {
+				Column().Gap(4).Children(func() {
+					for i := 0; i < 20; i++ {
+						Textf("scroll row %d", i).Key(fmt.Sprintf("s%d", i))
+					}
+				})
+			})
+		})
+	}, 220, 80)
+	eng := tt.Engine()
+	row := tt.FindKey("s0")
+	before := row.Bounds()
+	scroll := tt.FindKey("scroll")
+	scroll.ScrollTo(12)
+	tt.Scene()
+	after := tt.FindKey("s0").Bounds()
+	if after.Y != before.Y-12 {
+		t.Fatalf("translated row Y = %v, want %v", after.Y, before.Y-12)
+	}
+	if eng.layoutVisits > 3 {
+		t.Fatalf("scroll translation visited %d nodes, want only root/scroll", eng.layoutVisits)
+	}
+}
+
+func TestResizeRewrapsCleanText(t *testing.T) {
+	tt := NewTester(func() {
+		Column().Fill().Pad(10).Children(func() {
+			Wrap("one two three four five six seven eight").Key("wrap")
+		})
+	}, 320, 160)
+	wrap := tt.FindKey("wrap")
+	before := wrap.Bounds().H
+	tt.Resize(120, 160)
+	tt.Scene()
+	after := tt.FindKey("wrap").Bounds().H
+	if after <= before {
+		t.Fatalf("resized wrap height = %v, want > %v", after, before)
+	}
+}
+
 func TestLayoutStyleRelayouts(t *testing.T) {
 	size := NewSignal(14.0)
 	tt := NewTester(func() {

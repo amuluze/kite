@@ -109,7 +109,7 @@ func Each[T comparable, K comparable, V ListValue[T]](items V, key func(T) K, ro
 		completed = true
 		if n.engine != nil {
 			n.engine.dropDetached()
-			n.engine.contentChanged()
+			n.engine.layoutNodeChanged(n, true)
 		}
 	}
 

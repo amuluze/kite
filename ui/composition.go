@@ -10,7 +10,7 @@ func (e *Engine) SetMarkedText(text string) {
 	}
 	n.marked = text
 	if n.kind == kindTextArea {
-		e.markLayoutDirty()
+		e.markNodeLayout(n, true)
 	}
 	e.invalidateNow()
 }
