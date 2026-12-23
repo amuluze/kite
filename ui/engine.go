@@ -432,7 +432,7 @@ func (e *Engine) moveTextCaretToPoint(n *Node, x, y float64, keepAnchor bool) {
 	if !keepAnchor {
 		n.selAnchor = idx
 	}
-	if n.kind == kindTextArea && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
+	if (n.kind == kindTextArea || n.kind == kindTextInput) && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
@@ -455,7 +455,7 @@ func (e *Engine) beginTextMouseSelection(n *Node, x, y float64, clickCount int) 
 		e.textSelStart, e.textSelEnd = start, end
 		e.textSelMode = mode
 	}
-	if n.kind == kindTextArea && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
+	if (n.kind == kindTextArea || n.kind == kindTextInput) && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
@@ -480,7 +480,7 @@ func (e *Engine) dragTextSelectionToPoint(n *Node, x, y float64) {
 	default:
 		n.selAnchor, n.caret = e.textSelStart, e.textSelEnd
 	}
-	if n.kind == kindTextArea && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
+	if (n.kind == kindTextArea || n.kind == kindTextInput) && (n.caret != oldCaret || n.selAnchor != oldAnchor || oldMarked != "") {
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
@@ -591,6 +591,8 @@ func (e *Engine) clearMarked(n *Node) {
 	n.marked = ""
 	if n.kind == kindTextArea {
 		e.markNodeLayout(n, true)
+	} else if n.kind == kindTextInput {
+		e.markNodeLayout(n, false)
 	}
 }
 
@@ -602,6 +604,10 @@ func (e *Engine) setFocused(n *Node) {
 		e.focused.focused = false
 		e.focused.selAnchor = e.focused.caret
 		e.clearMarked(e.focused)
+		if e.focused.kind == kindTextInput {
+			e.focused.scrollX = 0
+			e.markNodeLayout(e.focused, false)
+		}
 	}
 	e.focused = n
 	if n != nil {
@@ -609,9 +615,7 @@ func (e *Engine) setFocused(n *Node) {
 		if n.kind == kindTextInput || n.kind == kindTextArea {
 			n.caret = len([]rune(n.text))
 			n.selAnchor = n.caret
-			if n.kind == kindTextArea {
-				e.markNodeLayout(n, false)
-			}
+			e.markNodeLayout(n, false)
 		}
 	}
 	e.invalidateNow()
@@ -755,7 +759,7 @@ func (e *Engine) restoreTextSnapshot(n *Node, s textSnapshot) {
 	}
 	n.marked = ""
 	e.setTextValue(n, s.text)
-	if n.kind == kindTextArea {
+	if n.kind == kindTextArea || n.kind == kindTextInput {
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
@@ -891,10 +895,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 		n.selAnchor = len(runes)
 	}
 	if n.marked != "" && (ev.Key != "" || ev.Text != "") {
-		n.marked = ""
-		if multiline {
-			e.markNodeLayout(n, true)
-		}
+		e.clearMarked(n)
 	}
 	oldCaret, oldAnchor := n.caret, n.selAnchor
 	oldText := n.text
@@ -973,7 +974,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			}
 		}
 		commitEdit()
-		if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
+		if changed || n.caret != oldCaret || n.selAnchor != oldAnchor {
 			e.markNodeLayout(n, false)
 		}
 		e.invalidateNow()
@@ -1145,7 +1146,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 		}
 	}
 	commitEdit()
-	if multiline && (changed || n.caret != oldCaret || n.selAnchor != oldAnchor) {
+	if changed || n.caret != oldCaret || n.selAnchor != oldAnchor {
 		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()

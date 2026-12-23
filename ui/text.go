@@ -168,7 +168,7 @@ func (e *Engine) textIndexAtPoint(n *Node, x, y float64) int {
 	}
 	cr := n.contentRect()
 	if n.kind == kindTextInput {
-		return e.textIndexAtX([]rune(n.text), x-cr.X, n.st.FontSize, n.st.FontWeight)
+		return e.textIndexAtX([]rune(n.text), x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight)
 	}
 	lines := splitTextLines(n.text)
 	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
@@ -304,4 +304,36 @@ func (e *Engine) syncTextAreaScroll(n *Node) {
 		n.scrollY = bottom - cr.H
 	}
 	n.scrollY = clamp(n.scrollY, 0, n.scrollMax)
+}
+
+// syncTextInputScroll keeps the caret (or IME preedit end) inside a clipped
+// TextInput viewport and clamps the horizontal offset to the content width.
+func (e *Engine) syncTextInputScroll(n *Node) {
+	cr := n.contentRect()
+	if !n.focused || cr.W <= 0 {
+		n.scrollX = 0
+		return
+	}
+	display := n.text
+	caret := n.caret
+	if n.marked != "" {
+		display, _, caret = n.composedText()
+	}
+	runes := []rune(display)
+	if caret < 0 {
+		caret = 0
+	} else if caret > len(runes) {
+		caret = len(runes)
+	}
+	caretX := e.measureText(runePrefix(display, caret), n.st.FontSize, n.st.FontWeight).Width
+	totalW := e.measureText(display, n.st.FontSize, n.st.FontWeight).Width
+	maxScroll := math.Max(0, totalW-cr.W)
+	pad := math.Min(2, cr.W/4)
+	if caretX < n.scrollX {
+		n.scrollX = math.Max(0, caretX-pad)
+	}
+	if caretX > n.scrollX+cr.W-pad {
+		n.scrollX = caretX - (cr.W - pad)
+	}
+	n.scrollX = clamp(n.scrollX, 0, maxScroll)
 }

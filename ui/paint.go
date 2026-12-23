@@ -219,6 +219,10 @@ func (e *Engine) emitText(s *Scene, n *Node, text string, cr Rect, align TextAli
 
 func (e *Engine) paintTextInput(n *Node, s *Scene) {
 	cr := n.contentRect()
+	if cr.W <= 0 {
+		return
+	}
+	s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 	th := n.resolvedTheme()
 	disabled := n.effectiveDisabled()
 	fg := n.st.Foreground
@@ -226,6 +230,7 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 		fg = th.Muted
 	}
 	focused := n.focused && !disabled
+	baseX := cr.X - n.scrollX
 	display := n.text
 	compStart, compEnd := -1, -1
 	if focused && n.marked != "" {
@@ -235,8 +240,8 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 		runes := []rune(n.text)
 		start, end := n.selectionBounds(len(runes))
 		if start < end {
-			x1 := cr.X + e.measureText(runePrefix(n.text, start), n.st.FontSize, n.st.FontWeight).Width
-			x2 := cr.X + e.measureText(runePrefix(n.text, end), n.st.FontSize, n.st.FontWeight).Width
+			x1 := baseX + e.measureText(runePrefix(n.text, start), n.st.FontSize, n.st.FontWeight).Width
+			x2 := baseX + e.measureText(runePrefix(n.text, end), n.st.FontSize, n.st.FontWeight).Width
 			if x2 > x1 {
 				s.Ops = append(s.Ops, Op{
 					Kind:  OpRect,
@@ -246,11 +251,13 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 			}
 		}
 	}
-	e.emitText(s, n, display, cr, TextStart, fg)
+	textRect := cr
+	textRect.X = baseX
+	e.emitText(s, n, display, textRect, TextStart, fg)
 	if focused && n.marked != "" {
 		if compEnd > compStart {
-			x1 := cr.X + e.measureText(runePrefix(display, compStart), n.st.FontSize, n.st.FontWeight).Width
-			x2 := cr.X + e.measureText(runePrefix(display, compEnd), n.st.FontSize, n.st.FontWeight).Width
+			x1 := baseX + e.measureText(runePrefix(display, compStart), n.st.FontSize, n.st.FontWeight).Width
+			x2 := baseX + e.measureText(runePrefix(display, compEnd), n.st.FontSize, n.st.FontWeight).Width
 			s.Ops = append(s.Ops, Op{
 				Kind:  OpLine,
 				X:     x1,
@@ -261,6 +268,7 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 				Color: th.Accent,
 			})
 		}
+		s.Ops = append(s.Ops, Op{Kind: OpUnclip})
 		return
 	}
 	if focused {
@@ -274,7 +282,7 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 		}
 		prefix := runePrefix(n.text, caret)
 		m := e.measureText(prefix, n.st.FontSize, n.st.FontWeight)
-		x := cr.X + m.Width
+		x := baseX + m.Width
 		s.Ops = append(s.Ops, Op{
 			Kind:  OpLine,
 			X:     x,
@@ -285,6 +293,7 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 			Color: fg,
 		})
 	}
+	s.Ops = append(s.Ops, Op{Kind: OpUnclip})
 }
 
 func (e *Engine) paintTextArea(n *Node, s *Scene) {

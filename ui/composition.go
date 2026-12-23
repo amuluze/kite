@@ -11,6 +11,8 @@ func (e *Engine) SetMarkedText(text string) {
 	n.marked = text
 	if n.kind == kindTextArea {
 		e.markNodeLayout(n, true)
+	} else {
+		e.markNodeLayout(n, false)
 	}
 	e.invalidateNow()
 }
@@ -52,6 +54,7 @@ func (e *Engine) CommitText(text string) {
 		n.pushTextUndo(before)
 	}
 	e.setTextValue(n, string(next))
+	e.markNodeLayout(n, false)
 	e.invalidateNow()
 }
 
@@ -125,7 +128,7 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 		if caret > len(runes) {
 			caret = len(runes)
 		}
-		x := cr.X + e.measureText(runePrefix(display, caret), n.st.FontSize, n.st.FontWeight).Width
+		x := cr.X - n.scrollX + e.measureText(runePrefix(display, caret), n.st.FontSize, n.st.FontWeight).Width
 		return Rect{X: x, Y: cr.Y, W: 1, H: cr.H}, true
 	}
 	display := n.text
