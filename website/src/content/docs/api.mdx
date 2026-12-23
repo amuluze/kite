@@ -17,6 +17,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | App.NewWindow | `func (a *App) NewWindow(cfg Config, view func()) (*Window, error)` | 创建原生窗口与 ui.Engine，安装 CoreText 度量与 AppKit 事件回调。 |
 | App.Run | `func (a *App) Run() error` | 显示已创建窗口并启动 AppKit 事件循环，阻塞直到应用退出。 |
 | App.Quit | `func (a *App) Quit()` | 请求终止应用；非主线程调用时会派发到主线程执行。 |
+| App.SetMenu | `func (a *App) SetMenu(menus ...Menu) error` | 替换 macOS 原生应用菜单栏（须在主线程调用）；首个 Menu 位于系统应用菜单位置，再次调用注销旧菜单项回调并重建。非 macOS 平台返回不支持错误。 |
+| Menu / MenuItem | `Menu{Title string; Items []MenuItem}` · `MenuItem{Title, Shortcut string; Modifiers ui.Modifiers; Checked, Disabled, Separator bool; Items []MenuItem; OnClick func()}` | 声明菜单与子菜单：`Items != nil` 表示子菜单（回调忽略），`Separator` 表示分隔线；`Shortcut` 非空且 `Modifiers==0` 默认 Command；勾选与禁用按显式状态绘制，不自动跟随响应链。 |
 | Run | `func Run(cfg Config, view func()) error` | 便捷函数：创建单窗口应用并运行。必须从主 goroutine 调用。 |
 | Window | `func (w *Window) Engine() *ui.Engine · Resize(width, height int) · SetTitle(title string) · Close()` | 窗口句柄：访问 UI 引擎、调整内容尺寸、修改标题或关闭窗口。 |
 

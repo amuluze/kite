@@ -3,6 +3,8 @@
 package kite
 
 import (
+	"errors"
+
 	"github.com/amuluze/kite/internal/macos"
 	"github.com/amuluze/kite/ui"
 )
@@ -128,6 +130,41 @@ func (a *App) Run() error { return a.app.Run() }
 
 // Quit asks the application to terminate.
 func (a *App) Quit() { a.app.Quit() }
+
+// SetMenu replaces the macOS application menu bar. Call it on the main thread
+// after NewApp. The first Menu occupies the macOS application menu position;
+// passing no menus installs an empty main menu. Menu callbacks run on the main
+// thread. Nested MenuItem.Items create submenus.
+func (a *App) SetMenu(menus ...Menu) error {
+	if a == nil || a.app == nil {
+		return errors.New("kite: app not initialized")
+	}
+	specs := make([]macos.MenuSpec, len(menus))
+	for i, m := range menus {
+		specs[i] = macos.MenuSpec{Title: m.Title, Items: nativeMenuItems(m.Items)}
+	}
+	return a.app.SetMenu(specs)
+}
+
+func nativeMenuItems(items []MenuItem) []macos.MenuItemSpec {
+	if items == nil {
+		return nil
+	}
+	out := make([]macos.MenuItemSpec, len(items))
+	for i, item := range items {
+		out[i] = macos.MenuItemSpec{
+			Title:     item.Title,
+			Shortcut:  item.Shortcut,
+			Modifiers: item.Modifiers,
+			Checked:   item.Checked,
+			Disabled:  item.Disabled,
+			Separator: item.Separator,
+			Items:     nativeMenuItems(item.Items),
+			OnClick:   item.OnClick,
+		}
+	}
+	return out
+}
 
 // Run builds a single-window app from cfg and view and runs it until it
 // closes. It must be called on the main goroutine.

@@ -141,6 +141,32 @@ ui.PrimaryButton("Save").OnClick(func() {
 
 信号更新后，只有读取该信号的绑定会重新运行，节点树不会重建。颜色、圆角、禁用等纯绘制样式只标记重绘；尺寸、间距、字号、文本内容、滚动与结构变化会沿变更节点到根的路径标记 `layoutDirty`/`measureDirty`。布局只重新测量受影响的自然尺寸并重新放置脏路径；紧邻的兄弟若分配矩形未变会直接跳过，其子树测量缓存、文本测宽缓存与绝对坐标继续复用；纯位置变化（如滚动偏移、插入节点导致的下移）通过平移子树更新，不递归重算内部布局。结构变化（`Show`/`Each`）会重建新分支并把容器路径标脏，清理已移除的子树。有布局或绘制变化时 `Scene` 重建绘制列表并在两块缓冲间轮换；没有变化时直接复用上次场景。`list[v].OnClick` 等闭包捕获的普通变量也可以使用，但如果希望变化驱动界面，请把状态放到 Signal / Memo 中。
 
+## 应用菜单
+
+`App.SetMenu` 使用 AppKit 原生 `NSMenu` / `NSMenuItem`，不会把菜单替换为自绘皮肤。它必须在主线程调用，通常在 `NewApp` 与 `Run` 之间安装；回调在主线程执行，可直接读写信号。非 macOS 平台的同名方法返回不支持错误。
+
+菜单类型来自根包 `kite`，修饰键常量来自 `ui`：
+
+```go
+a := kite.NewApp()
+err := a.SetMenu(
+	kite.Menu{Title: "Kite", Items: []kite.MenuItem{
+		{Title: "Quit", Shortcut: "q", OnClick: a.Quit},
+	}},
+	kite.Menu{Title: "Edit", Items: []kite.MenuItem{
+		{Title: "Bold", Shortcut: "b", Modifiers: ui.ModCmd, Checked: true, OnClick: toggleBold},
+		{Separator: true},
+		{Title: "Share", Items: []kite.MenuItem{
+			{Title: "Mail", OnClick: shareMail},
+		}},
+	}},
+)
+```
+
+- 第一个 `Menu` 位于 macOS 应用菜单槽位（菜单栏上该位置的标题由系统管理，子菜单 `title` 仍按 `Menu.Title` 构建）。`MenuItem.Items != nil` 创建嵌套子菜单（空非 nil 切片也表示空子菜单），其 `OnClick` 忽略；`Separator` 优先渲染为分隔线。
+- `Shortcut` 传给 AppKit `keyEquivalent`；非空 `Shortcut` 搭配零 `Modifiers` 时默认映射为 `Cmd`，显式 `Modifiers` 则按 `ModShift/ModCtrl/ModAlt/ModCmd` 组合映射。菜单禁用了 AppKit 的 `autoenablesItems`，因此 `Checked` 与 `Disabled` 始终按声明状态绘制，不会自动跟随焦点或响应链。
+- 再次调用 `SetMenu` 会整体替换主菜单并注销旧菜单项回调（旧菜单残留项的 tag 不再命中新回调）；需要更新勾选态或禁用态时，重新传入更新后的菜单结构。菜单是原生 AppKit 对象，不属于 `ui.Scene`，不能用 `ui.NewTester` 查找菜单项；可单独测试传给 `OnClick` 的业务函数。
+
 ## 常见陷阱
 
 - **在 Show 分支里创建信号。** 分支重建时会重新执行构建函数，新信号会重置状态；状态应定义在视图函数外。
