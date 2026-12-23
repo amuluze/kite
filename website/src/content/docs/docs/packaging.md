@@ -43,6 +43,7 @@ kite build -o MyApp.app -name MyApp -id com.example.myapp -sign -
 | `-min-macos` | 不写入 | 设置时写入 `LSMinimumSystemVersion`（例如 `12.0`）。 |
 | `-icon` | 不设置 | 指向 `.icns` 文件；复制为 `Contents/Resources/AppIcon.icns` 并写入 `CFBundleIconFile`。 |
 | `-sign` | 空（不签名 bundle） | 传给 `codesign --force --sign` 的 identity 字符串；填 `-` 表示 ad-hoc 签名。参数作为独立 argv 传递，不经 shell。 |
+| `-universal` | `false` | 分别以 `GOOS=darwin GOARCH=arm64` 与 `GOARCH=amd64`、`CGO_ENABLED=0` 构建两份瘦二进制，用系统 `lipo -create` 合并并逐个执行 `lipo -verify_arch arm64` 与 `lipo -verify_arch x86_64` 校验后签名；覆盖环境中已有的 `GOARCH`/`CGO_ENABLED`。 |
 
 ## 生成的目录结构
 
@@ -51,7 +52,7 @@ MyApp.app/
 └── Contents/
     ├── Info.plist
     ├── MacOS/
-    │   └── MyApp              # CGO_ENABLED=0 编译的可执行文件
+    │   └── MyApp              # CGO_ENABLED=0 可执行文件（-universal 时为 arm64+x86_64 universal2）
     └── Resources/
         └── AppIcon.icns       # 仅传 -icon 时存在
 ```
@@ -80,5 +81,5 @@ go version -m "$APP/Contents/MacOS/Kite-Counter" | grep CGO_ENABLED
 ## 当前边界
 
 - 只能在 **macOS 主机**上构建 `.app`（非 macOS 调用 `bundle.Build` 返回明确错误；非 macOS 构建 CLI 本身可以通过编译检查）。
-- 每次 `go build` 生成单一架构二进制（默认主机 `GOARCH`，可用环境变量指定 `GOARCH` 交叉编译纯 Go 二进制，但不会自动合成 universal2；合并 `lipo` 尚未集成）。
+- 默认生成单一架构二进制（默认主机 `GOARCH`，也可用环境变量 `GOARCH` 交叉编译纯 Go 二进制）；传 `-universal` 时构建 arm64 与 x86_64 两份并用 `lipo` 合并为 universal2，合并发生在 codesign 签名之前，因此签名覆盖全部架构切片。
 - ad-hoc 签名适合本机运行，不能通过其他 Mac 的 Gatekeeper 分发检查。使用 `"Developer ID Application: ..."` 身份可完成基础 codesign，但 **hardened runtime / entitlements 自定义参数、Apple 公证（notarytool）与 staple、DMG/安装器制作** 尚未集成；需要这些步骤时可在生成 `.app` 后自行执行 `codesign`、`xcrun notarytool` 与 `stapler`。

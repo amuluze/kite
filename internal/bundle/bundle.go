@@ -29,6 +29,7 @@ type Options struct {
 	MinMacOS     string // optional LSMinimumSystemVersion
 	IconPath     string // optional .icns file copied to Resources/AppIcon.icns
 	SignIdentity string // optional codesign identity; "-" means ad-hoc signing
+	Universal    bool   // build arm64 + x86_64 thin binaries and merge via lipo
 }
 
 // Result reports the produced bundle and main executable paths.
@@ -36,6 +37,7 @@ type Result struct {
 	AppPath    string
 	Executable string
 	Signed     bool
+	Universal  bool
 }
 
 type config struct {
@@ -50,6 +52,7 @@ type config struct {
 	minMacOS     string
 	iconPath     string
 	signIdentity string
+	universal    bool
 }
 
 func normalizeOptions(opts Options) (config, error) {
@@ -145,6 +148,7 @@ func normalizeOptions(opts Options) (config, error) {
 		dir: absDir, pkg: pkg, output: out, name: name, execName: execName,
 		bundleID: bundleID, version: version, buildVersion: buildVersion,
 		minMacOS: minMacOS, iconPath: iconPath, signIdentity: strings.TrimSpace(opts.SignIdentity),
+		universal: opts.Universal,
 	}, nil
 }
 
@@ -255,6 +259,17 @@ func buildEnv(environ []string) []string {
 	return append(out, "CGO_ENABLED=0")
 }
 
+func buildArchEnv(environ []string, goarch string) []string {
+	out := make([]string, 0, len(environ)+3)
+	for _, kv := range environ {
+		if strings.HasPrefix(kv, "CGO_ENABLED=") || strings.HasPrefix(kv, "GOOS=") || strings.HasPrefix(kv, "GOARCH=") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, "GOOS=darwin", "GOARCH="+goarch, "CGO_ENABLED=0")
+}
+
 func escapeXML(s string) string {
 	var b bytes.Buffer
 	_ = xml.EscapeText(&b, []byte(s))
@@ -326,11 +341,39 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	}
 	execPath := filepath.Join(macosDir, c.execName)
 
-	goBuild := exec.CommandContext(ctx, "go", "build", "-o", execPath, c.pkg)
-	goBuild.Dir = c.dir
-	goBuild.Env = buildEnv(os.Environ())
-	if out, err := goBuild.CombinedOutput(); err != nil {
-		return Result{}, fmt.Errorf("go build failed: %w\n%s", err, strings.TrimSpace(string(out)))
+	if c.universal {
+		lipo, err := exec.LookPath("lipo")
+		if err != nil {
+			return Result{}, errors.New("lipo not found in PATH (required for universal2 build)")
+		}
+		thinPaths := make([]string, 0, 2)
+		for _, goarch := range []string{"arm64", "amd64"} {
+			thin := filepath.Join(stageRoot, "thin-"+goarch)
+			goBuild := exec.CommandContext(ctx, "go", "build", "-o", thin, c.pkg)
+			goBuild.Dir = c.dir
+			goBuild.Env = buildArchEnv(os.Environ(), goarch)
+			if out, err := goBuild.CombinedOutput(); err != nil {
+				return Result{}, fmt.Errorf("go build (%s) failed: %w\n%s", goarch, err, strings.TrimSpace(string(out)))
+			}
+			thinPaths = append(thinPaths, thin)
+		}
+		merge := exec.CommandContext(ctx, lipo, "-create", thinPaths[0], thinPaths[1], "-output", execPath)
+		if out, err := merge.CombinedOutput(); err != nil {
+			return Result{}, fmt.Errorf("lipo create failed: %w\n%s", err, strings.TrimSpace(string(out)))
+		}
+		for _, arch := range []string{"arm64", "x86_64"} {
+			verifyArch := exec.CommandContext(ctx, lipo, "-verify_arch", arch, execPath)
+			if out, err := verifyArch.CombinedOutput(); err != nil {
+				return Result{}, fmt.Errorf("lipo verify_arch %s failed: %w\n%s", arch, err, strings.TrimSpace(string(out)))
+			}
+		}
+	} else {
+		goBuild := exec.CommandContext(ctx, "go", "build", "-o", execPath, c.pkg)
+		goBuild.Dir = c.dir
+		goBuild.Env = buildEnv(os.Environ())
+		if out, err := goBuild.CombinedOutput(); err != nil {
+			return Result{}, fmt.Errorf("go build failed: %w\n%s", err, strings.TrimSpace(string(out)))
+		}
 	}
 	if err := os.Chmod(execPath, 0o755); err != nil {
 		return Result{}, fmt.Errorf("chmod executable: %w", err)
@@ -378,5 +421,6 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 		AppPath:    c.output,
 		Executable: filepath.Join(c.output, "Contents", "MacOS", c.execName),
 		Signed:     c.signIdentity != "",
+		Universal:  c.universal,
 	}, nil
 }

@@ -27,6 +27,10 @@ func TestCLIParsingAndHelp(t *testing.T) {
 	if code := run([]string{"build", ".", "./other"}, &out, &errOut); code != 2 {
 		t.Fatalf("two package args exit code = %d, want 2", code)
 	}
+	errOut.Reset()
+	if code := run([]string{"build", "-h"}, &out, &errOut); code != 0 || !strings.Contains(errOut.String(), "-universal") {
+		t.Fatalf("build -h should list -universal: code=%d err=%q", code, errOut.String())
+	}
 	// Preflight validation errors happen inside Build and exit with 1.
 	errOut.Reset()
 	if code := run([]string{"build", "-dir", t.TempDir(), "-version", "not-a-version"}, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "kite build:") {

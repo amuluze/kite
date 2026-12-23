@@ -22,6 +22,7 @@ package defaults to ".". Relative -o and -icon paths are resolved against -dir.
 
 Example:
   kite build -o dist/Counter.app -name Counter -id com.example.counter -sign - ./examples/counter
+  kite build -universal -o dist/Universal.app ./examples/counter
 `
 
 func main() {
@@ -59,6 +60,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&opts.MinMacOS, "min-macos", "", "optional LSMinimumSystemVersion, e.g. 12.0")
 	fs.StringVar(&opts.IconPath, "icon", "", "optional .icns file copied as AppIcon.icns")
 	fs.StringVar(&opts.SignIdentity, "sign", "", "codesign identity, or '-' for ad-hoc signing (default unsigned bundle)")
+	fs.BoolVar(&opts.Universal, "universal", false, "build universal2 binary (arm64 + x86_64 merged with lipo)")
 
 	if err := fs.Parse(args[1:]); err != nil {
 		if err == flag.ErrHelp {
