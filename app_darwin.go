@@ -92,13 +92,14 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			if len(items) == 0 || native == nil {
 				return
 			}
-			native.ShowContextMenu(event, nativeMenuItems(items))
+			native.ShowContextMenu(event, nativeMenuItems(items, func(action ui.MenuAction) { eng.PerformMenuAction(action) }))
 		},
 		OnMouseUp: func(x, y float64) { eng.HandleMouseUp(x, y, 0) },
 		OnMouseLeave: func() {
 			eng.HandleMouseLeave()
 		},
-		OnKey: func(ev ui.KeyEvent) { eng.HandleKey(ev) },
+		OnMenuAction: func(action ui.MenuAction) { eng.PerformMenuAction(action) },
+		OnKey:        func(ev ui.KeyEvent) { eng.HandleKey(ev) },
 		OnTextState: func() (string, int, int, string, bool) {
 			return eng.FocusedTextState()
 		},
@@ -146,19 +147,29 @@ func (a *App) SetMenu(menus ...Menu) error {
 	if a == nil || a.app == nil {
 		return errors.New("kite: app not initialized")
 	}
+	dispatch := func(action ui.MenuAction) { a.app.PerformMenuAction(action) }
 	specs := make([]macos.MenuSpec, len(menus))
 	for i, m := range menus {
-		specs[i] = macos.MenuSpec{Title: m.Title, Items: nativeMenuItems(m.Items)}
+		specs[i] = macos.MenuSpec{Title: m.Title, Items: nativeMenuItems(m.Items, dispatch)}
 	}
 	return a.app.SetMenu(specs)
 }
 
-func nativeMenuItems(items []MenuItem) []macos.MenuItemSpec {
+func nativeMenuItems(items []MenuItem, dispatch ...func(ui.MenuAction)) []macos.MenuItemSpec {
 	if items == nil {
 		return nil
 	}
+	var dispatcher func(ui.MenuAction)
+	if len(dispatch) > 0 {
+		dispatcher = dispatch[0]
+	}
 	out := make([]macos.MenuItemSpec, len(items))
 	for i, item := range items {
+		onClick := item.OnClick
+		if item.Action != ui.MenuActionNone && dispatcher != nil {
+			action := item.Action
+			onClick = func() { dispatcher(action) }
+		}
 		out[i] = macos.MenuItemSpec{
 			Title:     item.Title,
 			Shortcut:  item.Shortcut,
@@ -166,8 +177,8 @@ func nativeMenuItems(items []MenuItem) []macos.MenuItemSpec {
 			Checked:   item.Checked,
 			Disabled:  item.Disabled,
 			Separator: item.Separator,
-			Items:     nativeMenuItems(item.Items),
-			OnClick:   item.OnClick,
+			Items:     nativeMenuItems(item.Items, dispatcher),
+			OnClick:   onClick,
 		}
 	}
 	return out

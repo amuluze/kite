@@ -1,5 +1,27 @@
 package ui
 
+// MenuAction selects a built-in text editing command for a MenuItem. Commands
+// run on the UI thread and route to the focused text widget (or a window's
+// focused text widget for application menus).
+type MenuAction uint8
+
+const (
+	// MenuActionNone leaves MenuItem as a normal OnClick item.
+	MenuActionNone MenuAction = iota
+	// MenuActionUndo undoes the last text edit (Cmd+Z semantics).
+	MenuActionUndo
+	// MenuActionRedo redoes an undone edit (Shift+Cmd+Z semantics).
+	MenuActionRedo
+	// MenuActionCut cuts selected text to the clipboard (disabled for passwords).
+	MenuActionCut
+	// MenuActionCopy copies selected text (disabled for passwords).
+	MenuActionCopy
+	// MenuActionPaste pastes clipboard text into the selection.
+	MenuActionPaste
+	// MenuActionSelectAll selects all text in the focused text widget.
+	MenuActionSelectAll
+)
+
 // MenuItem describes a native menu entry. Exactly one content form applies:
 //   - Separator: renders a separator line.
 //   - Items != nil: renders a submenu titled Title; OnClick is ignored.
@@ -8,10 +30,13 @@ package ui
 // Shortcut is the AppKit key equivalent (for example "q" or ","). A non-empty
 // Shortcut with zero Modifiers defaults to Command on macOS. Checked draws a
 // checkmark and Disabled greys out the item without menu auto-validation.
+// Action selects a built-in editing command and takes precedence over OnClick
+// when used through App.SetMenu or Node.ContextMenu.
 type MenuItem struct {
 	Title     string
 	Shortcut  string
 	Modifiers Modifiers
+	Action    MenuAction
 	Checked   bool
 	Disabled  bool
 	Separator bool

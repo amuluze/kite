@@ -95,6 +95,25 @@ err = a.SetMenu(
 )
 ```
 
+标准编辑命令使用 `ui.MenuAction` 预设，无需手写焦点查找；它们会自动路由到当前焦点窗口中的文本输入框，同样支持右键菜单：
+
+```go
+a.SetMenu(kite.Menu{Title: "Edit", Items: []kite.MenuItem{
+	{Title: "Undo", Shortcut: "z", Action: ui.MenuActionUndo},
+	{Title: "Redo", Shortcut: "z", Modifiers: ui.ModCmd | ui.ModShift, Action: ui.MenuActionRedo},
+	{Separator: true},
+	{Title: "Cut", Shortcut: "x", Action: ui.MenuActionCut},
+	{Title: "Copy", Shortcut: "c", Action: ui.MenuActionCopy},
+	{Title: "Paste", Shortcut: "v", Action: ui.MenuActionPaste},
+	{Title: "Select All", Shortcut: "a", Action: ui.MenuActionSelectAll},
+}})
+
+ui.Column().ContextMenu(
+	ui.MenuItem{Title: "Copy", Shortcut: "c", Action: ui.MenuActionCopy},
+	ui.MenuItem{Title: "Paste", Shortcut: "v", Action: ui.MenuActionPaste},
+)
+```
+
 节点右键菜单直接挂在任意 `ui.Node` 上，弹出原生 AppKit `NSMenu`（参数类型 `ui.MenuItem` 与 `kite.MenuItem` 相同）：
 
 ```go

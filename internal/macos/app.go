@@ -37,6 +37,7 @@ type Callbacks struct {
 	OnRightMouseDown   func(x, y float64, event uintptr)
 	OnMouseUp          func(x, y float64)
 	OnMouseLeave       func()
+	OnMenuAction       func(action ui.MenuAction)
 	OnKey              func(ev ui.KeyEvent)
 	OnTextState        func() (text string, caret, anchor int, marked string, ok bool)
 	OnSetMarkedText    func(text string)
