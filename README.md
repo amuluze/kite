@@ -38,8 +38,8 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **控件集**：`Column`、`Row`、`Stack`、`Center`、`Text`、`Wrap`、`Textf`、`Button`、`PrimaryButton`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Slider`、`Divider`、`Spacer`、`Scroll`、`Show`、`Each`。
 - **样式**：`Style(attrs...)` 可复用；`Width/Height/Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`；`ui.Theme*` 语义令牌随窗口主题解析，`ui.SetTheme`/`Engine.SetTheme` 运行时重绘而不重建视图。
 - **布局**：列/行/覆盖/垂直滚动；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`；滚动容器裁剪与贴底跟随。
-- **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发）、文本鼠标定位与拖选、滚轮滚动、滑块点击与拖拽及方向键/Home/End/PageUp/PageDown、单行/多行文本编辑（字符、Backspace、Delete、方向键、Home/End、Option 按词移动与删除、Cmd 行/文档移动与删除、Shift 选区、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Tab/Shift+Tab 焦点遍历、Escape 失焦；单行 Enter 提交，多行 Enter 换行、Cmd/Ctrl+Enter 提交）、按钮键盘激活（聚焦后按 Enter 或空格）、复选框空格切换、禁用态（指针与键盘忽略、灰化绘制并级联到后代）、IME 组合输入（NSTextInputClient 预编辑/提交与候选窗定位）、剪贴板快捷键（Cmd/Ctrl+A/C/X/V）。
-- **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`、`Pump`；`FindKey` 返回的节点可用 `Bounds()` 读取绝对布局矩形。
+- **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发）、文本鼠标定位与拖选、双击选词/三击选行与按词/行拖选、滚轮滚动、滑块点击与拖拽及方向键/Home/End/PageUp/PageDown、单行/多行文本编辑（字符、Backspace、Delete、方向键、Home/End、Option 按词移动与删除、Cmd 行/文档移动与删除、Shift 选区、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Tab/Shift+Tab 焦点遍历、Escape 失焦；单行 Enter 提交，多行 Enter 换行、Cmd/Ctrl+Enter 提交）、按钮键盘激活（聚焦后按 Enter 或空格）、复选框空格切换、禁用态（指针与键盘忽略、灰化绘制并级联到后代）、IME 组合输入（NSTextInputClient 预编辑/提交与候选窗定位）、剪贴板快捷键（Cmd/Ctrl+A/C/X/V）。
+- **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Click`、`ClickCount`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`、`Pump`；`FindKey` 返回的节点可用 `Bounds()` 读取绝对布局矩形。
 
 ## 快速开始
 

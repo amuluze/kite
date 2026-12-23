@@ -84,7 +84,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnWake:      func() { ui.DrainPosted() },
 		OnScroll:    func(x, y, dy float64) { eng.HandleScroll(x, y, dy) },
 		OnMouseMove: func(x, y float64) { eng.HandleMouseMove(x, y) },
-		OnMouseDown: func(x, y float64) { eng.HandleMouseDown(x, y, 0) },
+		OnMouseDown: func(x, y float64, clickCount int) { eng.HandleMouseDownCount(x, y, 0, clickCount) },
 		OnMouseUp:   func(x, y float64) { eng.HandleMouseUp(x, y, 0) },
 		OnMouseLeave: func() {
 			eng.HandleMouseLeave()

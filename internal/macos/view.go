@@ -100,7 +100,11 @@ func registerViewClass() {
 			}
 			x, y := eventPoint(self, ev)
 			if st.callbacks.OnMouseDown != nil {
-				st.callbacks.OnMouseDown(x, y)
+				clickCount := sendInt(ev, "clickCount")
+				if clickCount < 1 {
+					clickCount = 1
+				}
+				st.callbacks.OnMouseDown(x, y, clickCount)
 			}
 		}),
 		method("mouseUp:", func(self id, _ objc.SEL, ev id) {
