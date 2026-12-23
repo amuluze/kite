@@ -151,9 +151,12 @@ func TextInput(value *Signal[string]) *Node {
 // TextField is an alias for TextInput.
 func TextField(value *Signal[string]) *Node { return TextInput(value) }
 
-// Placeholder sets muted hint text for a TextInput when its value is empty.
+// Placeholder sets the hint text drawn when a TextInput or TextArea is empty.
 func (n *Node) Placeholder(text string) *Node {
 	if n == nil {
+		return n
+	}
+	if n.kind != kindTextInput && n.kind != kindTextArea {
 		return n
 	}
 	if n.placeholder != text {

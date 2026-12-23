@@ -49,11 +49,15 @@ ui.Column().Gap(8).Children(func() {
 | `Escape` | 失焦。 |
 | 点击空白区域 | 清除焦点。 |
 
+## 占位提示
+
+调用 `.Placeholder("请输入内容…")` 后，当文本为空且没有正在进行的输入法预编辑时，在内容区首行起用 `Muted` 令牌颜色绘制提示文字；多行提示逐行排列并遵循 `TextAlign`。提示文字固定在内容区顶部（即使视口此前手动滚过也不随滚动偏移移出），位于内容区 `OpClip` 裁剪内，并随主题切换立即更新颜色。输入任意字符、写入非空信号或进入 IME 预编辑都会隐藏提示，清空后恢复；提示文字不参与自然尺寸计算，也不会改写文本信号。
+
 ## 行为与边界
 
 - 没有软换行：每行对应显式 `\n`，超宽行被内容区域裁剪但可通过横向滚轮、触控板横滑或 `ScrollToX` 查看；不绘制 `TextArea` 内部可见滚动条（外层 `Scroll` 的叠加滚动条不受影响）。手动滚轮在内容到顶/到底或对应方向无溢出后会向祖先可滚动容器传递；`ScrollTo` / `ScrollToX` 只改偏移不移动光标，下一次光标导航（含在边界重复按方向键）会重新把光标滚入视口。
 - 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时忽略点击、键盘、提交与焦点，文本与边框绘制为 Muted 灰化样式。
-- 支持选区、Cmd/Ctrl+A/C/X/V 剪贴板快捷键与 IME 预编辑/提交（替换当前选区）；暂不支持占位符与高级 IME 替换范围。
+- 支持选区、Cmd/Ctrl+A/C/X/V 剪贴板快捷键与 IME 预编辑/提交（替换当前选区）；支持空值占位提示 `.Placeholder(text)`；暂不支持高级 IME 替换范围（replacementRange）。
 - 输入框默认内边距 9×7 pt、6 pt 圆角、Field 背景与 1 pt Border 边框；聚焦时边框变为 Focus。
 
 ## API
@@ -63,6 +67,7 @@ ui.Column().Gap(8).Children(func() {
 | TextArea | `func TextArea(value *Signal[string]) *Node` | 创建绑定字符串信号的多行输入框。 |
 | ScrollTo / ScrollOffset | `func (n *Node) ScrollTo(offset float64) *Node · ScrollOffset() float64` | 设置（夹取到纵向滚动范围）或读取 TextArea 的纵向滚动偏移，不移动光标。 |
 | ScrollToX / ScrollXOffset | `func (n *Node) ScrollToX(offset float64) *Node · ScrollXOffset() float64` | 设置（夹取到横向滚动范围）或读取 TextArea 的横向滚动偏移，不移动光标。 |
+| Placeholder | `func (n *Node) Placeholder(text string) *Node` | 设置内容为空且没有输入法预编辑时绘制的 `Muted` 提示文字（支持多行与 TextAlign，固定在内容区顶部，随内容区裁剪；不影响 TextArea 自然尺寸；其他类型节点忽略）。 |
 | OnSubmit | `func (n *Node) OnSubmit(fn func()) *Node` | 设置 Cmd/Ctrl+Enter 提交回调。 |
 | Key | `func (n *Node) Key(k string) *Node` | 设置查找键；Tester 可用 ClickKey 聚焦后 Type / Press。 |
 
