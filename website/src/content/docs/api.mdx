@@ -21,6 +21,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Menu / MenuItem | `Menu{Title string; Items []MenuItem}` · `MenuItem{Title, Shortcut string; Modifiers ui.Modifiers; Checked, Disabled, Separator bool; Items []MenuItem; OnClick func()}` | `Menu` 声明应用主菜单；`kite.MenuItem` 是 `ui.MenuItem` 的别名，同时用于 `Node.ContextMenu`：`Items != nil` 表示子菜单（回调忽略），`Separator` 表示分隔线；`Shortcut` 非空且 `Modifiers==0` 默认 Command；勾选与禁用按显式状态绘制。 |
 | Run | `func Run(cfg Config, view func()) error` | 便捷函数：创建单窗口应用并运行。必须从主 goroutine 调用。 |
 | Window | `func (w *Window) Engine() *ui.Engine · Resize(width, height int) · SetTitle(title string) · Close()` | 窗口句柄：访问 UI 引擎、调整内容尺寸、修改标题或关闭窗口。 |
+| Window.Alert | `func (w *Window) Alert(opts AlertOptions) (int, error)` | 在主线程以模态 `NSAlert.runModal` 显示原生警告框并返回所选按钮下标（0 对应 `Buttons[0]`）；取消/中止返回 `-1`，窗口关闭/不可用或非主线程调用返回错误。 |
+| AlertOptions / AlertStyle | `AlertOptions{Title, Message string; Buttons []string; Style AlertStyle}` · `AlertInfo · AlertWarning · AlertCritical` | 原生警告框配置；`Buttons` 为空时默认单个 `OK` 按钮，首按钮为 Return 默认键；`Style` 零值默认 `AlertInfo`。 |
 
 ## 状态与绑定
 

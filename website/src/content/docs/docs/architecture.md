@@ -30,6 +30,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
        ├─ objc.go      purego、Objective-C runtime、msgSend 包装
        ├─ app.go       NSApplication / NSWindow / KiteAppDelegate（含菜单动作路由）
        ├─ menu.go      AppKit NSMenu / NSMenuItem 构建、快捷键掩码与 tag 回调表
+       ├─ alert.go     AppKit NSAlert 配置、runModal 与按钮下标映射
        ├─ view.go      KiteView：左/右键鼠标、滚轮 / 键盘 / drawRect 回调
        ├─ paint.go     CoreGraphics + CoreText 绘制 Scene
        └─ text.go      CoreText 文本度量
@@ -87,7 +88,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 | 绘制 | CoreGraphics 圆角矩形/描边/线段、CoreText 单行文本、Retina 点坐标 | Metal 自定义管线、阴影、渐变、动画 |
 | 文本 | 单行 Text、Wrap 自动换行、Textf 响应式格式化、Text/Wrap 行数限制与省略号（MaxLines）、选区高亮、系统字体回退、CoreText 精确度量 | 富文本（行内样式/链接等） |
 | 输入 | 鼠标、悬停/按下/拖拽、文本鼠标定位与拖选、双击选词与三击选行及按词/行拖选、滚轮滚动、单行/多行文本编辑（TextInput 超宽文本裁剪与随光标水平滚动）、Shift 选区、Option/Cmd 词/行/文档导航与删除、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Cmd/Ctrl+A/C/X/V 剪贴板、基础 IME 预编辑/提交、Tab/Shift+Tab 焦点遍历、按钮 Enter/空格激活与焦点环、Checkbox 空格切换、Slider 方向/Home/End/PageUp/PageDown、禁用态、Enter 提交 | 高级 IME（replacementRange/上下文查询）、无障碍语义树 |
-| 组件 | 布局/Center、文本/Wrap、按钮、TextInput/TextArea、复选框、滑块、分隔线、Spacer、Scroll 与 HorizontalScroll（垂直/横向滚动与可拖拽叠加滚动条）、Show、Each、App.SetMenu 原生应用菜单栏、Node.ContextMenu 原生右键菜单 | 响应链系统编辑菜单动作、弹窗、日期/颜色选择等 |
+| 组件 | 布局/Center、文本/Wrap、按钮、TextInput/TextArea、复选框、滑块、分隔线、Spacer、Scroll 与 HorizontalScroll（垂直/横向滚动与可拖拽叠加滚动条）、Show、Each、App.SetMenu 原生应用菜单栏、Node.ContextMenu 原生右键菜单、Window.Alert 原生警告弹窗 | 响应链系统编辑菜单动作、自定义内容表单对话框、日期/颜色选择等 |
 | 工程 | `CGO_ENABLED=0` 单文件、无窗口测试、CoreText 测试、CoreGraphics bitmap 冒烟、`ui.Post` 主线程投递、布局/绘制失效分离、增量脏子树布局、原生 CoreText 布局/绘制基准 | 打包签名、安装器、自动更新、无障碍语义树 |
 
 这些边界不影响当前已提供 API 的稳定使用，后续新增能力应保持 `ui` 平台无关与 `Scene` 协议不变。

@@ -43,5 +43,8 @@ func (w *Window) Resize(width, height int) {}
 // SetTitle is a no-op on unsupported platforms.
 func (w *Window) SetTitle(title string) {}
 
+// Alert returns an unsupported-platform error outside macOS desktop.
+func (w *Window) Alert(opts AlertOptions) (int, error) { return -1, errUnsupported }
+
 // Close is a no-op on unsupported platforms.
 func (w *Window) Close() {}
