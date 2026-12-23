@@ -119,7 +119,18 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 	}
 	switch n.kind {
 	case kindText:
-		e.emitText(s, n, n.text, n.contentRect(), n.st.TextAlign, fg)
+		cr := n.contentRect()
+		if n.maxLines > 0 {
+			display := n.text
+			if n.ellipsis {
+				display = e.truncateLineEllipsis(display, cr.W, n.st.FontSize, n.st.FontWeight, false)
+			}
+			s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
+			e.emitText(s, n, display, cr, n.st.TextAlign, fg)
+			s.Ops = append(s.Ops, Op{Kind: OpUnclip})
+		} else {
+			e.emitText(s, n, n.text, cr, n.st.TextAlign, fg)
+		}
 	case kindWrap:
 		e.paintWrap(n, s)
 	case kindButton:
@@ -158,9 +169,12 @@ func (e *Engine) paintWrap(n *Node, s *Scene) {
 	if n.effectiveDisabled() {
 		color = th.Muted
 	}
-	lines := e.wrapText(n.text, n.st.FontSize, n.st.FontWeight, cr.W)
+	lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis)
 	if len(lines) == 0 {
 		return
+	}
+	if n.maxLines > 0 {
+		s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 	}
 	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
 	lineH := math.Ceil(m.Ascent + m.Descent)
@@ -188,6 +202,9 @@ func (e *Engine) paintWrap(n *Node, s *Scene) {
 			FontWeight: n.st.FontWeight,
 			Color:      color,
 		})
+	}
+	if n.maxLines > 0 {
+		s.Ops = append(s.Ops, Op{Kind: OpUnclip})
 	}
 }
 

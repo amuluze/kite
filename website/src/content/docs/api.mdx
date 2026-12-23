@@ -98,6 +98,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | ContextMenu | `func (n *Node) ContextMenu(items ...MenuItem) *Node` | 设置静态原生右键菜单；后代未设置菜单时继承最近祖先菜单。无参数清空；条目与嵌套子项会被拷贝，更新勾选/禁用态时重新调用。 |
 | Disabled | `func (n *Node) Disabled(disabled ...bool) *Node` | 静态禁用节点及其后代（无参数等价于 true，false 恢复）；禁用时忽略指针/键盘、不参与焦点链、灰化绘制。 |
 | Placeholder / Password | `func (n *Node) Placeholder(text string) *Node · Password(mask ...bool) *Node` | TextInput 空值占位提示与密码掩码；`Password()` 无参数开启圆点掩码并禁用复制/剪切（保留粘贴），`Password(false)` 恢复明文显示。 |
+| MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | Text/Wrap 行数限制与 `…` 省略（Text 固定 1 行）；第二个参数传 false 改为硬裁剪，`lines <= 0` 清除限制。 |
 | 链式样式 | `Width · Height · Fill · FillWidth · FillHeight · Pad · PadXY · Gap · Align · Justify · Radius · Border · Background · Foreground · FontSize · Bold · TextAlign` | 与样式属性同名的便捷方法；颜色与字号方法接受具体值、函数、信号或 memo。 |
 
 ## 无窗口测试

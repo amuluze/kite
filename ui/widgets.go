@@ -54,6 +54,36 @@ func Wrap[V StringValue](v V) *Node {
 	return n
 }
 
+// MaxLines limits the number of lines drawn by Wrap (Text always draws one
+// line). By default a truncated line ends with "…" and does not exceed the
+// content width; pass ellipsis=false to omit the ellipsis and hard-clip instead.
+// lines <= 0 removes the limit. It only affects Text and Wrap nodes.
+func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node {
+	if n == nil || (n.kind != kindWrap && n.kind != kindText) {
+		return n
+	}
+	changedLines := lines
+	if lines <= 0 {
+		changedLines = 0
+	} else if n.kind == kindText {
+		changedLines = 1
+	}
+	showEllipsis := changedLines > 0
+	if changedLines > 0 && len(ellipsis) > 0 {
+		showEllipsis = ellipsis[0]
+	}
+	if n.maxLines == changedLines && n.ellipsis == showEllipsis {
+		return n
+	}
+	n.maxLines, n.ellipsis = changedLines, showEllipsis
+	if n.engine != nil {
+		n.engine.layoutNodeChanged(n, n.kind == kindWrap)
+	} else {
+		n.paintChanged()
+	}
+	return n
+}
+
 // Textf formats text with fmt.Sprintf, reading reactive arguments and
 // following them.
 func Textf(format string, args ...any) *Node {

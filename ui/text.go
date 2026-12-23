@@ -125,6 +125,47 @@ func (e *Engine) wrapText(text string, size float64, weight FontWeight, maxWidth
 	return lines
 }
 
+// wrapLines wraps text to maxWidth and applies maxLines/ellipsis consistently
+// for natural height and painting.
+func (e *Engine) wrapLines(text string, size float64, weight FontWeight, maxWidth float64, maxLines int, ellipsis bool) []string {
+	lines := e.wrapText(text, size, weight, maxWidth)
+	if maxLines <= 0 || len(lines) <= maxLines {
+		return lines
+	}
+	out := make([]string, maxLines)
+	copy(out, lines[:maxLines])
+	if ellipsis {
+		out[maxLines-1] = e.truncateLineEllipsis(out[maxLines-1], maxWidth, size, weight, true)
+	}
+	return out
+}
+
+// truncateLineEllipsis fits s plus "…" into maxWidth. When force is false and
+// s already fits, s is returned unchanged; when even "…" cannot fit it returns
+// "". A binary search over rune prefixes keeps CoreText lookups logarithmic.
+func (e *Engine) truncateLineEllipsis(s string, maxW, size float64, weight FontWeight, force bool) string {
+	if maxW <= 0 {
+		return ""
+	}
+	if !force && e.measureText(s, size, weight).Width <= maxW {
+		return s
+	}
+	if e.measureText("…", size, weight).Width > maxW {
+		return ""
+	}
+	runes := []rune(s)
+	lo, hi := 0, len(runes)
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if e.measureText(string(runes[:mid])+"…", size, weight).Width <= maxW {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return string(runes[:lo]) + "…"
+}
+
 func (e *Engine) measureText(text string, size float64, weight FontWeight) TextMetrics {
 	k := textKey{text: text, size: size, weight: weight}
 	if m, ok := e.textCache[k]; ok {

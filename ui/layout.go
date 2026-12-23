@@ -108,7 +108,7 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			if n.st.Width.Mode == DimFixed {
 				maxWrap = n.st.Width.Value
 			}
-			lines := e.wrapText(n.text, n.st.FontSize, n.st.FontWeight, maxWrap-n.padX())
+			lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, maxWrap-n.padX(), n.maxLines, n.ellipsis)
 			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
 			lineH := math.Ceil(m.Ascent + m.Descent)
 			if lineH <= 0 {
