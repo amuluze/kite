@@ -22,6 +22,8 @@ type Window struct {
 	native    *macos.Window
 	minWidth  int
 	minHeight int
+	mode      ThemeMode
+	customBg  bool
 	closed    atomic.Bool
 }
 
@@ -80,7 +82,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	var native *macos.Window
 	var rootW *Window
 	applyAppearance := func(dark bool) {
-		if cfg.ThemeMode != ThemeSystem {
+		if currentWindowMode(cfg.ThemeMode, rootW) != ThemeSystem {
 			return
 		}
 		th := themeForMode(ThemeSystem, dark)
@@ -167,18 +169,73 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		}
 		return native.ShowSelectMenu(anchor, options, current)
 	})
-	if cfg.ThemeMode == ThemeSystem {
-		applyAppearance(native.IsDark())
+	switch cfg.ThemeMode {
+	case ThemeDark:
+		native.SetAppearance(true, false)
+	case ThemeLight:
+		native.SetAppearance(false, false)
 	}
 	w := &Window{
 		eng:       eng,
 		native:    native,
 		minWidth:  max(0, cfg.MinWidth),
 		minHeight: max(0, cfg.MinHeight),
+		mode:      cfg.ThemeMode,
+		customBg:  cfg.Background.A != 0,
+	}
+	if cfg.ThemeMode == ThemeSystem {
+		applyAppearance(native.IsDark())
 	}
 	rootW = w
 	eng.SetInvalidator(native.Invalidate)
 	return w, nil
+}
+
+func currentWindowMode(initial ThemeMode, w *Window) ThemeMode {
+	if w != nil {
+		return w.mode
+	}
+	return initial
+}
+
+// SetThemeMode switches both the window's UI theme and its native NSWindow
+// appearance (title bar, native menus/popups) at runtime on the main thread.
+// For ThemeSystem the native window appearance is reset to nil so macOS drives
+// system light/dark changes, and the UI theme is applied immediately.
+func (w *Window) SetThemeMode(mode ThemeMode) {
+	if w == nil || w.native == nil || w.closed.Load() {
+		return
+	}
+	w.mode = mode
+	switch mode {
+	case ThemeDark:
+		w.native.SetAppearance(true, false)
+		w.eng.SetTheme(ui.DarkTheme)
+		if !w.customBg {
+			w.native.SetBackground(ui.DarkTheme.Background)
+		}
+	case ThemeLight:
+		w.native.SetAppearance(false, false)
+		w.eng.SetTheme(ui.DefaultTheme)
+		if !w.customBg {
+			w.native.SetBackground(ui.DefaultTheme.Background)
+		}
+	default:
+		w.native.SetAppearance(true, true)
+		th := themeForMode(ThemeSystem, w.native.IsDark())
+		w.eng.SetTheme(th)
+		if !w.customBg {
+			w.native.SetBackground(th.Background)
+		}
+	}
+}
+
+// ThemeMode returns the window's current theme mode. Call it on the main goroutine.
+func (w *Window) ThemeMode() ThemeMode {
+	if w == nil {
+		return ThemeSystem
+	}
+	return w.mode
 }
 
 // Run starts the AppKit event loop and blocks until the app terminates.
