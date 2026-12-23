@@ -90,6 +90,7 @@ func (e *Engine) openSelectPopup(n *Node) {
 	if n == nil || n.kind != kindSelect || n.effectiveDisabled() || len(n.options) == 0 {
 		return
 	}
+	e.clearTypeahead(n)
 	// Clear transient pressed/hover visual before modal menu runs.
 	n.pressed = false
 	n.paintChanged()
