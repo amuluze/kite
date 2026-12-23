@@ -111,7 +111,7 @@ ui.HorizontalScroll().Key("strip").Width(360).Height(100).Gap(8).Children(func()
 })
 ```
 
-滚轮增量按方向路由到指针下可移动的同类滚动容器：纵向滚轮交给垂直容器，触控板横向增量交给横向容器；内层容器在该轴无溢出或已到对应方向边界时向外层容器传递。`ScrollTo` / `ScrollOffset` / `ScrollToBottom` 控制垂直偏移，`ScrollToX` / `ScrollXOffset` 控制横向偏移；暂不绘制可见滚动条。
+滚轮增量按方向路由到指针下可移动的同类滚动容器：纵向滚轮交给垂直容器，触控板横向增量交给横向容器；内层容器在该轴无溢出或已到对应方向边界时向外层容器传递。`ScrollTo` / `ScrollOffset` / `ScrollToBottom` 控制垂直偏移，`ScrollToX` / `ScrollXOffset` 控制横向偏移。对应轴溢出时会在右缘或底缘显示叠加滚动条：滑块可拖动、轨道点击可跳转，滚动条事件不穿透到下层可点击控件；它覆盖在内容之上而不改变布局尺寸，不做闲置自动隐藏或惯性回弹。
 
 ## Stack 叠层
 

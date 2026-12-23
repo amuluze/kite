@@ -75,8 +75,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [Slider](/components/slider/) | `func Slider(value *Signal[float64], min, max float64) *Node` | 水平滑块。 |
 | [Divider](/components/divider/) | `func Divider() *Node` | 1 pt 分隔线。 |
 | [Spacer](/components/spacer/) | `func Spacer() *Node` | 弹性留白。 |
-| [Scroll](/components/scroll/) | `func Scroll() *Node` | 垂直滚动容器：裁剪内容到视口，支持滚轮与贴底跟随。 |
-| HorizontalScroll | `func HorizontalScroll() *Node` | 横向滚动容器：子项按固定/自然宽度排列并裁剪到视口，支持横向滚轮。 |
+| [Scroll](/components/scroll/) | `func Scroll() *Node` | 垂直滚动容器：裁剪内容到视口，支持叠加滚动条、滚轮与贴底跟随。 |
+| [HorizontalScroll](/components/scroll/) | `func HorizontalScroll() *Node` | 横向滚动容器：子项按固定/自然宽度排列并裁剪到视口，支持横向叠加滚动条与滚轮。 |
 | [Show](/components/show/) | `func Show[V BoolValue](cond V, then func(), otherwise ...func()) *Node` | 条件渲染分支。 |
 | [Each](/components/each/) | `func Each[T comparable, K comparable, V ListValue[T]](items V, key func(T) K, row func(T)) *Node` | 键控动态列表：列表变化时保留未变 key 的行、重建同 key 变化项、移除并释放消失行；items 可为切片、函数、Signal 或 Memo。 |
 
