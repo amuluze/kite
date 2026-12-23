@@ -31,6 +31,10 @@ func (e *Engine) CursorKindAt(x, y float64) CursorKind {
 	switch n.kind {
 	case kindTextInput, kindTextArea:
 		return CursorIBeam
+	case kindText, kindWrap:
+		if n.textSelectable {
+			return CursorIBeam
+		}
 	case kindRichText:
 		if e.richLinkSpanAtPoint(n, x, y) >= 0 {
 			return CursorPointingHand

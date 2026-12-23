@@ -127,11 +127,15 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 
 `Tabs(options, selected)` 作为一个整体获得焦点：点击任一标签在按下时直接写入 `selected` 并聚焦标签条；聚焦后 `Left` / `Right` 选择上一个/下一个标签（首尾不循环），`Home` / `End` 跳到首尾；按 `Tab` 离开到下一个可聚焦控件，不需要逐个标签按 Tab。外部信号写入不在 `options` 中的字符串时界面回退高亮第一项，但不会改写信号，直到用户做出选择。
 
+## 静态文本只读选择
+
+默认 `Text` 与 `Wrap` 的点击会穿透给外层可点击容器。链式加上 `.Selectable()` 后开启只读选择：单击放锚点、按住拖动选字、双击选词、三击全选该控件文本；按住 `Shift` 点击从锚点扩展到新位置。点击选中的静态文本获得焦点但不进入 Tab 焦点链，随后可用 `Left`/`Right`/`Home`/`End`（Shift 扩展）移动或调整选区、`Cmd/Ctrl+A` 全选、`Cmd/Ctrl+C` 复制到剪贴板、`Escape` 清除选区并失焦。源文本与绑定信号不会被修改，Cut 和普通字符输入被忽略；禁用或 `Selectable(false)` 时不响应选择（`Selectable(false)` 同时清除已有选区与焦点）。
+
 ## 指针光标（macOS 原生）
 
 原生 `KiteView` 在 `mouseMoved:`、`mouseDragged:` 与 `mouseExited:` 中根据 `Engine.CursorKindAt(x, y)` 自动切换 AppKit `NSCursor`：
 
-- **I 型光标（`CursorIBeam`）**：悬停在启用的 `TextInput`、`TextArea` 上；正在拖动选择文本时即使指针移出输入框仍保持 I 型光标。
+- **I 型光标（`CursorIBeam`）**：悬停在启用的 `TextInput`、`TextArea` 或开启 `.Selectable()` 的 `Text`/`Wrap` 上；正在拖动选择文本时即使指针移出输入框仍保持 I 型光标。
 - **手型光标（`CursorPointingHand`）**：悬停在 `RichText` 中可点击的链接 Span 文字上（普通文本片段或禁用的链接仍为箭头）。普通按钮按 macOS 习惯保持箭头，不改成手型。
 - **箭头（`CursorArrow`）**：其余区域（含禁用输入框、空白、按钮、复选框、滑块等）。指针移出视图时恢复箭头光标。
 

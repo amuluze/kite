@@ -10,14 +10,16 @@ type Node struct {
 	kind     Kind
 
 	// Box direction (kindBox) and interaction state.
-	dir           Direction
-	primary       bool
-	hovered       bool
-	pressed       bool
-	focused       bool
-	checkedFlag   bool
-	indeterminate bool
-	disabled      bool
+	dir            Direction
+	primary        bool
+	hovered        bool
+	pressed        bool
+	focused        bool
+	checkedFlag    bool
+	indeterminate  bool
+	textSelectable bool
+	roSelA, roSelB int
+	disabled       bool
 
 	// Styled properties and the theme snapshot resolved when the node was built.
 	st          styleState
@@ -214,6 +216,9 @@ func (n *Node) setText(s string) {
 		return
 	}
 	n.text = s
+	if n.textSelectable {
+		n.roSelA, n.roSelB = 0, 0
+	}
 	if !n.syncingText {
 		// External signal updates start a fresh history branch rather than
 		// being undone back to text the user did not type.
@@ -446,7 +451,8 @@ func (n *Node) interactive() bool {
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
 		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
-		(n.kind == kindRichText && n.hasLinkSpans()) || n.clickable()
+		(n.kind == kindRichText && n.hasLinkSpans()) ||
+		((n.kind == kindText || n.kind == kindWrap) && n.textSelectable) || n.clickable()
 }
 
 // clickable reports whether a press on n is tracked until the release.

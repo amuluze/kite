@@ -238,7 +238,7 @@ go run ./cmd/kite build -o dist/Counter.app -name "Kite Counter" \
 
 - 仅桌面 macOS（arm64 开发验证；`CGO_ENABLED=0`）；其它平台编译为明确报错的桩。
 - 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
-- `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行，`RichText` 支持多个 Span 行内混排字号、字重与颜色/主题令牌并跨片段换行；三者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），暂不支持超链接/行内图片或展示文本拖选。
+- `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行，`RichText` 支持多个 Span 行内混排字号、字重与颜色/主题令牌并跨片段换行；三者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），Text 与 Wrap 支持 `.Selectable()` 只读拖选与 `Cmd/Ctrl+C` 复制（RichText 支持链接点击但不支持拖选，超链接自动打开 URL 与行内图片暂不支持）。
 - 高级 IME 能力（replacementRange 精确替换、输入上下文查询、自动填充）与无障碍语义树尚未接入。
 - 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（无闲置自动隐藏、惯性或回弹）；`kite build` 支持 `.app` 打包与 ad-hoc/指定 identity 的 codesign 签名及校验；暂无动画、代码编辑器、DMG/安装器、公证（notarization）或自动更新。
 

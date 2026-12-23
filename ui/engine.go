@@ -55,6 +55,7 @@ type Engine struct {
 	focused        *Node
 	dragSlider     *Node
 	dragText       *Node
+	roSelDrag      *Node
 	dragSelect     *Node
 	dragLinkNode   *Node
 	dragLinkSpan   int
@@ -338,6 +339,17 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 			return
 		}
 	}
+	if e.roSelDrag != nil {
+		if e.roSelDrag.detached || e.roSelDrag.effectiveDisabled() {
+			e.roSelDrag = nil
+		} else {
+			e.roSelDrag.roSelB = e.staticIndexAtPoint(e.roSelDrag, x, y)
+			e.roSelDrag.paintChanged()
+			e.setHovered(e.hitTest(x, y))
+			e.invalidateNow()
+			return
+		}
+	}
 	if e.dragLinkNode != nil {
 		if e.dragLinkNode.detached || e.dragLinkNode.effectiveDisabled() {
 			e.dragLinkNode = nil
@@ -419,6 +431,30 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 			e.beginTextMouseSelection(hit, x, y, clickCount)
 		}
 		e.dragText = hit
+	case kindText, kindWrap:
+		e.setFocused(hit)
+		if !hit.textSelectable {
+			break
+		}
+		runesLen := len([]rune(hit.text))
+		if mods&ModShift != 0 {
+			hit.roSelB = e.staticIndexAtPoint(hit, x, y)
+		} else {
+			idx := e.staticIndexAtPoint(hit, x, y)
+			switch {
+			case clickCount >= 3:
+				hit.roSelA, hit.roSelB = 0, runesLen
+			case clickCount == 2:
+				hit.roSelA, hit.roSelB = wordSpanAtRunes([]rune(hit.text), idx)
+			default:
+				hit.roSelA, hit.roSelB = idx, idx
+			}
+		}
+		e.roSelDrag = hit
+		hit.paintChanged()
+		e.setHovered(hit)
+		e.invalidateNow()
+		return
 	case kindButton, kindCheckbox, kindSwitch:
 		e.setFocused(hit)
 	case kindTabs:
@@ -474,6 +510,11 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
+		return
+	}
+	if e.roSelDrag != nil {
+		e.roSelDrag = nil
+		e.invalidateNow()
 		return
 	}
 	if e.dragLinkNode != nil {
@@ -891,6 +932,9 @@ func (e *Engine) disabledChanged(n *Node) {
 		e.dragLinkNode = nil
 		e.dragLinkSpan = -1
 	}
+	if e.roSelDrag != nil && nodeWithin(e.roSelDrag, n) {
+		e.roSelDrag = nil
+	}
 }
 
 func (e *Engine) dropDetached() {
@@ -1098,6 +1142,10 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 					if e.selectTypeahead(n, ev.Text) {
 						return
 					}
+				}
+			case kindText, kindWrap:
+				if e.staticKey(n, ev) {
+					return
 				}
 			case kindSlider:
 				step := (n.sliderMax - n.sliderMin) / 100
