@@ -70,7 +70,7 @@ export default defineConfig({
             },
             {
               label: '操作',
-              items: ['components/button'],
+              items: ['components/button', 'components/tabs'],
             },
             {
               label: '表单',

@@ -32,27 +32,29 @@ type Node struct {
 	styleOwners map[styleProp]uint32
 
 	// Content and bound values.
-	text        string
-	maxLines    int
-	ellipsis    bool
-	placeholder string
-	password    bool
-	value       *Signal[string]
-	checked     *Signal[bool]
-	slider      *Signal[float64]
-	sliderMin   float64
-	sliderMax   float64
-	sliderValue float64
-	progressMin float64
-	progressMax float64
-	progressVal float64
-	caret       int
-	selAnchor   int
-	marked      string
-	contextMenu []MenuItem
-	syncingText bool
-	undoStack   []textSnapshot
-	redoStack   []textSnapshot
+	text          string
+	maxLines      int
+	ellipsis      bool
+	placeholder   string
+	password      bool
+	value         *Signal[string]
+	checked       *Signal[bool]
+	slider        *Signal[float64]
+	sliderMin     float64
+	sliderMax     float64
+	sliderValue   float64
+	progressMin   float64
+	progressMax   float64
+	progressVal   float64
+	options       []string
+	selectedIndex int
+	caret         int
+	selAnchor     int
+	marked        string
+	contextMenu   []MenuItem
+	syncingText   bool
+	undoStack     []textSnapshot
+	redoStack     []textSnapshot
 
 	// Handlers.
 	onClick  func()
@@ -111,6 +113,7 @@ const (
 	kindDynamic
 	kindSwitch
 	kindProgress
+	kindTabs
 )
 
 // Direction selects a container's layout direction.
@@ -419,11 +422,11 @@ func (n *Node) selectionBounds(runeLen int) (start, end int) {
 
 // focusable reports whether a node takes keyboard focus.
 func (n *Node) focusable() bool {
-	if n.effectiveDisabled() {
+	if n.effectiveDisabled() || (n.kind == kindTabs && len(n.options) == 0) {
 		return false
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider
+		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs
 }
 
 func (n *Node) interactive() bool {
@@ -431,7 +434,7 @@ func (n *Node) interactive() bool {
 		return false
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.clickable()
+		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.clickable()
 }
 
 // clickable reports whether a press on n is tracked until the release.

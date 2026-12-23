@@ -375,6 +375,13 @@ func (e *Engine) HandleMouseDownCount(x, y float64, button, clickCount int) {
 		e.dragText = hit
 	case kindButton, kindCheckbox, kindSwitch:
 		e.setFocused(hit)
+	case kindTabs:
+		if len(hit.options) == 0 {
+			e.setFocused(nil)
+		} else {
+			e.setFocused(hit)
+			e.selectTab(hit, e.tabIndexAtPoint(hit, x, y))
+		}
 	case kindSlider:
 		e.setFocused(hit)
 		hit.pressed = true
@@ -866,6 +873,21 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			case kindCheckbox, kindSwitch:
 				if !ev.Repeat && (ev.Key == " " || (ev.Key == "" && ev.Text == " ")) {
 					e.toggleCheckbox(n)
+					return
+				}
+			case kindTabs:
+				switch ev.Key {
+				case "Left":
+					e.moveTabSelection(n, n.selectedIndex-1)
+					return
+				case "Right":
+					e.moveTabSelection(n, n.selectedIndex+1)
+					return
+				case "Home":
+					e.moveTabSelection(n, 0)
+					return
+				case "End":
+					e.moveTabSelection(n, len(n.options)-1)
 					return
 				}
 			case kindSlider:
