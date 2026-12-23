@@ -7,7 +7,7 @@ description: 准备环境，把 Kite 加入 Go 模块，打开第一个窗口。
 
 ## 环境要求
 
-- **macOS 12 或更新版本。** 当前在 arm64 macOS 上开发与验证；窗口、事件循环与绘制使用 AppKit、CoreGraphics、CoreText。
+- **macOS 12 或更新版本。** 当前在 arm64 macOS 上开发验证，CI 在 `macos-15-intel` 原生验证 x86_64；窗口、事件循环与绘制使用 AppKit、CoreGraphics、CoreText。
 - **Go 1.25 或更新版本。** `kite` 模块声明 `go 1.25.0`，UI 层使用了泛型值约束。
 - **不需要 Xcode 命令行工具，也不需要 cgo。** 原生后端在运行时通过 `purego` 加载系统框架；`CGO_ENABLED=0` 可以直接构建。
 - **Node.js 22.12 以上（仅文档站）。** 本地预览 `website/` 使用 Astro 6，与框架本身无关。
