@@ -65,6 +65,8 @@ type Node struct {
 	caret           int
 	selAnchor       int
 	marked          string
+	markCaret       int
+	markAnchor      int
 	contextMenu     []MenuItem
 	syncingText     bool
 	undoStack       []textSnapshot

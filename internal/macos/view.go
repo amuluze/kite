@@ -233,36 +233,29 @@ func registerViewClass() {
 		}),
 		method("markedRange", func(self id, _ objc.SEL) NSRange {
 			st := lookupView(self)
-			if st == nil || st.callbacks.OnTextState == nil {
+			if st == nil || st.callbacks.OnIMERanges == nil {
 				return NSRange{Location: nsNotFound}
 			}
-			text, caret, anchor, marked, ok := st.callbacks.OnTextState()
-			if !ok || marked == "" {
+			marked, _, ok := st.callbacks.OnIMERanges()
+			if !ok || marked.Location == ui.TextRangeNotFound {
 				return NSRange{Location: nsNotFound}
 			}
-			runes := []rune(text)
-			start, _ := clampRuneRange(caret, anchor, len(runes))
-			return NSRange{Location: utf16Prefix(runes, start), Length: utf16Units([]rune(marked))}
+			return NSRange{Location: uint(marked.Location), Length: uint(marked.Length)}
 		}),
 		method("selectedRange", func(self id, _ objc.SEL) NSRange {
 			st := lookupView(self)
-			if st == nil || st.callbacks.OnTextState == nil {
+			if st == nil || st.callbacks.OnIMERanges == nil {
 				return NSRange{Location: nsNotFound}
 			}
-			text, caret, anchor, marked, ok := st.callbacks.OnTextState()
-			if !ok {
+			_, selected, ok := st.callbacks.OnIMERanges()
+			if !ok || selected.Location == ui.TextRangeNotFound {
 				return NSRange{Location: nsNotFound}
 			}
-			runes := []rune(text)
-			start, end := clampRuneRange(caret, anchor, len(runes))
-			if marked != "" {
-				return NSRange{Location: utf16Prefix(runes, start) + utf16Units([]rune(marked))}
-			}
-			return NSRange{Location: utf16Prefix(runes, start), Length: utf16Units(runes[start:end])}
+			return NSRange{Location: uint(selected.Location), Length: uint(selected.Length)}
 		}),
 		method("setMarkedText:selectedRange:replacementRange:", func(self id, _ objc.SEL, text id, selected, replacement NSRange) {
 			if st := lookupView(self); st != nil && st.callbacks.OnSetMarkedText != nil {
-				st.callbacks.OnSetMarkedText(textString(text))
+				st.callbacks.OnSetMarkedText(textString(text), toUITextRange(selected), toUITextRange(replacement))
 			}
 		}),
 		method("unmarkText", func(self id, _ objc.SEL) {
@@ -272,7 +265,7 @@ func registerViewClass() {
 		}),
 		method("insertText:replacementRange:", func(self id, _ objc.SEL, text id, replacement NSRange) {
 			if st := lookupView(self); st != nil && st.callbacks.OnInsertText != nil {
-				st.callbacks.OnInsertText(textString(text))
+				st.callbacks.OnInsertText(textString(text), toUITextRange(replacement))
 			}
 		}),
 		method("validAttributesForMarkedText", func(self id, _ objc.SEL) id {
@@ -407,6 +400,13 @@ func printableText(s string) bool {
 		}
 	}
 	return true
+}
+
+func toUITextRange(r NSRange) ui.TextRange {
+	if r.Location == nsNotFound {
+		return ui.TextRange{Location: ui.TextRangeNotFound}
+	}
+	return ui.TextRange{Location: int(r.Location), Length: int(r.Length)}
 }
 
 func keyName(code uint16) string {

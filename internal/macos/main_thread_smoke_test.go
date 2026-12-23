@@ -256,9 +256,10 @@ func runWindowLifecycleMainThreadSmoke() error {
 	savedCB := w.state.callbacks
 	w.state.callbacks.OnTextState = imeEng.FocusedTextState
 	w.state.callbacks.OnIMEText = imeEng.FocusedIMEText
-	w.state.callbacks.OnSetMarkedText = func(s string) { imeEng.SetMarkedText(s) }
+	w.state.callbacks.OnIMERanges = imeEng.FocusedIMERanges
+	w.state.callbacks.OnSetMarkedText = imeEng.SetMarkedTextRange
 	w.state.callbacks.OnUnmarkText = func() { imeEng.UnmarkText() }
-	w.state.callbacks.OnInsertText = func(s string) { imeEng.CommitText(s) }
+	w.state.callbacks.OnInsertText = imeEng.CommitTextRange
 	w.state.callbacks.OnCaretRect = func() (float64, float64, float64, float64, bool) {
 		r, ok := imeEng.FocusedCaretRect()
 		return r.X, r.Y, r.W, r.H, ok
@@ -277,7 +278,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 	purego.RegisterFunc(&charIdxFn, msgSendAddr)
 
 	sMark := nsString("拼")
-	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark, NSRange{Location: 0, Length: 0}, NSRange{Location: nsNotFound, Length: 0})
+	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark, NSRange{Location: 2, Length: 0}, NSRange{Location: nsNotFound, Length: 0})
 	release(sMark)
 	if _, _, _, marked, ok := imeEng.FocusedTextState(); !ok || marked != "拼" || !sendBool(w.view, "hasMarkedText") {
 		return fmt.Errorf("setMarkedText did not produce active preedit: marked=%q ok=%v", marked, ok)
@@ -321,6 +322,68 @@ func runWindowLifecycleMainThreadSmoke() error {
 	if imeText.Peek() != "a拼" || sendBool(w.view, "hasMarkedText") {
 		return fmt.Errorf("insertText commit = %q hasMarked=%v, want %q/false", imeText.Peek(), sendBool(w.view, "hasMarkedText"), "a拼")
 	}
+	// Explicit insertText replacementRange in UTF-16 document space: replace "a" (0..1) with "字".
+	sRepA := nsString("字")
+	insertFn(w.view, sel("insertText:replacementRange:"), sRepA, NSRange{Location: 0, Length: 1})
+	release(sRepA)
+	if imeText.Peek() != "字拼" {
+		return fmt.Errorf("insertText explicit replacementRange [0,1) produced %q, want %q", imeText.Peek(), "字拼")
+	}
+	if sr := selRangeFn(w.view, sel("selectedRange")); sr.Location != 1 || sr.Length != 0 {
+		return fmt.Errorf("selectedRange after explicit insertText = %+v, want {1,0}", sr)
+	}
+
+	// Caret is between "字" and trailing "拼" (UTF-16 offset 1). Preedit "拼音" is 2 UTF-16 units at [1,3),
+	// so markedRange = {1,2} and intra-preedit selected {1,1} -> selectedRange = {2,1}.
+	sPre := nsString("拼音")
+	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPre,
+		NSRange{Location: 1, Length: 1}, NSRange{Location: nsNotFound, Length: 0})
+	release(sPre)
+	mr := selRangeFn(w.view, sel("markedRange"))
+	if mr.Location != 1 || mr.Length != 2 {
+		return fmt.Errorf("markedRange during preedit = %+v, want {1,2}", mr)
+	}
+	if sr := selRangeFn(w.view, sel("selectedRange")); sr.Location != 2 || sr.Length != 1 {
+		return fmt.Errorf("selectedRange intra-preedit selection = %+v, want {2,1}", sr)
+	}
+	if imeText.Peek() != "字拼" {
+		return fmt.Errorf("preedit leaked into committed text: %q", imeText.Peek())
+	}
+
+	// Partial setMarkedText replacing only last preedit char (composed UTF-16 [2,3) = "音") with "声".
+	sPart := nsString("声")
+	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPart,
+		NSRange{Location: 0, Length: 2}, NSRange{Location: 2, Length: 1})
+	release(sPart)
+	if imeText.Peek() != "字拼" {
+		return fmt.Errorf("partial preedit edit touched underlying text: %q", imeText.Peek())
+	}
+	if mRange, _, ok := imeEng.FocusedIMERanges(); !ok || mRange.Length != 2 {
+		return fmt.Errorf("FocusedIMERanges after partial preedit = %+v ok=%v, want Length 2", mRange, ok)
+	}
+	if sr := selRangeFn(w.view, sel("selectedRange")); sr.Location != 2 || sr.Length != 1 {
+		return fmt.Errorf("selectedRange after partial preedit edit = %+v, want {2,1}", sr)
+	}
+	if comp, ok := imeEng.FocusedIMEText(); !ok || comp != "字拼声拼" {
+		return fmt.Errorf("composed text after partial preedit = %q ok=%v, want %q", comp, ok, "字拼声拼")
+	}
+
+	// Commit full preedit with insertText NSNotFound replacementRange.
+	sCommit2 := nsString("拼声")
+	insertFn(w.view, sel("insertText:replacementRange:"), sCommit2, NSRange{Location: nsNotFound, Length: 0})
+	release(sCommit2)
+	if imeText.Peek() != "字拼声拼" || sendBool(w.view, "hasMarkedText") {
+		return fmt.Errorf("commit after partial preedit = %q marked=%v, want %q/false", imeText.Peek(), sendBool(w.view, "hasMarkedText"), "字拼声拼")
+	}
+
+	// Out-of-bounds explicit replacementRange must be ignored.
+	sOOB := nsString("坏")
+	insertFn(w.view, sel("insertText:replacementRange:"), sOOB, NSRange{Location: 999, Length: 2})
+	release(sOOB)
+	if imeText.Peek() != "字拼声拼" {
+		return fmt.Errorf("out-of-bounds replacementRange changed text to %q", imeText.Peek())
+	}
+
 	sMark2 := nsString("に")
 	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark2, NSRange{}, NSRange{})
 	release(sMark2)
