@@ -173,6 +173,13 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		case kindSlider:
 			w = 180
 			h = 22
+		case kindColorPicker:
+			cw := maxW - n.padX()
+			if maxW <= 0 || math.IsInf(maxW, 0) || cw < 120 {
+				cw = 176
+			}
+			w = cw
+			h = n.pickerNaturalContentHeight(cw)
 		case kindSwitch:
 			const trackW, trackH = 38.0, 22.0
 			w = trackW

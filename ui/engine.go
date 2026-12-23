@@ -54,6 +54,7 @@ type Engine struct {
 	pressed         *Node
 	focused         *Node
 	dragSlider      *Node
+	dragPicker      *Node
 	dragText        *Node
 	roSelDrag       *Node
 	fileDropTarget  *Node
@@ -387,6 +388,15 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 			return
 		}
 	}
+	if e.dragPicker != nil {
+		p := e.dragPicker
+		if p.detached || p.effectiveDisabled() {
+			e.dragPicker = nil
+		} else {
+			e.pickerDragToPoint(p, p.pickerPart, x, y)
+			return
+		}
+	}
 	if e.dragSlider != nil {
 		e.setSliderFromX(e.dragSlider, x)
 		return
@@ -523,6 +533,8 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 		hit.pressed = true
 		e.dragSlider = hit
 		e.setSliderFromX(hit, x)
+	case kindColorPicker:
+		e.pickerPointerDown(hit, x, y)
 	default:
 		e.setFocused(nil)
 	}
@@ -584,6 +596,11 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	}
 	if e.scrollDrag != nil {
 		e.scrollDrag = nil
+		e.invalidateNow()
+		return
+	}
+	if e.dragPicker != nil {
+		e.dragPicker = nil
 		e.invalidateNow()
 		return
 	}
@@ -869,6 +886,7 @@ func (e *Engine) setFocused(n *Node) {
 	if e.focused != nil {
 		e.focused.focused = false
 		e.focused.linkFocusIdx = -1
+		e.focused.pickerPart = pickerPartNone
 		e.focused.selAnchor = e.focused.caret
 		e.clearMarked(e.focused)
 		if e.focused.kind == kindTextInput {
@@ -883,6 +901,9 @@ func (e *Engine) setFocused(n *Node) {
 			if idx, ok := n.activeLinkSpan(); ok {
 				n.linkFocusIdx = idx
 			}
+		}
+		if n.kind == kindColorPicker {
+			n.pickerPart = n.resolvedPickerPart()
 		}
 		if n.kind == kindTextInput || n.kind == kindTextArea {
 			n.caret = len([]rune(n.text))
@@ -965,6 +986,9 @@ func (e *Engine) disabledChanged(n *Node) {
 		e.dragSlider.pressed = false
 		e.dragSlider = nil
 	}
+	if e.dragPicker != nil && nodeWithin(e.dragPicker, n) {
+		e.dragPicker = nil
+	}
 	if e.dragText != nil && nodeWithin(e.dragText, n) {
 		e.dragText = nil
 		e.textSelMode = 0
@@ -1006,6 +1030,9 @@ func (e *Engine) dropDetached() {
 	if e.dragSlider != nil && e.dragSlider.detached {
 		e.dragSlider.pressed = false
 		e.dragSlider = nil
+	}
+	if e.dragPicker != nil && e.dragPicker.detached {
+		e.dragPicker = nil
 	}
 	if e.dragText != nil && e.dragText.detached {
 		e.dragText = nil
@@ -1266,6 +1293,10 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 				}
 			case kindText, kindWrap:
 				if e.staticKey(n, ev) {
+					return
+				}
+			case kindColorPicker:
+				if e.handleColorPickerKey(n, ev) {
 					return
 				}
 			case kindSlider:

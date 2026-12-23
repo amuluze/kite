@@ -38,40 +38,50 @@ type Node struct {
 	styleOwners map[styleProp]uint32
 
 	// Content and bound values.
-	text            string
-	maxLines        int
-	ellipsis        bool
-	ellipsisText    string
-	placeholder     string
-	password        bool
-	value           *Signal[string]
-	checked         *Signal[bool]
-	slider          *Signal[float64]
-	sliderMin       float64
-	sliderMax       float64
-	sliderValue     float64
-	sliderStep      float64
-	progressMin     float64
-	progressMax     float64
-	progressVal     float64
-	spans           []Span
-	options         []string
-	selectedIndex   int
-	tabsReveal      int
-	tabsRevealSet   bool
-	tabsClosable    bool
-	tabOnClose      func(label string, index int)
-	tabCloseDownIdx int
-	caret           int
-	selAnchor       int
-	marked          string
-	markCaret       int
-	linkFocusIdx    int
-	markAnchor      int
-	contextMenu     []MenuItem
-	syncingText     bool
-	undoStack       []textSnapshot
-	redoStack       []textSnapshot
+	text              string
+	maxLines          int
+	ellipsis          bool
+	ellipsisText      string
+	placeholder       string
+	password          bool
+	value             *Signal[string]
+	checked           *Signal[bool]
+	slider            *Signal[float64]
+	sliderMin         float64
+	sliderMax         float64
+	sliderValue       float64
+	sliderStep        float64
+	progressMin       float64
+	progressMax       float64
+	progressVal       float64
+	spans             []Span
+	options           []string
+	selectedIndex     int
+	tabsReveal        int
+	tabsRevealSet     bool
+	tabsClosable      bool
+	tabOnClose        func(label string, index int)
+	tabCloseDownIdx   int
+	caret             int
+	selAnchor         int
+	marked            string
+	markCaret         int
+	linkFocusIdx      int
+	pickerSig         *Signal[Color]
+	pickerH           float64
+	pickerS           float64
+	pickerV           float64
+	pickerA           float64
+	pickerAlpha       bool
+	pickerSwatches    []Color
+	pickerPart        pickerPart
+	pickerSwatchFocus int
+	syncingPicker     bool
+	markAnchor        int
+	contextMenu       []MenuItem
+	syncingText       bool
+	undoStack         []textSnapshot
+	redoStack         []textSnapshot
 
 	// Handlers.
 	onClick  func()
@@ -134,6 +144,7 @@ const (
 	kindTabs
 	kindSelect
 	kindRichText
+	kindColorPicker
 )
 
 // Direction selects a container's layout direction.
@@ -456,7 +467,7 @@ func (n *Node) focusable() bool {
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
 		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
-		(n.kind == kindRichText && n.hasLinkSpans())
+		n.kind == kindColorPicker || (n.kind == kindRichText && n.hasLinkSpans())
 }
 
 func (n *Node) interactive() bool {
@@ -465,7 +476,7 @@ func (n *Node) interactive() bool {
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
 		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
-		(n.kind == kindRichText && n.hasLinkSpans()) ||
+		n.kind == kindColorPicker || (n.kind == kindRichText && n.hasLinkSpans()) ||
 		((n.kind == kindText || n.kind == kindWrap) && n.textSelectable) || n.clickable()
 }
 

@@ -91,6 +91,9 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [Switch](/components/switch/) | `func Switch(value *Signal[bool], label ...string) *Node` | 绑定布尔信号的胶囊开关：点击/空格切换、焦点环与禁用态；可选静态标签。 |
 | [Slider](/components/slider/) | `func Slider(value *Signal[float64], min, max float64) *Node` | 水平滑块：`min > max` 自动交换，支持 `.Step(step)` 步进吸附与键盘/指针统一夹取。 |
 | Slider.Step | `func (n *Node) Step(step float64) *Node` | 设置滑块步进增量（以 min 为锚点吸附用户输入，方向键走严格相邻网格点，PageUp/PageDown 走 10 倍步进，Home/End 精确到边界）；`step <= 0` 或 NaN/Inf 清除步进。 |
+| [ColorPicker](/components/color-picker/) | `func ColorPicker(value *Signal[Color]) *Node` | HSV 颜色选择器：拖拽/点击饱和度-明度色板与色相条即时写入 `Color` 信号，外部写入同步回显；包含色条、`#RRGGBB` 文本预览、主题色令牌外框与焦点环；支持内部子区域 Tab 焦点与方向键调节、色板键导航与无障碍 `AXColorWell`。 |
+| ColorPicker.Alpha | `func (n *Node) Alpha(on ...bool) *Node` | 启用透明度条与 `#RRGGBBAA` 预览文本（默认不调用即关闭；关闭时用户交互写出 `A == 1`，不改写外部未交互信号）。非 ColorPicker 节点忽略。 |
+| ColorPicker.Swatches | `func (n *Node) Swatches(colors ...Color) *Node` | 设置底部预设色板列表（空参数清空）；点击进入选中色，键盘在色板组聚焦时方向键移动并立即应用色值，Enter/空格应用当前色板。 |
 | [Progress](/components/progress/) | `func Progress[V NumberValue](value V, min, max float64) *Node` | 只读水平进度条：自动夹取值域，`min > max` 交换，不参与焦点链。 |
 | [Divider](/components/divider/) | `func Divider() *Node` | 1 pt 分隔线。 |
 | [Spacer](/components/spacer/) | `func Spacer() *Node` | 弹性留白。 |

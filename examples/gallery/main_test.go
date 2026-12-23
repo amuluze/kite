@@ -96,6 +96,19 @@ func TestGalleryControlsSelectStepSliderAndProgress(t *testing.T) {
 		t.Fatalf("flavor summary text not updated: %v", tt.Texts())
 	}
 
+	// ColorPicker preset swatch click updates the bound accent signal without rebuilding view.
+	accentBefore := s.accent.Peek()
+	cpKey := tt.FindKey("accent-picker")
+	if cpKey == nil || cpKey.Bounds().W <= 0 {
+		t.Fatal("gallery accent ColorPicker not laid out")
+	}
+	// Click far right of hue strip area or use keyboard: click center of picker then Home sets S=0,V=1 (white).
+	tt.ClickKey("accent-picker")
+	tt.Press("Home")
+	if s.accent.Peek() == accentBefore {
+		t.Fatalf("ColorPicker Home key did not update accent color (still %+v)", s.accent.Peek())
+	}
+
 	// Checkbox partial state memo transitions with child toggles.
 	if s.partial.Peek() != true { // initial c1=true only -> partial true
 		t.Fatal("initial partial memo should be true (1 of 3)")

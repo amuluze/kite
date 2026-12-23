@@ -82,6 +82,7 @@ export default defineConfig({
                 'components/select',
                 'components/slider',
                 'components/progress',
+                'components/color-picker',
               ],
             },
             {

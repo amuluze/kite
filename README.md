@@ -161,6 +161,7 @@ ui.DrainPosted() // 仅 UI/测试线程手动排空；Scene、输入与 Tester.P
 name := ui.NewSignal("Kite")
 enabled := ui.NewSignal(false)
 volume := ui.NewSignal(40.0)
+color := ui.NewSignal(ui.Hex("#007AFF"))
 count := ui.NewSignal(0)
 
 ui.Column().Fill().Pad(24).Gap(14).Children(func() {
@@ -168,6 +169,7 @@ ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 	ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() { ... })
 	ui.Checkbox(enabled, "Enable extra option")
 	ui.Slider(volume, 0, 100).Width(260)
+	ui.ColorPicker(color).Swatches(ui.Hex("#007AFF"), ui.Hex("#34C759"), ui.Hex("#FF3B30"))
 	ui.Show(enabled, func() {
 		ui.Text("Extra option is enabled.")
 	}, func() {
