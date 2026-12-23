@@ -11,29 +11,20 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-func TestPuregoNSRangeRoundTrip(t *testing.T) {
-	cb := purego.NewCallback(func(a, b, text uintptr, selected, replacement NSRange) NSRange {
-		return selected
+func TestSetMarkedTextSysVArgsRoundTrip(t *testing.T) {
+	var gotSelf, gotText uintptr
+	var gotSel, gotRepl NSRange
+	called := false
+	cb := purego.NewCallback(func(self id, _ objc.SEL, text id, selected, replacement NSRange) {
+		called = true
+		gotSelf, gotText = uintptr(self), uintptr(text)
+		gotSel, gotRepl = selected, replacement
 	})
-	var fn func(a, b, text uintptr, selected, replacement NSRange) NSRange
-	purego.RegisterFunc(&fn, cb)
-	got := fn(11, 22, 33, NSRange{Location: 2, Length: 5}, NSRange{Location: 99, Length: 8})
-	if got.Location != 2 || got.Length != 5 {
-		t.Fatalf("purego NSRange callback roundtrip got %+v, want {2 5}", got)
-	}
-
-	// Also test the exact self/SEL/id/NSRange/NSRange parameter mix and replacement value.
-	cb2 := purego.NewCallback(func(self id, _ objc.SEL, text id, selected, replacement NSRange) NSRange {
-		if uintptr(self) != 11 || uintptr(text) != 33 {
-			return NSRange{Location: 777}
-		}
-		return NSRange{Location: selected.Location, Length: selected.Length + replacement.Length}
-	})
-	var fn2 func(obj id, s objc.SEL, text id, selected, replacement NSRange) NSRange
-	purego.RegisterFunc(&fn2, cb2)
-	got2 := fn2(id(11), objc.SEL(22), id(33), NSRange{Location: 2, Length: 5}, NSRange{Location: 99, Length: 8})
-	if got2.Location != 2 || got2.Length != 13 {
-		t.Fatalf("purego self/SEL/id/NSRange callback roundtrip got %+v, want {2 13}", got2)
+	callSetMarkedTextSysV(cb, id(11), objc.SEL(22), id(33), NSRange{Location: 2, Length: 1}, NSRange{Location: nsNotFound, Length: 0})
+	wantSel := NSRange{Location: 2, Length: 1}
+	wantRepl := NSRange{Location: nsNotFound, Length: 0}
+	if !called || gotSelf != 11 || gotText != 33 || gotSel != wantSel || gotRepl != wantRepl {
+		t.Fatalf("SysV setMarked roundtrip got self=%d text=%d sel=%+v repl=%+v called=%v, want 11/33/%+v/%+v/true", gotSelf, gotText, gotSel, gotRepl, called, wantSel, wantRepl)
 	}
 }
 

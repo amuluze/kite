@@ -280,8 +280,6 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 	w.state.callbacks.OnCharIndexForPoint = imeEng.CharacterIndexForPoint
 
-	var setMarkedFn func(obj id, s objc.SEL, text id, selected, replacement NSRange)
-	purego.RegisterFunc(&setMarkedFn, msgSendAddr)
 	var insertFn func(obj id, s objc.SEL, text id, replacement NSRange)
 	purego.RegisterFunc(&insertFn, msgSendAddr)
 	var attrSubFn func(obj id, s objc.SEL, r NSRange, actual *NSRange) id
@@ -299,7 +297,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 		prevSetMarkedCB(text, s, r)
 	}
 	sMark := nsString("拼")
-	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark, NSRange{Location: 2, Length: 0}, NSRange{Location: nsNotFound, Length: 0})
+	callSetMarkedTextSysV(msgSendAddr, w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark, NSRange{Location: 2, Length: 0}, NSRange{Location: nsNotFound, Length: 0})
 	release(sMark)
 	w.state.callbacks.OnSetMarkedText = prevSetMarkedCB
 	if bridgeText != "拼" || bridgeSel.Location != 2 || bridgeSel.Length != 0 || bridgeRepl.Location != ui.TextRangeNotFound {
@@ -362,7 +360,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 	// Caret is between "字" and trailing "拼" (UTF-16 offset 1). Preedit "拼音" is 2 UTF-16 units at [1,3),
 	// so markedRange = {1,2} and intra-preedit selected {1,1} -> selectedRange = {2,1}.
 	sPre := nsString("拼音")
-	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPre,
+	callSetMarkedTextSysV(msgSendAddr, w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPre,
 		NSRange{Location: 1, Length: 1}, NSRange{Location: nsNotFound, Length: 0})
 	release(sPre)
 	mr := selRangeFn(w.view, sel("markedRange"))
@@ -378,7 +376,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 
 	// Partial setMarkedText replacing only last preedit char (composed UTF-16 [2,3) = "音") with "声".
 	sPart := nsString("声")
-	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPart,
+	callSetMarkedTextSysV(msgSendAddr, w.view, sel("setMarkedText:selectedRange:replacementRange:"), sPart,
 		NSRange{Location: 0, Length: 2}, NSRange{Location: 2, Length: 1})
 	release(sPart)
 	if imeText.Peek() != "字拼" {
@@ -411,7 +409,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 	}
 
 	sMark2 := nsString("に")
-	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark2, NSRange{}, NSRange{})
+	callSetMarkedTextSysV(msgSendAddr, w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark2, NSRange{}, NSRange{})
 	release(sMark2)
 	send(w.view, "unmarkText")
 	if sendBool(w.view, "hasMarkedText") {
@@ -628,4 +626,17 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("save panel canCreateDirectories not enabled")
 	}
 	return nil
+}
+
+// callSetMarkedTextSysV sends setMarkedText:selectedRange:replacementRange: via
+// explicit SysV/ARM64 argument slots. purego v0.11.1's typed RegisterFunc can split
+// a trailing 16B struct across the last GPR (R9) and stack on amd64 instead of
+// placing the whole aggregate on the stack per SysV, so we pass slots directly.
+func callSetMarkedTextSysV(fn uintptr, obj id, s objc.SEL, text id, selected, replacement NSRange) {
+	if runtime.GOARCH == "amd64" {
+		// a6 (R9) is intentionally unused: replacement overflows whole to stack.
+		purego.SyscallN(fn, uintptr(obj), uintptr(s), uintptr(text), uintptr(selected.Location), uintptr(selected.Length), 0, uintptr(replacement.Location), uintptr(replacement.Length))
+		return
+	}
+	purego.SyscallN(fn, uintptr(obj), uintptr(s), uintptr(text), uintptr(selected.Location), uintptr(selected.Length), uintptr(replacement.Location), uintptr(replacement.Length))
 }
