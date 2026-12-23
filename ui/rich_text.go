@@ -8,33 +8,66 @@ import "math"
 //   - Color may be nil (inherit node Foreground, or Muted when disabled),
 //     a concrete Color, or a semantic ThemeColor resolved against the current
 //     theme at paint time.
-//   - OnClick makes the run an inline link: it is underlined and invokes the
-//     callback when pressed and released on the same link run. Clickable runs
-//     are mouse-only (not in the Tab focus chain).
+//   - OnClick or URL makes the run an inline link: it is underlined and
+//     activates when pressed and released on the same link run. Activation
+//     invokes OnClick when non-nil; otherwise a non-empty URL is passed to the
+//     Engine URL opener (installed via SetURLOpener). Clickable runs are
+//     mouse-only (not in the Tab focus chain).
 type Span struct {
 	Text          string
 	FontSize      float64
 	FontWeight    FontWeight
 	Color         any
 	OnClick       func()
+	URL           string
 	Underline     bool
 	Strikethrough bool
 }
 
 // LinkSpan returns a convenience hyperlink Span with Accent color and the
-// given click callback (underlined at paint time because OnClick != nil).
+// given click callback (underlined at paint time as an inline link).
 func LinkSpan(text string, onClick func()) Span {
 	return Span{Text: text, Color: ThemeAccent, OnClick: onClick}
 }
 
-func (s Span) clickableLink() bool { return s.OnClick != nil }
+// URLLinkSpan returns a convenience hyperlink Span with Accent color and URL.
+// Clicking it opens the URL through the Engine's URL opener (macOS NSWorkspace
+// by default in kite apps) when no OnClick override is set on the Span.
+func URLLinkSpan(text, url string) Span {
+	return Span{Text: text, Color: ThemeAccent, URL: url}
+}
+
+// SetURLOpener installs the handler for RichText Span URLs that have no
+// OnClick callback. kite apps wire this to NSWorkspace openURL by default.
+func (e *Engine) SetURLOpener(fn func(string)) {
+	if e == nil {
+		return
+	}
+	e.urlOpener = fn
+}
+
+func (e *Engine) activateRichLink(n *Node, idx int) {
+	if !n.runIsLink(idx) {
+		return
+	}
+	sp := n.spans[idx]
+	if sp.OnClick != nil {
+		sp.OnClick()
+		return
+	}
+	if sp.URL != "" && e.urlOpener != nil {
+		e.urlOpener(sp.URL)
+	}
+}
+
+func (s Span) clickableLink() bool { return s.OnClick != nil || s.URL != "" }
 
 func (n *Node) hasLinkSpans() bool {
 	if n == nil || n.kind != kindRichText {
 		return false
 	}
 	for _, sp := range n.spans {
-		if sp.OnClick != nil {
+		if sp.clickableLink() {
 			return true
 		}
 	}
@@ -42,7 +75,7 @@ func (n *Node) hasLinkSpans() bool {
 }
 
 func (n *Node) runIsLink(idx int) bool {
-	return n != nil && idx >= 0 && idx < len(n.spans) && n.spans[idx].OnClick != nil
+	return n != nil && idx >= 0 && idx < len(n.spans) && n.spans[idx].clickableLink()
 }
 
 type richItem struct {

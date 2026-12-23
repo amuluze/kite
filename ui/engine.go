@@ -75,6 +75,7 @@ type Engine struct {
 	textSelStart    int
 	textSelEnd      int
 	clipboard       Clipboard
+	urlOpener       func(string)
 
 	closed atomic.Bool
 	wakeID uint64
@@ -552,10 +553,7 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 		e.dragLinkNode = nil
 		e.dragLinkSpan = -1
 		if !n.detached && !n.effectiveDisabled() && n.runIsLink(idx) && e.richLinkSpanAtPoint(n, x, y) == idx {
-			cb := n.spans[idx].OnClick
-			if cb != nil {
-				cb()
-			}
+			e.activateRichLink(n, idx)
 		}
 		e.invalidateNow()
 		return
