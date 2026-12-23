@@ -125,25 +125,36 @@ func registerViewClass() {
 		}),
 		method("mouseDragged:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
-			if st == nil || st.callbacks.OnMouseMove == nil {
+			if st == nil {
 				return
 			}
 			x, y := eventPoint(self, ev)
-			st.callbacks.OnMouseMove(x, y)
+			if st.callbacks.OnMouseMove != nil {
+				st.callbacks.OnMouseMove(x, y)
+			}
+			if st.callbacks.OnCursorKind != nil {
+				applyCursor(st.callbacks.OnCursorKind(x, y))
+			}
 		}),
 		method("mouseMoved:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
-			if st == nil || st.callbacks.OnMouseMove == nil {
+			if st == nil {
 				return
 			}
 			x, y := eventPoint(self, ev)
-			st.callbacks.OnMouseMove(x, y)
+			if st.callbacks.OnMouseMove != nil {
+				st.callbacks.OnMouseMove(x, y)
+			}
+			if st.callbacks.OnCursorKind != nil {
+				applyCursor(st.callbacks.OnCursorKind(x, y))
+			}
 		}),
 		method("mouseExited:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
 			if st != nil && st.callbacks.OnMouseLeave != nil {
 				st.callbacks.OnMouseLeave()
 			}
+			applyCursor(ui.CursorArrow)
 		}),
 		method("scrollWheel:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
