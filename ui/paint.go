@@ -342,6 +342,30 @@ func (e *Engine) paintTextArea(n *Node, s *Scene) {
 		display, compStart, compEnd = n.composedText()
 	}
 	lines := splitTextLines(display)
+	if display == "" && n.placeholder != "" {
+		for i, pl := range splitTextLines(n.placeholder) {
+			if pl == "" {
+				continue
+			}
+			lm := e.measureText(pl, n.st.FontSize, n.st.FontWeight)
+			x := cr.X
+			switch n.st.TextAlign {
+			case TextCenter:
+				x += (cr.W - lm.Width) / 2
+			case TextEnd:
+				x += cr.W - lm.Width
+			}
+			s.Ops = append(s.Ops, Op{
+				Kind:       OpText,
+				X:          x,
+				Y:          cr.Y + float64(i)*lineH + m.Ascent,
+				Text:       pl,
+				FontSize:   n.st.FontSize,
+				FontWeight: n.st.FontWeight,
+				Color:      th.Muted,
+			})
+		}
+	}
 	if focused {
 		runes := []rune(display)
 		start, end := compStart, compEnd

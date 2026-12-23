@@ -73,7 +73,7 @@ ui.Column().Gap(10).Children(func() {
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | OnSubmit | `func (n *Node) OnSubmit(fn func()) *Node` | 设置聚焦状态下按 Enter 的回调。 |
-| Placeholder | `func (n *Node) Placeholder(text string) *Node` | 设置空值时显示的提示文本（TextInput 专用）。 |
+| Placeholder | `func (n *Node) Placeholder(text string) *Node` | 设置空值时显示的提示文本（TextInput 与 TextArea 通用）。 |
 | Password | `func (n *Node) Password(mask ...bool) *Node` | 开启或关闭圆点掩码；无参数等价于 true。开启时禁用复制与剪切，保留粘贴与撤销/重做。 |
 | Key | `func (n *Node) Key(k string) *Node` | 设置查找键；无窗口测试可用 Tester.ClickKey 聚焦后 Type。 |
 | FillWidth / Width | `func (n *Node) FillWidth() *Node · Width(v any) *Node` | 自然外宽固定 200 pt，不随输入文本、占位符或密码圆点宽度增长；超宽内容在内部水平滚动，通常使用 FillWidth() 撑满表单宽度。 |
