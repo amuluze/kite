@@ -33,6 +33,8 @@ type Node struct {
 
 	// Content and bound values.
 	text        string
+	maxLines    int
+	ellipsis    bool
 	placeholder string
 	password    bool
 	value       *Signal[string]

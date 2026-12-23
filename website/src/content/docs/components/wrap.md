@@ -19,10 +19,18 @@ ui.Column().Width(320).Gap(8).Children(func() {
 
 在固定宽度或受限的父容器（例如 `Column().Width(320)`、滚动容器或 `FillWidth` 的子节点）里，`Wrap` 会按可用宽度换行；在宽度不受限的父容器中它展开为自然宽度。需要居中或右对齐每行时使用 `.TextAlign(ui.TextCenter)` / `.TextAlign(ui.TextEnd)`，`TextAlignment` 同样生效。
 
+限制行数与省略号示例（卡片摘要最多两行）：
+
+```go
+ui.Wrap(summary).FillWidth().MaxLines(2)
+```
+
+`.MaxLines(n)` 在折行结果超过 `n` 行时只保留前 `n` 行，把最后一行裁剪成能在内容宽度内放下并追加 `…`（通过 rune 前缀二分查找测量）；自然高度也同步限制为 `n` 行，绘制内容受 `OpClip` 裁剪。实际折行不超过 `n` 行时不加省略号。传 `.MaxLines(n, false)` 表示省略多余行但不加 `…`；`.MaxLines(n <= 0)` 取消限制。
+
 ## 行为与边界
 
 - 每次布局/绘制按字号与字重独立计算换行；未做缓存，避免跨字号/宽度误用结果。
-- 只按 rune 与空格断行：暂不支持连字符、UAX #14 复杂断行、字距调整跨行，也不提供行数限制、省略号或选中文本。
+- 只按 rune 与空格断行：暂不支持连字符、UAX #14 复杂断行、字距调整跨行或展示文本拖选。行数限制为静态链式配置（修改限制时重新调用 `.MaxLines`），不支持省略号自定义字符串。
 - `Wrap` 与 `Text` 共用 `TextMeasurer`，macOS 后端由 CoreText 度量，Tester 使用确定性回退度量。
 
 ## API
@@ -30,6 +38,7 @@ ui.Column().Width(320).Gap(8).Children(func() {
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | Wrap | `func Wrap[V StringValue](v V) *Node` | 自动换行文本；绑定字符串、Signal、Memo 或函数。 |
+| MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | 限制最大绘制行数与受约束的自然高度；默认最后一行加 `…`（第二个参数可传 false 关闭），`lines <= 0` 取消。 |
 
 ## 相关组件
 

@@ -51,7 +51,8 @@ ui.Column().Width(240).Gap(6).Children(func() {
 
 ## 布局与规则
 
-- Text 是单行文本，不会自动换行；需要多行时请拆成多个 Text（当前边界）。
+- Text 是单行文本，不会自动换行；需要多行时请使用 `Wrap` 或拆成多个 Text（当前边界）。
+- 需要单行省略号时使用 `.MaxLines(1)`（对 Text 传任意大于 0 的数值都按 1 行处理），并用 `Width` 或 `FillWidth` 限定宽度：超宽文本以 `…` 结尾并在内容区内 `OpClip` 裁剪，节点高度保持一行，底层文本本身不改写。传 `.MaxLines(1, false)` 只硬裁剪不加省略号，`.MaxLines(0)` 清除限制。内容宽度足够时不添加省略号；省略号是静态配置，需改行数或开关时重新调用该方法。
 - 默认字号 14 pt、字重 Regular、颜色取主题 Text token；字号与颜色变化会触发重新布局与绘制。
 - Textf 的插值遵循 fmt 规则：%d、%s、%.0f、%v 都可用；信号与 memo 通过 Format 方法被读取并自动订阅。
 - 若需要复杂字符串拼接，可传入函数：ui.Text(func() string { return ... })，函数内读取的信号会被追踪。
@@ -73,6 +74,7 @@ ui.Column().Width(240).Gap(6).Children(func() {
 | Bold | `func (n *Node) Bold() *Node` | 将字重设置为 WeightBold。 |
 | Foreground | `func (n *Node) Foreground(v any) *Node` | 设置文字颜色；接受 Color、func() Color、*Signal[Color] 或 *Memo[Color]。 |
 | TextAlign | `func (n *Node) TextAlign(a TextAlign) *Node` | 设置文本在节点宽度内的水平对齐：TextStart、TextCenter、TextEnd。 |
+| MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | 限制行数并在省略号模式下超宽加 `…`；Text 仅支持 1 行。`lines <= 0` 清除限制，第二个参数传 false 改为无省略号硬裁剪。 |
 
 `Wrap` 用于需要按宽度自动换行的段落文本，见 [Wrap 自动换行文本](/components/wrap/)。
 
