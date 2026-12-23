@@ -66,6 +66,7 @@ type Node struct {
 	selAnchor       int
 	marked          string
 	markCaret       int
+	linkFocusIdx    int
 	markAnchor      int
 	contextMenu     []MenuItem
 	syncingText     bool
@@ -454,7 +455,8 @@ func (n *Node) focusable() bool {
 		return false
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect
+		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
+		(n.kind == kindRichText && n.hasLinkSpans())
 }
 
 func (n *Node) interactive() bool {

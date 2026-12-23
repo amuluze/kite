@@ -498,6 +498,7 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 		if idx := e.richLinkSpanAtPoint(hit, x, y); idx >= 0 {
 			e.dragLinkNode = hit
 			e.dragLinkSpan = idx
+			hit.linkFocusIdx = idx
 			e.setHovered(hit)
 			e.invalidateNow()
 		} else {
@@ -867,6 +868,7 @@ func (e *Engine) setFocused(n *Node) {
 	}
 	if e.focused != nil {
 		e.focused.focused = false
+		e.focused.linkFocusIdx = -1
 		e.focused.selAnchor = e.focused.caret
 		e.clearMarked(e.focused)
 		if e.focused.kind == kindTextInput {
@@ -877,6 +879,11 @@ func (e *Engine) setFocused(n *Node) {
 	e.focused = n
 	if n != nil {
 		n.focused = true
+		if n.kind == kindRichText {
+			if idx, ok := n.activeLinkSpan(); ok {
+				n.linkFocusIdx = idx
+			}
+		}
 		if n.kind == kindTextInput || n.kind == kindTextArea {
 			n.caret = len([]rune(n.text))
 			n.selAnchor = n.caret
@@ -1213,6 +1220,48 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 				if ev.Key == "" && ev.Text != "" && ev.Mods&(ModCtrl|ModCmd|ModAlt) == 0 {
 					if e.selectTypeahead(n, ev.Text) {
 						return
+					}
+				}
+			case kindRichText:
+				if links := n.linkSpanIndices(); len(links) > 0 {
+					switch ev.Key {
+					case "Left", "Up":
+						e.moveRichLinkFocus(n, links, -1)
+						return
+					case "Right", "Down":
+						e.moveRichLinkFocus(n, links, 1)
+						return
+					case "Home":
+						n.linkFocusIdx = links[0]
+						e.invalidateNow()
+						return
+					case "End":
+						n.linkFocusIdx = links[len(links)-1]
+						e.invalidateNow()
+						return
+					case "Enter":
+						if !ev.Repeat {
+							if idx, ok := n.activeLinkSpan(); ok {
+								e.activateRichLink(n, idx)
+							}
+						}
+						return
+					case " ":
+						if !ev.Repeat {
+							if idx, ok := n.activeLinkSpan(); ok {
+								e.activateRichLink(n, idx)
+							}
+						}
+						return
+					case "":
+						if ev.Text == " " {
+							if !ev.Repeat {
+								if idx, ok := n.activeLinkSpan(); ok {
+									e.activateRichLink(n, idx)
+								}
+							}
+							return
+						}
 					}
 				}
 			case kindText, kindWrap:

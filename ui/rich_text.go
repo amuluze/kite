@@ -11,8 +11,9 @@ import "math"
 //   - OnClick or URL makes the run an inline link: it is underlined and
 //     activates when pressed and released on the same link run. Activation
 //     invokes OnClick when non-nil; otherwise a non-empty URL is passed to the
-//     Engine URL opener (installed via SetURLOpener). Clickable runs are
-//     mouse-only (not in the Tab focus chain).
+//     Engine URL opener (installed via SetURLOpener). A RichText with links
+//     joins Tab focus as one group: Left/Right/Up/Down and Home/End switch the
+//     focused link span, Enter/Space activates it, and Tab moves out.
 type Span struct {
 	Text          string
 	FontSize      float64
@@ -76,6 +77,56 @@ func (n *Node) hasLinkSpans() bool {
 
 func (n *Node) runIsLink(idx int) bool {
 	return n != nil && idx >= 0 && idx < len(n.spans) && n.spans[idx].clickableLink()
+}
+
+func (n *Node) linkSpanIndices() []int {
+	if n == nil || n.kind != kindRichText {
+		return nil
+	}
+	var out []int
+	for i, sp := range n.spans {
+		if sp.clickableLink() {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func (n *Node) activeLinkSpan() (int, bool) {
+	if n == nil || n.kind != kindRichText {
+		return 0, false
+	}
+	if n.linkFocusIdx >= 0 && n.linkFocusIdx < len(n.spans) && n.spans[n.linkFocusIdx].clickableLink() {
+		return n.linkFocusIdx, true
+	}
+	for i, sp := range n.spans {
+		if sp.clickableLink() {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func (e *Engine) moveRichLinkFocus(n *Node, links []int, delta int) {
+	if len(links) == 0 {
+		return
+	}
+	cur, _ := n.activeLinkSpan()
+	pos := 0
+	for i, idx := range links {
+		if idx == cur {
+			pos = i
+			break
+		}
+	}
+	next := pos + delta
+	if next < 0 {
+		next = 0
+	} else if next >= len(links) {
+		next = len(links) - 1
+	}
+	n.linkFocusIdx = links[next]
+	e.invalidateNow()
 }
 
 type richItem struct {
@@ -466,6 +517,21 @@ func (e *Engine) paintRichText(n *Node, s *Scene) {
 				Kind: OpLine, X: pr.x, Y: strikeY, X2: pr.x + run.width, Y2: strikeY,
 				Width: 1, Color: col,
 			})
+		}
+	}
+	if n.focused && !n.effectiveDisabled() {
+		if idx, ok := n.activeLinkSpan(); ok {
+			for _, pr := range placed {
+				if pr.run.spanIdx == idx && pr.run.width > 0 {
+					s.Ops = append(s.Ops, Op{
+						Kind:   OpStrokeRect,
+						Rect:   Rect{X: pr.x - 2, Y: pr.top, W: pr.run.width + 4, H: pr.h},
+						Radius: 3,
+						Color:  th.Focus,
+						Width:  1.5,
+					})
+				}
+			}
 		}
 	}
 	s.Ops = append(s.Ops, Op{Kind: OpUnclip})
