@@ -291,15 +291,27 @@ func runWindowLifecycleMainThreadSmoke() error {
 	var charIdxFn func(obj id, s objc.SEL, p NSPoint) uint
 	purego.RegisterFunc(&charIdxFn, msgSendAddr)
 
+	var bridgeText string
+	var bridgeSel, bridgeRepl ui.TextRange
+	prevSetMarkedCB := w.state.callbacks.OnSetMarkedText
+	w.state.callbacks.OnSetMarkedText = func(text string, s, r ui.TextRange) {
+		bridgeText, bridgeSel, bridgeRepl = text, s, r
+		prevSetMarkedCB(text, s, r)
+	}
 	sMark := nsString("拼")
 	setMarkedFn(w.view, sel("setMarkedText:selectedRange:replacementRange:"), sMark, NSRange{Location: 2, Length: 0}, NSRange{Location: nsNotFound, Length: 0})
 	release(sMark)
+	w.state.callbacks.OnSetMarkedText = prevSetMarkedCB
+	if bridgeText != "拼" || bridgeSel.Location != 2 || bridgeSel.Length != 0 || bridgeRepl.Location != ui.TextRangeNotFound {
+		return fmt.Errorf("native setMarkedText bridge delivered wrong args: text=%q sel=%+v repl=%+v, want 拼 / {2,0} / NSNotFound", bridgeText, bridgeSel, bridgeRepl)
+	}
 	if _, _, _, marked, ok := imeEng.FocusedTextState(); !ok || marked != "拼" || !sendBool(w.view, "hasMarkedText") {
 		return fmt.Errorf("setMarkedText did not produce active preedit: marked=%q ok=%v", marked, ok)
 	}
+	_, engineSel, engineSelOK := imeEng.FocusedIMERanges()
 	sr := selRangeFn(w.view, sel("selectedRange"))
-	if sr.Location != 2 {
-		return fmt.Errorf("selectedRange after preedit = %+v, want Location 2 (after 'a拼')", sr)
+	if sr.Location != 2 || !engineSelOK || sr != (NSRange{Location: uint(engineSel.Location), Length: uint(engineSel.Length)}) {
+		return fmt.Errorf("selectedRange mismatch: native=%+v engineSel=%+v(ok=%v), want Location 2 after 'a拼'", sr, engineSel, engineSelOK)
 	}
 	var actualSub NSRange
 	attrStr := attrSubFn(w.view, sel("attributedSubstringForProposedRange:actualRange:"), NSRange{Location: 0, Length: 2}, &actualSub)
