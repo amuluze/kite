@@ -445,7 +445,8 @@ func (n *Node) interactive() bool {
 		return false
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect || n.clickable()
+		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
+		(n.kind == kindRichText && n.hasLinkSpans()) || n.clickable()
 }
 
 // clickable reports whether a press on n is tracked until the release.

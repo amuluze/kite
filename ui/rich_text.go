@@ -1,32 +1,72 @@
 package ui
 
+import "math"
+
 // Span is one styled run inside a RichText node.
 //   - FontSize <= 0 inherits the node's FontSize.
 //   - FontWeight defaults to WeightRegular (zero value).
 //   - Color may be nil (inherit node Foreground, or Muted when disabled),
 //     a concrete Color, or a semantic ThemeColor resolved against the current
 //     theme at paint time.
+//   - OnClick makes the run an inline link: it is underlined and invokes the
+//     callback when pressed and released on the same link run. Clickable runs
+//     are mouse-only (not in the Tab focus chain).
 type Span struct {
 	Text       string
 	FontSize   float64
 	FontWeight FontWeight
 	Color      any
+	OnClick    func()
+}
+
+// LinkSpan returns a convenience hyperlink Span with Accent color and the
+// given click callback (underlined at paint time because OnClick != nil).
+func LinkSpan(text string, onClick func()) Span {
+	return Span{Text: text, Color: ThemeAccent, OnClick: onClick}
+}
+
+func (s Span) clickableLink() bool { return s.OnClick != nil }
+
+func (n *Node) hasLinkSpans() bool {
+	if n == nil || n.kind != kindRichText {
+		return false
+	}
+	for _, sp := range n.spans {
+		if sp.OnClick != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (n *Node) runIsLink(idx int) bool {
+	return n != nil && idx >= 0 && idx < len(n.spans) && n.spans[idx].OnClick != nil
 }
 
 type richItem struct {
-	r      rune
-	size   float64
-	weight FontWeight
-	color  any
-	width  float64
+	r       rune
+	size    float64
+	weight  FontWeight
+	color   any
+	width   float64
+	spanIdx int
 }
 
 type richRun struct {
-	text   string
-	size   float64
-	weight FontWeight
-	color  any
-	width  float64
+	text    string
+	size    float64
+	weight  FontWeight
+	color   any
+	width   float64
+	spanIdx int
+}
+
+type richPlacedRun struct {
+	run      richRun
+	x        float64
+	top      float64
+	baseline float64
+	h        float64
 }
 
 type richLine struct {
@@ -82,7 +122,7 @@ func (e *Engine) richParagraphs(n *Node) [][]richItem {
 	defSize := n.baseFontSize()
 	var paras [][]richItem
 	var cur []richItem
-	for _, sp := range n.spans {
+	for si, sp := range n.spans {
 		sz, wt := richSpanFont(sp, defSize)
 		for _, r := range sp.Text {
 			if r == '\n' {
@@ -91,7 +131,7 @@ func (e *Engine) richParagraphs(n *Node) [][]richItem {
 				continue
 			}
 			m := e.measureText(string(r), sz, wt)
-			cur = append(cur, richItem{r: r, size: sz, weight: wt, color: sp.Color, width: m.Width})
+			cur = append(cur, richItem{r: r, size: sz, weight: wt, color: sp.Color, width: m.Width, spanIdx: si})
 		}
 	}
 	paras = append(paras, cur)
@@ -125,14 +165,14 @@ func (e *Engine) makeRichLine(items []richItem, defSize float64, defWeight FontW
 	var line richLine
 	for i := 0; i < len(items); {
 		j := i + 1
-		for j < len(items) && items[j].size == items[i].size && items[j].weight == items[i].weight && sameRichColor(items[j].color, items[i].color) {
+		for j < len(items) && items[j].spanIdx == items[i].spanIdx && items[j].size == items[i].size && items[j].weight == items[i].weight && sameRichColor(items[j].color, items[i].color) {
 			j++
 		}
 		text := stringRichRunes(items[i:j])
 		w := e.measureText(text, items[i].size, items[i].weight).Width
 		m := e.measureText("x", items[i].size, items[i].weight)
 		line.runs = append(line.runs, richRun{
-			text: text, size: items[i].size, weight: items[i].weight, color: items[i].color, width: w,
+			text: text, size: items[i].size, weight: items[i].weight, color: items[i].color, width: w, spanIdx: items[i].spanIdx,
 		})
 		line.width += w
 		if m.Ascent > line.ascent {
@@ -229,7 +269,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 		}
 		ellWidth := e.measureText("…", ellSize, ellWeight).Width
 		if maxW <= 0 || last.width+ellWidth <= maxW {
-			last.runs = append(last.runs, richRun{text: "…", size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth})
+			last.runs = append(last.runs, richRun{text: "…", size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1})
 		} else if ellWidth <= maxW {
 			// Trim trailing runes from the last line until "…" fits within maxW.
 			totalRunes := 0
@@ -256,7 +296,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 					last.width += r.width
 				}
 			}
-			last.runs = append(last.runs, richRun{text: "…", size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth})
+			last.runs = append(last.runs, richRun{text: "…", size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1})
 		}
 	}
 	last.width, last.ascent, last.descent = 0, 0, 0
@@ -292,14 +332,11 @@ func richRunColor(color any, n *Node, th *Theme) Color {
 	}
 }
 
-func (e *Engine) paintRichText(n *Node, s *Scene) {
-	cr := n.contentRect()
-	if cr.W <= 0 || cr.H <= 0 {
-		return
-	}
-	th := n.resolvedTheme()
+// richPlacedRuns computes absolute positions for each painted run using the
+// exact same geometry shared by painting and link hit-testing.
+func (e *Engine) richPlacedRuns(n *Node, cr Rect) []richPlacedRun {
 	lines := e.richLines(n, cr.W)
-	s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
+	var placed []richPlacedRun
 	y := cr.Y
 	for _, line := range lines {
 		lh := line.ascent + line.descent
@@ -316,20 +353,72 @@ func (e *Engine) paintRichText(n *Node, s *Scene) {
 		}
 		baseline := y + line.ascent
 		for _, run := range line.runs {
-			if run.text != "" {
-				s.Ops = append(s.Ops, Op{
-					Kind:       OpText,
-					X:          x,
-					Y:          baseline,
-					Text:       run.text,
-					FontSize:   run.size,
-					FontWeight: run.weight,
-					Color:      richRunColor(run.color, n, th),
-				})
-			}
+			placed = append(placed, richPlacedRun{run: run, x: x, top: y, baseline: baseline, h: lh})
 			x += run.width
 		}
 		y += lh
+	}
+	return placed
+}
+
+func (e *Engine) richLinkSpanAtPoint(n *Node, x, y float64) int {
+	if n == nil || n.kind != kindRichText {
+		return -1
+	}
+	cr := n.contentRect()
+	if !cr.Contains(x, y) {
+		return -1
+	}
+	for _, pr := range e.richPlacedRuns(n, cr) {
+		if !n.runIsLink(pr.run.spanIdx) {
+			continue
+		}
+		r := Rect{X: pr.x, Y: pr.top, W: pr.run.width, H: pr.h}
+		// Intersect with the visible content area so clipped runs don't respond.
+		if r.Contains(x, y) && y >= pr.top && y < cr.Y+cr.H {
+			return pr.run.spanIdx
+		}
+	}
+	return -1
+}
+
+func (e *Engine) paintRichText(n *Node, s *Scene) {
+	cr := n.contentRect()
+	if cr.W <= 0 || cr.H <= 0 {
+		return
+	}
+	th := n.resolvedTheme()
+	placed := e.richPlacedRuns(n, cr)
+	s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
+	for _, pr := range placed {
+		run := pr.run
+		col := richRunColor(run.color, n, th)
+		isLink := n.runIsLink(run.spanIdx)
+		if isLink && e.dragLinkNode == n && e.dragLinkSpan == run.spanIdx {
+			s.Ops = append(s.Ops, Op{
+				Kind:  OpRect,
+				Rect:  Rect{X: pr.x, Y: pr.top, W: run.width, H: pr.h},
+				Color: th.Hover,
+			})
+		}
+		if run.text != "" {
+			s.Ops = append(s.Ops, Op{
+				Kind:       OpText,
+				X:          pr.x,
+				Y:          pr.baseline,
+				Text:       run.text,
+				FontSize:   run.size,
+				FontWeight: run.weight,
+				Color:      col,
+			})
+		}
+		if isLink && run.width > 0 {
+			underlineY := pr.baseline + max(1, math.Min(3, run.size*0.12))
+			s.Ops = append(s.Ops, Op{
+				Kind: OpLine, X: pr.x, Y: underlineY, X2: pr.x + run.width, Y2: underlineY,
+				Width: 1, Color: col,
+			})
+		}
 	}
 	s.Ops = append(s.Ops, Op{Kind: OpUnclip})
 }

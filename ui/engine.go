@@ -56,6 +56,8 @@ type Engine struct {
 	dragSlider     *Node
 	dragText       *Node
 	dragSelect     *Node
+	dragLinkNode   *Node
+	dragLinkSpan   int
 	selectPopup    SelectPopupHandler
 	typeaheadNode  *Node
 	typeaheadBuf   string
@@ -336,6 +338,15 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 			return
 		}
 	}
+	if e.dragLinkNode != nil {
+		if e.dragLinkNode.detached || e.dragLinkNode.effectiveDisabled() {
+			e.dragLinkNode = nil
+			e.dragLinkSpan = -1
+		} else {
+			e.invalidateNow()
+			return
+		}
+	}
 	if e.dragSelect != nil {
 		if e.dragSelect.detached || e.dragSelect.effectiveDisabled() {
 			e.dragSelect.pressed = false
@@ -417,6 +428,23 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 			e.setFocused(hit)
 			e.selectTab(hit, e.tabIndexAtPoint(hit, x, y))
 		}
+	case kindRichText:
+		e.dragLinkNode = nil
+		e.dragLinkSpan = -1
+		if idx := e.richLinkSpanAtPoint(hit, x, y); idx >= 0 {
+			e.dragLinkNode = hit
+			e.dragLinkSpan = idx
+			e.setHovered(hit)
+			e.invalidateNow()
+		} else {
+			if !hit.clickable() {
+				e.setFocused(nil)
+				return
+			}
+		}
+		if e.dragLinkNode != nil {
+			return
+		}
 	case kindSelect:
 		if len(hit.options) == 0 {
 			e.setFocused(nil)
@@ -446,6 +474,19 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
+		return
+	}
+	if e.dragLinkNode != nil {
+		n, idx := e.dragLinkNode, e.dragLinkSpan
+		e.dragLinkNode = nil
+		e.dragLinkSpan = -1
+		if !n.detached && !n.effectiveDisabled() && n.runIsLink(idx) && e.richLinkSpanAtPoint(n, x, y) == idx {
+			cb := n.spans[idx].OnClick
+			if cb != nil {
+				cb()
+			}
+		}
+		e.invalidateNow()
 		return
 	}
 	if e.dragSelect != nil {
@@ -845,6 +886,10 @@ func (e *Engine) disabledChanged(n *Node) {
 	if e.dragSelect != nil && nodeWithin(e.dragSelect, n) {
 		e.dragSelect.pressed = false
 		e.dragSelect = nil
+	}
+	if e.dragLinkNode != nil && nodeWithin(e.dragLinkNode, n) {
+		e.dragLinkNode = nil
+		e.dragLinkSpan = -1
 	}
 }
 
