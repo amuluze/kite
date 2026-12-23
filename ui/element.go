@@ -10,13 +10,14 @@ type Node struct {
 	kind     Kind
 
 	// Box direction (kindBox) and interaction state.
-	dir         Direction
-	primary     bool
-	hovered     bool
-	pressed     bool
-	focused     bool
-	checkedFlag bool
-	disabled    bool
+	dir           Direction
+	primary       bool
+	hovered       bool
+	pressed       bool
+	focused       bool
+	checkedFlag   bool
+	indeterminate bool
+	disabled      bool
 
 	// Styled properties and the theme snapshot resolved when the node was built.
 	st          styleState

@@ -219,6 +219,25 @@ func Checkbox[V StringValue](value *Signal[bool], label V) *Node {
 	return n
 }
 
+// Indeterminate sets the mixed-state indicator on a Checkbox (default true).
+// While indeterminate the box draws a horizontal dash; user toggling clears the
+// mixed state and checks the box. Non-Checkbox nodes ignore Indeterminate. For
+// reactive sources use .Style(ui.Indeterminate(sig)).
+func (n *Node) Indeterminate(v ...bool) *Node {
+	if n == nil || n.kind != kindCheckbox {
+		return n
+	}
+	b := true
+	if len(v) > 0 {
+		b = v[0]
+	}
+	if n.indeterminate != b {
+		n.indeterminate = b
+		n.paintChanged()
+	}
+	return n
+}
+
 // Slider returns a horizontal slider bound to value in [min, max]. When min > max
 // the bounds are swapped, matching Progress. Use Step to snap user input to a
 // fixed increment anchored at min.

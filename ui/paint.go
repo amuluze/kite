@@ -452,7 +452,12 @@ func (e *Engine) paintCheckbox(n *Node, s *Scene) {
 	if disabled {
 		accent, checkmark = th.Track, th.Muted
 	}
-	if n.checkedFlag {
+	if n.indeterminate {
+		s.Ops = append(s.Ops,
+			Op{Kind: OpRect, Rect: boxRect, Radius: 4, Color: accent},
+			Op{Kind: OpLine, X: bx + 4, Y: by + 9, X2: bx + 14, Y2: by + 9, Width: 2, Color: checkmark},
+		)
+	} else if n.checkedFlag {
 		s.Ops = append(s.Ops, Op{Kind: OpRect, Rect: boxRect, Radius: 4, Color: accent})
 		// checkmark
 		s.Ops = append(s.Ops,

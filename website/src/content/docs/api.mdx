@@ -76,7 +76,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [Button / PrimaryButton](/components/button/) | `func Button[V StringValue](label V) *Node` | 普通 / 强调按钮。 |
 | [TextInput / TextField](/components/text-input/) | `func TextInput(value *Signal[string]) *Node` | 单行输入框。 |
 | [TextArea](/components/textarea/) | `func TextArea(value *Signal[string]) *Node` | 多行输入框：Enter 换行，Cmd/Ctrl+Enter 提交，支持纵向/横向手动滚轮、ScrollTo/ScrollToX 与光标移动自动跟随。 |
-| [Checkbox](/components/checkbox/) | `func Checkbox[V StringValue](value *Signal[bool], label V) *Node` | 复选框。 |
+| [Checkbox](/components/checkbox/) | `func Checkbox[V StringValue](value *Signal[bool], label V) *Node` | 复选框：绑定布尔信号与标签，点击整行或空格切换；支持混合态短横线。 |
+| Indeterminate | `func (n *Node) Indeterminate(v ...bool) *Node · func Indeterminate[V BoolValue](v V) Attr` | Checkbox 不确定态：静态链式（默认 true）或响应式 Attr（`.Style(ui.Indeterminate(sig))`）；绘制短横线且不改写 checked 信号，用户点击/空格切换时清混合态并置 checked 为 true；非 Checkbox 忽略。 |
 | [Tabs](/components/tabs/) | `func Tabs(options []string, selected *Signal[string]) *Node` | 横向单选标签条：绑定选中字符串信号，点击即选，Left/Right/Home/End 切换，整体参与 Tab 焦点链。 |
 | [Select](/components/select/) | `func Select(options []string, selected *Signal[string]) *Node` | 下拉选择框：绑定字符串信号，点击/Space/Enter 弹原生菜单，Up/Down/Home/End 直接选择，支持键盘前缀跳转（重复同字符循环、700 ms 多字符前缀）；支持注入弹出呈现器。 |
 | [Switch](/components/switch/) | `func Switch(value *Signal[bool], label ...string) *Node` | 绑定布尔信号的胶囊开关：点击/空格切换、焦点环与禁用态；可选静态标签。 |

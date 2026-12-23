@@ -630,6 +630,17 @@ func (e *Engine) toggleCheckbox(n *Node) {
 	if n == nil {
 		return
 	}
+	if n.kind == kindCheckbox && n.indeterminate {
+		n.indeterminate = false
+		if n.checked != nil {
+			n.checked.Set(true)
+		} else {
+			n.checkedFlag = true
+		}
+		n.paintChanged()
+		e.invalidateNow()
+		return
+	}
 	if n.checked != nil {
 		n.checked.Update(func(b bool) bool { return !b })
 	} else {
