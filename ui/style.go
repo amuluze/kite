@@ -96,6 +96,23 @@ func Disabled[V BoolValue](v V) Attr {
 	}}
 }
 
+// Indeterminate sets Checkbox mixed-state visually from a bool, Signal, Memo,
+// or function. The value binding writes n.indeterminate without changing the
+// bound checked signal.
+func Indeterminate[V BoolValue](v V) Attr {
+	return Attr{apply: func(n *Node) {
+		if n.kind != kindCheckbox {
+			return
+		}
+		bindBool(v, func(b bool) {
+			if n.indeterminate != b {
+				n.indeterminate = b
+				n.paintChanged()
+			}
+		})
+	}}
+}
+
 // Style combines attrs into a reusable value; later attrs override earlier
 // ones.
 func Style(attrs ...Attr) []Attr { return attrs }
