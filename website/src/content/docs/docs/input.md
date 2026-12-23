@@ -64,7 +64,9 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 | `Cmd/Ctrl + Z` | 撤销文本编辑（含粘贴、剪切与 IME 提交）。 |
 | `Shift + Cmd + Z`、`Cmd/Ctrl + Y` | 重做文本编辑。 |
 | `Enter` | 调用 `.OnSubmit`（如果有），不插入换行。 |
-| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider）之间前后移动；循环。 |
+| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、含可点击链接的 RichText 链接组）之间前后移动；循环。 |
+| `Left` / `Right` / `Up` / `Down` / `Home` / `End`（RichText 链接组聚焦时） | 在当前 RichText 内的链接片段间移动焦点（方向键首尾不循环），当前链接绘制焦点框；再按 `Tab` 离开链接组到下一控件。 |
+| `Enter` / 空格（RichText 链接组聚焦时） | 激活当前链接片段（执行 `OnClick`，否则经 URL 处理器打开 `Span.URL`）。 |
 | `Escape` | 输入框失焦。 |
 | 点击空白区域 | 清除焦点。 |
 | 单击 / 双击 / 三击文本 | 单击放置光标并按住按字符拖选；双击选词，三击选整行；双击/三击后继续拖动会按词或按行扩展选区。 |
@@ -77,7 +79,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 
 - `Enter` 插入 `\n`；`Cmd/Ctrl+Enter` 触发 `OnSubmit`。
 - 单击在对应的行与最近字符边界放置光标，双击选词、三击选整行（含换行符），按住或双击/三击后继续拖动可按字符、词或行跨行扩展选区；选区范围限制在文本内，拖出裁剪区域会夹紧到首尾行。
-- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider）之间切换焦点；`Escape` 失焦。
+- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、含链接的 RichText 链接组）之间切换焦点；`Escape` 失焦。
 - `Up` / `Down` 在行间移动并尽量保持列；`Home` / `End` 移到当前行首/行尾；`Backspace` / `Delete` 可跨越换行。
 - `Shift` 加方向/行首尾/词移动键扩展选区；选区跨行绘制高亮；`Cmd/Ctrl+A/C/X/V` 全选/复制/剪切/粘贴，粘贴保留换行；`Cmd+Up/Down` 跳文档首尾，`Option` 与 `Backspace/Delete` 组合按词删除。
 - 撤销/重做快捷键同样可用；每个输入框独立保存最近 100 次文本快照，只记录文本变更（纯光标移动不写入历史，新建编辑分支会清空重做栈）。外部程序直接调用 `signal.Set` 写入文本会清空历史，避免把程序化覆盖误撤回到旧输入。
