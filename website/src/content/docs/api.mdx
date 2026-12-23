@@ -84,7 +84,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [TextArea](/components/textarea/) | `func TextArea(value *Signal[string]) *Node` | 多行输入框：Enter 换行，Cmd/Ctrl+Enter 提交，支持纵向/横向手动滚轮、ScrollTo/ScrollToX、光标移动自动跟随与空值 Placeholder 提示。 |
 | [Checkbox](/components/checkbox/) | `func Checkbox[V StringValue](value *Signal[bool], label V) *Node` | 复选框：绑定布尔信号与标签，点击整行或空格切换；支持混合态短横线。 |
 | Indeterminate | `func (n *Node) Indeterminate(v ...bool) *Node · func Indeterminate[V BoolValue](v V) Attr` | Checkbox 不确定态：静态链式（默认 true）或响应式 Attr（`.Style(ui.Indeterminate(sig))`）；绘制短横线且不改写 checked 信号，用户点击/空格切换时清混合态并置 checked 为 true；非 Checkbox 忽略。 |
-| [Tabs](/components/tabs/) | `func Tabs(options []string, selected *Signal[string]) *Node` | 横向单选标签条：绑定选中字符串信号，点击即选，Left/Right/Home/End 切换并自动把选中标签滚入视口，支持横向滚轮与 ScrollToX 横向偏移（裁剪外不响应点击），整体参与 Tab 焦点链。 |
+| [Tabs](/components/tabs/) | `func Tabs(options []string, selected *Signal[string]) *Node` | 横向单选标签条：绑定选中字符串信号，点击即选，Left/Right/Home/End 切换并自动把选中标签滚入视口，支持横向滚轮与 ScrollToX 横向偏移（裁剪外不响应点击）、`SetOptions` 动态更新标签与 `Closable` 关闭按钮（点击或 Backspace/Delete 触发回调，不自动改选中项），整体参与 Tab 焦点链。 |
 | [Select](/components/select/) | `func Select(options []string, selected *Signal[string]) *Node` | 下拉选择框：绑定字符串信号，点击/Space/Enter 弹原生菜单，Up/Down/Home/End 直接选择，支持键盘前缀跳转（重复同字符循环、700 ms 多字符前缀）；支持注入弹出呈现器。 |
 | [Switch](/components/switch/) | `func Switch(value *Signal[bool], label ...string) *Node` | 绑定布尔信号的胶囊开关：点击/空格切换、焦点环与禁用态；可选静态标签。 |
 | [Slider](/components/slider/) | `func Slider(value *Signal[float64], min, max float64) *Node` | 水平滑块：`min > max` 自动交换，支持 `.Step(step)` 步进吸附与键盘/指针统一夹取。 |
@@ -115,6 +115,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Placeholder / Password | `func (n *Node) Placeholder(text string) *Node · Password(mask ...bool) *Node` | Placeholder 为 TextInput 与 TextArea 共用的空值提示文字；Password 为 TextInput 密码掩码；`Password()` 无参数开启圆点掩码并禁用复制/剪切（保留粘贴），`Password(false)` 恢复明文显示。 |
 | Selectable | `func (n *Node) Selectable(on ...bool) *Node` | 开启 Text/Wrap 的只读选择（默认 true）：鼠标拖选、双击词、三击全文、Shift 扩展及键盘方向/Shift 选区、Cmd/Ctrl+A 与 Cmd/Ctrl+C 复制；不加入 Tab 链、不修改文本，关闭时清空选区并失焦。 |
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | Text/Wrap/RichText 行数限制与 `…` 省略（Text 固定 1 行）；第二个参数传 false 改为硬裁剪，`lines <= 0` 清除限制。 |
+| Tabs.SetOptions / Tabs.Closable | `func (n *Node) SetOptions(options []string) *Node · Closable(onClose func(label string, index int)) *Node` | 动态替换 Tabs 选项（拷贝）；开启或关闭标签右侧 `×` 关闭按钮（`onClose == nil` 关闭），按钮点击与聚焦时 `Backspace`/`Delete` 调用回调且不改变选中信号，由调用方更新列表后调用 `SetOptions`。 |
 | SetSpans | `func (n *Node) SetSpans(spans ...Span) *Node` | 替换 RichText 的片段列表并触发重测重排（拷贝入参）；非 RichText 忽略。 |
 | 链式样式 | `Width · Height · Fill · FillWidth · FillHeight · Pad · PadXY · Gap · Align · Justify · Radius · Border · Background · Foreground · FontSize · Bold · TextAlign` | 与样式属性同名的便捷方法；颜色与字号方法接受具体值、函数、信号或 memo。 |
 

@@ -15,6 +15,7 @@ const (
 func Tabs(options []string, selected *Signal[string]) *Node {
 	n := newElement(kindTabs)
 	n.options = append([]string(nil), options...)
+	n.tabCloseDownIdx = -1
 	n.st.FontSize = 14
 	n.st.Foreground = n.resolvedTheme().Text
 	n.selectedIndex = -1
@@ -52,9 +53,94 @@ func tabIndexForLabel(options []string, label string) int {
 	return -1
 }
 
+const tabCloseExtra = 22.0
+
+// Closable shows a close button on each tab. A non-nil onClose callback
+// receives the clicked tab's current label and index and is expected to
+// update its own options state (calling SetOptions with the new slice).
+// Passing nil disables close buttons and clears the callback. Clicking a
+// close button never changes tab selection by itself.
+func (n *Node) Closable(onClose func(label string, index int)) *Node {
+	if n == nil || n.kind != kindTabs {
+		return n
+	}
+	n.tabsClosable = onClose != nil
+	n.tabOnClose = onClose
+	if !n.tabsClosable {
+		n.tabCloseDownIdx = -1
+		if n.engine != nil && n.engine.dragTabClose == n {
+			n.engine.dragTabClose = nil
+		}
+	}
+	if n.engine != nil {
+		n.engine.layoutNodeChanged(n, true)
+	}
+	return n
+}
+
+// SetOptions replaces a Tabs node's option labels (copied from options) and
+// re-syncs selectedIndex from the bound selected signal (or clamps the current
+// index when unbound). An unmatched selected signal still falls back to index 0
+// display without rewriting the signal, matching initial construction.
+func (n *Node) SetOptions(options []string) *Node {
+	if n == nil || n.kind != kindTabs {
+		return n
+	}
+	n.options = append([]string(nil), options...)
+	switch {
+	case len(n.options) == 0:
+		n.selectedIndex = -1
+	case n.value != nil:
+		n.selectedIndex = tabIndexForLabel(n.options, n.value.Peek())
+	default:
+		if n.selectedIndex < 0 {
+			n.selectedIndex = 0
+		} else if n.selectedIndex >= len(n.options) {
+			n.selectedIndex = len(n.options) - 1
+		}
+	}
+	n.tabCloseDownIdx = -1
+	if n.engine != nil {
+		n.tabsReveal = n.selectedIndex
+		n.tabsRevealSet = true
+		n.engine.layoutNodeChanged(n, true)
+	}
+	return n
+}
+
 func (e *Engine) tabItemWidth(label string, fontSize float64, weight FontWeight) float64 {
 	w := e.measureText(label, fontSize, weight).Width + 2*tabItemPadX
 	return math.Max(tabMinItemW, w)
+}
+
+func (e *Engine) tabItemWidthFor(n *Node, label string) float64 {
+	w := e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight)
+	if n.tabsClosable {
+		w += tabCloseExtra
+	}
+	return w
+}
+
+func tabCloseBox(r Rect) Rect {
+	return Rect{X: r.X + r.W - tabCloseExtra + 2, Y: r.Y + (r.H-18)/2, W: tabCloseExtra - 4, H: 18}
+}
+
+func (e *Engine) tabCloseAtPoint(n *Node, x, y float64) int {
+	if n == nil || n.kind != kindTabs || !n.tabsClosable {
+		return -1
+	}
+	cr := n.contentRect()
+	if cr.W <= 0 || cr.H <= 0 || !cr.Contains(x, y) {
+		return -1
+	}
+	rects := e.tabItemRects(n)
+	for i, r := range rects {
+		box := tabCloseBox(r)
+		if x >= box.X && x < box.X+box.W && y >= box.Y && y < box.Y+box.H {
+			return i
+		}
+	}
+	return -1
 }
 
 func (e *Engine) tabItemRects(n *Node) []Rect {
@@ -62,7 +148,7 @@ func (e *Engine) tabItemRects(n *Node) []Rect {
 	rects := make([]Rect, len(n.options))
 	cursor := cr.X - n.scrollX
 	for i, label := range n.options {
-		w := e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight)
+		w := e.tabItemWidthFor(n, label)
 		rects[i] = Rect{X: cursor, Y: cr.Y, W: w, H: cr.H}
 		cursor += w
 	}
@@ -118,7 +204,7 @@ func (e *Engine) syncTabsScroll(n *Node) {
 	cr := n.contentRect()
 	contentW := 0.0
 	for _, label := range n.options {
-		contentW += e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight)
+		contentW += e.tabItemWidthFor(n, label)
 	}
 	n.scrollXMax = math.Max(0, contentW-cr.W)
 	if n.tabsRevealSet {
@@ -127,9 +213,9 @@ func (e *Engine) syncTabsScroll(n *Node) {
 		if idx >= 0 && idx < len(n.options) && cr.W > 0 {
 			x := 0.0
 			for i := 0; i < idx; i++ {
-				x += e.tabItemWidth(n.options[i], n.st.FontSize, n.st.FontWeight)
+				x += e.tabItemWidthFor(n, n.options[i])
 			}
-			w := e.tabItemWidth(n.options[idx], n.st.FontSize, n.st.FontWeight)
+			w := e.tabItemWidthFor(n, n.options[idx])
 			if x < n.scrollX {
 				n.scrollX = x
 			} else if x+w > n.scrollX+cr.W {
@@ -155,7 +241,11 @@ func (e *Engine) paintTabs(n *Node, s *Scene) {
 	s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 	for i, r := range rects {
 		selected := i == n.selectedIndex && len(n.options) > 0
-		labelRect := Rect{X: r.X, Y: r.Y, W: r.W, H: max(0, r.H-2)}
+		labelW := r.W
+		if n.tabsClosable {
+			labelW = max(0, r.W-tabCloseExtra)
+		}
+		labelRect := Rect{X: r.X, Y: r.Y, W: labelW, H: max(0, r.H-2)}
 		if selected && !disabled {
 			s.Ops = append(s.Ops, Op{
 				Kind: OpRect, Rect: Rect{X: r.X + 1, Y: r.Y, W: max(0, r.W-2), H: labelRect.H}, Radius: 4, Color: th.SurfaceAlt,
@@ -175,6 +265,22 @@ func (e *Engine) paintTabs(n *Node, s *Scene) {
 			fg = th.Muted
 		}
 		e.emitText(s, n, n.options[i], labelRect, TextCenter, fg)
+		if n.tabsClosable {
+			box := tabCloseBox(r)
+			if n.tabCloseDownIdx == i {
+				s.Ops = append(s.Ops, Op{Kind: OpRect, Rect: box, Radius: 4, Color: th.Pressed})
+			}
+			col := th.Muted
+			if selected && !disabled {
+				col = th.Text
+			}
+			x0, y0 := box.X+4.5, box.Y+4.5
+			x1, y1 := box.X+box.W-4.5, box.Y+box.H-4.5
+			s.Ops = append(s.Ops,
+				Op{Kind: OpLine, X: x0, Y: y0, X2: x1, Y2: y1, Width: 1.5, Color: col},
+				Op{Kind: OpLine, X: x0, Y: y1, X2: x1, Y2: y0, Width: 1.5, Color: col},
+			)
+		}
 	}
 	if n.focused && !disabled {
 		ringRect := cr

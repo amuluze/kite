@@ -187,7 +187,7 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		case kindTabs:
 			w = 0
 			for _, label := range n.options {
-				w += e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight)
+				w += e.tabItemWidthFor(n, label)
 			}
 			h = tabStripHeight
 		case kindSelect:
