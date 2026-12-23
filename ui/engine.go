@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"sync/atomic"
+	"time"
 	"unicode"
 )
 
@@ -54,6 +55,10 @@ type Engine struct {
 	dragText       *Node
 	dragSelect     *Node
 	selectPopup    SelectPopupHandler
+	typeaheadNode  *Node
+	typeaheadBuf   string
+	typeaheadAt    time.Time
+	nowFn          func() time.Time
 	scrollDrag     *Node
 	scrollDragAxis Direction
 	scrollDragGrab float64
@@ -680,6 +685,9 @@ func (e *Engine) clearMarked(n *Node) {
 }
 
 func (e *Engine) setFocused(n *Node) {
+	if n != e.typeaheadNode {
+		e.clearTypeahead(nil)
+	}
 	if e.focused == n {
 		return
 	}
@@ -961,6 +969,10 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 				}
 			case kindSelect:
 				switch ev.Key {
+				case "Up", "Down", "Home", "End", "Enter":
+					e.clearTypeahead(n)
+				}
+				switch ev.Key {
 				case "Up":
 					e.moveSelectIndex(n, n.selectedIndex-1)
 					return
@@ -980,10 +992,16 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 					return
 				}
 				if ev.Key == " " || (ev.Key == "" && ev.Text == " ") {
+					e.clearTypeahead(n)
 					if !ev.Repeat {
 						e.openSelectPopup(n)
 					}
 					return
+				}
+				if ev.Key == "" && ev.Text != "" && ev.Mods&(ModCtrl|ModCmd|ModAlt) == 0 {
+					if e.selectTypeahead(n, ev.Text) {
+						return
+					}
 				}
 			case kindSlider:
 				step := (n.sliderMax - n.sliderMin) / 100

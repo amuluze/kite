@@ -129,7 +129,7 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 
 ## 下拉选择
 
-`Select(options, selected)` 作为单个焦点项参与 Tab 链。鼠标在控件内按下并释放会弹出原生 AppKit 菜单（当前项带勾选）；取消或移出后释放不修改信号。聚焦时按 `Up`/`Down` 直接切换前后选项（首尾夹紧不循环），`Home`/`End` 跳首尾而不打开菜单；按非重复的 `Space` 或 `Enter` 打开原生菜单。无窗口测试通过 `Engine.SetSelectPopupHandler` 注入同步模拟弹出器来测试“弹出选择/取消”分支，或直接测试键盘选择。
+`Select(options, selected)` 作为单个焦点项参与 Tab 链。鼠标在控件内按下并释放会弹出原生 AppKit 菜单（当前项带勾选）；取消或移出后释放不修改信号。聚焦时按 `Up`/`Down` 直接切换前后选项（首尾夹紧不循环），`Home`/`End` 跳首尾而不打开菜单；按非重复的 `Space` 或 `Enter` 打开原生菜单。聚焦时直接输入可打印字符还支持**前缀跳转（type-to-select）**：大小写不敏感，700 ms 内不同字符拼成多字符前缀，重复同一字符循环匹配同首字母选项；空格、方向键、焦点切换或超时清空前缀，Ctrl/Cmd/Alt 组合键忽略。无窗口测试通过 `Engine.SetSelectPopupHandler` 注入同步模拟弹出器来测试“弹出选择/取消”分支，或直接测试键盘选择与 `Tester.Type` 前缀跳转。
 
 ## 按钮与可点击节点
 
