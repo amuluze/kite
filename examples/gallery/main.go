@@ -23,6 +23,7 @@ type galleryState struct {
 	linkClicks    *ui.Signal[int]
 	innerTab      *ui.Signal[string]
 	dropped       *ui.Signal[string]
+	accent        *ui.Signal[ui.Color]
 }
 
 func newGalleryState() *galleryState {
@@ -40,6 +41,7 @@ func newGalleryState() *galleryState {
 		linkClicks:    ui.NewSignal(0),
 		innerTab:      ui.NewSignal("General"),
 		dropped:       ui.NewSignal("尚未拖入文件"),
+		accent:        ui.NewSignal(ui.Hex("#007AFF")),
 	}
 	s.partial = ui.NewMemo(func() bool {
 		n := 0
@@ -88,6 +90,16 @@ func galleryView(s *galleryState, builds *int) func() {
 					ui.Row().Gap(20).Children(func() {
 						ui.Switch(s.notifications, "启用通知").Key("notifications")
 						ui.Switch(s.accentDark, "暗色强调").Key("accent-dark")
+					})
+					ui.Divider()
+					ui.Row().Align(ui.AlignCenter).Gap(18).Children(func() {
+						ui.ColorPicker(s.accent).Key("accent-picker").Swatches(
+							ui.Hex("#007AFF"), ui.Hex("#34C759"), ui.Hex("#FF9500"), ui.Hex("#FF3B30"), ui.Hex("#AF52DE"), ui.Hex("#5AC8FA"), ui.Hex("#FFFFFF"), ui.Hex("#1D1D1F"),
+						)
+						ui.Column().Gap(8).Children(func() {
+							ui.Text("强调色选择（拖拽色板/色相条、键盘或预设色板）").FontSize(13).Foreground(ui.ThemeMuted)
+							ui.Column().Width(40).Height(24).Radius(6).Background(s.accent).Key("accent-preview")
+						})
 					})
 					ui.Divider()
 					ui.Text("混合态复选框（任意 1–2 项勾选时父项显示短横线）").FontSize(12).Foreground(ui.ThemeMuted)

@@ -117,6 +117,9 @@ func (e *Engine) Close() {
 	if e.dragSlider != nil {
 		e.dragSlider.pressed = false
 	}
+	if e.dragPicker != nil {
+		e.dragPicker.pickerPart = pickerPartNone
+	}
 	if e.dragSelect != nil {
 		e.dragSelect.pressed = false
 	}
@@ -125,6 +128,7 @@ func (e *Engine) Close() {
 	e.focused = nil
 	e.dragSlider = nil
 	e.dragText = nil
+	e.dragPicker = nil
 	e.dragSelect = nil
 	if e.dragTabClose != nil {
 		e.dragTabClose.tabCloseDownIdx = -1

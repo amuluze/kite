@@ -19,6 +19,7 @@ const (
 	AXRoleTabGroup    AXRole = "AXTabGroup"
 	AXRoleStaticText  AXRole = "AXStaticText"
 	AXRoleProgress    AXRole = "AXProgressIndicator"
+	AXRoleColorWell   AXRole = "AXColorWell"
 )
 
 // AXNode describes one accessible widget for screen readers and other assistive
@@ -126,6 +127,8 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 			appendNode(AXNode{Role: AXRoleTextArea, Label: firstNonEmpty(n.axLabel, n.placeholder, "Text area"), Value: n.text, Enabled: enabled, Bounds: b})
 		case kindSlider:
 			appendNode(AXNode{Role: AXRoleSlider, Label: firstNonEmpty(n.axLabel, n.text, "Slider"), Value: n.displayValueForSlider(), NumericValue: true, Enabled: enabled, Bounds: b})
+		case kindColorPicker:
+			appendNode(AXNode{Role: AXRoleColorWell, Label: firstNonEmpty(n.axLabel, "Color picker"), Value: colorHexString(n.currentPickerColor(), n.pickerAlpha), Enabled: enabled, Bounds: b})
 		case kindSelect:
 			appendNode(AXNode{Role: AXRolePopUpButton, Label: firstNonEmpty(n.axLabel, "Select"), Value: n.selectedOptionLabel(), Enabled: enabled, Bounds: b})
 		case kindTabs:
@@ -180,13 +183,21 @@ func (e *Engine) AccessibilityAction(index int, action string) bool {
 			e.setFocused(n)
 			e.toggleCheckbox(n)
 			return true
-		case kindTextInput, kindTextArea, kindSelect:
+		case kindTextInput, kindTextArea, kindSelect, kindColorPicker:
 			e.setFocused(n)
 			e.invalidateNow()
 			return true
 		}
 		return false
 	case "increment", "decrement":
+		if n.kind == kindColorPicker {
+			dir := 2.0
+			if action == "decrement" {
+				dir = -2
+			}
+			e.applyPickerHSVA(n, n.pickerH+dir, n.pickerS, n.pickerV, n.pickerA)
+			return true
+		}
 		if n.kind != kindSlider {
 			return false
 		}

@@ -142,7 +142,7 @@ func TestEngineCloseRejectsQueuedAndFuturePostsAndInputsAndClearsDrags(t *testin
 	if eng.Post(func() {}) {
 		t.Fatal("Engine.Post after Close must return false")
 	}
-	if eng.dragText != nil || eng.dragSlider != nil || eng.dragSelect != nil || eng.dragLinkNode != nil ||
+	if eng.dragText != nil || eng.dragSlider != nil || eng.dragPicker != nil || eng.dragSelect != nil || eng.dragLinkNode != nil ||
 		eng.roSelDrag != nil || eng.scrollDrag != nil || eng.pressed != nil || eng.focused != nil || eng.textSelMode != 0 {
 		t.Fatalf("Engine.Close left non-nil interaction state: %+v", eng)
 	}
