@@ -49,6 +49,8 @@ ui.Column().Gap(10).Children(func() {
 - 点击输入框聚焦并在指针最近的字符边界放置光标，按住拖动扩展选区；Left / Right 移动光标，Home / End 移到首尾，Backspace / Delete 删除字符，Tab 切换焦点，Escape 失焦。
 - 按住 Shift 加 Left / Right / Home / End 扩展选区；选区绘制 `Accent` 25% 透明高亮，输入或删除会替换选区。
 - Cmd/Ctrl+A 全选；Cmd/Ctrl+C / X / V 复制、剪切、粘贴（通过 `Engine.SetClipboard` 注入，macOS 使用 NSPasteboard）。单行输入框粘贴时把换行规范为空格。
+- Option+Left/Right 按词移动光标，Option+Backspace/Delete 按词删除；Cmd+Left/Right 移到首尾，Cmd+Backspace/Delete 删除到光标前/后的全部内容；以上移动键与 Shift 组合扩展选区。
+- Cmd/Ctrl+Z 撤销文本编辑，Shift+Cmd+Z、Cmd+Y 或 Ctrl+Y 重做（含 IME 提交；每个输入框最多保留 100 次文本变更）。外部代码直接写入绑定的 Signal 会清空撤销/重做历史并开始新分支。
 - 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时忽略点击、键盘与焦点，文本与边框绘制为 Muted 灰化样式，并级联到后代。
 - 值为单个字符串信号；目前没有占位符、密码掩码或滚动长文本 API（当前边界）。
 - 多行编辑使用 [TextArea](/components/textarea/)；IME 组合输入通过 `NSTextInputClient` 显示预编辑文本并在提交时替换选区；键入内容来自系统 keyDown / IME。

@@ -38,6 +38,7 @@ func (e *Engine) CommitText(text string) {
 		return
 	}
 	runes := []rune(n.text)
+	before := n.textSnapshot()
 	start, end := n.selectionBounds(len(runes))
 	rs := []rune(text)
 	next := make([]rune, 0, len(runes)-(end-start)+len(rs))
@@ -47,6 +48,9 @@ func (e *Engine) CommitText(text string) {
 	n.caret = start + len(rs)
 	n.selAnchor = n.caret
 	e.clearMarked(n)
+	if string(next) != before.text {
+		n.pushTextUndo(before)
+	}
 	e.setTextValue(n, string(next))
 	e.invalidateNow()
 }
