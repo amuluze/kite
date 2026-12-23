@@ -116,3 +116,27 @@ CGO_ENABLED=0 go run ./examples/counter
 - [无窗口测试](/docs/testing/)：用 `ui.NewTester` 在 `go test` 中验证交互与布局。
 - [架构与边界](/docs/architecture/)：purego 后端、场景绘制与当前限制。
 - [打包与代码签名](/docs/packaging/)：用 `kite build` 生成 `.app`、执行 codesign 签名并验证 Retina 与无 cgo 配置。
+
+## 未保存更改关闭确认
+
+`Config.OnShouldClose` 在用户点击关闭按钮或按 Cmd+W 时于主线程触发，可在其中同步调用 `Window.Alert` 弹原生确认框（回调内不要调用 `Window.Close`）：
+
+```go
+var win *kite.Window
+win, err = app.NewWindow(kite.Config{
+    Title: "Editor", Width: 640, Height: 480, Resizable: true,
+    MinWidth: 480, MinHeight: 360,
+    OnShouldClose: func() bool {
+        if !edited.Peek() {
+            return true
+        }
+        idx, err := win.Alert(kite.AlertOptions{
+            Title: "有未保存更改", Message: "放弃未保存的修改吗？",
+            Buttons: []string{"放弃更改", "取消"}, Style: kite.AlertWarning,
+        })
+        return err == nil && idx == 0
+    },
+}, view)
+```
+
+注意：程序调用 `Window.Close()` 会绕过 `OnShouldClose` 直接关闭；如果你希望自定义菜单中的“关闭”命令也弹出确认，请在菜单项的 `OnClick` 中自行先执行确认逻辑，再决定是否调用 `Window.Close()`。

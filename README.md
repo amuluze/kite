@@ -71,7 +71,10 @@ a := kite.NewApp()                       // 主 goroutine
  	Resizable: true,
  	// ThemeMode 默认 kite.ThemeSystem 跟随 macOS 明暗外观
  }, view)
-// w.Resize / w.SetTitle / w.Close / w.Engine()
+// cfg 还支持 MinWidth/MinHeight（最小内容尺寸，会同时夹取初始尺寸与 Resize）、
+// OnShouldClose func() bool（用户点关闭按钮 / Cmd+W / 关闭菜单时拦截，返回 false 取消关闭，
+// 可直接用 w.Alert 弹确认框；程序调用 w.Close() 绕过该钩子）与 OnClosed func()（关闭后回调一次）。
+// w.Resize / w.SetMinSize / w.SetTitle / w.Close / w.Engine()
 // idx, err := w.Alert(kite.AlertOptions{Title: "确认", Message: "继续吗？", Buttons: []string{"继续", "取消"}})
 // 窗口关闭会释放引擎的响应式绑定与唤醒回调；之后 Engine.Post 返回 false
 err = a.Run()                            // 阻塞直到退出

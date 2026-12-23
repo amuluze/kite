@@ -32,4 +32,14 @@ type Config struct {
 	// ThemeMode selects the window theme. Zero follows the macOS appearance;
 	// ThemeLight and ThemeDark pin the built-in light or dark theme.
 	ThemeMode ThemeMode
+	// MinWidth and MinHeight are the minimum content size in points. Positive
+	// values also clamp initial Width/Height and programmatic Resize.
+	MinWidth, MinHeight int
+	// OnShouldClose runs on the main thread before a user-initiated close
+	// (close button, Cmd+W, or the Close menu item). Return false to cancel
+	// closing—for example after showing a confirmation Alert. Programmatic
+	// Window.Close() bypasses this hook. Must not call Window.Close().
+	OnShouldClose func() bool
+	// OnClosed runs once on the main thread after the window has closed.
+	OnClosed func()
 }
