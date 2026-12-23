@@ -1,0 +1,44 @@
+package ui
+
+// PerformMenuAction executes a built-in text editing command on the currently
+// focused TextInput or TextArea and reports whether the command was routed.
+// It returns false when no eligible text widget is focused, action is not a
+// known command, or a password field blocks Copy/Cut. For Paste with an empty
+// clipboard or Undo with empty history, routing still succeeds and text may
+// remain unchanged. Must be called on the UI thread.
+func (e *Engine) PerformMenuAction(action MenuAction) bool {
+	if e == nil {
+		return false
+	}
+	DrainPosted()
+	e.ensureLayout()
+	n := e.focused
+	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) || n.effectiveDisabled() {
+		return false
+	}
+	var ev KeyEvent
+	switch action {
+	case MenuActionUndo:
+		ev = KeyEvent{Text: "z", Mods: ModCmd}
+	case MenuActionRedo:
+		ev = KeyEvent{Text: "z", Mods: ModCmd | ModShift}
+	case MenuActionCut:
+		if n.password {
+			return false
+		}
+		ev = KeyEvent{Text: "x", Mods: ModCmd}
+	case MenuActionCopy:
+		if n.password {
+			return false
+		}
+		ev = KeyEvent{Text: "c", Mods: ModCmd}
+	case MenuActionPaste:
+		ev = KeyEvent{Text: "v", Mods: ModCmd}
+	case MenuActionSelectAll:
+		ev = KeyEvent{Text: "a", Mods: ModCmd}
+	default:
+		return false
+	}
+	e.HandleKey(ev)
+	return true
+}

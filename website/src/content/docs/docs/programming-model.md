@@ -166,6 +166,7 @@ err := a.SetMenu(
 - 第一个 `Menu` 位于 macOS 应用菜单槽位（菜单栏上该位置的标题由系统管理，子菜单 `title` 仍按 `Menu.Title` 构建）。`MenuItem.Items != nil` 创建嵌套子菜单（空非 nil 切片也表示空子菜单），其 `OnClick` 忽略；`Separator` 优先渲染为分隔线。
 - `Shortcut` 传给 AppKit `keyEquivalent`；非空 `Shortcut` 搭配零 `Modifiers` 时默认映射为 `Cmd`，显式 `Modifiers` 则按 `ModShift/ModCtrl/ModAlt/ModCmd` 组合映射。菜单禁用了 AppKit 的 `autoenablesItems`，因此 `Checked` 与 `Disabled` 始终按声明状态绘制，不会自动跟随焦点或响应链。
 - 再次调用 `SetMenu` 会整体替换主菜单并注销旧菜单项回调（旧菜单残留项的 tag 不再命中新回调）；需要更新勾选态或禁用态时，重新传入更新后的菜单结构。菜单是原生 AppKit 对象，不属于 `ui.Scene`，不能用 `ui.NewTester` 查找菜单项；可单独测试传给 `OnClick` 的业务函数。
+- **内置编辑命令（`Action`）**：`MenuItem.Action` 可设为 `ui.MenuActionUndo` / `Redo` / `Cut` / `Copy` / `Paste` / `SelectAll`，非 `MenuActionNone` 时覆盖同一项的 `OnClick`（子菜单与分隔线忽略 Action）。通过 `App.SetMenu` 使用时，命令交给当前 `keyWindow`（退回 `mainWindow` 或最近仍打开且支持菜单的窗口）的聚焦 TextInput/TextArea；通过 `Node.ContextMenu` 使用时直接交给该菜单所属窗口的聚焦文本控件。快捷键文字仍需在 `Shortcut` 上声明（例如 Undo 用 `"z"`、Redo 用 `"z"` + `Modifiers: ui.ModCmd | ui.ModShift`）。命令复用键盘编辑路径：密码框会拒绝 Cut/Copy（返回 false），单行粘贴仍规范换行，Undo/Redo 与输入法提交历史保持一致。无可用焦点文本控件时命令安全空转，返回的布尔值由 `Engine.PerformMenuAction(action)` 提供。菜单项的 `Disabled` 仍是静态快照，如需随焦点启用/禁用请重建菜单或保持启用并由目标路由安全空转。
 
 ### 节点右键上下文菜单
 
