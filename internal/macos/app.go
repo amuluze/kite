@@ -29,25 +29,27 @@ const (
 
 // Callbacks connect a native window to the UI engine.
 type Callbacks struct {
-	OnPaint            func(ctx uintptr, width, height, scale float64)
-	OnWake             func()
-	OnScroll           func(x, y, dx, dy float64)
-	OnMouseMove        func(x, y float64)
-	OnCursorKind       func(x, y float64) ui.CursorKind
-	OnMouseDown        func(x, y float64, clickCount int, mods ui.Modifiers)
-	OnRightMouseDown   func(x, y float64, event uintptr)
-	OnMouseUp          func(x, y float64)
-	OnMouseLeave       func()
-	OnMenuAction       func(action ui.MenuAction)
-	OnKey              func(ev ui.KeyEvent)
-	OnTextState        func() (text string, caret, anchor int, marked string, ok bool)
-	OnSetMarkedText    func(text string)
-	OnUnmarkText       func()
-	OnInsertText       func(text string)
-	OnCaretRect        func() (x, y, w, h float64, ok bool)
-	OnAppearanceChange func(dark bool)
-	OnShouldClose      func() bool
-	OnClose            func()
+	OnPaint             func(ctx uintptr, width, height, scale float64)
+	OnWake              func()
+	OnScroll            func(x, y, dx, dy float64)
+	OnMouseMove         func(x, y float64)
+	OnCursorKind        func(x, y float64) ui.CursorKind
+	OnMouseDown         func(x, y float64, clickCount int, mods ui.Modifiers)
+	OnRightMouseDown    func(x, y float64, event uintptr)
+	OnMouseUp           func(x, y float64)
+	OnMouseLeave        func()
+	OnMenuAction        func(action ui.MenuAction)
+	OnKey               func(ev ui.KeyEvent)
+	OnTextState         func() (text string, caret, anchor int, marked string, ok bool)
+	OnIMEText           func() (string, bool)
+	OnCharIndexForPoint func(x, y float64) uint
+	OnSetMarkedText     func(text string)
+	OnUnmarkText        func()
+	OnInsertText        func(text string)
+	OnCaretRect         func() (x, y, w, h float64, ok bool)
+	OnAppearanceChange  func(dark bool)
+	OnShouldClose       func() bool
+	OnClose             func()
 }
 
 // WindowOptions configures a native window.

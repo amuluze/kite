@@ -266,9 +266,19 @@ func registerViewClass() {
 			if st == nil || st.callbacks.OnTextState == nil {
 				return 0
 			}
-			text, _, _, _, ok := st.callbacks.OnTextState()
-			if !ok {
-				return 0
+			var text string
+			if st.callbacks.OnIMEText != nil {
+				var ok bool
+				text, ok = st.callbacks.OnIMEText()
+				if !ok {
+					return 0
+				}
+			} else {
+				var ok bool
+				text, _, _, _, ok = st.callbacks.OnTextState()
+				if !ok {
+					return 0
+				}
 			}
 			runes := []rune(text)
 			start := runeAtUTF16(runes, r.Location)
@@ -286,7 +296,16 @@ func registerViewClass() {
 			return send(attr, "autorelease")
 		}),
 		method("characterIndexForPoint:", func(self id, _ objc.SEL, p NSPoint) uint {
-			return nsNotFound
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnCharIndexForPoint == nil {
+				return nsNotFound
+			}
+			vp := msgConvertPoint(self, sel("convertPoint:fromView:"), p, 0)
+			idx := st.callbacks.OnCharIndexForPoint(vp.X, vp.Y)
+			if idx == ui.IMENotFound {
+				return nsNotFound
+			}
+			return idx
 		}),
 		method("firstRectForCharacterRange:actualRange:", func(self id, _ objc.SEL, r NSRange, actual *NSRange) cgRect {
 			st := lookupView(self)

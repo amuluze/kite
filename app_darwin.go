@@ -117,6 +117,12 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnTextState: func() (string, int, int, string, bool) {
 			return eng.FocusedTextState()
 		},
+		OnIMEText: func() (string, bool) {
+			return eng.FocusedIMEText()
+		},
+		OnCharIndexForPoint: func(x, y float64) uint {
+			return eng.CharacterIndexForPoint(x, y)
+		},
 		OnSetMarkedText: func(text string) { eng.SetMarkedText(text) },
 		OnUnmarkText:    func() { eng.UnmarkText() },
 		OnInsertText:    func(text string) { eng.CommitText(text) },
