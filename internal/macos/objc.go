@@ -55,7 +55,7 @@ type cgRect struct {
 
 var (
 	libFoundation, libAppKit, libCG, libCT, libCF uintptr
-	msgSendAddr                                   uintptr
+	msgSendAddr, msgSendStretAddr                 uintptr
 	poolPushFn, poolPopFn                         uintptr
 	mainNPFn                                      uintptr
 	loadOnce                                      sync.Once
@@ -132,6 +132,17 @@ func mustSym(lib uintptr, name string) uintptr {
 	return p
 }
 
+// msgSendForStructResult picks the ObjC trampoline matching purego's SysV struct
+// return rule (purego struct_amd64.go and purego/objc.Send): on x86_64 results
+// larger than 16 bytes are returned through a hidden sret pointer via
+// objc_msgSend_stret, while smaller structs and all arm64 structs use objc_msgSend.
+func msgSendForStructResult(size uintptr) uintptr {
+	if runtime.GOARCH == "amd64" && size > 16 {
+		return msgSendStretAddr
+	}
+	return msgSendAddr
+}
+
 func load() {
 	loadOnce.Do(func() {
 		libFoundation = mustDlopen("/System/Library/Frameworks/Foundation.framework/Foundation")
@@ -141,6 +152,11 @@ func load() {
 		libCF = mustDlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
 
 		msgSendAddr = mustSym(purego.RTLD_DEFAULT, "objc_msgSend")
+		if runtime.GOARCH == "amd64" {
+			// objc_msgSend_stret exists on x86_64 ObjC only (arm64 uses objc_msgSend
+			// with x8 indirect result registers).
+			msgSendStretAddr = mustSym(purego.RTLD_DEFAULT, "objc_msgSend_stret")
+		}
 		poolPushFn = mustSym(purego.RTLD_DEFAULT, "objc_autoreleasePoolPush")
 		poolPopFn = mustSym(purego.RTLD_DEFAULT, "objc_autoreleasePoolPop")
 		mainNPFn = mustSym(purego.RTLD_DEFAULT, "pthread_main_np")
@@ -148,15 +164,15 @@ func load() {
 		purego.RegisterFunc(&msgSendFloat, msgSendAddr)
 		purego.RegisterFunc(&msgInitRect, msgSendAddr)
 		purego.RegisterFunc(&msgSetRect, msgSendAddr)
-		purego.RegisterFunc(&msgRect, msgSendAddr)
+		purego.RegisterFunc(&msgRect, msgSendForStructResult(unsafe.Sizeof(NSRect{})))
 		purego.RegisterFunc(&msgInitWindow, msgSendAddr)
 		purego.RegisterFunc(&msgInitTracking, msgSendAddr)
 		purego.RegisterFunc(&msgSetSize, msgSendAddr)
 		purego.RegisterFunc(&msgPoint, msgSendAddr)
 		purego.RegisterFunc(&msgConvertPoint, msgSendAddr)
 		purego.RegisterFunc(&msgPopUpMenu, msgSendAddr)
-		purego.RegisterFunc(&msgConvertRectToView, msgSendAddr)
-		purego.RegisterFunc(&msgConvertRectToScreen, msgSendAddr)
+		purego.RegisterFunc(&msgConvertRectToView, msgSendForStructResult(unsafe.Sizeof(NSRect{})))
+		purego.RegisterFunc(&msgConvertRectToScreen, msgSendForStructResult(unsafe.Sizeof(NSRect{})))
 		purego.RegisterFunc(&msgSetColor, msgSendAddr)
 		purego.RegisterFunc(&msgColor, msgSendAddr)
 		purego.RegisterFunc(&msgFont, msgSendAddr)

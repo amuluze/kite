@@ -43,7 +43,7 @@ kite build -o MyApp.app -name MyApp -id com.example.myapp -sign -
 | `-min-macos` | 不写入 | 设置时写入 `LSMinimumSystemVersion`（例如 `12.0`）。 |
 | `-icon` | 不设置 | 指向 `.icns` 文件；复制为 `Contents/Resources/AppIcon.icns` 并写入 `CFBundleIconFile`。 |
 | `-sign` | 空（不签名 bundle） | 传给 `codesign --force --sign` 的 identity 字符串；填 `-` 表示 ad-hoc 签名。参数作为独立 argv 传递，不经 shell。 |
-| `-universal` | `false` | 分别以 `GOOS=darwin GOARCH=arm64` 与 `GOARCH=amd64`、`CGO_ENABLED=0` 构建两份瘦二进制，用系统 `lipo -create` 合并并逐个执行 `lipo -verify_arch arm64` 与 `lipo -verify_arch x86_64` 校验后签名；覆盖环境中已有的 `GOARCH`/`CGO_ENABLED`。 |
+| `-universal` | `false` | 分别以 `GOOS=darwin GOARCH=arm64` 与 `GOARCH=amd64`、`CGO_ENABLED=0` 构建两份瘦二进制，用系统 `lipo -create` 合并并逐个执行 `lipo <binary> -verify_arch arm64` 与 `lipo <binary> -verify_arch x86_64`（输入文件位于 `-verify_arch` 命令前，兼容 Xcode 16 严格参数顺序）校验后签名；覆盖环境中已有的 `GOARCH`/`CGO_ENABLED`。 |
 
 ## 生成的目录结构
 

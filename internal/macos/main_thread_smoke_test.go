@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
@@ -59,7 +60,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 	a := NewApp()
 
 	var getMinSizeFn func(obj id, sel objc.SEL) NSSize
-	purego.RegisterFunc(&getMinSizeFn, msgSendAddr)
+	purego.RegisterFunc(&getMinSizeFn, msgSendForStructResult(unsafe.Sizeof(NSSize{})))
 	getContentSize := func(obj id, selector string) NSSize {
 		if selector == "contentMinSize" {
 			return getMinSizeFn(obj, sel("contentMinSize"))
@@ -311,7 +312,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 
 	// firstRect and characterIndexForPoint through real view/window coordinate conversion.
 	var firstRectFn func(obj id, s objc.SEL, r NSRange, actual *NSRange) cgRect
-	purego.RegisterFunc(&firstRectFn, msgSendAddr)
+	purego.RegisterFunc(&firstRectFn, msgSendForStructResult(unsafe.Sizeof(cgRect{})))
 	caretScreen := firstRectFn(w.view, sel("firstRectForCharacterRange:actualRange:"), sr, nil)
 	if caretScreen.W <= 0 || caretScreen.H <= 0 {
 		return fmt.Errorf("firstRectForCharacterRange returned degenerate rect %+v", caretScreen)
@@ -515,7 +516,7 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("rebuilt accessibilityChildren cache mismatch: arrB=%x arrB2=%x count=%d", arrB, arrB2, sendInt(arrB, "count"))
 	}
 	var frameFn func(obj id, s objc.SEL) NSRect
-	purego.RegisterFunc(&frameFn, msgSendAddr)
+	purego.RegisterFunc(&frameFn, msgSendForStructResult(unsafe.Sizeof(NSRect{})))
 	var roleFn func(obj id, s objc.SEL) id
 	purego.RegisterFunc(&roleFn, msgSendAddr)
 	if goString(roleFn(w.view, sel("accessibilityRole"))) != "AXGroup" {
