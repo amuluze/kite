@@ -49,5 +49,11 @@ func (w *Window) SetTitle(title string) {}
 // Alert returns an unsupported-platform error outside macOS desktop.
 func (w *Window) Alert(opts AlertOptions) (int, error) { return -1, errUnsupported }
 
+// OpenFile returns an unsupported-platform error outside macOS desktop.
+func (w *Window) OpenFile(opts FileDialogOptions) ([]string, error) { return nil, errUnsupported }
+
+// SaveFile returns an unsupported-platform error outside macOS desktop.
+func (w *Window) SaveFile(opts FileDialogOptions) (string, error) { return "", errUnsupported }
+
 // Close is a no-op on unsupported platforms.
 func (w *Window) Close() {}
