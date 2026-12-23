@@ -44,6 +44,7 @@ type Node struct {
 	caret       int
 	selAnchor   int
 	marked      string
+	contextMenu []MenuItem
 	syncingText bool
 	undoStack   []textSnapshot
 	redoStack   []textSnapshot
@@ -306,6 +307,22 @@ func (n *Node) OnClick(fn func()) *Node {
 // OnSubmit sets the Enter handler for a text field.
 func (n *Node) OnSubmit(fn func()) *Node {
 	n.onSubmit = fn
+	return n
+}
+
+// ContextMenu sets a static right-click menu for this node. Descendants
+// without their own ContextMenu inherit the nearest ancestor's menu. Calling
+// with no arguments clears the menu. Items are copied, so later caller slice
+// mutations do not affect the menu; call ContextMenu again to update states.
+func (n *Node) ContextMenu(items ...MenuItem) *Node {
+	if n == nil {
+		return n
+	}
+	if len(items) == 0 {
+		n.contextMenu = nil
+	} else {
+		n.contextMenu = cloneMenuItems(items)
+	}
 	return n
 }
 

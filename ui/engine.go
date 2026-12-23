@@ -1186,6 +1186,40 @@ func (e *Engine) HandleText(text string) {
 // Focused returns the keyboard-focused node, if any.
 func (e *Engine) Focused() *Node { return e.focused }
 
+// ContextMenuAt returns a defensive copy of the context menu items that apply
+// at view point (x, y), or nil when no enabled, visible ancestor offers one.
+// Platform backends call this on right-click and present a native menu.
+func (e *Engine) ContextMenuAt(x, y float64) []MenuItem {
+	if e == nil {
+		return nil
+	}
+	DrainPosted()
+	e.ensureLayout()
+	n := contextMenuNodeAt(e.root, x, y)
+	if n == nil {
+		return nil
+	}
+	return cloneMenuItems(n.contextMenu)
+}
+
+func contextMenuNodeAt(n *Node, x, y float64) *Node {
+	if n == nil || n.detached || n.effectiveDisabled() {
+		return nil
+	}
+	if n.kind == kindScroll && !n.contentRect().Contains(x, y) {
+		return nil
+	}
+	for i := len(n.children) - 1; i >= 0; i-- {
+		if hit := contextMenuNodeAt(n.children[i], x, y); hit != nil {
+			return hit
+		}
+	}
+	if len(n.contextMenu) > 0 && n.abs.Contains(x, y) {
+		return n
+	}
+	return nil
+}
+
 // --- sizing helpers used by native backend ---
 
 // Width returns the current viewport width.
