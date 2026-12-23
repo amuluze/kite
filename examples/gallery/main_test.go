@@ -1,0 +1,145 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/amuluze/kite/ui"
+)
+
+func hasOpText(t *testing.T, ops []ui.Op, want string) bool {
+	t.Helper()
+	for _, op := range ops {
+		if op.Kind == ui.OpText && op.Text == want {
+			return true
+		}
+	}
+	return false
+}
+
+func TestGalleryViewRunsOnceAcrossTabAndWidgetChanges(t *testing.T) {
+	s := newGalleryState()
+	builds := 0
+	tt := ui.NewTester(galleryView(s, &builds), 900, 700)
+
+	if builds != 1 {
+		t.Fatalf("initial view build count = %d, want 1", builds)
+	}
+	if !hasOpText(t, tt.Scene().Ops, "表单与状态控件") {
+		t.Fatal("controls panel should be visible initially")
+	}
+
+	// Focus Tabs via keyboard (Tab), then Home -> controls, Right -> text, Right -> layout.
+	tt.Press("Tab")
+	if tt.FocusedKey() != "tabs" {
+		t.Fatalf("first Tab should focus Tabs, got %q", tt.FocusedKey())
+	}
+	tt.Press("Home")
+	if s.tab.Peek() != "controls" {
+		t.Fatalf("Home on Tabs = %q, want controls", s.tab.Peek())
+	}
+	tt.Press("Right")
+	if s.tab.Peek() != "text" || !hasOpText(t, tt.Scene().Ops, "粗体强调") {
+		t.Fatalf("Right should show text panel with RichText spans, tab=%q", s.tab.Peek())
+	}
+	// Placeholder visible for empty note TextArea.
+	foundPlaceholder := hasOpText(t, tt.Scene().Ops, "在此输入多行备注… 支持横向与纵向滚动")
+	if !foundPlaceholder {
+		t.Fatal("TextArea placeholder should render in text panel")
+	}
+	// Click RichText link -> increments link counter without rebuilding view.
+	for _, op := range tt.Scene().Ops {
+		if op.Kind == ui.OpText && op.Text == "打开文档" {
+			tt.Click(op.X+8, op.Y-4)
+			break
+		}
+	}
+	if s.linkClicks.Peek() != 1 {
+		t.Fatalf("RichText link click count = %d, want 1", s.linkClicks.Peek())
+	}
+
+	tt.Press("Right")
+	if s.tab.Peek() != "layout" || !hasOpText(t, tt.Scene().Ops, "卡片 #1") {
+		t.Fatalf("second Right should show layout cards, tab=%q", s.tab.Peek())
+	}
+	if builds != 1 {
+		t.Fatalf("view function re-ran across tab switches: builds = %d, want 1", builds)
+	}
+}
+
+func TestGalleryControlsSelectStepSliderAndProgress(t *testing.T) {
+	s := newGalleryState()
+	tt := ui.NewTester(galleryView(s, nil), 900, 700)
+	tt.Scene()
+
+	// Slider is click-to-focus (center sets value to 50), then Step(5) arrow -> 55 and Progress syncs.
+	tt.ClickKey("volume")
+	tt.Press("Right")
+	if got := s.volume.Peek(); got != 55 {
+		t.Fatalf("Slider Step(5) from 50 after Right = %v, want 55", got)
+	}
+	if !tt.HasText("55") {
+		t.Fatalf("volume label Textf should display 55, scene texts: %v", tt.Texts())
+	}
+	tt.ClickKey("bump")
+	if s.volume.Peek() != 60 {
+		t.Fatalf("bump button OnClick should advance volume to 60, got %v", s.volume.Peek())
+	}
+
+	// Select keyboard navigation updates flavor without opening menu.
+	tt.ClickKey("flavor")
+	tt.Press("Down")
+	if s.flavor.Peek() != "chocolate" {
+		t.Fatalf("Select Down = %q, want chocolate", s.flavor.Peek())
+	}
+	if !tt.HasText("当前选择: chocolate") {
+		t.Fatalf("flavor summary text not updated: %v", tt.Texts())
+	}
+
+	// Checkbox partial state memo transitions with child toggles.
+	if s.partial.Peek() != true { // initial c1=true only -> partial true
+		t.Fatal("initial partial memo should be true (1 of 3)")
+	}
+	// Clear all three children via clicks and verify partial state transitions.
+	if s.c1.Peek() {
+		tt.ClickKey("c1")
+	}
+	if s.c2.Peek() {
+		tt.ClickKey("c2")
+	}
+	if s.c3.Peek() {
+		tt.ClickKey("c3")
+	}
+	if s.partial.Peek() != false {
+		t.Fatal("0 of 3 selected should not be partial")
+	}
+	tt.ClickKey("c1")
+	if s.partial.Peek() != true {
+		t.Fatal("1 of 3 selected should be partial")
+	}
+}
+
+func TestGalleryMenusBuiltInAndCustomStructure(t *testing.T) {
+	s := newGalleryState()
+	menus := galleryMenus(s, nil)
+	if len(menus) != 3 {
+		t.Fatalf("expected 3 top menus, got %d", len(menus))
+	}
+	var titles []string
+	for _, it := range menus[1].Items {
+		if it.Title != "" {
+			titles = append(titles, it.Title)
+		}
+	}
+	joined := strings.Join(titles, ",")
+	for _, want := range []string{"Undo", "Redo", "Copy", "Paste"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("Edit menu missing %q: %v", want, titles)
+		}
+	}
+	// View menu OnClick switches tabs.
+	menus[2].Items[2].OnClick()
+	if s.tab.Peek() != "layout" {
+		t.Fatalf("View->Layout menu callback = %q, want layout", s.tab.Peek())
+	}
+}

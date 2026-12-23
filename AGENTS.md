@@ -38,6 +38,7 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `ui/` | 信号/绑定、元素与组件、样式与主题、布局、场景、事件引擎、无窗口 Tester |
 | `internal/macos/` | purego + Objective-C Runtime 的 AppKit 窗口/事件；CoreGraphics/CoreText 绘制与度量 |
 | `examples/counter/` | 参考应用，覆盖计数、文本输入、勾选、滑块与 `Show` |
+| `examples/gallery/` | 综合示例应用，覆盖 Tabs、Select、Slider.Step、Progress、混合态 Checkbox、RichText 链接、静态文本选择与菜单栏/右键菜单 |
 | `website/` | Astro 6 + Starlight 0.40 默认预设中文文档站：首页、指南、组件目录/详情、API、案例；内容在 `src/content/docs/` |
 | `website/README.md` | 文档站命令、Starlight 内容维护、链接门禁、容器部署与品牌资产约定 |
 | `.omp/skills/` | 已安装技能（domain、brainstorm、plan、implement、finish 等） |

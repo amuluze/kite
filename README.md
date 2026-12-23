@@ -49,6 +49,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 CGO_ENABLED=0 go build ./...
 CGO_ENABLED=0 go test ./...
 CGO_ENABLED=0 go run ./examples/counter
+CGO_ENABLED=0 go run ./examples/gallery   # 组件库、富文本链接、菜单与上下文菜单示例
 ```
 
 验证产物确实没有 cgo：
@@ -265,6 +266,7 @@ npm run preview      # http://localhost:4321
 ├── ui/                                     响应式、组件、布局、场景、引擎、Tester
 ├── internal/macos/                         AppKit/CoreGraphics/CoreText 后端（purego）
 ├── examples/counter/                       参考应用（计数器/文本框/勾选/滑块/Show）
+├── examples/gallery/                       综合组件示例（Tabs/Select/Switch/Step/Progress/富文本链接/文本选择/右键菜单）
 ├── website/                                Astro + Starlight 默认预设文档站（指南、组件、API、案例）
 ├── AGENTS.md / DESIGN.md                   项目入口与设计意图
 ├── DOCUMENT.md / TEST.md                   通用文档与测试规则
