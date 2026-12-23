@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  go:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build (CGO_ENABLED=0)
+        run: CGO_ENABLED=0 go build ./...
+      - name: Vet
+        run: CGO_ENABLED=0 go vet ./...
+      - name: Test (CGO_ENABLED=0)
+        run: CGO_ENABLED=0 go test ./...
+
+  docs:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install website dependencies
+        working-directory: website
+        run: npm install
+      - name: Documentation gate (doc:check)
+        working-directory: website
+        run: npm run doc:check

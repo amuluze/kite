@@ -19,8 +19,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | App.Run | `func (a *App) Run() error` | 显示已创建窗口并启动 AppKit 事件循环，阻塞直到应用退出。 |
 | App.Quit | `func (a *App) Quit()` | 请求终止应用；非主线程调用时会派发到主线程执行。 |
 | App.SetMenu | `func (a *App) SetMenu(menus ...Menu) error` | 替换 macOS 原生应用菜单栏（须在主线程调用）；首个 Menu 位于系统应用菜单位置，再次调用注销旧菜单项回调并重建。非 macOS 平台返回不支持错误。 |
-| Menu / MenuItem | `Menu{Title string; Items []MenuItem}` · `MenuItem{Title, Shortcut string; Modifiers ui.Modifiers; Action ui.MenuAction; Checked, Disabled, Separator bool; Items []MenuItem; OnClick func()}` | `Menu` 声明应用主菜单；`kite.MenuItem` 是 `ui.MenuItem` 的别名，同时用于 `Node.ContextMenu`：`Items != nil` 表示子菜单（回调与 Action 忽略），`Separator` 表示分隔线；`Shortcut` 非空且 `Modifiers==0` 默认 Command；`Action != MenuActionNone` 时优先于 `OnClick`；勾选与禁用按显式状态绘制。 |
-| MenuAction | `MenuActionNone · MenuActionUndo · MenuActionRedo · MenuActionCut · MenuActionCopy · MenuActionPaste · MenuActionSelectAll` | 内置文本编辑命令；主菜单按 keyWindow → mainWindow → 最近打开窗口选择目标，右键菜单直接作用于所属窗口；目标窗口的聚焦文本控件执行命令（密码框禁用 Copy/Cut）。 |
+| Menu / MenuItem | `Menu{Title string; Items []MenuItem}` · `MenuItem{Title, Shortcut string; Modifiers ui.Modifiers; Action ui.MenuAction; Checked, Disabled, Separator bool; Items []MenuItem; OnClick func()}` | `Menu` 声明应用主菜单；`kite.MenuItem` 是 `ui.MenuItem` 的别名，同时用于 `Node.ContextMenu`：`Items != nil` 表示子菜单（OnClick 忽略），`Separator` 表示分隔线；`Shortcut` 非空且 `Modifiers==0` 默认 Command；`Action != MenuActionNone` 时优先于 `OnClick`；显式 `Checked` 绘制勾选，`Disabled` 恒禁用，带内置 `Action` 的条目同时按目标引擎可用性经原生 `validateMenuItem:` 动态启停。 |
+| MenuAction | `MenuActionNone · MenuActionUndo · MenuActionRedo · MenuActionCut · MenuActionCopy · MenuActionPaste · MenuActionSelectAll` | 内置文本编辑命令；主菜单按 keyWindow → mainWindow → 最近打开窗口选择目标，右键菜单直接作用于所属窗口；目标窗口的聚焦文本控件执行命令（密码框禁用 Copy/Cut，动态可用性见 `Engine.CanPerformMenuAction`）。 |
 | Run | `func Run(cfg Config, view func()) error` | 便捷函数：创建单窗口应用并运行。必须从主 goroutine 调用。 |
 | Window | `func (w *Window) Engine() *ui.Engine · Resize(width, height int) · SetMinSize(width, height int) · SetTitle(title string) · Close()` | 窗口句柄：访问 UI 引擎、调整内容尺寸（受 `MinWidth`/`MinHeight` 夹取）、动态设置最小内容尺寸、修改标题、打开/保存文件面板或关闭窗口。程序调用 `Close()` 绕过 `OnShouldClose` 直接关闭并触发 `OnClosed`；窗口关闭后 `Resize`/`SetMinSize`/`Close` 为空操作。 |
 | Window.OpenFile / Window.SaveFile | `func (w *Window) OpenFile(opts FileDialogOptions) ([]string, error) · SaveFile(opts FileDialogOptions) (string, error)` | 在主线程模态运行原生 `NSOpenPanel` / `NSSavePanel`；用户取消时分别返回 `(nil, nil)` 与 `("", nil)`，确认返回绝对路径（`OpenFile` 多选时返回多个）。窗口关闭/不可用或非主线程调用返回错误。 |
@@ -42,6 +42,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Signal.Set / Update / Notify | `func (s *Signal[T]) Set(v T) · Update(fn func(T) T) · Notify()` | Set 写入并刷新；Update 基于当前值更新；Notify 用于原地修改后主动唤醒读者。 |
 | NewMemo / NewMemoFunc | `func NewMemo[T comparable](fn func() T) *Memo[T] · NewMemoFunc[T any](fn func() T, equal func(a, b T) bool) *Memo[T]` | 惰性派生值：没有读者时依赖变化只标脏，读取时重算；有读者时重算后只在值变化时继续唤醒下游。equal 为 nil 时每次重算都视为变化。 |
 | Memo.Get / Peek | `func (m *Memo[T]) Get() T · Peek() T` | 读取派生值；Get 订阅当前计算，Peek 不订阅。 |
+| Signal.Any / Memo.Any | `func (s *Signal[T]) Any() any · func (m *Memo[T]) Any() any` | 以 `any` 形式返回当前值并按 `Get` 语义订阅依赖，供类型擦除读取。 |
 | NewEffect | `func NewEffect(fn func()) *Effect · func (e *Effect) Stop()` | 立即运行 fn 并追踪其读取；依赖变化时重新运行；Stop 取消订阅并释放。 |
 | Bind | `func Bind[T comparable](read func() T, write func(T)) *Effect` | 把读取函数的变化写入目标：首次立即写入，之后仅在值变化时写入。 |
 | Batch | `func Batch(fn func())` | 合并批量写入，在 fn 返回后统一刷新队列。 |
@@ -77,8 +78,9 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [Center](/components/center/) | `func Center() *Node · (n *Node) Center() *Node` | 双轴居中容器 / 链式居中设置。 |
 | [Text](/components/text/) | `func Text[V StringValue](v V) *Node` | 单行文本；绑定字符串、Signal、Memo 或函数。 |
 | [RichText](/components/rich-text/) | `func RichText(spans ...Span) *Node` | 多段行内富文本：Span 支持独立字号、字重与具体/主题颜色，共同基线对齐、跨片段自动换行、MaxLines 省略与 SetSpans 原地更新。 |
-| Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any; OnClick func(); Underline, Strikethrough bool }` | RichText 行内样式片段；`FontSize <= 0` 继承节点字号，Color 接受 nil（默认前景色）、Color 或 ThemeColor（绘制时解析，随主题切换）；`OnClick != nil` 绘制同色下划线并在点击该链接片段时触发回调（不冒泡给祖先，暂不参与 Tab 焦点链）。 |
+| Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any; OnClick func(); URL string; Underline, Strikethrough bool }` | RichText 行内样式片段；`FontSize <= 0` 继承节点字号，`Color` 接受 `nil`（默认前景色）、`Color` 或 `ThemeColor`（绘制时解析，随主题切换）；`OnClick != nil` 或非空 `URL` 使片段成为带下划线的行内链接（两者同时设置时优先执行 `OnClick`，`URL` 默认经 `Engine.SetURLOpener` 打开）。含链接的 RichText 作为一个焦点组参与 Tab 焦点链，组内方向键切换、`Enter`/空格激活（详见 [RichText](/components/rich-text/)）。 |
 | LinkSpan | `func LinkSpan(text string, onClick func()) Span` | 返回带 `ThemeAccent` 颜色的链接 Span。 |
+| URLLinkSpan | `func URLLinkSpan(text, url string) Span` | 返回带 `ThemeAccent` 颜色与 `URL` 字段的链接 Span，点击默认经 URL 处理器打开。 |
 | [Wrap](/components/wrap/) | `func Wrap[V StringValue](v V) *Node` | 自动换行文本：按内容宽度换行，保留显式换行，英文优先空格断行。 |
 | [Textf](/components/text/) | `func Textf(format string, args ...any) *Node` | 格式化响应式文本。 |
 | [Button / PrimaryButton](/components/button/) | `func Button[V StringValue](label V) *Node` | 普通 / 强调按钮。 |
@@ -112,6 +114,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Style | `func (n *Node) Style(attrs ...Attr) *Node` | 应用一个或多个样式属性；后面的属性覆盖前面。 |
 | Key | `func (n *Node) Key(k string) *Node` | 设置稳定查找键，供 Tester 与自动化定位节点。 |
 | Bounds | `func (n *Node) Bounds() Rect` | 返回最近一次布局的绝对矩形；未布局或被 Show/Each 摘除后为零值。 |
+| Rect | `type Rect struct { X, Y, W, H float64 }` · `func (r Rect) Contains(x, y float64) bool · Inset(v float64) Rect` | 左上角原点、单位为 pt 的矩形；`Contains` 判断点是否在矩形内，`Inset` 向内收缩 `v` 后返回新矩形。 |
 | ScrollTo / ScrollToX / ScrollToBottom / ScrollOffset / ScrollXOffset | `ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node · ScrollToBottom() *Node · ScrollOffset() float64 · ScrollXOffset() float64` | 设置/读取垂直或横向偏移；`ScrollTo`/`ScrollOffset` 用于垂直 Scroll 与 TextArea，`ScrollToX`/`ScrollXOffset` 用于横向 Scroll、TextArea 与 Tabs（纯偏移调整，不移动光标或改变选中标签）；`ScrollToBottom` 开启垂直贴底。 |
 | Center | `func (n *Node) Center() *Node` | 链式设置 `AlignCenter` + `JustifyCenter`。 |
 | OnClick / OnSubmit | `func (n *Node) OnClick(fn func()) *Node · OnSubmit(fn func()) *Node` | 设置点击回调（任意节点，指针在节点内按下并释放才触发；悬停与按下时该节点绘制 `Hover` / `Pressed` 背景）或输入框提交回调（TextInput 为 Enter，TextArea 为 Cmd/Ctrl+Enter）。 |
@@ -119,9 +122,10 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Disabled | `func (n *Node) Disabled(disabled ...bool) *Node` | 静态禁用节点及其后代（无参数等价于 true，false 恢复）；禁用时忽略指针/键盘、不参与焦点链、灰化绘制。 |
 | Placeholder / Password | `func (n *Node) Placeholder(text string) *Node · Password(mask ...bool) *Node` | Placeholder 为 TextInput 与 TextArea 共用的空值提示文字；Password 为 TextInput 密码掩码；`Password()` 无参数开启圆点掩码并禁用复制/剪切（保留粘贴），`Password(false)` 恢复明文显示。 |
 | OnDropFiles | `func (n *Node) OnDropFiles(fn func(paths []string)) *Node` | 把节点声明为原生文件拖放目标（传 nil 移除）：拖入悬停时绘制内嵌 `Accent` 描边环，落下时以绝对路径切片拷贝调用回调；内层目标优先、普通子标签不阻挡外层接收，禁用与 Scroll 裁剪外不响应。 |
-| WindowDrag | `func (n *Node) WindowDrag(on ...bool) *Node` | 将节点标记为原生窗口拖拽区域（默认开启，传 false 关闭）：鼠标在区域内按下时交给 AppKit `performWindowDragWithEvent:` 移动窗口；内部交互子控件（按钮、输入框等）优先于拖拽，纯文本标签随父拖拽区一起拖窗。常用于 `TitleBarHidden` 窗口的自绘头部。 |
+| WindowDrag | `func (n *Node) WindowDrag(enable ...bool) *Node` | 将节点标记为原生窗口拖拽区域（默认开启，传 false 关闭）：鼠标在区域内按下时交给 AppKit 移动窗口；内部交互子控件（按钮、输入框等）优先于拖拽，纯文本标签随父拖拽区一起拖窗。常用于 `TitleBarHidden` 窗口的自绘头部。 |
 | Selectable | `func (n *Node) Selectable(on ...bool) *Node` | 开启 Text/Wrap 的只读选择（默认 true）：鼠标拖选、双击词、三击全文、Shift 扩展及键盘方向/Shift 选区、Cmd/Ctrl+A 与 Cmd/Ctrl+C 复制；不加入 Tab 链、不修改文本，关闭时清空选区并失焦。 |
 | Ellipsis | `func (n *Node) Ellipsis(symbol string) *Node` | 自定义 `MaxLines` 截断时的省略字符串（Text、Wrap、RichText 通用；默认 `…`，传 `""` 恢复默认；同样二分测宽夹取到内容宽度）。 |
+| AccessibilityLabel | `func (n *Node) AccessibilityLabel(label string) *Node` | 设置节点无障碍标签覆盖（空串恢复控件默认标签规则）；用于原生 AppKit 无障碍树与 `Engine.AccessibilitySnapshot`。 |
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | Text/Wrap/RichText 行数限制与 `…` 省略（Text 固定 1 行）；第二个参数传 false 改为硬裁剪，`lines <= 0` 清除限制。 |
 | Tabs.SetOptions / Tabs.Closable | `func (n *Node) SetOptions(options []string) *Node · Closable(onClose func(label string, index int)) *Node` | 动态替换 Tabs 选项（拷贝）；开启或关闭标签右侧 `×` 关闭按钮（`onClose == nil` 关闭），按钮点击与聚焦时 `Backspace`/`Delete` 调用回调且不改变选中信号，由调用方更新列表后调用 `SetOptions`。 |
 | SetSpans | `func (n *Node) SetSpans(spans ...Span) *Node` | 替换 RichText 的片段列表并触发重测重排（拷贝入参）；非 RichText 忽略。 |
@@ -156,10 +160,15 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Engine.FocusedIMEText / CharacterIndexForPoint | `FocusedIMEText() (string, bool) · CharacterIndexForPoint(x, y float64) uint` | `FocusedIMEText` 返回供输入法索引的字符串（含当前预编辑、密码框为掩码圆点，无文本焦点返回 false）；`CharacterIndexForPoint` 返回视图坐标下字符的 UTF-16 码元下标（无焦点或点在控件外返回 `ui.IMENotFound`）。macOS 后端分别供 `attributedSubstringForProposedRange:` 与 `characterIndexForPoint:` 调用。 |
 | Engine 生命周期 | `Post(fn func()) bool · Close() · SetClipboard(c Clipboard)` | `Post` 线程安全投递，引擎已关闭时立即返回 false（关闭前已入队但未执行的回调若在排空时引擎已关闭也会被跳过）；`Close` 释放根 owner 的全部绑定、注销窗口唤醒回调、清除焦点/悬停/按下以及滑块/文本/Select/链接/静态选区/滚动条拖拽指针并复位 `pressed`/`hovered` 视觉标志（幂等）。关闭后的引擎忽略后续 `HandleKey`、`HandleText`、鼠标、滚轮、IME 预编辑与提交输入；`SetClipboard` 注入文本剪贴板实现（macOS 后端自动安装 NSPasteboard）。 |
 | Engine 输入法 | `SetMarkedText(text) · UnmarkText() · CommitText(text) · FocusedTextState() · FocusedCaretRect()` | 维护聚焦文本控件的 IME 预编辑与选区；`CommitText` 替换选区并写入信号；状态返回底层文本、光标/锚点与预编辑；矩形用于候选窗定位。 |
+| Engine 精确 IME 范围 | `func (e *Engine) FocusedIMERanges() (marked, selected TextRange, ok bool) · func (e *Engine) SetMarkedTextRange(text string, selected, replacement TextRange) · func (e *Engine) CommitTextRange(text string, replacement TextRange)` | 面向 NSTextInputClient 的 UTF-16 码元范围接口（`TextRange{Location, Length int}`，下标基于含预编辑的组合文本）：`FocusedIMERanges` 在无预编辑时返回 `marked.Location == TextRangeNotFound`；`SetMarkedTextRange` 中 `replacement.Location == TextRangeNotFound` 表示替换当前预编辑或选区；`CommitTextRange` 对应 `insertText:replacementRange:` 的精确替换。 |
+| 无障碍快照与动作 | `func (e *Engine) AccessibilitySnapshot() []AXNode · func (e *Engine) AccessibilityAction(index int, action string) bool · func (e *Engine) AccessibilityPerformPress(index int) bool` | `AccessibilitySnapshot` 返回已布局可见树的扁平无障碍列表（排除 Show 摘除与 Scroll 裁剪外子树，含禁用节点，密码框值以掩码暴露）；`AccessibilityAction` 对快照下标执行 `"press"`（按钮点击、Checkbox/Switch 切换、聚焦文本输入/Select/ColorPicker）或 `"increment"`/`"decrement"`（调节 Slider，遵循 `Step`）；禁用、摘除或已关闭引擎拒绝并返回 false。`AccessibilityPerformPress` 等价于 `"press"`。 |
+| AXNode / AXRole | `type AXNode struct { Role AXRole; Label string; Value string; Bounds Rect; Enabled bool; NumericValue bool }` | 无障碍快照项：`Bounds` 为左上角原点的视图 pt（原生桥转为屏幕坐标），`NumericValue` 标记 `Value` 为数值（Checkbox/Switch 的 `"0"/"1"/"2"`、Slider、Progress 等）；`AXRole` 与 AppKit 角色字符串一致（如 `AXRoleButton`、`AXRoleCheckBox`、`AXRoleTextField`、`AXRoleColorWell` 等）。 |
 | Engine 渲染 | `Scene(width, height, scale float64) Scene · LastScene() Scene` | 按 `layoutDirty`/`paintDirty` 按需布局并生成绘制列表（OpRect / OpStrokeRect / OpText / OpLine / OpClip / OpUnclip）；无变化时复用上次场景；Resize 更新视口并标记布局。重建时返回的 `Ops` 由引擎两块缓冲交替复用：场景保持有效到其后第二次重建调用，需要更久请拷贝切片。 |
 | Engine 输入 | `HandleMouseMove(x, y) · HandleMouseDown(x, y, button) · HandleMouseDownCount(x, y, button, clickCount) · HandleMouseDownWithMods(x, y, button, clickCount, mods) · HandleMouseUp(x, y, button) · HandleMouseLeave() · HandleScroll(x, y, dy) · HandleScrollDelta(x, y, dx, dy) · HandleKey(KeyEvent) · HandleText(text)` | 把平台事件交给引擎做命中测试、焦点、拖拽、滚轮滚动与编辑；`HandleMouseDown`/`HandleMouseDownCount` 等价于 `HandleMouseDownWithMods` 的 `mods=0`；`HandleMouseDownWithMods` 支持 `ModShift` 选区并在禁用控件上吞掉按下；Focused() 返回当前聚焦节点。 |
 | ContextMenuAt | `func (e *Engine) ContextMenuAt(x, y float64) []MenuItem` | 返回指定视图坐标处生效的右键菜单条目拷贝（含子项），供原生或自定义后端在右键按下时弹出菜单；无菜单返回 nil。 |
 | PerformMenuAction | `func (e *Engine) PerformMenuAction(action MenuAction) bool` | 将内置编辑命令路由到当前聚焦的 TextInput/TextArea 并复用键盘编辑、剪贴板与撤销逻辑；返回是否成功路由（如空剪贴板粘贴仍算已路由），无焦点文本或密码框 Copy/Cut 返回 false。 |
+| CanPerformMenuAction | `func (e *Engine) CanPerformMenuAction(action MenuAction) bool` | 无副作用地查询内置编辑命令当前是否可用（原生菜单 `validateMenuItem:` 动态启停依据）：Undo/Redo 需对应撤销/重做栈非空，Cut/Copy 需非密码框且有非空选区，Paste 需剪贴板有非空文本，SelectAll 需有可编辑焦点文本框。 |
+| SetURLOpener | `func (e *Engine) SetURLOpener(fn func(string))` | 安装 RichText `Span.URL`（无 `OnClick` 时）的打开处理器；`kite` 原生窗口默认接到 `NSWorkspace openURL:` 并拒绝空串或无 `scheme` 的相对地址。 |
 | SetSelectPopupHandler | `func (e *Engine) SetSelectPopupHandler(fn SelectPopupHandler)` | 安装 Select 的弹出呈现器；macOS 窗口由框架自动接到原生 NSMenu 弹出，自定义后端或无窗口测试可注入同步模拟函数。 |
 | SelectPopupHandler | `type SelectPopupHandler func(anchor Rect, current int, options []string) (index int, ok bool)` | 同步弹出回调类型：接收锚点内容矩形、当前下标和 options 拷贝，返回选中下标与 ok（取消为 false）。 |
 | KeyEvent | `type KeyEvent struct { Key, Text string; Mods Modifiers; Repeat bool }` | Key 为命名按键（Backspace、Enter、Tab、Left、Right、Up、Down、Home、End、Escape），Text 为可打印输入；Modifiers：ModShift、ModCtrl、ModAlt、ModCmd。 |

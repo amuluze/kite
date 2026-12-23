@@ -57,7 +57,7 @@ ui.Column().Gap(8).Children(func() {
 
 - 没有软换行：每行对应显式 `\n`，超宽行被内容区域裁剪但可通过横向滚轮、触控板横滑或 `ScrollToX` 查看；不绘制 `TextArea` 内部可见滚动条（外层 `Scroll` 的叠加滚动条不受影响）。手动滚轮在内容到顶/到底或对应方向无溢出后会向祖先可滚动容器传递；`ScrollTo` / `ScrollToX` 只改偏移不移动光标，下一次光标导航（含在边界重复按方向键）会重新把光标滚入视口。
 - 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时忽略点击、键盘、提交与焦点，文本与边框绘制为 Muted 灰化样式。
-- 支持选区、Cmd/Ctrl+A/C/X/V 剪贴板快捷键与 IME 预编辑/提交（替换当前选区）；支持空值占位提示 `.Placeholder(text)`；暂不支持 `replacementRange` 精确区间替换与预编辑内部局部选区。
+- 支持选区、Cmd/Ctrl+A/C/X/V 剪贴板快捷键与 IME 预编辑/提交；原生层已支持 `replacementRange` 精确区间替换与预编辑内部局部子选区（UTF-16 组合文本坐标，经 `SetMarkedTextRange`/`CommitTextRange` 进入引擎），无窗口测试可直接调用对应 `Engine` 方法验证；支持空值占位提示 `.Placeholder(text)`。
 - 输入框默认内边距 9×7 pt、6 pt 圆角、Field 背景与 1 pt Border 边框；聚焦时边框变为 Focus。
 
 ## API

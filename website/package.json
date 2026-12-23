@@ -9,7 +9,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "check:links": "node scripts/check-links.mjs",
-    "doc:check": "astro check && astro build && node --test scripts/check-links.test.mjs && node scripts/check-links.mjs"
+    "check:docs": "node scripts/check-docs.mjs",
+    "doc:check": "node --test scripts/*.test.mjs && node scripts/check-docs.mjs && astro check && astro build && node scripts/check-links.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "0.40.0",

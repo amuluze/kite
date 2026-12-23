@@ -62,7 +62,7 @@ ui.RichText(
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | RichText | `func RichText(spans ...Span) *Node` | 创建多段行内富文本节点（`spans` 拷贝）。 |
-| Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any; OnClick func(); Underline, Strikethrough bool }` | 行内样式片段；字段默认值见上表，`OnClick` 使其成为链接，`Underline`/`Strikethrough` 控制文本装饰线。 |
+| Span | `type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any; OnClick func(); URL string; Underline, Strikethrough bool }` | 行内样式片段；字段默认值见上表，`OnClick` 或非空 `URL` 使其成为链接，`Underline`/`Strikethrough` 控制文本装饰线。 |
 | LinkSpan | `func LinkSpan(text string, onClick func()) Span` | 便捷链接 Span（`ThemeAccent` 颜色加 `OnClick` 回调）。 |
 | URLLinkSpan | `func URLLinkSpan(text, url string) Span` | 便捷 URL 链接 Span（`ThemeAccent` 颜色加 `URL`，点击默认通过 URL 处理器打开）。 |
 | SetSpans | `func (n *Node) SetSpans(spans ...Span) *Node` | 原地替换 RichText 的片段列表并触发重测重排；非 RichText 节点忽略。 |

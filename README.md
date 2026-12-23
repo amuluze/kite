@@ -35,7 +35,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`；写入相等值不触发；Memo 值未变时截断传播。
 - **跨线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 从任意 goroutine 把 UI 工作排到 UI 线程；AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
-- **控件集**：`Column`、`Row`、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`Show`、`Each`。
+- **控件集**：`Column`、`Row`、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`ColorPicker`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`Show`、`Each`。
 - **样式**：`Style(attrs...)` 可复用；`Width/Height/Fill/FillWidth/FillHeight/Padding/PaddingXY/PaddingLTRB/Gap/Align/Justify/Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`；`ui.Theme*` 语义令牌随窗口主题解析，`ui.SetTheme`/`Engine.SetTheme` 运行时重绘而不重建视图。
 - **布局**：列/行/覆盖/垂直与横向滚动；固定、自然、填充尺寸；主轴 `Fill` 分配剩余空间；`Spacer` 弹性；交叉轴对齐与拉伸；`JustifySpaceBetween`；滚动容器裁剪、叠加滚动条与贴底跟随。
 - **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发；禁用控件吞掉按下避免穿透）、文本鼠标定位与拖选、Shift+点击扩展选区、双击选词/三击选行与按词/行拖选、滚轮滚动、右键原生上下文菜单（.ContextMenu）、滑块点击与拖拽及方向键/Home/End/PageUp/PageDown、单行/多行文本编辑（字符、Backspace、Delete、方向键、Home/End、Option 按词移动与删除、Cmd 行/文档移动与删除、Shift 选区、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Tab/Shift+Tab 焦点遍历、Escape 失焦；单行 Enter 提交，多行 Enter 换行、Cmd/Ctrl+Enter 提交）、按钮键盘激活（聚焦后按 Enter 或空格）、复选框/开关空格切换、禁用态（指针与键盘忽略、灰化绘制并级联到后代）、IME 组合输入（NSTextInputClient 预编辑/提交与候选窗定位）、剪贴板快捷键（Cmd/Ctrl+A/C/X/V）。
@@ -259,7 +259,7 @@ npm run doc:check    # 类型检查 + 构建 + 门禁自测 + 站内链接扫描
 npm run preview      # http://localhost:4321
 ```
 
-文档站详情、内容维护与品牌标识约定见 [`website/README.md`](website/README.md)；需要容器化部署时使用 `website/Dockerfile`、`website/compose.yml` 与 `website/nginx.conf`（说明见该 README 的“容器镜像与部署”）。标识为一只展翅、叉尾、带钩喙的鸢（猛禽），不是纸鸢；logo 位于 `website/src/assets/logo.svg`，icon 位于 `website/public/favicon.svg` 与 `website/public/apple-touch-icon.png`。
+文档站详情、内容维护与品牌标识约定见 [`website/README.md`](website/README.md)；`doc:check` 会先跑门禁反例自测与源级对账（sidebar/总览/目录双向覆盖、页面契约、与 `go doc` 的 API 签名/字段核对），再做类型检查、构建和站内链接与 `#` 锚点扫描（需本机安装 Go 工具链供 `go doc` 使用）。需要容器化部署时使用 `website/Dockerfile`、`website/compose.yml` 与 `website/nginx.conf`（说明见该 README 的“容器镜像与部署”）。标识为一只展翅、叉尾、带钩喙的鸢（猛禽），不是纸鸢；logo 位于 `website/src/assets/logo.svg`，icon 位于 `website/public/favicon.svg` 与 `website/public/apple-touch-icon.png`。
 
 ## 目录
 
@@ -270,8 +270,11 @@ npm run preview      # http://localhost:4321
 ├── internal/macos/                         AppKit/CoreGraphics/CoreText 后端（purego）
 ├── examples/counter/                       参考应用（计数器/文本框/勾选/滑块/Show）
 ├── examples/gallery/                       综合组件示例（Tabs/Select/Switch/Step/Progress/富文本链接/文本选择/右键菜单）
+├── cmd/kite/                               纯 Go 打包 CLI 入口（kite build）
+├── internal/bundle/                        打包实现（.app、universal2、codesign）
 ├── website/                                Astro + Starlight 默认预设文档站（指南、组件、API、案例）
-├── AGENTS.md / DESIGN.md                   项目入口与设计意图
-├── DOCUMENT.md / TEST.md                   通用文档与测试规则
+├── .github/workflows/ci.yml                CI：Go 无 cgo 构建/测试与文档站 doc:check
+├── AGENTS.md / DESIGN.md                   项目协作入口与设计意图
+├── DOCUMENT.md / TEST.md                   Kite 文档规范与测试验证规范
 └── .omp/skills/                            已安装的 Agent 技能集
 ```

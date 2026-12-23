@@ -16,17 +16,20 @@ function fixture(files) {
   return dir;
 }
 
-test('resolves internal routes, directory indexes and assets', () => {
+test('resolves internal routes, directory indexes, anchors and assets', () => {
   const dir = fixture({
-    'index.html': '<a href="/guide/">g</a><a href="https://example.com">e</a><img src="/img/a.png"><a href="#top">t</a>',
-    'guide/index.html': '<a href="/">home</a>',
+    'index.html':
+      '<a href="/guide/">g</a><a href="https://example.com">e</a><img src="/img/a.png"><a href="#top">t</a>' +
+      '<h2 id="top">Top</h2><a href="/guide/#%E5%B8%83%E5%B1%80">布局</a><a href="/guide/?x=1#api">api</a>',
+    'guide/index.html': '<h1 id="api">API</h1><h2 id="布局">布局</h2><a href="/">home</a>',
     'img/a.png': '',
   });
   try {
     const result = checkLinks(dir);
     assert.equal(result.pages, 2);
-    assert.equal(result.total, 3);
+    assert.equal(result.total, 6);
     assert.deepEqual(result.missing, []);
+    assert.deepEqual(result.missingAnchors, []);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -42,6 +45,25 @@ test('reports missing internal routes and relative assets', () => {
     assert.deepEqual(result.missing, [
       { page: 'index.html', url: '/missing/' },
       { page: 'index.html', url: './gone.png' },
+    ]);
+    assert.deepEqual(result.missingAnchors, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('reports broken same-page, cross-page and directory-index anchors', () => {
+  const dir = fixture({
+    'index.html':
+      '<a href="#missing">a</a><a href="/guide/#nope">b</a><a href="/guide/">ok</a><a href="missing-anchor.html#x">c</a>',
+    'guide/index.html': '<h2 id="real">Real</h2>',
+  });
+  try {
+    const result = checkLinks(dir);
+    assert.deepEqual(result.missing, [{ page: 'index.html', url: 'missing-anchor.html#x' }]);
+    assert.deepEqual(result.missingAnchors, [
+      { page: 'index.html', url: '#missing' },
+      { page: 'index.html', url: '/guide/#nope' },
     ]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

@@ -20,15 +20,19 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `README.md` | 定位、特性、API、架构与当前边界 |
 | `AGENTS.md` | 本文件：协作入口、命令、目录与约束 |
 | `DESIGN.md` | 设计意图基线（受众、视觉语言、文案、禁用套路、视觉主角） |
-| `DOCUMENT.md` | 文档规则（通用） |
-| `TEST.md` | 测试规则（通用） |
-| `.omp/skills/` | 从本地 skills 仓库安装的 11 个技能 |
+| `DOCUMENT.md` | Kite 文档规范（事实归属、写作引用、同步触发与门禁映射） |
+| `TEST.md` | Kite 测试与验证规范（分层、断言隔离、命令与证据四态） |
+| `website/README.md` | 文档站维护手册（命令、页面契约、默认预设约束、品牌资产、容器部署与验证记录） |
+| `website/src/content/docs/` | 文档站内容源：指南 `docs/`、组件页 `components/`、`api.mdx`、`docs.mdx`、`components.mdx` |
+| `.github/workflows/ci.yml` | CI 矩阵（`macos-latest`：Go `CGO_ENABLED=0` build/vet/test 与网站 `npm run doc:check`） |
+| `.omp/skills/` | 从本地 skills 仓库安装的 Agent 技能集（domain、brainstorm、plan、implement、finish 等） |
 
 ## 文档健康
 
-- 状态：代码以 `CGO_ENABLED=0 go test ./...` 与 `CGO_ENABLED=0 go build ./...` 退出码为准；文档站以 `cd website && npm run doc:check` 退出码为准
-- 检查目标：`ui`、`internal/macos`、根 API、`examples/counter` 与 `website/`
-- 建议：`ui` 行为变化先补 `Tester` 用例；原生后端变化运行 `internal/macos` 测试并实机启动示例；文档或站点内容变化运行 `npm run doc:check`
+- 状态：代码以 `CGO_ENABLED=0 go test ./...` 与 `CGO_ENABLED=0 go build ./...` 退出码为准；文档站以 `cd website && npm run doc:check` 退出码为准（CI 在 `.github/workflows/ci.yml` 自动执行两者）
+- 检查目标：`ui`、`internal/macos`、`cmd/kite`、根 API、`examples/counter`、`examples/gallery` 与 `website/`
+- `doc:check` 覆盖内容：门禁反例自测（`scripts/*.test.mjs`）→ 源级结构与 `go doc` 对账（`check-docs.mjs`：sidebar/卡片双向覆盖、页面契约、源码/本地链接、函数签名与 struct 字段）→ `astro check` → `astro build` → 产物链接与 `#` 锚点扫描（`check-links.mjs`）
+- 建议：`ui` 行为变化先补 `Tester` 用例；原生后端变化运行 `internal/macos` 测试并实机启动示例；文档、公开 API 或站点内容变化在 `website/` 运行 `npm run doc:check`
 
 ## 关键目录
 
@@ -37,11 +41,14 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `kite.go`、`app_darwin.go`、`app_other.go` | `Config`、`App`、`Window`、`Run` 与平台装配 |
 | `ui/` | 信号/绑定、元素与组件、样式与主题、布局、场景、事件引擎、无窗口 Tester |
 | `internal/macos/` | purego + Objective-C Runtime 的 AppKit 窗口/事件；CoreGraphics/CoreText 绘制与度量 |
+| `cmd/kite/` | 纯 Go 打包 CLI 入口（`kite build` 参数解析与命令行输出） |
+| `internal/bundle/` | 打包实现：`.app` 与 `Info.plist` 生成、构建环境隔离、`universal2` lipo 合并、codesign 签名与原子替换校验 |
 | `examples/counter/` | 参考应用，覆盖计数、文本输入、勾选、滑块与 `Show` |
 | `examples/gallery/` | 综合示例应用，覆盖 Tabs、Select、Slider.Step、Progress、混合态 Checkbox、RichText 链接、静态文本选择与菜单栏/右键菜单 |
 | `website/` | Astro 6 + Starlight 0.40 默认预设中文文档站：首页、指南、组件目录/详情、API、案例；内容在 `src/content/docs/` |
 | `website/README.md` | 文档站命令、Starlight 内容维护、链接门禁、容器部署与品牌资产约定 |
-| `.omp/skills/` | 已安装技能（domain、brainstorm、plan、implement、finish 等） |
+| `.github/workflows/` | GitHub Actions CI（Go 检查与文档站 `doc:check`） |
+| `.omp/skills/` | 已安装的 Agent 技能集（domain、brainstorm、plan、implement、finish 等） |
 
 ## 开发命令
 
@@ -58,17 +65,23 @@ CGO_ENABLED=0 go run ./examples/counter
 CGO_ENABLED=0 go build -o /tmp/kite-counter ./examples/counter
 go version -m /tmp/kite-counter | grep CGO_ENABLED
 
-# 文档站（Astro 6 + Starlight 0.40 默认预设；Node >= 22.12；类型检查需 TypeScript 6）
+# 打包 CLI 与测试
+CGO_ENABLED=0 go test ./cmd/kite ./internal/bundle
+go run ./cmd/kite build -h
+
+# 文档站（Astro 6 + Starlight 0.40 默认预设；Node >= 22.12；类型检查需 TypeScript 6；需本机 Go 供 go doc 对账）
 cd website
 npm run check
 npm run build
-npm run doc:check    # 类型检查 + 构建 + 门禁自测 + 站内链接扫描
+npm run check:docs   # 仅源级结构、链接与 go doc 签名对账（快速回路）
+npm run doc:check    # 门禁自测 + 源级对账 + 类型检查 + 构建 + 站内链接与 # 锚点扫描
 ```
 
 ## 协作工作流
 
 - 先读本文件和目标代码；设计/文档任务读 `DESIGN.md` 与相关技能。
 - 行为变化优先在 `ui` 用 `NewTester` 写可重放断言；事件/布局/绑定都要有确定性测试。
+- 文档同步遵守 `DOCUMENT.md`：公开 API 签名/struct 字段变更必须同步 `api.mdx` 与对应组件页 `## API`；组件行为变更同步组件页并检查 `docs/input.md` 等跨组件列表；新增/移动指南或组件必须同步 `astro.config.mjs` sidebar 与 `docs.mdx`/`components.mdx` 卡片。
 - 原生后端变化保持 `internal/macos` 仅依赖 purego 与系统框架，禁止 `import "C"`；用 `CGO_ENABLED=0` 构建验证。
 - 新组件/样式先复用 `ui.Theme` token 与现有布局语义，不新增第二套配色或间距体系。
 - 过程产物放 `.specs/`、`.plans/`；稳定结论回写 README/DESIGN/技能参考。提交仅在用户明确要求时进行，推送单独确认。
@@ -88,7 +101,7 @@ npm run doc:check    # 类型检查 + 构建 + 门禁自测 + 站内链接扫描
 - **视图只运行一次**：视图函数不得在重绘时重复执行；结构变化用 `Show`（或后续动态组件），属性变化用 `Signal`/`Memo`/`Bind`。
 - **单一场景语言**：`ui` 跨平台，只通过 `Scene` 与回调接口与后端交互；不要在 `ui` 引入 macOS 依赖。
 - **主题唯一来源**：全局颜色/圆角/字号默认值来自 `ui/theme.go` 与 `ui/style.go`；示例不得散落第二套主色。
-- **文档与测试按 `DOCUMENT.md` / `TEST.md`**：事实写当前内容，验证未执行不得写通过，无法验证标 `INCONCLUSIVE`。
+- **文档与测试按 `DOCUMENT.md` / `TEST.md`**：事实写当前内容；验证结果四态为 `通过` / `失败` / `未执行` / `不可验证`（`TEST.md` §8.1），未执行不得写通过，无证据的事实判断标 `INCONCLUSIVE`（`DOCUMENT.md` §6.1）。
 - **文档站默认预设**：不要给 Starlight 添加 `customCss`、主题/颜色 token 定制、布局/组件覆盖或自定义预览样式；页面内容使用 Starlight 默认布局与内置组件（`Card`/`CardGrid`/`LinkCard`/`Aside` 等），详见 `website/README.md`。
 - **品牌标识语义**：Kite 对应“鸢”（翱翔的猛禽），不是纸鸢；`website/src/assets/logo.svg`（页眉 logo）、`website/public/favicon.svg`、`website/public/apple-touch-icon.png` 均使用展翅、深叉尾、带钩喙的鸢形（俯视滑翔猛禽），新增品牌资产沿用该语义。
 

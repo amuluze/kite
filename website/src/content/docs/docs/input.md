@@ -64,7 +64,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 | `Cmd/Ctrl + Z` | 撤销文本编辑（含粘贴、剪切与 IME 提交）。 |
 | `Shift + Cmd + Z`、`Cmd/Ctrl + Y` | 重做文本编辑。 |
 | `Enter` | 调用 `.OnSubmit`（如果有），不插入换行。 |
-| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、含可点击链接的 RichText 链接组）之间前后移动；循环。 |
+| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、ColorPicker、含可点击链接的 RichText 链接组）之间前后移动；循环（ColorPicker 内部 Tab 先在子区域间切换，到末个子区域后离开控件）。 |
 | `Left` / `Right` / `Up` / `Down` / `Home` / `End`（RichText 链接组聚焦时） | 在当前 RichText 内的链接片段间移动焦点（方向键首尾不循环），当前链接绘制焦点框；再按 `Tab` 离开链接组到下一控件。 |
 | `Enter` / 空格（RichText 链接组聚焦时） | 激活当前链接片段（执行 `OnClick`，否则经 URL 处理器打开 `Span.URL`）。 |
 | `Escape` | 输入框失焦。 |
@@ -79,7 +79,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 
 - `Enter` 插入 `\n`；`Cmd/Ctrl+Enter` 触发 `OnSubmit`。
 - 单击在对应的行与最近字符边界放置光标，双击选词、三击选整行（含换行符），按住或双击/三击后继续拖动可按字符、词或行跨行扩展选区；选区范围限制在文本内，拖出裁剪区域会夹紧到首尾行。
-- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、含链接的 RichText 链接组）之间切换焦点；`Escape` 失焦。
+- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、ColorPicker、含链接的 RichText 链接组）之间切换焦点；`Escape` 失焦。
 - `Up` / `Down` 在行间移动并尽量保持列；`Home` / `End` 移到当前行首/行尾；`Backspace` / `Delete` 可跨越换行。
 - `Shift` 加方向/行首尾/词移动键扩展选区；选区跨行绘制高亮；`Cmd/Ctrl+A/C/X/V` 全选/复制/剪切/粘贴，粘贴保留换行；`Cmd+Up/Down` 跳文档首尾，`Option` 与 `Backspace/Delete` 组合按词删除。
 - 撤销/重做快捷键同样可用；每个输入框独立保存最近 100 次文本快照，只记录文本变更（纯光标移动不写入历史，新建编辑分支会清空重做栈）。外部程序直接调用 `signal.Set` 写入文本会清空历史，避免把程序化覆盖误撤回到旧输入。
@@ -96,9 +96,9 @@ insertText:     CommitText 替换选区并写入 Signal，清除预编辑
 firstRectFor…:  FocusedCaretRect → convertRectToScreen 定位候选窗
 ```
 
-引擎侧对应 API：`SetMarkedText(text)`、`UnmarkText()`、`CommitText(text)`、`FocusedTextState()`、`FocusedCaretRect()`；无窗口测试可直接调用这些方法验证预编辑、提交与选区替换。
+引擎侧对应 API：`SetMarkedText(text)`、`UnmarkText()`、`CommitText(text)`、`FocusedTextState()`、`FocusedCaretRect()`；原生后端处理精确范围与预编辑子选区时使用 `SetMarkedTextRange(text, selected, replacement)`、`CommitTextRange(text, replacement)` 与 `FocusedIMERanges()`（坐标为含预编辑组合文本的 UTF-16 码元，`TextRangeNotFound` 表示无对应范围）。无窗口测试可直接调用这些方法验证预编辑、提交与选区替换。
 
-**当前边界**：基础 IME 预编辑、候选窗定位与提交已在 macOS 上用 Sogou 输入法实机验证；`replacementRange` 的精确替换（当前 `setMarkedText`/`insertText` 仍替换当前选区/预编辑区间）、预编辑文本内部的局部子选区（`selectedRange` 参数）、其他输入法与自动填充尚未完善。原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义；带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V/Z` 编辑文本）。
+**当前边界**：基础 IME 预编辑、候选窗定位与提交已在 macOS 上用 Sogou 输入法实机验证；`replacementRange` 精确替换（局部 `setMarkedText` 编辑与 `insertText:replacementRange:`）和预编辑文本内部的 `selectedRange` 子选区已接入引擎并有无窗口测试覆盖；其他输入法与自动填充尚未完整验证。原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义；带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V/Z` 编辑文本）。
 
 ## 滑块
 
@@ -128,6 +128,10 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 ## 标签选择条
 
 `Tabs(options, selected)` 作为一个整体获得焦点：点击任一标签在按下时直接写入 `selected` 并聚焦标签条；聚焦后 `Left` / `Right` 选择上一个/下一个标签（首尾不循环），`Home` / `End` 跳到首尾；按 `Tab` 离开到下一个可聚焦控件，不需要逐个标签按 Tab。外部信号写入不在 `options` 中的字符串时界面回退高亮第一项，但不会改写信号，直到用户做出选择。
+
+## 颜色选择器
+
+`ColorPicker(value)` 作为一个整体进入 Tab 焦点链，进入后默认聚焦饱和度/明度色板子区域；在控件内部按 `Tab` / `Shift+Tab` 在色板（SV）、色相条（Hue）、可选透明度条（Alpha）与预设色板之间切换，从最后一个子区域继续按 `Tab` 离开到下一个可聚焦控件，`Escape` 直接失焦。方向键、`Home`/`End` 在子区域内调节颜色分量，步长与边界规则见 [ColorPicker 组件页](/components/color-picker/)。
 
 ## 静态文本只读选择
 
@@ -190,7 +194,7 @@ ui.Column().Width(360).Height(120).Border(1, ui.ThemeBorder).Pad(12).
 - 主按钮：`Accent` → `AccentHover`（悬停）→ `AccentPressed`（按下）。
 - 释放后指针仍在节点内时回到悬停色；离开后恢复原背景。
 
-**当前边界**：Tab 焦点链包含 `Button`、`TextInput`、`TextArea`、`Checkbox`、`Switch`、`Select`、`Tabs` 与 `Slider`（`Progress` 不参与焦点链）；按钮暂不支持加载中或图标 API。
+**当前边界**：Tab 焦点链包含 `Button`、`TextInput`、`TextArea`、`Checkbox`、`Switch`、`Select`、`Tabs`、`Slider`、`ColorPicker` 以及含链接的 `RichText` 链接组（`Progress` 与默认静态文本不参与焦点链）；按钮暂不支持加载中或图标 API。
 
 ## 禁用态
 
