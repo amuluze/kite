@@ -431,6 +431,15 @@ func (e *Engine) paintCheckbox(n *Node, s *Scene) {
 			Op{Kind: OpStrokeRect, Rect: boxRect.Inset(0.5), Radius: 3.5, Width: 1, Color: border},
 		)
 	}
+	if n.focused && !disabled {
+		s.Ops = append(s.Ops, Op{
+			Kind:   OpStrokeRect,
+			Rect:   Rect{X: bx - 2.5, Y: by - 2.5, W: box + 5, H: box + 5},
+			Radius: 6.5,
+			Color:  th.Focus,
+			Width:  2,
+		})
+	}
 	if n.text != "" {
 		label := Rect{X: bx + box + 8, Y: cr.Y, W: cr.W - box - 8, H: cr.H}
 		color := n.st.Foreground
@@ -481,6 +490,15 @@ func (e *Engine) paintSlider(n *Node, s *Scene) {
 		Radius: thumb / 2,
 		Color:  knob,
 	})
+	if n.focused && !n.effectiveDisabled() {
+		s.Ops = append(s.Ops, Op{
+			Kind:   OpStrokeRect,
+			Rect:   Rect{X: tx - thumb/2 - 3, Y: cy - thumb/2 - 3, W: thumb + 6, H: thumb + 6},
+			Radius: (thumb + 6) / 2,
+			Color:  th.Focus,
+			Width:  2,
+		})
+	}
 }
 
 func runePrefix(s string, idx int) string {

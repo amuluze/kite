@@ -112,4 +112,5 @@ func (e *Engine) Close() {
 	e.pressed = nil
 	e.focused = nil
 	e.dragSlider = nil
+	e.dragText = nil
 }

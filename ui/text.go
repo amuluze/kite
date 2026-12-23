@@ -146,6 +146,63 @@ func (e *Engine) measureText(text string, size float64, weight FontWeight) TextM
 
 func splitTextLines(s string) []string { return strings.Split(s, "\n") }
 
+// textIndexAtX returns the nearest rune boundary to x inside one line.
+func (e *Engine) textIndexAtX(runes []rune, x, size float64, weight FontWeight) int {
+	best := 0
+	bestDist := math.Abs(x)
+	width := 0.0
+	for i, r := range runes {
+		width += e.measureText(string(r), size, weight).Width
+		if d := math.Abs(x - width); d < bestDist {
+			bestDist = d
+			best = i + 1
+		}
+	}
+	return best
+}
+
+// textIndexAtPoint maps a view point inside a text widget to a rune caret index.
+func (e *Engine) textIndexAtPoint(n *Node, x, y float64) int {
+	if n == nil {
+		return 0
+	}
+	cr := n.contentRect()
+	if n.kind == kindTextInput {
+		return e.textIndexAtX([]rune(n.text), x-cr.X, n.st.FontSize, n.st.FontWeight)
+	}
+	lines := splitTextLines(n.text)
+	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+	lineH := math.Ceil(m.Ascent + m.Descent)
+	if lineH <= 0 {
+		lineH = n.st.FontSize
+	}
+	lineIdx := 0
+	if lineH > 0 {
+		lineIdx = int(math.Floor((y - cr.Y + n.scrollY) / lineH))
+	}
+	if lineIdx < 0 {
+		lineIdx = 0
+	}
+	if lineIdx >= len(lines) {
+		lineIdx = len(lines) - 1
+	}
+	line := lines[lineIdx]
+	lineW := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width
+	baseX := cr.X
+	switch n.st.TextAlign {
+	case TextCenter:
+		baseX += (cr.W - lineW) / 2
+	case TextEnd:
+		baseX += cr.W - lineW
+	}
+	col := e.textIndexAtX([]rune(line), x-baseX, n.st.FontSize, n.st.FontWeight)
+	start := 0
+	for i := 0; i < lineIdx; i++ {
+		start += len([]rune(lines[i])) + 1
+	}
+	return start + col
+}
+
 func caretLineCol(runes []rune, caret int) (line, col int) {
 	if caret < 0 {
 		caret = 0

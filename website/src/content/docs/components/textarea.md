@@ -3,7 +3,7 @@ title: "TextArea 多行输入"
 description: "绑定字符串信号的多行输入框，支持换行编辑、上下行光标移动、内部滚动与 Cmd/Ctrl+Enter 提交。"
 ---
 
-`TextArea(value)` 把多行输入框绑定到 `*Signal[string]`。点击聚焦后光标位于文本末尾；键入字符、Backspace / Delete、左右方向键与上下行移动会更新信号。`Enter` 插入换行，`Cmd+Enter` / `Ctrl+Enter`（macOS 上也可用控制键）触发 `OnSubmit`；长行按内容区域裁剪，固定高度下内容随光标自动纵向滚动。
+`TextArea(value)` 把多行输入框绑定到 `*Signal[string]`。通过键盘聚焦时光标位于文本末尾；点击会在指针所在行与最近字符边界放置光标，按住拖动可跨行扩展选区。键入字符、Backspace / Delete、左右方向键与上下行移动会更新信号。`Enter` 插入换行，`Cmd+Enter` / `Ctrl+Enter`（macOS 上也可用控制键）触发 `OnSubmit`；长行按内容区域裁剪，固定高度下内容随光标自动纵向滚动。
 
 [页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go) · [编辑逻辑（ui/engine.go）](https://github.com/amuluze/kite/blob/main/ui/engine.go)
 
@@ -37,7 +37,8 @@ ui.Column().Gap(8).Children(func() {
 | `Shift + Left/Right/Up/Down/Home/End` | 扩展或收缩选区；选区跨行高亮。 |
 | `Cmd/Ctrl + A` | 全选。 |
 | `Cmd/Ctrl + C / X / V` | 复制、剪切、粘贴选区或光标位置；通过 `Engine.SetClipboard` 注入。 |
-| `Tab` | 焦点移到下一个可聚焦输入控件。 |
+| 点击 / 拖拽 | 在对应行与字符边界放置光标，拖动扩展选区；拖出内容区会夹紧到首尾行。 |
+| `Tab` | 焦点在 Button、TextInput、TextArea、Checkbox、Slider 之间移动。 |
 | `Escape` | 失焦。 |
 | 点击空白区域 | 清除焦点。 |
 

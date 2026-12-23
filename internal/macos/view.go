@@ -381,8 +381,12 @@ func keyName(code uint16) string {
 		return "Up"
 	case 115:
 		return "Home"
+	case 116:
+		return "PageUp"
 	case 119:
 		return "End"
+	case 121:
+		return "PageDown"
 	}
 	return ""
 }
