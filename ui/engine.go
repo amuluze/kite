@@ -329,6 +329,9 @@ func (e *Engine) setHovered(n *Node) {
 
 // HandleMouseMove updates hover state or continues a scrollbar, slider or text drag.
 func (e *Engine) HandleMouseMove(x, y float64) {
+	if e == nil || e.closed.Load() {
+		return
+	}
 	DrainPosted()
 	e.ensureLayout()
 	if e.scrollDrag != nil {
@@ -403,6 +406,9 @@ func (e *Engine) HandleMouseDownCount(x, y float64, button, clickCount int) {
 // anchor to the clicked position. Presses on disabled controls are swallowed
 // (no focus change, no click fall-through to ancestors).
 func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, mods Modifiers) {
+	if e == nil || e.closed.Load() {
+		return
+	}
 	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
@@ -507,6 +513,9 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 
 // HandleMouseUp finishes a press, click or slider drag.
 func (e *Engine) HandleMouseUp(x, y float64, button int) {
+	if e == nil || e.closed.Load() {
+		return
+	}
 	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
@@ -1073,6 +1082,9 @@ func wordRight(runes []rune, at int) int {
 
 // HandleKey processes a named key or printable text for the focused widget.
 func (e *Engine) HandleKey(ev KeyEvent) {
+	if e == nil || e.closed.Load() {
+		return
+	}
 	DrainPosted()
 	e.ensureLayout()
 	n := e.focused
@@ -1478,7 +1490,7 @@ func (e *Engine) Focused() *Node { return e.focused }
 // at view point (x, y), or nil when no enabled, visible ancestor offers one.
 // Platform backends call this on right-click and present a native menu.
 func (e *Engine) ContextMenuAt(x, y float64) []MenuItem {
-	if e == nil {
+	if e == nil || e.closed.Load() {
 		return nil
 	}
 	DrainPosted()
@@ -1518,6 +1530,9 @@ func (e *Engine) Height() float64 { return e.height }
 
 // HandleMouseLeave clears hover state when the pointer leaves the window.
 func (e *Engine) HandleMouseLeave() {
+	if e == nil || e.closed.Load() {
+		return
+	}
 	DrainPosted()
 	e.ensureLayout()
 	e.setHovered(nil)
@@ -1535,6 +1550,9 @@ func (e *Engine) HandleScroll(x, y, dy float64) {
 // that axis yield to outer containers. Positive dy moves toward later vertical
 // content; upward scrolling breaks bottom-follow, reaching bottom restores it.
 func (e *Engine) HandleScrollDelta(x, y, dx, dy float64) {
+	if e == nil || e.closed.Load() {
+		return
+	}
 	DrainPosted()
 	e.ensureLayout()
 	if dx == 0 && dy == 0 {

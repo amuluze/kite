@@ -17,7 +17,7 @@ const (
 // drag keeps IBeam), clickable RichText link runs use PointingHand, and all
 // other points (including disabled inputs and non-link text) use Arrow.
 func (e *Engine) CursorKindAt(x, y float64) CursorKind {
-	if e == nil {
+	if e == nil || e.closed.Load() {
 		return CursorArrow
 	}
 	e.ensureLayout()

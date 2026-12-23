@@ -108,9 +108,27 @@ func (e *Engine) Close() {
 	if e.root != nil && e.root.owner != nil {
 		e.root.owner.dispose()
 	}
+	if e.hovered != nil {
+		e.hovered.hovered = false
+	}
+	if e.pressed != nil {
+		e.pressed.pressed = false
+	}
+	if e.dragSlider != nil {
+		e.dragSlider.pressed = false
+	}
+	if e.dragSelect != nil {
+		e.dragSelect.pressed = false
+	}
 	e.hovered = nil
 	e.pressed = nil
 	e.focused = nil
 	e.dragSlider = nil
 	e.dragText = nil
+	e.dragSelect = nil
+	e.dragLinkNode = nil
+	e.dragLinkSpan = -1
+	e.roSelDrag = nil
+	e.scrollDrag = nil
+	e.textSelMode = 0
 }
