@@ -45,7 +45,7 @@ ui.Column().Gap(8).Children(func() {
 | `Cmd/Ctrl + A` | 全选。 |
 | `Cmd/Ctrl + C / X / V` | 复制、剪切、粘贴选区或光标位置；通过 `Engine.SetClipboard` 注入。 |
 | 点击 / 拖拽 | 单击在对应行与字符边界放置光标，双击选词、三击选整行（含换行符）；按住拖动或双击/三击后继续拖动按字符、词、行粒度扩展选区；拖出内容区会夹紧到首尾行。 |
-| `Tab` | 焦点在 Button、TextInput、TextArea、Checkbox、Switch、Slider 之间移动（Progress 不参与焦点链）。 |
+| `Tab` | 焦点在 Button、TextInput、TextArea、Checkbox、Switch、Tabs、Slider 之间移动（Progress 不参与焦点链）。 |
 | `Escape` | 失焦。 |
 | 点击空白区域 | 清除焦点。 |
 

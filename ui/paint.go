@@ -147,6 +147,8 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 		e.paintSwitch(n, s)
 	case kindProgress:
 		e.paintProgress(n, s)
+	case kindTabs:
+		e.paintTabs(n, s)
 	}
 	if n.kind == kindScroll {
 		cr := n.contentRect()

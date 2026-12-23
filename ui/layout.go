@@ -167,6 +167,12 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		case kindProgress:
 			w = 180
 			h = 8
+		case kindTabs:
+			w = 0
+			for _, label := range n.options {
+				w += e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight)
+			}
+			h = tabStripHeight
 		case kindDivider:
 			w, h = 0, 1
 		case kindSpacer:
