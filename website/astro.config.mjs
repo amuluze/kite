@@ -78,7 +78,9 @@ export default defineConfig({
                 'components/text-input',
                 'components/textarea',
                 'components/checkbox',
+                'components/switch',
                 'components/slider',
+                'components/progress',
               ],
             },
             {

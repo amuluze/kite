@@ -77,7 +77,9 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [TextInput / TextField](/components/text-input/) | `func TextInput(value *Signal[string]) *Node` | 单行输入框。 |
 | [TextArea](/components/textarea/) | `func TextArea(value *Signal[string]) *Node` | 多行输入框：Enter 换行，Cmd/Ctrl+Enter 提交，内部垂直滚动跟随光标。 |
 | [Checkbox](/components/checkbox/) | `func Checkbox[V StringValue](value *Signal[bool], label V) *Node` | 复选框。 |
+| [Switch](/components/switch/) | `func Switch(value *Signal[bool], label ...string) *Node` | 绑定布尔信号的胶囊开关：点击/空格切换、焦点环与禁用态；可选静态标签。 |
 | [Slider](/components/slider/) | `func Slider(value *Signal[float64], min, max float64) *Node` | 水平滑块。 |
+| [Progress](/components/progress/) | `func Progress[V NumberValue](value V, min, max float64) *Node` | 只读水平进度条：自动夹取值域，`min > max` 交换，不参与焦点链。 |
 | [Divider](/components/divider/) | `func Divider() *Node` | 1 pt 分隔线。 |
 | [Spacer](/components/spacer/) | `func Spacer() *Node` | 弹性留白。 |
 | [Scroll](/components/scroll/) | `func Scroll() *Node` | 垂直滚动容器：裁剪内容到视口，支持叠加滚动条、滚轮与贴底跟随。 |

@@ -232,6 +232,42 @@ func Slider(value *Signal[float64], min, max float64) *Node {
 	return n
 }
 
+// Switch returns a toggle switch bound to value. The optional label is a
+// plain string; clicking the track or label toggles the bound bool signal.
+func Switch(value *Signal[bool], label ...string) *Node {
+	n := newElement(kindSwitch)
+	n.checked = value
+	if len(label) > 0 {
+		n.text = label[0]
+	}
+	n.st.FontSize = 14
+	n.st.Foreground = n.resolvedTheme().Text
+	if value != nil {
+		n.checkedFlag = value.Peek()
+		bindBool(value, func(b bool) {
+			n.checkedFlag = b
+			n.paintChanged()
+		})
+	}
+	return n
+}
+
+// Progress returns a non-interactive progress bar bound to value in [min, max]
+// (values outside the range are clamped). If min > max, bounds are swapped.
+func Progress[V NumberValue](value V, min, max float64) *Node {
+	if max < min {
+		min, max = max, min
+	}
+	n := newElement(kindProgress)
+	n.progressMin, n.progressMax = min, max
+	n.progressVal = min
+	bindNumber(value, func(v float64) {
+		n.progressVal = clamp(v, n.progressMin, n.progressMax)
+		n.paintChanged()
+	})
+	return n
+}
+
 // Divider returns a one-point horizontal rule filling its parent width.
 func Divider() *Node {
 	n := newElement(kindDivider)
