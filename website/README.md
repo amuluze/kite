@@ -152,7 +152,7 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 - **G1 结构（`check-docs.mjs`）**：sidebar ↔ 文件双向覆盖、`docs.mdx` 指南卡片、`components.mdx` 组件卡片双向一致、frontmatter/一级标题/组件 `## API` 契约、GitHub `blob/tree` 链接本地路径存在、本地 Markdown 相对链接（含根 `README.md`、`AGENTS.md`、`DESIGN.md`、`DOCUMENT.md`、`TEST.md` 和本文件）目标存在。
 - **G2 签名对账（`check-docs.mjs`）**：`api.mdx` 与组件页中的行内 `func` / `type X struct` 签名对照 `go doc`。
 - **G1 产物链接（`check-links.mjs`）**：构建后 HTML 的 `href`/`src` 文件与 `#` 锚点 `id`。
-- **G3 构建/类型/自测**：门禁反例自测、`astro check`、`astro build`，以及根目录 Go `build`/`vet`/`test`（由 `.github/workflows/ci.yml` 在 `macos-latest` 上执行）。
+- **G3 构建/类型/自测**：门禁反例自测、`astro check`、`astro build`（CI `docs` job 在 `ubuntu-latest` 执行），以及根目录 Go `build`/`vet`/`test`（CI `go` job 在 `macos-15-intel` 原生执行并交叉构建 arm64）。
 - 门禁不证明示例代码块本身可编译、业务语义正确或视觉无误；示例逻辑与页面展示仍需人工/浏览器核对。门禁不校验外部链接的远端 HTTP 可达性；当前未配置 `astro.config.mjs` 的 `site`，构建时 sitemap 集成会打印跳过警告（非阻断），部署到固定域名或子路径时应在 `astro.config.mjs` 配置 `site`（子路径另配 `base`）并重新验证链接。
 - 跨文档事实归属、更新同步矩阵、评审清单与通用规则见根 [`../DOCUMENT.md`](../DOCUMENT.md)；测试分层与验证结果四态（`通过` / `失败` / `未执行` / `不可验证`）见根 [`../TEST.md`](../TEST.md)。正文不手抄固定页面数、组件数或链接总数（下方验证记录中的数字属于带日期的历史快照）。
 

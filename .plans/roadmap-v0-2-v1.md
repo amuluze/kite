@@ -332,7 +332,8 @@
 ### 4.2 性能预算的设定纪律
 
 - 不在路线图上写拍脑袋的“每次更新 <0.05ms”作为当前承诺。每个版本先在**同一台参考机、固定 Go 版本、`CGO_ENABLED=0`** 跑基线 benchmark 并记录 commit SHA，再把相对回退阈值（例如核心布局/绑定 benchmark 的中位耗时回退 >20% 或稳态 alloc/op 从 0 变非零需 PR 说明）作为评审标准。
-- 共享 GitHub `macos-latest` runner 有噪声，CI 只做确定性结构预算（节点挂载数、绘制 Op 数与可视行数关系、订阅计数、`AllocsPerRun` 稳态 0）和微基准烟跑，不把墙钟时间毫秒阈值设为合并阻断。
+- 共享 GitHub 托管 runner 有噪声，CI 只做确定性结构预算（节点挂载数、绘制 Op 数与可视行数关系、订阅计数、`AllocsPerRun` 稳态 0）和微基准烟跑，不把墙钟时间毫秒阈值设为合并阻断。
+- **双架构原生 CI 演进**：`v0.1.0` 因 GitHub macOS arm64 hosted 池连续两次 15 分钟容量超时，把必需 `go` job 放在官方 `macos-15-intel`（原生跑 x86_64 测试，交叉编译 darwin/arm64），开发机本机跑 arm64 全量测试。`v0.2.0` 开工时先探测一次 `macos-latest`/`macos-15`（arm64）runner 容量：若恢复，把 `go` job 扩为受控的 `arm64` + `intel` 矩阵（或将 arm64 独立 job 纳入必需检查，注意不要让两个 job 互相挤掉 15 分钟排队窗口）；未恢复前保持 Intel 原生 + arm64 交叉编译，并在 Release Notes 如实写明。
 
 ### 4.3 风险登记与熔断规则
 

@@ -14,7 +14,10 @@ concurrency:
 
 jobs:
   go:
-    runs-on: macos-latest
+    # Two consecutive macos-latest (arm64) jobs failed runner acquisition after
+    # 15m with GitHub's capacity annotation. Run native x86_64 AppKit tests on
+    # the Intel pool and cross-compile darwin/arm64 plus non-macOS stubs below.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -32,6 +35,8 @@ jobs:
         run: '! grep -rn --include="*.go" ''import "C"'' .'
       - name: Build (CGO_ENABLED=0)
         run: CGO_ENABLED=0 go build ./...
+      - name: Cross-build darwin arm64 (CGO_ENABLED=0)
+        run: GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...
       - name: Vet
         run: CGO_ENABLED=0 go vet ./...
       - name: Test (CGO_ENABLED=0)
@@ -43,9 +48,8 @@ jobs:
           GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./...
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
-  # go doc and the Starlight build are pure cross-platform checks. Keep docs on
-  # Linux so the repository does not queue two jobs for capacity-constrained
-  # macOS arm64 hosted runners at once (queued jobs can be cancelled at 15 min).
+  # go doc and the Starlight build are pure cross-platform checks. Run them on
+  # Linux in parallel with the single macOS native test job.
   docs:
     runs-on: ubuntu-latest
     steps:

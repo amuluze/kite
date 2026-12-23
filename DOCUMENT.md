@@ -45,7 +45,7 @@
 | 文档门禁命令 | `cd website && npm run doc:check` | 门禁自测（`node --test scripts/*.test.mjs`）+ 源级对账（`check-docs.mjs`）+ `astro check` + `astro build` + 产物链接/锚点扫描（`check-links.mjs`） |
 | 执行验证命令 | 根目录 `CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...` | 对应通用规范的 `doc:verify` 执行子集 |
 | 文档站维护说明 | `website/README.md` | 站点命令、内容契约、品牌资产、容器部署与带日期验证记录 |
-| CI | `.github/workflows/ci.yml`（`go` 在 macos-latest，`docs` 在 ubuntu-latest） | `go` job（gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`go test -race ./ui`、linux/windows 桩交叉 build）与 `docs` job（`bun install --frozen-lockfile` + `bun run doc:check`）；`main` 分支保护要求 PR 与 `go`/`docs` 必需检查通过 |
+| CI | `.github/workflows/ci.yml`（`go` 在 macos-15-intel，`docs` 在 ubuntu-latest） | `go` job（原生 x86_64 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`go test -race ./ui`、darwin/arm64 与 linux/windows 交叉 build）与 `docs` job（`bun install --frozen-lockfile` + `bun run doc:check`）；`main` 分支保护要求 PR 与 `go`/`docs` 必需检查通过 |
 | 正文语言 | 简体中文；标识符、命令、配置键保留原样 | 与使用者一致 |
 | Domain Spec 状态 | `draft` / `stable` / `deprecated` | 见 §7 |
 | 任务状态 | `planned` / `in_progress` / `done` / `dropped` | 见 §7；元数据统一用引用块 `> 状态:` |

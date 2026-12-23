@@ -14,7 +14,7 @@
 |-------------|------|
 | `website/src/content/docs/`（指南、组件页）与可选 `.specs/domain/` | 对外行为、边界与使用契约的文字说明（Domain Spec 为可选长期不变量目录） |
 | `AGENTS.md`、`website/README.md` | 开发/测试/门禁命令与执行目录登记 |
-| `.github/workflows/ci.yml` | CI 实际执行矩阵（`go` 在 `macos-latest` 跑原生测试，`docs` 在 `ubuntu-latest` 跑纯 Go 对账与 Starlight 构建） |
+| `.github/workflows/ci.yml` | CI 实际执行矩阵（`go` 在 `macos-15-intel` 跑原生 x86_64 测试并交叉编译 arm64，`docs` 在 `ubuntu-latest` 跑纯 Go 对账与 Starlight 构建） |
 | `website/scripts/` 门禁与自测 | 文档结构、链接/锚点与 `go doc` 签名/字段契约的自动核对 |
 
 规范性用语（必须 / 应 / 可以）见 `DOCUMENT.md` §0.2；验证结果四态见本文 §8.1。
@@ -75,9 +75,9 @@ CI 通过标准以 `CGO_ENABLED=0` 构建与测试退出码为准；`purego/inte
 
 ### 2.2 CI 基线
 
-Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用 `macos-latest`；`docs` 只跑纯 Go `go doc` 与 Starlight，用 `ubuntu-latest`，避免与原生测试争用容量受限的 macOS arm64 hosted runner）：
+Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用官方标签 `macos-15-intel`；`docs` 用 `ubuntu-latest`）。选择 Intel macOS runner 的原因：2026-12-23 两个独立 workflow 的 `macos-latest`（arm64）job 均在 15m1s 后以 GitHub 注释 `The job was not acquired by Runner of type hosted even after multiple attempts` 被取消（0 步骤执行）。改用 Intel 池原生执行 x86_64 AppKit/purego 测试并在同一 job 交叉编译 `darwin/arm64`，避免 arm64 池排队阻塞门禁；arm64 本机测试在开发机执行，arm64 原生 CI job 在托管容量恢复后按路线图恢复：
 
-- `go` job：checkout、`setup-go`（读取 `go.mod`）后执行 gofmt 检查、无 `import "C"` 扫描、`CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
+- `go` job：checkout、`setup-go`（读取 `go.mod`）后执行 gofmt 检查、无 `import "C"` 扫描、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
 - `docs` job：checkout、`setup-go`（供 `go doc` 对账使用）、`setup-node`（Node 22）、`setup-bun`（1.4.2）后，在 `website/` 执行 `bun install --frozen-lockfile`（锁定 `bun.lock`，与 Dockerfile 一致）与 `bun run doc:check`。
 - `main` 分支保护要求通过 PR 且 `go`、`docs` 两个必需 status check 成功（strict 要求分支最新；0 审批人数；`enforce_admins=false` 保留管理员紧急绕过）；远端检查未成功不得合并后打正式 tag。
 
@@ -228,7 +228,7 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用 `macos-latest`；`do
 - [ ] 创建的资源（`Engine`、临时目录、子进程）已用 `Cleanup`/`defer`/`finally` 释放。
 - [ ] 失败断言信息足够定位（显示实际值与期望值）。
 - [ ] 若新增门禁规则，已在 `website/scripts/*.test.mjs` 配齐反例自测且不修改真实仓库。
-- [ ] 命令写明了工作目录，且在目标目录和对应 CI job（`go` 为 `macos-latest`，`docs` 为 `ubuntu-latest`）环境中成立。
+- [ ] 命令写明了工作目录，且在目标目录和对应 CI job（`go` 为 `macos-15-intel` 并交叉编译 arm64，`docs` 为 `ubuntu-latest`）环境中成立。
 
 评审时必须检查：
 
