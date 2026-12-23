@@ -16,7 +16,17 @@ func TestMenuItemActionConversionAndPrecedence(t *testing.T) {
 		{Title: "Custom", OnClick: func() { customCalled++ }},
 		{Title: "Sub", Items: []MenuItem{{Title: "Paste", Action: ui.MenuActionPaste}}},
 	}
-	specs := nativeMenuItems(items, func(a ui.MenuAction) { dispatched = append(dispatched, a) })
+	allowAction := false
+	specs := nativeMenuItems(items,
+		func(a ui.MenuAction) { dispatched = append(dispatched, a) },
+		func(a ui.MenuAction) bool { return allowAction })
+	if specs[0].Validate == nil || specs[0].Validate() || specs[1].Validate != nil || specs[2].Items[0].Validate == nil {
+		t.Fatal("built-in Action items should carry dynamic validators and custom items should not")
+	}
+	allowAction = true
+	if !specs[0].Validate() || !specs[2].Items[0].Validate() {
+		t.Fatal("validators did not observe enabled state")
+	}
 	specs[0].OnClick() // Action overrides explicit OnClick
 	specs[1].OnClick() // Non-Action item keeps OnClick
 	specs[2].Items[0].OnClick()

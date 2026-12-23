@@ -29,7 +29,8 @@ const (
 //
 // Shortcut is the AppKit key equivalent (for example "q" or ","). A non-empty
 // Shortcut with zero Modifiers defaults to Command on macOS. Checked draws a
-// checkmark and Disabled greys out the item without menu auto-validation.
+// checkmark. Disabled greys out the item; items with a built-in Action also
+// enable/disable dynamically through native menu validation.
 // Action selects a built-in editing command and takes precedence over OnClick
 // when used through App.SetMenu or Node.ContextMenu.
 type MenuItem struct {
