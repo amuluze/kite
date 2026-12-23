@@ -104,7 +104,7 @@ func registerViewClass() {
 				if clickCount < 1 {
 					clickCount = 1
 				}
-				st.callbacks.OnMouseDown(x, y, clickCount)
+				st.callbacks.OnMouseDown(x, y, clickCount, modifiersFromFlags(msgUint(ev, sel("modifierFlags"))))
 			}
 		}),
 		method("rightMouseDown:", func(self id, _ objc.SEL, ev id) {
@@ -164,20 +164,7 @@ func registerViewClass() {
 			code := msgUShort(ev, sel("keyCode"))
 			chars := goString(send(ev, "characters"))
 			repeat := sendBool(ev, "isARepeat")
-			flags := msgUint(ev, sel("modifierFlags"))
-			mods := ui.Modifiers(0)
-			if flags&(1<<17) != 0 { // Shift
-				mods |= ui.ModShift
-			}
-			if flags&(1<<18) != 0 { // Control
-				mods |= ui.ModCtrl
-			}
-			if flags&(1<<19) != 0 { // Option
-				mods |= ui.ModAlt
-			}
-			if flags&(1<<20) != 0 { // Command
-				mods |= ui.ModCmd
-			}
+			mods := modifiersFromFlags(msgUint(ev, sel("modifierFlags")))
 			if mods&ui.ModCmd != 0 && (chars == "q" || chars == "Q") {
 				if activeApp != nil {
 					activeApp.Quit()

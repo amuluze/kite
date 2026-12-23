@@ -26,7 +26,7 @@ ui.Engine.Scene → macos.PaintScene (CoreGraphics / CoreText)
 | 动作 | 引擎行为 |
 | --- | --- |
 | 移动 | 命中可交互节点（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider，以及任何挂了 `OnClick` 的节点；Progress 不在其中）并更新悬停状态；继续滑块拖动或文本拖选。悬停与按下颜色：普通按钮与可点击节点用 `Hover` / `Pressed`，主按钮用 `AccentHover` / `AccentPressed`。 |
-| 按下 | 文本输入框、TextArea、按钮、复选框与滑块获得焦点；文本控件在指针位置放置光标并开始拖选；滑块进入拖拽并立即跳到按下位置；按钮、复选框与任何挂了 `OnClick` 的节点进入按下状态。禁用控件不参与命中测试与焦点。 |
+| 按下 | 文本输入框、TextArea、按钮、复选框、开关与滑块获得焦点；文本控件在指针位置放置光标并开始拖选（按住 `Shift` 点击则从当前锚点扩展选区）；滑块进入拖拽并立即跳到按下位置；按钮、复选框、开关与任何挂了 `OnClick` 的节点进入按下状态。禁用控件不参与悬停/焦点，且其按下会被吞掉（见禁用态）。 |
 | 释放 | 结束滑块拖拽或文本拖选；只有释放点仍位于按下的节点内时才触发 `OnClick` 或切换布尔信号。 |
 | 拖拽 | 滑块继续跟随指针 X 位置并写入信号；文本控件从按下位置拖到释放位置扩展选区，可跨行或拖出控件裁剪区域。 |
 | 离开窗口 | AppKit `mouseExited:` 触发 `HandleMouseLeave()`，清除悬停状态。 |
@@ -54,6 +54,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 | `Left` / `Right` | 光标左移/右移一个字符。 |
 | `Home` / `End` | 光标移到文本开头/末尾。 |
 | `Shift + Left/Right/Home/End` | 扩展选区；光标移动并保留锚点，选区以 `Accent` 25% 高亮。 |
+| `Shift + 点击文本` | 从当前选区锚点扩展到点击位置（跨行同理）；按住 Shift 点击后继续拖动也保持该锚点按字符扩展。 |
 | `Cmd/Ctrl + A` | 全选当前输入框内容。 |
 | `Cmd/Ctrl + C / X / V` | 复制、剪切、粘贴；通过 `Engine.SetClipboard` 注入，macOS 后端使用 NSPasteboard。单行输入框粘贴时换行转为空格。 |
 | `Option + Left/Right` | 按词左移/右移光标。 |
@@ -148,8 +149,8 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 
 节点通过 `.Disabled()`（无参数等价于 `Disabled(true)`，传入 `false` 恢复）静态禁用，或通过 `.Style(ui.Disabled(v))` 响应式禁用（`v` 可为 bool、信号、memo 或函数）。禁用状态级联到所有后代：
 
-- 禁用节点与后代不参与命中测试、悬停、按下、拖拽、文本焦点与 Tab 遍历；变为禁用时引擎立即清除其焦点、悬停、按下、滑块拖拽与文本拖选状态。
-- `Tester.FindText` / `ClickText` 跳过禁用节点；`ClickKey` 仍可定位节点坐标但点击不会触发回调。
+- 禁用节点与后代不参与悬停、按下、拖拽、文本焦点与 Tab 遍历；变为禁用时引擎立即清除其焦点、悬停、按下、滑块拖拽、文本拖选与下拉按压状态。指针左键按下若落在禁用控件区域，会被该控件吞掉：不清除已有焦点、不选中文字、不改变值，也不会穿透触发外层带 `OnClick` 容器的回调。
+- `Tester.FindText` / `ClickText` 跳过禁用节点；`ClickKey` 仍可定位节点坐标但点击会被吞掉（不改变文本/数值、不触发回调，也保留当前其他控件焦点）。
 - 禁用控件忽略指针与键盘输入：按钮不触发 `OnClick`，输入框不接受字符与提交，复选框不切换，滑块不改变数值。
 - 视觉上禁用控件使用 `Muted` 文字；按钮（含主按钮）背景统一为 `SurfaceAlt` 且不显示悬停/按下/焦点环；复选框方框与滑块使用 `Track` / `Border` 灰化。
 - 禁用态与样式属性共享覆盖顺序：后应用的方法或响应式属性决定最终状态。
