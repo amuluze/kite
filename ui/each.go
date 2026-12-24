@@ -1,9 +1,9 @@
 package ui
 
-// ListValue is what Each accepts: a slice, or a function, signal or memo
-// returning one. T must be comparable so unchanged items can be told apart
-// by ==.
-type ListValue[T comparable] interface {
+// ListValue is what Each and List accept: a slice, or a function, signal or memo
+// returning one. T may be any type for List (rows are keyed by K); Each requires
+// T comparable so unchanged items can be told apart by ==.
+type ListValue[T any] interface {
 	[]T | func() []T | *Signal[[]T] | *Memo[[]T]
 }
 

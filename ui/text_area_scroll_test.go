@@ -102,7 +102,7 @@ func TestTextAreaHorizontalWheelOffsetClickAndPreeditCoordinates(t *testing.T) {
 	text := NewSignal(longLine)
 	tt := NewTester(func() {
 		Column().Fill().Pad(10).Children(func() {
-			TextArea(text).Key("area").Width(90).Height(60)
+			TextArea(text).Key("area").Width(90).Height(60).NoWrap()
 		})
 	}, 180, 120)
 	area := tt.FindKey("area")

@@ -70,3 +70,4 @@ ui.Column().Children(func() {
 - [Column 列](/components/column/)
 - [Row 行](/components/row/)
 - 键控列表与 `Reconcile` 行复用说明见 [编程模型](/docs/programming-model/)
+- 万行级大规模列表（只挂载窗口行、固定行高虚拟化、`row.Item()` 信号更新）请改用 [List 虚拟列表](/components/list/)：`Each` 挂载全部行且同 key 的 item 值变化会重建该行，`List` 只挂载窗口行且同 key 复用行 owner、仅更新 `row.Index()`/`row.Item()` 信号（`List` 的 `T` 也不要求 comparable，`Each` 的 `T` 仍为 `comparable`）。

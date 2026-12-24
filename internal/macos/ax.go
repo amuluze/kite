@@ -190,6 +190,12 @@ func viewAXChildren(view id) id {
 				}
 			}
 			send(el, "setAccessibilityEnabled:", boolArg(a.Enabled))
+			if a.Role == ui.AXRoleRow {
+				send(el, "setAccessibilitySelected:", boolArg(a.Selected))
+			}
+			if a.PosInSet > 0 && sendBool(el, "respondsToSelector:", uintptr(sel("setAccessibilityIndex:"))) {
+				send(el, "setAccessibilityIndex:", uintptr(a.PosInSet-1))
+			}
 			if a.Hint != "" {
 				hintS := nsString(a.Hint)
 				send(el, "setAccessibilityHelp:", uintptr(hintS))

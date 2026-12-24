@@ -56,6 +56,33 @@ func (e *Engine) buildScene() Scene {
 }
 
 func (e *Engine) paintNode(n *Node, s *Scene) {
+	e.paintNodeClipped(n, s, Rect{}, false)
+}
+
+// intersectClipRect returns the intersection of a with b and whether it has
+// positive area.
+func intersectClipRect(a, b Rect) (Rect, bool) {
+	x0 := max(a.X, b.X)
+	y0 := max(a.Y, b.Y)
+	x1 := min(a.X+a.W, b.X+b.W)
+	y1 := min(a.Y+a.H, b.Y+b.H)
+	if x1 <= x0 || y1 <= y0 {
+		return Rect{}, false
+	}
+	return Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}, true
+}
+
+// canCullChildBounds reports whether child c's c.abs safely bounds its painted
+// content within a non-Overlay parent. Overlay/Stack containers and widgets that
+// intentionally draw outside their own box (Tabs overflow) are not bounds-culled.
+func canCullChildBounds(parent, c *Node) bool {
+	if parent == nil || c == nil || parent.dir == Overlay || parent.kind == kindTabs || c.kind == kindTabs {
+		return false
+	}
+	return c.abs.W > 0 && c.abs.H > 0
+}
+
+func (e *Engine) paintNodeClipped(n *Node, s *Scene, clip Rect, hasClip bool) {
 	// Background and border first, then widget-specific content, then children.
 	// Every clickable node answers hover and press: primary buttons with the
 	// accent pair, everything else with Hover and Pressed.
@@ -144,13 +171,13 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 			e.emitText(s, n, n.text, cr, n.st.TextAlign, fg)
 		}
 	case kindWrap:
-		e.paintWrap(n, s)
+		e.paintWrapVisible(n, s, clip, hasClip)
 	case kindButton:
 		e.emitText(s, n, n.text, n.contentRect(), TextCenter, fg)
 	case kindTextInput:
 		e.paintTextInput(n, s)
 	case kindTextArea:
-		e.paintTextArea(n, s)
+		e.paintTextAreaVisible(n, s, clip, hasClip)
 	case kindCheckbox:
 		e.paintCheckbox(n, s)
 	case kindSlider:
@@ -169,24 +196,78 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 	if n.kind == kindScroll {
 		cr := n.contentRect()
 		s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
-		for _, c := range n.children {
-			e.paintNode(c, s)
+		nextClip, ok := cr, true
+		if hasClip {
+			nextClip, ok = intersectClipRect(clip, cr)
+		}
+		if ok {
+			if ls := n.listData(); ls != nil {
+				ls.paintListSelection(e, s, nextClip)
+			}
+			for _, c := range n.children {
+				if c == nil || c.detached {
+					continue
+				}
+				// A child of Scroll is culled by its bounds intersected with the
+				// current viewport clip (stack value passing, zero allocation).
+				if !canCullChildBounds(n, c) || rectsOverlap(c.abs, nextClip) {
+					e.paintNodeClipped(c, s, nextClip, true)
+				}
+			}
 		}
 		s.Ops = append(s.Ops, Op{Kind: OpUnclip})
+		if ls := n.listData(); ls != nil {
+			ls.paintListFocusRing(n, s)
+		}
 		e.paintScrollbars(n, th, s)
 		return
 	}
 	for _, c := range n.children {
-		e.paintNode(c, s)
+		if c == nil || c.detached {
+			continue
+		}
+		if hasClip && canCullChildBounds(n, c) && !rectsOverlap(c.abs, clip) {
+			continue
+		}
+		e.paintNodeClipped(c, s, clip, hasClip)
 	}
 }
 
-func (e *Engine) paintWrap(n *Node, s *Scene) {
+// visibleLineIndexRange returns the inclusive index range [lo, hi] of visual
+// lines (line pitch lineH, originY at index 0) intersecting [clipTop, clipBottom),
+// without iterating offscreen lines. ok is false when nothing is visible.
+func visibleLineIndexRange(originY, lineH, clipTop, clipBottom float64, total int) (lo, hi int, ok bool) {
+	if total <= 0 || lineH <= 0 || clipBottom <= clipTop {
+		return 0, -1, false
+	}
+	lo = int(math.Floor((clipTop - originY) / lineH))
+	if lo < 0 {
+		lo = 0
+	}
+	hi = int(math.Floor((clipBottom - originY - 1e-6) / lineH))
+	if hi >= total {
+		hi = total - 1
+	}
+	if lo > hi || lo >= total {
+		return 0, -1, false
+	}
+	return lo, hi, true
+}
+
+func (e *Engine) paintWrapVisible(n *Node, s *Scene, clip Rect, hasClip bool) {
 	cr := n.contentRect()
 	if n.text == "" || cr.W <= 0 {
 		return
 	}
-	e.paintStaticSelection(n, s)
+	clipTop, clipBottom := cr.Y, cr.Y+cr.H
+	if hasClip {
+		r, ok := intersectClipRect(cr, clip)
+		if !ok {
+			return
+		}
+		clipTop, clipBottom = r.Y, r.Y+r.H
+	}
+	e.paintStaticSelectionVisible(n, s, clipTop, clipBottom)
 	th := n.resolvedTheme()
 	color := n.st.Foreground
 	if n.effectiveDisabled() {
@@ -200,7 +281,15 @@ func (e *Engine) paintWrap(n *Node, s *Scene) {
 		s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 	}
 	lineH, m := e.multiLineHeight(n)
-	for i, line := range lines {
+	lo, hi, ok := visibleLineIndexRange(cr.Y, lineH, clipTop, clipBottom, len(lines))
+	if !ok {
+		if n.maxLines > 0 {
+			s.Ops = append(s.Ops, Op{Kind: OpUnclip})
+		}
+		return
+	}
+	for i := lo; i <= hi; i++ {
+		line := lines[i]
 		if line == "" {
 			continue
 		}
@@ -333,6 +422,10 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 }
 
 func (e *Engine) paintTextArea(n *Node, s *Scene) {
+	e.paintTextAreaVisible(n, s, Rect{}, false)
+}
+
+func (e *Engine) paintTextAreaVisible(n *Node, s *Scene, clip Rect, hasClip bool) {
 	cr := n.contentRect()
 	s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 	th := n.resolvedTheme()
@@ -348,9 +441,24 @@ func (e *Engine) paintTextArea(n *Node, s *Scene) {
 	if focused && n.marked != "" {
 		display, compStart, compEnd = n.composedText()
 	}
-	lines := splitTextLines(display)
+	vLines := e.textAreaVisualLines(n, display)
+	clipTop, clipBottom := cr.Y, cr.Y+cr.H
+	if hasClip {
+		if r, ok := intersectClipRect(cr, clip); ok {
+			clipTop, clipBottom = r.Y, r.Y+r.H
+		} else {
+			s.Ops = append(s.Ops, Op{Kind: OpUnclip})
+			return
+		}
+	}
+	// Visible lines start at scrollY below cr.Y: convert viewport clip band into
+	// line-index coordinates via originY = cr.Y - scrollY.
+	lo, hi, hasVis := visibleLineIndexRange(cr.Y-n.scrollY, lineH, clipTop, clipBottom, len(vLines))
 	if display == "" && n.placeholder != "" {
-		for i, pl := range splitTextLines(n.placeholder) {
+		plLines := splitTextLines(n.placeholder)
+		pLo, pHi, pOk := visibleLineIndexRange(cr.Y-n.scrollY, lineH, clipTop, clipBottom, len(plLines))
+		for i := pLo; pOk && i <= pHi; i++ {
+			pl := plLines[i]
 			if pl == "" {
 				continue
 			}
@@ -374,90 +482,59 @@ func (e *Engine) paintTextArea(n *Node, s *Scene) {
 		}
 	}
 	if focused {
-		runes := []rune(display)
 		start, end := compStart, compEnd
 		if n.marked == "" {
-			start, end = n.selectionBounds(len(runes))
+			start, end = n.selectionBounds(len([]rune(display)))
 		}
-		if start < end {
+		if start < end && hasVis {
 			accent := th.Accent.WithAlpha(0.25)
-			lineStart := 0
-			for i, line := range lines {
-				lineLen := len([]rune(line))
-				lineEnd := lineStart + lineLen
-				a, b := max(start, lineStart), min(end, lineEnd)
-				if b > a {
-					lm := e.measureText(line, n.st.FontSize, n.st.FontWeight)
-					base := cr.X - n.scrollX
-					switch n.st.TextAlign {
-					case TextCenter:
-						base += (cr.W - lm.Width) / 2
-					case TextEnd:
-						base += cr.W - lm.Width
-					}
-					x1 := base + e.measureText(string(runes[lineStart:a]), n.st.FontSize, n.st.FontWeight).Width
-					x2 := base + e.measureText(string(runes[lineStart:b]), n.st.FontSize, n.st.FontWeight).Width
-					if x2 > x1 {
-						top := cr.Y + float64(i)*lineH - n.scrollY
-						s.Ops = append(s.Ops, Op{
-							Kind:  OpRect,
-							Rect:  Rect{X: x1, Y: top + 1, W: x2 - x1, H: lineH - 2},
-							Color: accent,
-						})
-					}
+			for i := lo; i <= hi; i++ {
+				vl := vLines[i]
+				a, b := max(start, vl.startRune), min(end, vl.endRune)
+				if b <= a {
+					continue
 				}
-				lineStart = lineEnd + 1
+				ca := max(0, min(a-vl.startRune, vl.runes))
+				cb := max(0, min(b-vl.startRune, vl.runes))
+				if cb <= ca {
+					continue
+				}
+				lm := e.measureText(vl.text, n.st.FontSize, n.st.FontWeight)
+				base := cr.X - n.scrollX + textAreaLineBaseOffset(cr.W, lm.Width, n.st.TextAlign)
+				x1 := base + e.measureText(runePrefix(vl.text, ca), n.st.FontSize, n.st.FontWeight).Width
+				x2 := base + e.measureText(runePrefix(vl.text, cb), n.st.FontSize, n.st.FontWeight).Width
+				if x2 > x1 {
+					top := cr.Y + float64(i)*lineH - n.scrollY
+					s.Ops = append(s.Ops, Op{
+						Kind:  OpRect,
+						Rect:  Rect{X: x1, Y: top + 1, W: x2 - x1, H: lineH - 2},
+						Color: accent,
+					})
+				}
 			}
 		}
 	}
-	for i, line := range lines {
-		if line == "" {
+	for i := lo; hasVis && i <= hi; i++ {
+		vl := vLines[i]
+		if vl.text == "" {
 			continue
 		}
-		lm := e.measureText(line, n.st.FontSize, n.st.FontWeight)
-		x := cr.X - n.scrollX
-		switch n.st.TextAlign {
-		case TextCenter:
-			x += (cr.W - lm.Width) / 2
-		case TextEnd:
-			x += cr.W - lm.Width
-		}
+		lm := e.measureText(vl.text, n.st.FontSize, n.st.FontWeight)
+		x := cr.X - n.scrollX + textAreaLineBaseOffset(cr.W, lm.Width, n.st.TextAlign)
 		s.Ops = append(s.Ops, Op{
 			Kind:       OpText,
 			X:          x,
 			Y:          cr.Y + float64(i)*lineH - n.scrollY + m.Ascent,
-			Text:       line,
+			Text:       vl.text,
 			FontSize:   n.st.FontSize,
 			FontWeight: n.st.FontWeight,
 			Color:      fg,
 		})
 	}
 	if focused && n.marked == "" {
-		runes := []rune(n.text)
-		caret := n.caret
-		if caret < 0 {
-			caret = 0
-		}
-		if caret > len(runes) {
-			caret = len(runes)
-		}
-		lineIdx, col := caretLineCol(runes, caret)
-		lineText := ""
-		if lineIdx >= 0 && lineIdx < len(lines) {
-			lineText = lines[lineIdx]
-		}
-		prefix := runePrefix(lineText, col)
-		lm := e.measureText(prefix, n.st.FontSize, n.st.FontWeight)
-		lineWidth := e.measureText(lineText, n.st.FontSize, n.st.FontWeight).Width
-		x := cr.X - n.scrollX
-		switch n.st.TextAlign {
-		case TextCenter:
-			x += (cr.W - lineWidth) / 2
-		case TextEnd:
-			x += cr.W - lineWidth
-		}
-		x += lm.Width
-		top := cr.Y + float64(lineIdx)*lineH - n.scrollY
+		offX, _, topInContent := e.textAreaCaretGeometry(n, vLines, float64(n.caret), lineH)
+		x := cr.X - n.scrollX + offX
+		top := cr.Y - n.scrollY + topInContent
 		s.Ops = append(s.Ops, Op{
 			Kind:  OpLine,
 			X:     x,

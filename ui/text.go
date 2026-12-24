@@ -73,16 +73,25 @@ func (e *Engine) wrapText(text string, size float64, weight FontWeight, maxWidth
 			lines = append(lines, "")
 			continue
 		}
-		start := 0
+		// Step by grapheme clusters rather than raw runes so wrapping never
+		// splits combining marks, emoji ZWJ sequences or regional flags.
+		bs := graphemeBoundariesOfRunes(runes)
+		m := len(bs) - 1
+		clW := make([]float64, m)
+		isSpace := make([]bool, m)
+		for k := 0; k < m; k++ {
+			r0, r1 := bs[k], bs[k+1]
+			clW[k] = e.measureText(string(runes[r0:r1]), size, weight).Width
+			isSpace[k] = r0+1 == r1 && runes[r0] == ' '
+		}
+		start := 0 // cluster index
 		width := 0.0
 		lastSpace := -1
-		for i := 0; i < len(runes); {
-			rw := e.measureText(string(runes[i]), size, weight).Width
+		for i := 0; i < m; {
+			rw := clW[i]
 			if width+rw > maxWidth && i > start {
-				if runes[i] == ' ' {
-					// A trailing space pushed the line over: break before it
-					// and drop it instead of backing up to an earlier space.
-					lines = append(lines, strings.TrimRight(string(runes[start:i]), " "))
+				if isSpace[i] {
+					lines = append(lines, strings.TrimRight(string(runes[bs[start]:bs[i]]), " "))
 					start = i + 1
 					width = 0
 					lastSpace = -1
@@ -90,30 +99,30 @@ func (e *Engine) wrapText(text string, size float64, weight FontWeight, maxWidth
 					continue
 				}
 				if lastSpace >= start {
-					lines = append(lines, strings.TrimRight(string(runes[start:lastSpace]), " "))
+					lines = append(lines, strings.TrimRight(string(runes[bs[start]:bs[lastSpace]]), " "))
 					start = lastSpace + 1
 				} else {
-					lines = append(lines, string(runes[start:i]))
+					lines = append(lines, string(runes[bs[start]:bs[i]]))
 					start = i
 				}
 				width = 0
 				lastSpace = -1
 				for j := start; j < i; j++ {
-					width += e.measureText(string(runes[j]), size, weight).Width
-					if runes[j] == ' ' {
+					width += clW[j]
+					if isSpace[j] {
 						lastSpace = j
 					}
 				}
 				continue
 			}
-			if runes[i] == ' ' {
+			if isSpace[i] {
 				lastSpace = i
 			}
 			width += rw
 			i++
 		}
-		if start < len(runes) {
-			line := strings.TrimRight(string(runes[start:]), " ")
+		if start < m {
+			line := strings.TrimRight(string(runes[bs[start]:]), " ")
 			if line != "" || start == 0 {
 				lines = append(lines, line)
 			}
@@ -193,16 +202,22 @@ func (e *Engine) measureText(text string, size float64, weight FontWeight) TextM
 
 func splitTextLines(s string) []string { return strings.Split(s, "\n") }
 
-// textIndexAtX returns the nearest rune boundary to x inside one line.
+// textIndexAtX returns the nearest grapheme-boundary rune index to x inside one
+// line, measuring prefixes up to cluster boundaries so a hit never lands in the
+// middle of a combining sequence, ZWJ emoji or surrogate pair.
 func (e *Engine) textIndexAtX(runes []rune, x, size float64, weight FontWeight) int {
-	best := 0
+	if len(runes) == 0 {
+		return 0
+	}
+	bs := graphemeBoundariesOfRunes(runes)
+	best := bs[0]
 	bestDist := math.Abs(x)
-	width := 0.0
-	for i, r := range runes {
-		width += e.measureText(string(r), size, weight).Width
-		if d := math.Abs(x - width); d < bestDist {
+	for k := 1; k < len(bs); k++ {
+		b := bs[k]
+		w := e.measureText(string(runes[:b]), size, weight).Width
+		if d := math.Abs(x - w); d < bestDist {
 			bestDist = d
-			best = i + 1
+			best = b
 		}
 	}
 	return best
@@ -218,33 +233,8 @@ func (e *Engine) textIndexAtPoint(n *Node, x, y float64) int {
 		display, _, _, _ := e.textInputDisplay(n)
 		return e.textIndexAtX([]rune(display), x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight)
 	}
-	lines := splitTextLines(n.text)
-	lineH, _ := e.multiLineHeight(n)
-	lineIdx := 0
-	if lineH > 0 {
-		lineIdx = int(math.Floor((y - cr.Y + n.scrollY) / lineH))
-	}
-	if lineIdx < 0 {
-		lineIdx = 0
-	}
-	if lineIdx >= len(lines) {
-		lineIdx = len(lines) - 1
-	}
-	line := lines[lineIdx]
-	lineW := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width
-	baseX := cr.X
-	switch n.st.TextAlign {
-	case TextCenter:
-		baseX += (cr.W - lineW) / 2
-	case TextEnd:
-		baseX += cr.W - lineW
-	}
-	col := e.textIndexAtX([]rune(line), x-baseX+n.scrollX, n.st.FontSize, n.st.FontWeight)
-	start := 0
-	for i := 0; i < lineIdx; i++ {
-		start += len([]rune(lines[i])) + 1
-	}
-	return start + col
+	vLines := e.textAreaVisualLines(n, n.text)
+	return e.textAreaRuneIndexAtPoint(n, x, y, n.text, vLines)
 }
 
 func caretLineCol(runes []rune, caret int) (line, col int) {
@@ -334,38 +324,21 @@ func (e *Engine) syncTextAreaScroll(n *Node, revealCaret bool) {
 	display := n.text
 	caret := n.caret
 	if n.marked != "" {
-		display, _, caret = n.composedText()
+		d, _, compEnd := n.composedText()
+		display, caret = d, compEnd
 	}
-	runes := []rune(display)
-	if caret < 0 {
-		caret = 0
-	} else if caret > len(runes) {
-		caret = len(runes)
-	}
-	lines := splitTextLines(display)
+	lines, contentW := e.textAreaVisualLinesWidth(n, display, cr.W)
 	lineH, _ := e.multiLineHeight(n)
-	contentW := 0.0
-	for _, line := range lines {
-		if lw := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width; lw > contentW {
-			contentW = lw
-		}
-	}
 	contentH := float64(len(lines)) * lineH
 	n.scrollMax = math.Max(0, contentH-cr.H)
 	n.scrollXMax = math.Max(0, contentW-cr.W)
 	n.scrollY = clamp(n.scrollY, 0, n.scrollMax)
 	n.scrollX = clamp(n.scrollX, 0, n.scrollXMax)
-	if !revealCaret || cr.W <= 0 || cr.H <= 0 {
+	if !revealCaret || cr.W <= 0 || cr.H <= 0 || len(lines) == 0 {
 		return
 	}
 
-	line, col := caretLineCol(runes, caret)
-	if line < 0 || line >= len(lines) {
-		return
-	}
-	lineText := lines[line]
-	lineW := e.measureText(lineText, n.st.FontSize, n.st.FontWeight).Width
-	caretX := textLineAlignOffset(cr.W, lineW, n.st.TextAlign) + e.measureText(runePrefix(lineText, col), n.st.FontSize, n.st.FontWeight).Width
+	caretX, _, top := e.textAreaCaretGeometry(n, lines, float64(caret), lineH)
 	padX := math.Min(4, cr.W/4)
 	if caretX < n.scrollX+padX {
 		n.scrollX = math.Max(0, caretX-padX)
@@ -374,7 +347,6 @@ func (e *Engine) syncTextAreaScroll(n *Node, revealCaret bool) {
 	}
 	n.scrollX = clamp(n.scrollX, 0, n.scrollXMax)
 
-	top := float64(line) * lineH
 	bottom := top + lineH
 	if top < n.scrollY {
 		n.scrollY = top

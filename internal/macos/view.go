@@ -189,6 +189,13 @@ func registerViewClass() {
 			dy := msgSendFloat(ev, sel("scrollingDeltaY"))
 			st.callbacks.OnScroll(x, y, normalizeScrollDelta(dx, precise), normalizeScrollDelta(dy, precise))
 		}),
+		method("flagsChanged:", func(self id, _ objc.SEL, ev id) {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnModifiers == nil || ev == 0 {
+				return
+			}
+			st.callbacks.OnModifiers(modifiersFromFlags(msgUint(ev, sel("modifierFlags"))))
+		}),
 		method("keyDown:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
 			if st == nil || st.callbacks.OnKey == nil {
