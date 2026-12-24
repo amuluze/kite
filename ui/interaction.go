@@ -83,6 +83,7 @@ type nodeInteraction struct {
 	imgSmoothing       ImageSmoothing
 	imgSmoothingSet    bool
 	pathCache          map[string]cachedPathEntry
+	trans              *nodeTransitionState
 }
 
 func (n *Node) ensureInter() *nodeInteraction {
@@ -319,10 +320,22 @@ func (e *Engine) releasePointerCapture() {
 	}
 }
 
-// HandleFocusLoss releases pointer capture and stuck pressed states when the
-// native window loses key focus. Keyboard focus itself is retained by the
+// HandleFocusLoss releases pointer capture and stuck pressed/drag states when
+// the native window loses key focus. Keyboard focus itself is retained by the
 // engine so returning to the window restores the previous focused widget.
+// It runs the full CancelActiveGestures cleanup.
 func (e *Engine) HandleFocusLoss() {
+	e.CancelActiveGestures()
+}
+
+// CancelActiveGestures cancels all in-progress pointer presses, drags (slider,
+// scrollbar, text selection, read-only selection, list/link tab drags, picker
+// drags), pointer capture, file-drop hover target, hover chain and held
+// modifier flags without firing OnClick or pointer-up activation handlers.
+// Window blur (key resign, app deactivation, first-responder resign) calls this
+// so a drag interrupted by switching apps cannot continue moving values or
+// trigger a click later. Keyboard focus is retained. Safe to call repeatedly.
+func (e *Engine) CancelActiveGestures() {
 	if e == nil || e.closed.Load() {
 		return
 	}
@@ -331,6 +344,41 @@ func (e *Engine) HandleFocusLoss() {
 	if e.pressed != nil {
 		e.pressed.setPressFlag(false)
 		e.pressed = nil
+	}
+	if e.dragSlider != nil {
+		e.dragSlider.setPressFlag(false)
+		e.dragSlider = nil
+	}
+	if e.dragSelect != nil {
+		e.dragSelect.setPressFlag(false)
+		e.dragSelect = nil
+	}
+	if e.dragPicker != nil {
+		e.dragPicker = nil
+	}
+	if e.dragText != nil {
+		e.dragText = nil
+		e.textSelMode = 0
+	}
+	if e.roSelDrag != nil {
+		e.roSelDrag = nil
+	}
+	if e.scrollDrag != nil {
+		e.scrollDrag = nil
+	}
+	if e.dragTabClose != nil {
+		e.dragTabClose.tabCloseDownIdx = -1
+		e.dragTabClose = nil
+	}
+	if e.dragLinkNode != nil {
+		e.dragLinkNode = nil
+		e.dragLinkSpan = -1
+	}
+	if e.fileDropTarget != nil {
+		e.fileDropTarget = nil
+	}
+	if e.hovered != nil || len(e.hoverChain) > 0 {
+		e.setHovered(nil)
 	}
 	e.invalidateNow()
 }

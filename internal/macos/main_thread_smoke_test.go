@@ -776,6 +776,9 @@ func runWindowLifecycleMainThreadSmoke() error {
 	if !sendBool(savePanel, "canCreateDirectories") {
 		return fmt.Errorf("save panel canCreateDirectories not enabled")
 	}
+	if err := runV07NativeShellSmoke(a, pumpRunLoop); err != nil {
+		return err
+	}
 	return nil
 }
 

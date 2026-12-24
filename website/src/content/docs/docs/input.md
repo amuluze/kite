@@ -19,7 +19,15 @@ ui.Engine
 ui.Engine.Scene → macos.PaintScene (CoreGraphics / CoreText)
 ```
 
-窗口无事件时不会运行任何定时器或帧循环；`Signal.Set` 或输入事件是唯一的重绘触发源。
+空闲窗口（无活跃 `Transition` 过渡）不运行任何定时器或帧循环；重绘由 `Signal.Set`、输入事件或活跃过渡期间的有限帧泵触发，过渡一结束定时器即停止、不再请求帧。
+
+## 触控板手势、滚轮惯性与失活手势取消（macOS）
+
+- **Ctrl+click 上下文菜单**：`KiteView` 的 `mouseDown:` 在 `mods & ui.ModCtrl != 0` 时路由到 `OnRightMouseDown`（与右键点击一致弹出 `Node.ContextMenu`），且优先于窗口拖动区域判定与普通左键按下；普通左键点击不受影响。`flagsChanged:` 继续调用 `Engine.HandleModifiers` 实时同步修饰键按下/抬起状态。
+- **捏合缩放 `Config.OnMagnify`**：原生 `magnifyWithEvent:` 回调读取事件 `magnification` 增量与视图坐标 `(x, y)` 传给 `Config.OnMagnify(x, y, magnification)`。缩放倍率因子为 `1 + magnification`；应用可用 `Node.Transform(ui.ScaleAround(1+magnification, 1+magnification, x, y).Mul(currentTransform))` 做围绕光标位置的连续缩放（`Engine` 指针命中与绘制已四链路同步）。
+- **轻扫 `Config.OnSwipe`**：`swipeWithEvent:` 提取 `deltaX`/`deltaY` 按主轴符号映射为 `SwipeLeft`（`dx<0`）、`SwipeRight`（`dx>0`）、`SwipeUp`（`dy>0`）、`SwipeDown`（`dy<0`）传给 `Config.OnSwipe(dir)`。`OnSwipe` 为 nil（默认）时处理器直接返回、不劫持滑动手势，普通滚动滚动事件（`scrollWheel:`）不受影响。
+- **滚轮惯性相位（`momentumPhase`）**：`scrollWheel:` 同时读取 `NSEvent.momentumPhase` 传给 `Engine.HandleScrollDeltaPhase`（`momentumPhase == ScrollPhaseNone(0)` 表示手指接触非惯性滚动，非零为惯性阶段，`ScrollPhaseBegan/Stationary/Changed/Ended/Cancelled` 常量与 AppKit `NSEventPhase` 值一致）。惯性进行中调用程序化 `node.ScrollTo` / `ScrollToX` / `ScrollToIndex` 时，Engine 会抑制后续惯性尾部的滚动增量，避免惯性末尾把程序设定的滚动位置覆盖掉；当收到惯性 `Ended`/`Cancelled` 或新的手指非惯性滚动（`momentumPhase == 0`）时立即恢复响应（手指滚动永不被抑制）。
+- **失活自动取消手势（`CancelActiveGestures`）**：当窗口失去 key 焦点、视图 `resignFirstResponder` 或整个应用失活（`applicationDidResignActive:`）时，框架自动调用 `Engine.CancelActiveGestures()`（`HandleFocusLoss` 也统一走它）。它会一次性清理指针捕获、`pressed`、滑块/滚动条/文本拖选/链接等拖拽状态、文件拖入悬停目标、hover 链以及持有的修饰键，且**绝不触发 `OnClick` 或 pointer-up 激活**。因此用户按住按钮或拖动滑块中途切换去别的应用，再松鼠标不会误触发点击或继续拖动。
 
 ## 指针
 
@@ -30,7 +38,7 @@ ui.Engine.Scene → macos.PaintScene (CoreGraphics / CoreText)
 | 释放 | 结束滑块拖拽或文本拖选；只有释放点仍位于按下的节点内时才触发 `OnClick` 或切换布尔信号。 |
 | 拖拽 | 滑块继续跟随指针 X 位置并写入信号；文本控件从按下位置拖到释放位置扩展选区，可跨行或拖出控件裁剪区域。 |
 | 离开窗口 | AppKit `mouseExited:` 触发 `HandleMouseLeave()`，清除悬停状态。 |
-| 滚轮 / 触控板滚动 | 原生 `scrollWheel:` 读取 `scrollingDeltaX` 与 `scrollingDeltaY`，经 `Engine.HandleScrollDelta` 按方向交给指针下可移动的垂直/横向 Scroll 或固定尺寸 TextArea；内层该轴无溢出或已到对应方向边界时向外层传递。 |
+| 滚轮 / 触控板滚动 | 原生 `scrollWheel:` 读取 `scrollingDeltaX` 与 `scrollingDeltaY`，经 `Engine.HandleScrollDeltaPhase`（`momentumPhase` 传入惯性相位；非 macOS/旧后端回退 `HandleScrollDelta`）按方向交给指针下可移动的垂直/横向 Scroll 或固定尺寸 TextArea；内层该轴无溢出或已到对应方向边界时向外层传递，惯性中程序化 `ScrollTo` 受尾部增量保护。 |
 
 鼠标坐标以点为单位，原点在内容区左上角。引擎在 AppKit 未翻转视图中把左下角坐标转换为左上角坐标；窗口缩放由 `windowDidResize:` 触发重绘，`Scene` 收到新尺寸后重新布局。
 

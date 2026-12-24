@@ -2,7 +2,7 @@
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它同时吸收 MyGo 1.0 原生 UI 与 Viva 的优点：视图只运行一次、状态用信号绑定；组件与样式类型化、无反射、无运行时样式解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
-当前版本：`v0.6.0`（早期预览）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
+当前版本：`v0.7.0`（早期预览）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
 
 ```go
 count := ui.NewSignal(0)
@@ -33,6 +33,8 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 ## 特性
 
 - **原生 macOS 窗口与菜单**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义；`App.SetMenu` 创建原生应用菜单栏、子菜单、快捷键与勾选态；`Window.Alert` 显示原生模态 `NSAlert`；`Window.OpenFile` / `Window.SaveFile` 弹出原生文件打开/保存面板；任意节点可挂 `.OnDropFiles(fn)` 接收 Finder 文件拖入（悬停 Accent 描边反馈）；输入框悬停自动显示 I 型光标，链接悬停显示手型光标。
+- **macOS 桌面壳层（v0.7）**：`NewApp` 默认安装标准主菜单（`DefaultMainMenu`：App/Edit/Window，Quit 走 `terminate:` 与 `OnShouldClose` 策略、Close 走 `performClose:`，可用 `SetDefaultMenu`/`SetMenu` 控制）；`MenuHandle` 按 `MenuItem.Key` 原地更新勾选/禁用/标题不重建菜单，支持原生 `Selector` 选择子；非阻塞 `AlertSheet`/`OpenFileSheet`/`SaveFileSheet` 与 `ShowFormModal` 自定义表单弹窗（子 `ui.Engine` 跑 `owner` 树生命周期、Escape/Enter）；窗口位置/尺寸/置顶/全屏请求/窗口透明度/`Show`/`Hide`/`Focus` 与按调用方指定路径的 `SaveWindowFrame`/`RestoreWindowFrame`（异常显示器回退居中夹取），可配最后窗口关闭退出策略与 Dock `OnReopen`；状态栏 `StatusItem` 原生菜单图标、本地通知（未打包二进制优雅返回 `ErrNotificationsUnavailable` 不抛系统异常）、触控板捏合/轻扫回调、惯性滚动相位保护程序化 `ScrollTo`、Ctrl+click 触发右键菜单、应用/窗口失活自动 `CancelActiveGestures` 清理拖拽与按压。
+- **受控状态过渡（v0.7）**：`Transition` 只驱动 paint-only 的背景/前景/边框色与透明度（默认 150ms、上限 300ms、easeOutCubic），中途改目标从当前显示值起算不排队；`Show` 移除/关闭取消，尊重 macOS Reduce Motion（开启立即跳终值），全部完成后停止 timer 且不再标记 `paintDirty`（空闲窗口零帧循环）。同时修复了 `Icon` Path 图标在非原点布局位置绘制到屏幕左上角的位置偏移问题。
 - **原生绘制与 v0.6 绘制原语**：CoreGraphics 画圆角矩形、描边、线段与纯 Go `Path`（NonZero/EvenOdd 填充、线帽/连接/虚线）、位图（`LoadImage` 标准库解码 PNG/JPEG/GIF，`FitContain/Cover/Stretch/Original` 与圆角裁剪，后端有界 LRU `CGImage` 缓存不逐帧重建）、外阴影、多色线性渐变、`BeginTransparencyLayer` 子树组透明度与 2D 仿射变换；CoreText 绘制文字（CTLine 缓存与颜色解耦，绘制时设置填充色与字距），布局与绘制共用同一套度量。`Op` 布局在 v0.6 一次性定好供 1.0 冻结（新 `OpKind` 只追加、专用载荷进 `Scene` 表由 `Ref` 索引），`PaintScene` 严格断言状态栈平衡。
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`、`OnCleanup`；写入相等值不触发；Memo 值未变时截断传播。Effect 每次重跑或 `Stop` 前释放本次运行创建的子 Effect/Memo 与清理回调；`Show`/`Each`/`Dynamic` 分支或行移除、窗口关闭均释放所属 owner。
@@ -50,7 +52,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
 
-作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v0.6.0`；在本仓库检出中直接构建与运行：
+作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v0.7.0`；在本仓库检出中直接构建与运行：
 
 ```bash
 CGO_ENABLED=0 go build ./...

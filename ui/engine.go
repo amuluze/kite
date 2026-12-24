@@ -51,38 +51,41 @@ type Engine struct {
 	layoutVisits  int
 	invalidate    func()
 
-	hovered         *Node
-	pressed         *Node
-	focused         *Node
-	pointerCapture  *Node
-	hoverChain      []*Node
-	hoverChainNext  []*Node
-	dragSlider      *Node
-	dragPicker      *Node
-	dragText        *Node
-	roSelDrag       *Node
-	fileDropTarget  *Node
-	dropDispatching bool
-	axTargets       []*Node
-	dragSelect      *Node
-	dragTabClose    *Node
-	dragLinkNode    *Node
-	dragLinkSpan    int
-	selectPopup     SelectPopupHandler
-	typeaheadNode   *Node
-	typeaheadBuf    string
-	typeaheadAt     time.Time
-	nowFn           func() time.Time
-	clock           *manualClock
-	heldMods        Modifiers
-	scrollDrag      *Node
-	scrollDragAxis  Direction
-	scrollDragGrab  float64
-	textSelMode     int // 0 = character, 1 = word, 2 = line while dragging text
-	textSelStart    int
-	textSelEnd      int
-	clipboard       Clipboard
-	urlOpener       func(string)
+	hovered                *Node
+	pressed                *Node
+	focused                *Node
+	pointerCapture         *Node
+	hoverChain             []*Node
+	hoverChainNext         []*Node
+	dragSlider             *Node
+	dragPicker             *Node
+	dragText               *Node
+	roSelDrag              *Node
+	fileDropTarget         *Node
+	dropDispatching        bool
+	axTargets              []*Node
+	dragSelect             *Node
+	dragTabClose           *Node
+	dragLinkNode           *Node
+	dragLinkSpan           int
+	selectPopup            SelectPopupHandler
+	typeaheadNode          *Node
+	typeaheadBuf           string
+	typeaheadAt            time.Time
+	nowFn                  func() time.Time
+	clock                  *manualClock
+	transCtl               *transitionController
+	heldMods               Modifiers
+	scrollDrag             *Node
+	scrollDragAxis         Direction
+	scrollDragGrab         float64
+	scrollMomentumActive   bool
+	scrollSuppressMomentum bool
+	textSelMode            int // 0 = character, 1 = word, 2 = line while dragging text
+	textSelStart           int
+	textSelEnd             int
+	clipboard              Clipboard
+	urlOpener              func(string)
 
 	closed   atomic.Bool
 	wakeID   uint64
@@ -277,6 +280,7 @@ func (e *Engine) Resize(width, height float64) {
 // it, and is overwritten by that call. Copy the slice to keep it longer.
 func (e *Engine) Scene(width, height, scale float64) Scene {
 	e.DrainPosted()
+	e.tickTransitions()
 	if width > 0 && height > 0 {
 		if e.width != width || e.height != height {
 			e.width, e.height = width, height
@@ -1192,6 +1196,7 @@ func (e *Engine) dropDetached() {
 	if e.pointerCapture != nil && (e.pointerCapture.detached || !nodeAttached(e.root, e.pointerCapture)) {
 		e.releasePointerCapture()
 	}
+	e.pruneDetachedTransitions()
 }
 
 func (e *Engine) moveFocus(delta int) {
@@ -1851,9 +1856,47 @@ func (e *Engine) HandleScroll(x, y, dy float64) {
 // in the requested direction. Containers at a boundary or without overflow on
 // that axis yield to outer containers. Positive dy moves toward later vertical
 // content; upward scrolling breaks bottom-follow, reaching bottom restores it.
+// Scroll phase bit values passed to HandleScrollDeltaPhase match AppKit's
+// NSEventPhase constants and are used with NSEvent.momentumPhase (inertia only).
+const (
+	ScrollPhaseNone       = 0
+	ScrollPhaseBegan      = 1
+	ScrollPhaseStationary = 2
+	ScrollPhaseChanged    = 4
+	ScrollPhaseEnded      = 8
+	ScrollPhaseCancelled  = 16
+)
+
+// HandleScrollDelta applies a non-momentum (finger/wheel) scroll delta.
 func (e *Engine) HandleScrollDelta(x, y, dx, dy float64) {
+	e.HandleScrollDeltaPhase(x, y, dx, dy, ScrollPhaseNone)
+}
+
+// HandleScrollDeltaPhase handles trackpad wheel scroll with its momentumPhase
+// (0 for finger touch contact; NSEventPhase bits for inertia). Programmatic
+// ScrollTo/ScrollToX/ScrollToIndex calls during active inertia suppress trailing
+// momentum deltas so inertia tails cannot overwrite the target position. A new
+// finger scroll (momentumPhase == 0) or momentum Ended/Cancelled phase clears
+// the suppression immediately.
+func (e *Engine) HandleScrollDeltaPhase(x, y, dx, dy float64, momentumPhase uint) {
 	if e == nil || e.closed.Load() {
 		return
+	}
+	if momentumPhase != ScrollPhaseNone {
+		e.scrollMomentumActive = true
+		if e.scrollSuppressMomentum {
+			if momentumPhase&(ScrollPhaseEnded|ScrollPhaseCancelled) != 0 {
+				e.scrollMomentumActive = false
+				e.scrollSuppressMomentum = false
+			}
+			return
+		}
+		if momentumPhase&(ScrollPhaseEnded|ScrollPhaseCancelled) != 0 {
+			e.scrollMomentumActive = false
+		}
+	} else {
+		e.scrollMomentumActive = false
+		e.scrollSuppressMomentum = false
 	}
 	prevCtx := e.enterEngineContext()
 	defer prevCtx.restore()
@@ -1900,6 +1943,12 @@ func (e *Engine) HandleScrollDelta(x, y, dx, dy float64) {
 	}
 	if changed {
 		e.invalidateNow()
+	}
+}
+
+func (e *Engine) markProgrammaticScroll() {
+	if e != nil && e.scrollMomentumActive {
+		e.scrollSuppressMomentum = true
 	}
 }
 
