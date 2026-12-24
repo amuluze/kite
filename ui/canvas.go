@@ -196,6 +196,8 @@ type cachedPathEntry struct {
 	path Path
 }
 
+// Experimental: cache key semantics and eviction limits are not part of the 1.0 frozen contract.
+//
 // CachedPath returns the Path built by build for key, rebuilding it only when
 // key was not cached before or the callback's bounds Rect (origin or size)
 // changed. Unchanged repaints reuse the cached Path value without calling build.

@@ -14,12 +14,12 @@ description: 准备环境，把 Kite 加入 Go 模块，打开第一个窗口。
 
 ## 把 Kite 加入项目
 
-模块路径为 `github.com/amuluze/kite`。当前版本为 `v0.8.0`（早期预览，Apache License 2.0），建议按 tag 获取可复现版本：
+模块路径为 `github.com/amuluze/kite`。当前版本为 `v1.0.0-rc.1`（1.0 发布候选，Apache License 2.0），建议按 tag 获取可复现版本：
 
 ```sh
 mkdir hello && cd hello
 go mod init example.com/hello
-go get github.com/amuluze/kite@v0.8.0
+go get github.com/amuluze/kite@v1.0.0-rc.1
 ```
 
 在 Kite 仓库内改框架本身，或者不想发布模块时，用 `replace` 指向本地检出：
@@ -104,6 +104,11 @@ AppKit 要求 UI 在主线程创建和驱动：
 `Config.OnShouldClose` 接到 AppKit 窗口的 `windowShouldClose:` 委托：用户点击红色关闭按钮、按 Cmd+W 或触发标准窗口关闭动作时，于主线程同步调用，返回 `false` 取消关闭。可在回调中同步调用 `Window.Alert` 弹原生确认框（回调内不要调用 `Window.Close`）：
 
 ```go
+app := kite.NewApp()
+var err error
+edited := ui.NewSignal(false)
+view := func() {}
+
 var win *kite.Window
 win, err = app.NewWindow(kite.Config{
     Title: "Editor", Width: 640, Height: 480, Resizable: true,

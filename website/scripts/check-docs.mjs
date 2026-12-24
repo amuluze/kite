@@ -16,7 +16,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_WEBSITE_DIR = path.resolve(SCRIPT_DIR, '..');
 export const DEFAULT_REPO_ROOT = path.resolve(DEFAULT_WEBSITE_DIR, '..');
-export const GO_PACKAGES = ['github.com/amuluze/kite', 'github.com/amuluze/kite/ui'];
+export const GO_PACKAGES = ['github.com/amuluze/kite', 'github.com/amuluze/kite/ui', 'github.com/amuluze/kite/update'];
+export const REVERSE_COVERAGE_ALLOWLIST = {};
 
 const SLUG_RE = /^[a-z0-9][a-z0-9/_-]*$/;
 
@@ -274,7 +275,7 @@ function normalizeSignature(sig) {
 }
 
 export function canonicalStructFields(body) {
-  const clean = body.replace(/\/\/[^\n]*/g, ' ');
+  const clean = body.replace(/\/\/[^\n]*/g, ' ').replace(/`[^`\n]*`/g, ' ');
   const parts = [];
   let depth = 0;
   let cur = '';
@@ -305,20 +306,37 @@ export function canonicalStructFields(body) {
   return out.join(';');
 }
 
+export function parseRecvType(inner) {
+  const parts = (inner || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  const typePart = parts.length >= 2 ? parts.slice(1).join(' ') : parts[0];
+  return typePart.replace(/\s+/g, '');
+}
+
+function addToMapSet(map, key, value) {
+  if (!map.has(key)) map.set(key, new Set());
+  map.get(key).add(value);
+}
+
 export function collectGoDeclarations(godocTexts) {
   const funcs = new Map();
+  const methods = new Map();
   const structs = new Map();
   for (const text of godocTexts) {
-    for (const m of text.matchAll(/^\s*func (?:\([^)]*\)\s*)?([A-Z][A-Za-z0-9_]*)[^\n]*/gm)) {
-      const name = m[1];
-      if (!funcs.has(name)) funcs.set(name, new Set());
-      funcs.get(name).add(normalizeSignature(m[0]));
+    for (const m of text.matchAll(/^\s*func (?:\(([^)]*)\)\s*)?([A-Z][A-Za-z0-9_]*)[^\n]*/gm)) {
+      const name = m[2];
+      const norm = normalizeSignature(m[0]);
+      if (m[1] !== undefined) {
+        addToMapSet(methods, `${parseRecvType(m[1])}.${name}`, norm);
+      } else {
+        addToMapSet(funcs, name, norm);
+      }
     }
-    for (const m of text.matchAll(/^type ([A-Z][A-Za-z0-9_]*) struct \{\n([\s\S]*?)^\}/gm)) {
-      structs.set(m[1], canonicalStructFields(m[2]));
+    for (const m of text.matchAll(/^type ([A-Z][A-Za-z0-9_]*)(?:\[[^\]]*\])? struct \{\n([\s\S]*?)^\}/gm)) {
+      addToMapSet(structs, m[1], canonicalStructFields(m[2]));
     }
   }
-  return { funcs, structs };
+  return { funcs, methods, structs };
 }
 
 export function loadGoDocDeclarations(repoRoot, runGoDoc) {
@@ -356,17 +374,19 @@ export function checkGoApiSpans(docFiles, decls) {
         .filter(Boolean);
       const recv = parts[0].match(/^func (\([^)]*\))\s*/)?.[1];
       for (const part of parts) {
-        const structMatch = part.match(/^type ([A-Z][A-Za-z0-9_]*) struct \{([\s\S]*)\}$/);
+        const structMatch = part.match(/^type ([A-Z][A-Za-z0-9_]*)(?:\[[^\]]*\])? struct \{([\s\S]*)\}$/);
         if (structMatch) {
           checkedStructs++;
-          const actual = decls.structs.get(structMatch[1]);
-          if (!actual) {
+          const rawActual = decls.structs.get(structMatch[1]);
+          const actualSet = rawActual instanceof Set ? rawActual : (typeof rawActual === 'string' ? new Set([rawActual]) : null);
+          if (!actualSet || actualSet.size === 0) {
             errors.push(`${label}: 文档中的 struct 类型 ${structMatch[1]} 在 go doc 中不存在`);
           } else {
             const docFields = canonicalStructFields(structMatch[2]);
-            if (docFields !== actual) {
+            if (!actualSet.has(docFields)) {
+              const shownActual = [...actualSet].slice(0, 2).join(' 或 ');
               errors.push(
-                `${label}: ${structMatch[1]} 字段与源码不一致\n    文档: ${docFields}\n    源码: ${actual}`,
+                `${label}: ${structMatch[1]} 字段与源码不一致\n    文档: ${docFields}\n    源码: ${shownActual}`,
               );
             }
           }
@@ -383,7 +403,17 @@ export function checkGoApiSpans(docFiles, decls) {
         const name = sig.match(/^func (?:\([^)]*\)\s*)?([A-Za-z0-9_]+)/)?.[1];
         if (!name || !/^[A-Z]/.test(name)) continue;
         checkedFuncs++;
-        const candidates = decls.funcs.get(name);
+        const sigRecv = sig.match(/^func\s*\(([^)]*)\)/);
+        let candidates;
+        if (sigRecv && decls.methods instanceof Map) {
+          const rkey = `${parseRecvType(sigRecv[1])}.${name}`;
+          candidates = decls.methods.get(rkey);
+          if (!candidates && decls.methods.size > 0) {
+            errors.push(`${label}: 文档方法接收者与名称在 go doc 中不存在：\`${sig}\``);
+            continue;
+          }
+        }
+        if (!candidates) candidates = decls.funcs.get(name);
         if (!candidates) {
           errors.push(`${label}: 文档函数/方法 ${name} 在 go doc 中不存在（\`${sig}\`）`);
         } else if (!candidates.has(normalizeSignature(sig))) {
@@ -513,15 +543,203 @@ export function loadCLIFlagSpecs(repoRoot, runFlagSpecs) {
   }
 }
 
+export function loadAPISymbolInventory(repoRoot, runInventory) {
+  const raw = runInventory
+    ? runInventory()
+    : execFileSync('go', ['run', './internal/apidump'], {
+        cwd: repoRoot,
+        env: { ...process.env, CGO_ENABLED: '0' },
+        encoding: 'utf8',
+        maxBuffer: 32 * 1024 * 1024,
+      });
+  return typeof raw === 'string' ? JSON.parse(raw) : raw;
+}
+
+function normalizeSpace(s) {
+  return (s || '').replace(/\s+/g, ' ').trim();
+}
+
+function structInnerBody(structBody) {
+  return structBody.replace(/^\s*type\s+[A-Z][A-Za-z0-9_]*(?:\[[^\]]*\])?\s*struct\s*\{/, '').replace(/\}\s*$/, '');
+}
+
+// G5: every exported symbol in AST/go doc inventory must appear in api.mdx or
+// component pages (apiFiles), unless explicitly listed in allowlist with a
+// non-empty reason string. Stale or redundant allowlist entries also fail.
+export function checkReverseSymbolCoverage(inventory, docFiles, allowlist = {}) {
+  const errors = [];
+  const coveredFuncSigs = new Set();
+  const coveredStructFields = new Map();
+  const coveredTypeNames = new Set();
+  const coveredNonStructSigs = new Set();
+  const bareTypeMentions = new Set();
+
+  for (const { text } of docFiles) {
+    const prose = stripFencedCode(text);
+    for (const span of prose.matchAll(/(?<!`)`([^`\n]+)`(?!`)/g)) {
+      const raw = span[1].replace(/\\\|/g, '|').trim();
+      const parts = raw.split('·').map((s) => s.trim()).filter(Boolean);
+      let recv = parts[0].match(/^func (\([^)]*\))\s*/)?.[1];
+      for (const part of parts) {
+        const sm = part.match(/^type ([A-Z][A-Za-z0-9_]*)(?:\[[^\]]*\])? struct \{([\s\S]*)\}$/);
+        if (sm) {
+          const fstr = canonicalStructFields(sm[2]);
+          if (!coveredStructFields.has(sm[1])) coveredStructFields.set(sm[1], new Set());
+          coveredStructFields.get(sm[1]).add(fstr);
+          coveredTypeNames.add(sm[1]);
+          continue;
+        }
+        if (/^type [A-Z][A-Za-z0-9_]*$/.test(part)) {
+          bareTypeMentions.add(part.slice(5));
+          continue;
+        }
+        if (part.startsWith('type ')) {
+          coveredNonStructSigs.add(normalizeSpace(part));
+          continue;
+        }
+        let sig = null;
+        if (part.startsWith('func ')) {
+          sig = part;
+          const rm = part.match(/^func (\([^)]*\))/);
+          if (rm) recv = rm[1];
+        } else if (recv && /^[A-Z][A-Za-z0-9_]*\(/.test(part)) {
+          sig = `func ${recv} ${part}`;
+        }
+        if (sig) {
+          const rm = sig.match(/^func\s*\(([^)]*)\)/);
+          const nm = sig.match(/^func (?:\([^)]*\)\s*)?([A-Za-z0-9_]+)/)?.[1];
+          if (nm) {
+            const key = rm ? `${parseRecvType(rm[1])}.${nm}` : `.${nm}`;
+            coveredFuncSigs.add(`${key}||${normalizeSignature(sig)}`);
+          }
+        }
+      }
+    }
+  }
+
+  const allSymbols = new Map();
+  const record = (id, covered, desc) => {
+    allSymbols.set(id, { covered, desc });
+  };
+
+  for (const p of inventory.packages || []) {
+    const pkgShort = p.import_path.split('/').pop();
+    for (const t of p.types || []) {
+      if (t.kind === 'struct') {
+        const expectedFields = canonicalStructFields(structInnerBody(t.struct_body || ''));
+        const covered = (coveredStructFields.get(t.name)?.has(expectedFields) ?? false) || coveredTypeNames.has(t.name);
+        record(`type:${p.import_path}.${t.name}`, covered, `struct 类型 ${pkgShort}.${t.name}（精确字段定义）`);
+      } else {
+        const covered =
+          coveredNonStructSigs.has(normalizeSpace(t.signature)) ||
+          bareTypeMentions.has(t.name);
+        record(`type:${p.import_path}.${t.name}`, covered, `类型 ${pkgShort}.${t.name}`);
+      }
+    }
+    for (const f of p.funcs || []) {
+      record(`func:${p.import_path}.${f.name}`, coveredFuncSigs.has(`.${f.name}||${normalizeSignature(f.signature)}`), `函数 ${pkgShort}.${f.name}`);
+    }
+    for (const m of p.methods || []) {
+      const key = `${m.recv_base}.${m.name}`;
+      const rm = m.signature.match(/^func\s*\(([^)]*)\)/);
+      const covKey = `${rm ? parseRecvType(rm[1]) : ''}.${m.name}`;
+      record(`method:${p.import_path}.${key}`, coveredFuncSigs.has(`${covKey}||${normalizeSignature(m.signature)}`), `方法 ${pkgShort}.${key}`);
+    }
+    for (const fld of p.fields || []) {
+      // Field is covered when its owning struct's exact canonical field block is documented.
+      const t = (p.types || []).find((x) => x.name === fld.type_name && x.kind === 'struct');
+      const expectedFields = t ? canonicalStructFields(structInnerBody(t.struct_body || '')) : null;
+      const covered = expectedFields !== null && (coveredStructFields.get(t.name)?.has(expectedFields) ?? false);
+      record(`field:${p.import_path}.${fld.type_name}.${fld.field_name}`, covered, `字段 ${pkgShort}.${fld.type_name}.${fld.field_name}`);
+    }
+  }
+
+  let missingCount = 0;
+  let allowlisted = 0;
+  const appliedAllowlist = new Set();
+  for (const [key, reason] of Object.entries(allowlist || {})) {
+    if (typeof reason !== 'string' || reason.trim() === '') {
+      errors.push(`反向覆盖 allowlist 条目 ${key} 必须提供非空理由`);
+      continue;
+    }
+    if (!allSymbols.has(key)) {
+      errors.push(`反向覆盖 allowlist 引用了清单中不存在的符号 ${key}（请清理过期条目）`);
+      continue;
+    }
+    if (allSymbols.get(key).covered) {
+      errors.push(`反向覆盖 allowlist 条目 ${key} 的符号已在文档覆盖，属于冗余豁免（请移除）`);
+      continue;
+    }
+    appliedAllowlist.add(key);
+    allowlisted++;
+  }
+
+  for (const [id, info] of allSymbols) {
+    if (info.covered) continue;
+    if (appliedAllowlist.has(id)) continue;
+    missingCount++;
+    errors.push(`导出符号未在 api.mdx 或组件页中出现：${info.desc}（allowlist id: ${id}）`);
+  }
+
+  let experimentalCount = 0;
+  for (const p of inventory.packages || []) {
+    for (const list of [p.types, p.funcs, p.methods]) {
+      for (const it of list || []) {
+        if (it.experimental) experimentalCount++;
+      }
+    }
+  }
+
+  return {
+    errors,
+    stats: {
+      checkedSymbols: allSymbols.size,
+      missingSymbols: missingCount,
+      allowlistedSymbols: allowlisted,
+      experimentalSymbols: experimentalCount,
+    },
+  };
+}
+
+export function checkExperimentalSection(inventory, apiText) {
+  const errors = [];
+  const expNames = new Set();
+  for (const p of inventory.packages || []) {
+    for (const it of [...(p.types || []), ...(p.funcs || []), ...(p.methods || [])]) {
+      if (it.experimental) {
+        const label = it.recv_base ? `${it.recv_base}.${it.name}` : it.name;
+        expNames.add(label);
+      }
+    }
+  }
+  if (expNames.size === 0) return { errors };
+  const m = apiText.match(/^## 实验区[^\n]*$/m);
+  if (!m) {
+    errors.push('api.mdx 缺少 "## 实验区" 二级标题（用于单列 Experimental API）');
+    return { errors };
+  }
+  const start = m.index + m[0].length;
+  const next = apiText.slice(start).search(/^## /m);
+  const section = next >= 0 ? apiText.slice(start, start + next) : apiText.slice(start);
+  for (const name of expNames) {
+    if (!section.includes(name)) {
+      errors.push(`Experimental 符号 ${name} 未列在 api.mdx 的 ## 实验区 小节内`);
+    }
+  }
+  return { errors };
+}
+
 export function runDocChecks({
   repoRoot = DEFAULT_REPO_ROOT,
   websiteDir = DEFAULT_WEBSITE_DIR,
   runGoDoc,
   runFlagSpecs,
+  runInventory,
+  allowlist = REVERSE_COVERAGE_ALLOWLIST,
 } = {}) {
   const structure = checkStructure({ repoRoot, websiteDir });
   const errors = [...structure.errors];
-  let apiStats = { checkedFuncs: 0, checkedStructs: 0, cliFlags: 0 };
+  let apiStats = { checkedFuncs: 0, checkedStructs: 0, cliFlags: 0, checkedSymbols: 0, missingSymbols: 0, allowlistedSymbols: 0 };
   try {
     const decls = loadGoDocDeclarations(repoRoot, runGoDoc);
     const contentDir = path.join(websiteDir, 'src', 'content', 'docs');
@@ -532,6 +750,19 @@ export function runDocChecks({
     errors.push(...api.errors);
     apiStats.checkedFuncs = api.checkedFuncs;
     apiStats.checkedStructs = api.checkedStructs;
+
+    const refFiles = docFiles.filter((f) => f.path.endsWith('/api.mdx') || f.path.includes('/components/'));
+    const inventory = loadAPISymbolInventory(repoRoot, runInventory);
+    const rev = checkReverseSymbolCoverage(inventory, refFiles, allowlist);
+    errors.push(...rev.errors);
+    apiStats.checkedSymbols = rev.stats.checkedSymbols;
+    apiStats.missingSymbols = rev.stats.missingSymbols;
+    apiStats.allowlistedSymbols = rev.stats.allowlistedSymbols;
+
+    const apiFile = docFiles.find((f) => f.path.endsWith('/api.mdx'));
+    if (apiFile) {
+      errors.push(...checkExperimentalSection(inventory, apiFile.text).errors);
+    }
   } catch (err) {
     errors.push(err.message);
   }
@@ -556,13 +787,15 @@ if (invoked) {
   const { errors, stats } = runDocChecks();
   if (errors.length > 0) {
     console.error(`文档结构与 API 对账失败：${errors.length} 个问题`);
-    for (const err of errors) console.error(`  - ${err}`);
+    for (const err of errors.slice(0, 80)) console.error(`  - ${err}`);
+    if (errors.length > 80) console.error(`  ... 其余 ${errors.length - 80} 条省略`);
     process.exitCode = 1;
   } else {
     console.log(
       `文档结构与 API 对账通过：${stats.pages} 个内容页、${stats.sidebarSlugs} 个侧边栏项、` +
         `${stats.components} 个组件页、${stats.guides} 篇指南；核对 ${stats.checkedFuncs} 条函数签名与 ` +
-        `${stats.checkedStructs} 个结构体字段、${stats.cliFlags} 个 CLI 参数、` +
+        `${stats.checkedStructs} 个结构体、${stats.cliFlags} 个 CLI 参数；` +
+        `反向覆盖 ${stats.checkedSymbols} 个导出符号（缺失 ${stats.missingSymbols}、豁免 ${stats.allowlistedSymbols}）、` +
         `${stats.githubLinks} 个 GitHub 源码链接、${stats.localLinks} 个本地链接`,
     );
   }

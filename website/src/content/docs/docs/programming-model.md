@@ -77,6 +77,9 @@ Effect 或 Memo 的每一次执行都拥有独立的 run scope：在这次执行
 - 即使某个清理回调发生 panic，框架仍会尝试执行同一 owner 下其余子作用域和清理回调，全部释放完毕后重抛首个 panic；`Show` 容器会先摘除旧节点引用并标脏布局/Scene，再运行清理，因此异常后缓存场景不会继续画旧分支、容器保持可重试状态。清理期间由 `Signal.Set` 触发的队列刷新也会作为批次推迟到该 owner 清理完毕后再执行，避免在销毁中途重跑同树内的兄弟 Effect。
 
 ```go
+volume := ui.NewSignal(0.5)
+enabled := ui.NewSignal(true)
+
 stop := ui.NewEffect(func() {
 	fmt.Println("volume:", volume.Get())
 })
@@ -96,6 +99,10 @@ ui.Background(func() ui.Color {
 在 `Batch` 内连续修改多个信号时，受影响的绑定会等到 `fn` 返回后统一刷新一次：
 
 ```go
+count := ui.NewSignal(1)
+name := ui.NewSignal("old")
+enabled := ui.NewSignal(true)
+
 ui.Batch(func() {
 	count.Set(0)
 	name.Set("Kite")
@@ -301,6 +308,7 @@ func loadGreeting(ctx context.Context, id int) (string, error) {
 }
 
 // 在窗口 view 中使用：
+func buildAsyncGreetingColumn() {
 userID := ui.NewSignal(1)
 ui.Column().Gap(8).Children(func() {
 	greeting := ui.NewAsync(userID.Get, loadGreeting)
@@ -323,6 +331,7 @@ ui.Column().Gap(8).Children(func() {
 		})
 	})
 })
+}
 ```
 
 ## 事件处理
@@ -330,6 +339,8 @@ ui.Column().Gap(8).Children(func() {
 事件处理器（`OnClick`、`OnSubmit`、文本编辑、滑块拖动）在 UI 线程运行，直接读写 Signal 即可：
 
 ```go
+saved := ui.NewSignal(false)
+
 ui.PrimaryButton("Save").OnClick(func() {
 	saved.Set(true)
 })
@@ -346,6 +357,9 @@ v0.7 起，`NewApp()` 会默认安装标准主菜单 `DefaultMainMenu()`（App �
 菜单类型来自根包 `kite`，修饰键常量来自 `ui`：
 
 ```go
+toggleBold := func() {}
+shareMail := func() {}
+
 a := kite.NewApp()
 err := a.SetMenu(
 	kite.Menu{Title: "Kite", Items: []kite.MenuItem{
@@ -369,6 +383,7 @@ err := a.SetMenu(
 
 ```go
 // 原地勾选/禁用切换示例（不重建菜单栏）：
+toggleGrid := func() {}
 a := kite.NewApp()
 _ = a.SetMenu(kite.Menu{Title: "View", Items: []kite.MenuItem{
 	{Title: "Show Grid", Key: "view.grid", Checked: true, OnClick: toggleGrid},
@@ -414,6 +429,8 @@ ui.Column().Gap(6).Children(func() {
 `Window.Alert` 通过 AppKit 原生 `NSAlert` 显示提示、警告或严重错误对话框。必须在主线程调用；在按钮 `OnClick`、菜单项 `OnClick` 或键盘回调里直接调用即可。它在 AppKit 的模态事件循环中阻塞到窗口关闭，返回所选按钮在 `opts.Buttons` 中的下标（`0` 是第一个按钮），取消或未选按钮关闭会话返回 `-1`；窗口已关闭、不可用或在非主线程调用时返回 `err != nil`。
 
 ```go
+w := (*kite.Window)(nil)
+
 idx, err := w.Alert(kite.AlertOptions{
 	Title:   "保存更改？",
 	Message: "关闭前是否保存对文档的修改？",
@@ -434,6 +451,8 @@ if err == nil && idx == 0 {
 `Window.OpenFile` 与 `Window.SaveFile` 分别在主线程以 `runModal` 运行原生 `NSOpenPanel` 和 `NSSavePanel`，返回选中项的绝对文件路径。与 `Window.Alert` 一样，直接在主线程的按钮 `OnClick`、菜单项 `OnClick` 中同步调用即可，模态期间 AppKit 自己驱动事件循环：
 
 ```go
+win := (*kite.Window)(nil)
+
 ui.Button("导入图片…").OnClick(func() {
     paths, err := win.OpenFile(kite.FileDialogOptions{
         Title:         "选择图片",
@@ -470,6 +489,8 @@ ui.Button("导入图片…").OnClick(func() {
 
 ```go
 // 在按钮点击回调中非阻塞弹出确认 Sheet：
+w := (*kite.Window)(nil)
+statusSig := ui.NewSignal("")
 ch, err := w.AlertSheet(kite.AlertOptions{Title: "Delete item?", Buttons: []string{"Delete", "Cancel"}})
 if err == nil {
 	go func() {
@@ -488,6 +509,8 @@ if err == nil {
   - 关闭与清理：`OnClose(confirmed)` 恰好调用一次，`Done()` 缓冲通道收到同一个 bool 后关闭。子窗口关闭时自动调用子 `Engine.Close()`，沿 v0.1 `owner` 树统一释放弹窗内部的 `Signal` 订阅、`Effect` 与清理回调，不复制第二套生命周期。也可通过 `handle.Engine()` 拿子引擎在测试中驱动输入或焦点（macOS 原生窗口内 `KiteView` 的 IME `firstRectForCharacterRange` 候选窗定位同样生效）。
 
 ```go
+w := (*kite.Window)(nil)
+titleSig := ui.NewSignal("")
 name := ui.NewSignal("")
 h, err := w.ShowFormModal(kite.FormModalOptions{
 	Title:        "Rename",

@@ -1,0 +1,207 @@
+---
+title: 自动更新
+description: 显式 opt-in 的纯 Go update 包：Ed25519 签名 JSON appcast、防降级、下载与代码签名校验、崩溃自动回滚替换与可选 UpdaterModel。
+---
+
+Kite 的自动更新能力由显式导入的独立包 `github.com/amuluze/kite/update` 提供：不使用 Sparkle.framework、不引入 cgo、不捆绑动态 XPC 服务，也**不进入 `ui` 核心包的依赖闭包**（有自动化测试断言 `go list -deps github.com/amuluze/kite/ui` 不含 `update`）。不使用 `update` 的应用二进制与核心依赖闭包完全不受影响。
+
+## 整体流程与安全边界
+
+更新分为三个显式步骤，由应用自行决定何时调用、如何展示 UI，框架**绝不偷偷重启用户未保存的应用**：
+
+1. **`Check(ctx)`**：通过 HTTPS 拉取静态 JSON manifest（不解析 XML RSS），严格解码 JSON、验证 Ed25519 签名与 `key_id`、检查 `min_os`、用严格 SemVer 2.0.0 拒绝低于（`ErrDowngrade`）或等于（`ErrUpToDate`）当前版本的版本。
+2. **`Download(ctx, release, progress)`**：再次验证 `release` 的签名（防止绕过 `Check` 在内存中伪造 `Release`），将匹配当前架构的 artifact 下载到缓存目录 `UserCacheDir()/kite-updates/<bundleid>/staging-*`（目录权限 `0700`、文件 `0600`），边下边算 SHA-256 并用 `LimitReader(size+1)` 限长，核对字节数与 hash 后解压 ZIP（或只读挂载 DMG 拷贝 `.app`），执行 `codesign --verify --deep --strict`、与当前进程完全一致的 `TeamIdentifier` 比对（ad-hoc 本地包只接受同为 ad-hoc 有效签名包）以及离线票据 `xcrun stapler validate` 或 `spctl -a -t exec` 验证。任一步失败或 `ctx` 取消都会清理 `.part` 与 staging 目录，不留下可安装状态。
+3. **`InstallAndRelaunch()`**：要求调用前已成功 `Download`，且当前进程可执行文件解析符号链接后位于真实 `<App>.app/Contents/MacOS/` 内（`go run`、`go test` 二进制或符号链接逃逸返回 `ErrNotAppBundle`；非 macOS 返回 `ErrUnsupportedPlatform`）。通过后启动脱离会话的纯 Go helper 进程并立即返回；随后应用正常调用 `app.Quit()` 走 `NSApplication terminate:`（尊重 `OnShouldClose`——若用户取消退出，helper 等 PID 超时后自动放弃，不覆盖任何文件）。
+
+安全硬约束：
+
+- **HTTPS 强制**：`Config.AppcastURL`、重定向目标、manifest 中所有 artifact `url` 与 `notes_url` 都要求 `https`（公开 `Config` 没有任何 `Insecure` 或自定义 `RoundTripper` 逃逸开关；测试注入钩子仅包内未导出）。私钥永远不进入应用二进制；应用只内置 32 字节 `ed25519.PublicKey`。
+- **`mandatory` 只影响 UI 提示策略**：`mandatory: true` 绝不绕过签名验证、下载长度/hash 校验、Team ID 校验，也不剥夺 `context` 取消权。
+- **防降级**：严格 SemVer 2.0.0 比较（`1.0.0-rc.1 < 1.0.0-rc.2 < 1.0.0`），预发布版也可正常比较；`CurrentVersion` 默认取 `-ldflags "-X github.com/amuluze/kite.Version=..."` 之外的 `debug.ReadBuildInfo` 主 module 版本，若非 semver 需显式在 `Config.CurrentVersion` 指定。
+
+## 快速接入示例
+
+发布者推荐把稳定版 `appcast.json` 放在 GitHub 原生固定地址 `https://github.com/<owner>/<repo>/releases/latest/download/appcast.json`（GitHub 只在新发布非预发布 Release 时原子切换该地址，不需要覆盖任何已发布资产；测试预发布 RC 时钉住具体版本 Release 的 `appcast.json` URL）。
+
+以下两段代码都纳入文档代码块编译门禁实编译：
+
+```go
+func checkAndFetchUpdate(ctx context.Context, pub ed25519.PublicKey) (update.Release, error) {
+	u, err := update.New(update.Config{
+		PublicKey:      pub,
+		AppcastURL:     "https://github.com/amuluze/kite/releases/latest/download/appcast.json",
+		CurrentVersion: "1.0.0-rc.1",
+		KeyID:          "kite-release-2026",
+	})
+	if err != nil {
+		return update.Release{}, err
+	}
+	rel, err := u.Check(ctx)
+	if err != nil {
+		if errors.Is(err, update.ErrUpToDate) {
+			return update.Release{}, nil // 已是最新：应用自行决定静默或提示
+		}
+		return update.Release{}, err
+	}
+	// 下载并验证包（后台 goroutine 调用，progress 回调可投递回 UI 线程刷新 Signal）：
+	if err := u.Download(ctx, rel, nil); err != nil {
+		return update.Release{}, err
+	}
+	return rel, nil
+}
+```
+
+需要重启更新时，在确认用户已保存工作后依次调用 `u.InstallAndRelaunch()` 与 `app.Quit()`。若要直接用信号驱动自己的界面而不写状态机，可用可选 `UpdaterModel`（不强加任何弹窗皮肤）：
+
+```go
+func buildUpdaterStatusPanel(u *update.Updater) (*update.UpdaterModel, *ui.Node, error) {
+	m, err := update.NewUpdaterModel(u)
+	if err != nil {
+		return nil, nil, err
+	}
+	// 在视图挂载后触发：m.StartCheck(context.Background()) / m.StartDownload(context.Background())
+	panel := ui.Column().Gap(8).Children(func() {
+		ui.Textf("Update state: %s", m.State)
+		ui.Textf("Progress: %.0f%%", m.Progress.Get()*100)
+		ui.Textf("Version: %s", m.Version)
+		ui.Button("Check for updates").OnClick(func() {
+			m.StartCheck(context.Background())
+		})
+	})
+	return m, panel, nil
+}
+```
+
+`UpdaterModel` 的 `State` 取值 `Idle`/`Checking`/`Available`/`Downloading`/`Verifying`/`Ready`/`Error`；后台 goroutine 的 Signal 写入一律通过 `ui.Post` 投递回 UI 线程，`Cancel()` 取消当前任务并忽略迟到回调。
+
+## JSON manifest 格式与 Ed25519 规范
+
+Manifest 顶层字段（固定结构，未知字段会被 `Check` 拒绝，JSON 后多余内容也会拒绝）：
+
+| 字段 | JSON 类型 | 说明 |
+| --- | --- | --- |
+| `version` | string | 严格 SemVer 2.0.0 版本（允许前缀 `v`，签名编码时去掉 `v` 归一） |
+| `min_os` | string | 最低 macOS 版本（如 `"12.0"`），高于宿主机版本时拒绝 |
+| `notes_url` | string | 版本说明 HTTPS URL（非空时必须是合法 `https`） |
+| `mandatory` | bool | 是否强制提示策略（不影响任何校验与取消） |
+| `published_at` | string | RFC3339 时间戳，canonical 编码时统一转为 UTC `YYYY-MM-DDTHH:MM:SSZ` |
+| `artifacts` | array | artifact 列表，至少 1 项，不允许重复 `(os, arch)` |
+| `key_id` | string | 非空密钥标识，绑定进签名，可与客户端 `Config.KeyID` 匹配 |
+| `signature` | string | standard base64（带 `=` 填充）编码的 64 字节 Ed25519 签名 |
+
+每个 artifact 对象字段：`os`（仅允许 `"darwin"`）、`arch`（`"universal2"`、`"arm64"` 或 `"amd64"`）、`url`（HTTPS 下载地址）、`size`（正整数字节数）、`sha256`（64 位小写 hex，必须小写）。客户端选择 artifact 时优先精确匹配 `runtime.GOARCH`（如 `arm64`），其次回退 `universal2`，找不到返回 `ErrUnsupportedArtifact`。
+
+### Canonical 字节编码规则
+
+签名消息是确定性行编码（**UTF-8 字节序、LF `\n` 换行、每行末尾含 `\n`、禁止 CR**，不是 JSON 序列化），避免跨语言 JSON 格式化歧义：
+
+```text
+line 0: kite-update-v1
+line 1: <version，去掉可选前导 v>
+line 2: <key_id>
+line 3: <min_os>
+line 4: <1 表示 mandatory=true，否则 0>
+line 5: <published_at 归一化为 UTC RFC3339>
+line 6: <notes_url>
+line 7: <artifact 数量 N 的十进制 ASCII>
+随后对按 (os, arch) 以 UTF-8 字节升序排序后的每个 artifact 依次写 4 行：
+    <arch>\n<size 十进制 ASCII>\n<sha256 小写 hex>\n<url>\n
+```
+
+所有文本字段不允许出现任何控制字符（`< 0x20` 或 `0x7f`），保证逐行位置可唯一解码；签名**绑定全部 envelope 元数据与完整排序后的 artifact 集合**，因此攻击者无法增删 artifact、调换 URL、改大小/hash 或改 `mandatory`/`key_id` 而不破坏签名。
+
+### 跨语言测试向量
+
+下面的向量由独立 Python RFC 8032 参考数学实现计算，并由 Go `crypto/ed25519` 验证通过；测试内硬编码断言 `CanonicalBytes`、SHA-256 与 `SignManifest` 逐字节一致：
+
+- **Ed25519 seed（hex）**：`9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60`（RFC 8032 测试种子 1）
+- **公钥（hex）**：`d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a`
+- **公钥（base64）**：`11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=`
+- **输入 manifest JSON**（`artifacts` 故意乱序给出，canonical 编码会排序）：
+
+```json
+{"version":"1.0.0-rc.2","min_os":"12.0","notes_url":"https://github.com/amuluze/kite/releases/tag/v1.0.0-rc.2","mandatory":false,"published_at":"2026-12-25T08:00:00Z","artifacts":[{"os":"darwin","arch":"universal2","url":"https://github.com/amuluze/kite/releases/download/v1.0.0-rc.2/Kite.app.zip","size":14680064,"sha256":"e7c5af33e42fc2144d8ca4b300a05b2bbe8b97975a85385cd28ddd7f819affa2"},{"os":"darwin","arch":"arm64","url":"https://github.com/amuluze/kite/releases/download/v1.0.0-rc.2/Kite-arm64.app.zip","size":7340032,"sha256":"19d574aab311714afd84cd43a9886c730d29f10c6111b8c062f2308cf3296374"}],"key_id":"kite-release-2026"}
+```
+
+- **Canonical 消息原文**（最后一行以 `\n` 结尾，共 24 行）：
+
+```text
+kite-update-v1
+1.0.0-rc.2
+kite-release-2026
+12.0
+0
+2026-12-25T08:00:00Z
+https://github.com/amuluze/kite/releases/tag/v1.0.0-rc.2
+2
+arm64
+7340032
+19d574aab311714afd84cd43a9886c730d29f10c6111b8c062f2308cf3296374
+https://github.com/amuluze/kite/releases/download/v1.0.0-rc.2/Kite-arm64.app.zip
+universal2
+14680064
+e7c5af33e42fc2144d8ca4b300a05b2bbe8b97975a85385cd28ddd7f819affa2
+https://github.com/amuluze/kite/releases/download/v1.0.0-rc.2/Kite.app.zip
+```
+
+- **Canonical 消息 SHA-256（hex）**：`d006863f1fc6c9be16a93236967e3534b9b592f0a46217494c6a814d816044a2`
+- **Ed25519 签名（base64）**：`oOM6GgiCMaYfo/Z8oFj8xs/4ajKVjnSEIhqbCxfD8Le2663iAUfIXqHSJh2CiGBD+ZDnsoAcRZfqkFGmvRK1Aw==`
+
+## 纯 Go 安装替换与自动回滚机制
+
+`InstallAndRelaunch` 生成 `0600` JSON job 文件并复制当前可执行文件到缓存目录作为独立 helper 二进制（避免 helper 映像位于被重命名的 `.app` 内），通过隐藏子命令 `__kite_updater_helper`（由 `update` 包 `init()` 截获，在应用 `main()` 运行前退出）启动，会话首进程（`Setsid`）使其独立于原应用会话存活。helper 流程：
+
+1. **等原 PID 退出**：轮询等待原进程 PID 退出（默认上限 60s）；超时未退出则写 `result.json`（`aborted_timeout`）并退出码 `2`，目标 `.app` 与备份都不触碰。因此只要 `app.Quit()` 被 `OnShouldClose` 取消，旧包绝不被覆盖。
+2. **同卷暂存**：把已验证的 staged `.app` 复制到目标 `.app` 同一父目录下的 `.kite-new-<nonce>.app`，保证随后的 `os.Rename` 在同一文件系统上，不受用户重定向缓存目录跨卷影响。
+3. **原子切换**：`Rename(target, ".old-<nonce>")` 备份旧包 → `Rename(.kite-new-<nonce>, target)` 切入新包；第二步失败立即把 `.old-<nonce>` rename 回原位。
+4. **启动存活握手**：启动新可执行文件（从 staged 包 `CFBundleExecutable` 定位），传入 `KITE_UPDATER_MARKER_FILE` 与随机 `KITE_UPDATER_LAUNCH_TOKEN`。新进程的 `update.init()` 在最早阶段写入 token 标记文件。helper 在 grace 期内（默认 5s）同时检查：子进程未提前退出（非零退出或信号崩溃都算失败）**且** token 标记文件内容与本次 nonce 完全一致。
+5. **成功或自动回滚**：确认健康后 helper 才删除 `.old-<nonce>` 备份并写 `result.json`（`status: "ok"`）退出。若新进程提前非零退出、被 `SIGKILL` 崩溃或超时无标记，helper 杀掉新进程，将失败包移到 `.failed-<nonce>` 暂存名 → `Rename(.old-<nonce>, target)` 恢复旧包 → 删除失败包暂存 → 重新启动旧版本并写 `result.json`（`status: "rolled_back"`）。**任何失败路径都不会先删除备份**；若恢复备份本身失败，会在 `result.json` 和 stderr 中保留备份绝对路径。
+
+## Release CI 生成 `appcast.json`
+
+`internal/updatetool` 是纯 Go 小工具（只用标准库与 `update` 包），供发布流水线或手动签名使用：
+
+```sh
+# 一次性生成 Ed25519 密钥对（私钥文件强制 0600，公钥 32 字节）
+go run ./internal/updatetool keygen -key-out ed25519.key -pub-out ed25519.pub
+
+# 校验私钥文件权限（必须 0600）与公私钥配对 + Ed25519 签名往返自测
+go run ./internal/updatetool selftest -private ed25519.key -public ed25519.pub
+
+# 为本地已签名公证并打包好的 .app.zip 生成带签名 appcast.json（实算 size 与 sha256）
+go run ./internal/updatetool manifest \
+  -version 1.0.0-rc.1 -min-os 12.0 \
+  -notes-url https://github.com/amuluze/kite/releases/tag/v1.0.0-rc.1 \
+  -key-id kite-release-2026 \
+  -private ed25519.key \
+  -artifact "darwin:universal2:/path/to/Kite.app.zip:https://github.com/amuluze/kite/releases/download/v1.0.0-rc.1/Kite.app.zip" \
+  -out appcast.json
+```
+
+私钥输入只接受文件路径（或 hex/base64 编码文本文件），拒绝符号链接与非 `0600` 权限的私钥文件，不接受把私钥字符串直接作为 `-key` 参数传上命令行；`updatetool` 也没有接收明文密码的参数。
+
+在 GitHub 仓库 **Settings → Environments → `release`** 中配置以下 Environment secrets（`release.yml` 的 `build-signed` 会在「Validate release signing secrets」步骤检查非空）：
+
+| Secret 名称 | 内容（base64 编码） |
+| --- | --- |
+| `UPDATE_ED25519_PRIVATE_KEY` | 64 字节 Ed25519 私钥的 base64（`updatetool keygen` 生成的 `ed25519.key` 原始字节经 base64 编码） |
+| `UPDATE_ED25519_PUBLIC_KEY` | 32 字节 Ed25519 公钥的 base64（`ed25519.pub` 原始字节经 base64 编码），用于 CI 自测配对 |
+
+`release.yml` 在 `$WORK_DIR` 内把私钥写入 `0600` 临时文件、先运行 `updatetool selftest` 校验公私钥配对，再对 stapled 后的 `.app.zip` 生成签名 `appcast.json` 并**立即删除私钥文件**；随后 `$WORK_DIR` 仍由 `trap` 兜底删除并由下一步核验。`appcast.json` 加入 `SHA256SUMS` 并随该版本新 GitHub Release 一起通过无 `--clobber` 的 `gh release create` 上传（同名 Release 已存在直接失败，绝不覆盖已发布资产）。
+
+:::note 正式版固定 Appcast URL 与预发布 RC
+`https://github.com/amuluze/kite/releases/latest/download/appcast.json` 指向 GitHub 最新的**非预发布** Release 资产，天然原子切换且不覆盖旧 Release。因此在 `v1.0.0` 正式发布前，该固定地址仍指向上一正式版（如 `v0.8.0`，没有 `appcast.json` 时会返回 404，客户端 `Check` 以 HTTP 状态错误干净返回、不崩溃）；测试 `v1.0.0-rc.1` → `rc.2` 演练时应在旧版应用中钉住指向 `rc.2` 版本 Release 的显式 `AppcastURL`。
+:::
+
+## 主要导出符号速查
+
+| 符号 | 说明 |
+| --- | --- |
+| `update.New(Config)` | 校验 32 字节公钥与 HTTPS AppcastURL、初始化 Updater |
+| `update.CanonicalBytes` / `SignManifest` / `VerifyManifest` | canonical 字节编码与 Ed25519 base64 签名/验证 |
+| `update.Config` | `PublicKey`、`AppcastURL`、`CurrentVersion`、`KeyID`、`MaxArtifactBytes`、`RequestTimeout`、`CacheDir`、`BundleID` |
+| `update.Release`（即 Manifest） | 已通过 `Check` 校验的版本描述与签名 |
+| `(*Updater).Check` / `Download` / `DownloadedRelease` / `InstallAndRelaunch` | 查询新版本、下载校验、查询已就绪包、启动 helper 替换 |
+| `update.NewUpdaterModel` | 返回带 `State`/`Progress`/`Version`/`ErrorMessage` Signal 字段的可选模型 |
+
+全部 `update` 导出函数、方法、类型与字段的精确签名与 `go doc` 对账见 [API 参考完整导出符号参考](/api/#完整导出符号参考)。

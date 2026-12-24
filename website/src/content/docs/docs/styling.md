@@ -79,6 +79,9 @@ ui.Text("Status").Foreground(func() ui.Color {
 主题可在运行时切换：**仅颜色 token 变化只重绘、不重新布局；`Theme.Metrics` 变化会重新测量并触发布局重排**：
 
 ```go
+eng := (*ui.Engine)(nil)
+customTheme := ui.DefaultTheme
+
 ui.SetTheme(ui.DarkTheme)         // 更新 DefaultTheme 并广播给未 pin 主题的存活引擎
 eng.SetTheme(customTheme)         // 切换并固定这一个引擎（含之后的 Show/Each 分支），后续 ui.SetTheme 不覆盖它
 ```

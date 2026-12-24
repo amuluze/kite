@@ -22,6 +22,7 @@ ui.Column().Width(320).Gap(8).Children(func() {
 限制行数与省略号示例（卡片摘要最多两行）：
 
 ```go
+summary := "可自动换行并限制最多显示两行的较长摘要文本"
 ui.Wrap(summary).FillWidth().MaxLines(2)
 ```
 

@@ -2,6 +2,7 @@
   "name": "kite-website",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "bun@1.4.2",
   "type": "module",
   "scripts": {
     "dev": "astro dev",
@@ -10,7 +11,9 @@
     "check": "astro check",
     "check:links": "node scripts/check-links.mjs",
     "check:docs": "node scripts/check-docs.mjs",
-    "doc:check": "node --test scripts/*.test.mjs && node scripts/check-docs.mjs && astro check && astro build && node scripts/check-links.mjs"
+    "check:blocks": "node scripts/check-code-blocks.mjs",
+    "check:sitemap": "node scripts/check-sitemap.mjs",
+    "doc:check": "node --test scripts/*.test.mjs && node scripts/check-docs.mjs && node scripts/check-code-blocks.mjs && astro check && astro build && node scripts/check-links.mjs && node scripts/check-sitemap.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "0.40.0",
