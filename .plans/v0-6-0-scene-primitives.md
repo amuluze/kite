@@ -1,6 +1,6 @@
 # v0.6.0 绘制原语、图像与自定义外观（P2-A）实施 Plan
 
-> 状态: done（2026-12-24 完成 WP1–WP3 代码、测试、基准、6 路变异、实机冒烟与文档收口；提交、PR、tag 与 Release 未获本轮授权，标 `未执行`）
+> 状态: done（2026-12-24 完成 WP1–WP3 代码、测试、基准、6 路变异、实机冒烟与文档收口；随后按用户选 3 完成 PR #7 合并、main CI 双绿后 annotated tag `v0.6.0` 与公开源码 Release 发布）
 > task-id: v0-6-0-scene-primitives
 > 最后更新: 2026-12-24
 > 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.6.0」；规格为 `.plans/roadmap-v0-2-v1.md` §3.5 与 §4.4（`Op` 在 v0.6 一次性定好布局、OpKind 只追加、Node 新状态放旁表）。
@@ -91,7 +91,7 @@
 | 实机窗口、全量 Go 门禁与交叉构建 | 最终一次 Go 改动后执行：gofmt、零 `import "C"`、`CGO_ENABLED=0 go build ./...`、`go vet ./...`、`go test ./... -count=1`、`go test -race ./ui`、`internal/macos` 原生像素+主线程冒烟 `-race`、`darwin/arm64`/`linux/amd64`/`windows/amd64` 交叉构建；`CGO_ENABLED=0` 构建 `gallery` 二进制实机启动 4s | `通过`：全部门禁退出码 0（含原生主线程隐藏窗口冒烟中携带 6 类新绘制原语与漏配平 PushTransform 自动补齐）。`gallery` 实机窗口存活 4s 无崩溃、stderr 0 字节后 `SIGTERM` 终止，产物 `CGO_ENABLED=0`。可见窗口逐像素肉眼人工巡检与第三方输入法/VoiceOver 人工交互本轮 `未执行` / `不可验证`（已有原生位图像素断言与 AX 快照断言覆盖）。 | `通过` |
 | 文档站门禁与文档示例执行 | `cd website && bun run doc:check`（最后一次编辑后复跑确认）；`GOPROXY=off` 临时 module（`replace` 本仓库）执行 3 段新文档代码块；脚本反查全部新增导出符号名在文档可检索 | `通过`：门禁自测 9 pass / 0 fail，40 内容页、39 sidebar、26 组件页、9 指南，460 函数签名与 20 struct 对账一致，41 构建 HTML 页面，3356 链接 0 缺失/0 无效锚点；3 段代码块实跑全部退出码 0；反查 0 缺失 | `通过` |
 | 外部 reviewer 子代理独立评审 | v0.4/v0.5 尝试均因模型配额返回 HTTP 429 `Token Plan 用量上限`；本轮未再消耗轮次重复触发已知配额墙 | `不可验证`：外部子模型独立评审受套餐配额限制不可用；已以主代理 TDD + 多轮变异测试 + 原生像素与栈平衡断言 + 全量 race/交叉门禁补偿验证 | `不可验证` |
-| 远端 PR/CI/tag/Release | 本轮指令仅实现 v0.6.0，未授权 git commit/push/PR/tag/Release | 所有本地改动保留在工作树中，远端未执行任何写操作 | `未执行`（未授权） |
+| 远端 PR/CI/tag/Release | 用户选 3 授权完整发布流程；通过 GitHub API 与 git 执行分支提交、PR、squash 合并、合并提交 CI 轮询、annotated tag 与 Release 创建并逐项回读核验 | `通过`：PR #7（https://github.com/amuluze/kite/pull/7 ，squash 合并于 `2026-12-24T07:10:29Z`，合并提交 `f9ceaec893b606f6c7fa6f603bce635dc5e3861b`）；PR CI workflow run `51532860947`（`go` check/job `159263083443` 136s `success` 于 `macos-15-intel`、`docs` `159263083835` 35s `success`）；合并提交 `main` CI workflow run `51533315044`（`go` `159264575177` 131s `success`、`docs` `159264574962` 36s `success`）全绿后才创建 tag。Annotated tag `v0.6.0`：远端 tag 对象 `ec4f07691a0b1a9aecb38686e09cb69caf862380`（`type=tag`），API 核验 `object.type=commit`、`object.sha=f9ceaec893b606f6c7fa6f603bce635dc5e3861b`。公开源码 Release：https://github.com/amuluze/kite/releases/tag/v0.6.0 （`id=495758095`，`draft=false`、`prerelease=false`，`published_at=2026-12-24T07:15:52Z`，二进制附件 `0` 个，Release Notes 含 Op/Scene 冻结迁移说明与 `ImageView` 命名、字距边界说明）。分支保护回读未变（`strict=true`、必需检查 `go`/`docs`）。 | `通过` |
 
 ## Release notes 草稿（供后续发布流程复用）
 
