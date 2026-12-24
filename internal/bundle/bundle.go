@@ -13,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -26,10 +27,26 @@ type Options struct {
 	BundleID     string // CFBundleIdentifier; default com.kite.<exec-name>
 	Version      string // CFBundleShortVersionString; default "0.1.0"
 	BuildVersion string // CFBundleVersion; default "1"
-	MinMacOS     string // optional LSMinimumSystemVersion
-	IconPath     string // optional .icns file copied to Resources/AppIcon.icns
+	MinMacOS     string // LSMinimumSystemVersion; default "12.0" (values < 12.0 rejected)
+	IconPath     string // optional .icns file copied to Resources/AppIcon.icns (must be valid icns)
 	SignIdentity string // optional codesign identity; "-" means ad-hoc signing
 	Universal    bool   // build arm64 + x86_64 thin binaries and merge via lipo
+	// Entitlements is an optional XML plist path for codesign --entitlements.
+	Entitlements string
+	// HardenedRuntime overrides --options runtime; nil defaults to true only for
+	// "Developer ID Application:" identities.
+	HardenedRuntime *bool
+	// Timestamp overrides --timestamp; nil defaults to true for non-ad-hoc
+	// identities (SignIdentity non-empty and not "-").
+	Timestamp *bool
+	// InfoPlist is an optional XML plist merged under explicit flag values.
+	InfoPlist string
+	// LSUIElement writes LSUIElement=true when true.
+	LSUIElement bool
+	// DocumentTypes is an inline JSON array or JSON file path for CFBundleDocumentTypes.
+	DocumentTypes string
+	// LDFlags is passed verbatim to go build via -ldflags=<LDFlags>.
+	LDFlags string
 }
 
 // Result reports the produced bundle and main executable paths.
@@ -41,18 +58,25 @@ type Result struct {
 }
 
 type config struct {
-	dir          string
-	pkg          string
-	output       string
-	name         string
-	execName     string
-	bundleID     string
-	version      string
-	buildVersion string
-	minMacOS     string
-	iconPath     string
-	signIdentity string
-	universal    bool
+	dir             string
+	pkg             string
+	output          string
+	name            string
+	execName        string
+	bundleID        string
+	version         string
+	buildVersion    string
+	minMacOS        string
+	iconPath        string
+	signIdentity    string
+	universal       bool
+	entitlements    string
+	hardenedRuntime bool
+	timestamp       bool
+	customPlist     map[string]any
+	lsUIElement     bool
+	documentTypes   []any
+	ldFlags         string
 }
 
 func normalizeOptions(opts Options) (config, error) {
@@ -122,34 +146,148 @@ func normalizeOptions(opts Options) (config, error) {
 		buildVersion = "1"
 	}
 	minMacOS := strings.TrimSpace(opts.MinMacOS)
-	if !shortNumericVersion(version) || !shortNumericVersion(buildVersion) || (minMacOS != "" && !shortNumericVersion(minMacOS)) {
+	if minMacOS == "" {
+		minMacOS = defaultMinMacOS
+	}
+	if !shortNumericVersion(version) || !shortNumericVersion(buildVersion) || !shortNumericVersion(minMacOS) {
 		return config{}, errors.New("version, build version, and min-macos must contain 1-3 dot-separated integers")
 	}
+	if !atLeastVersion(minMacOS, 12, 0) {
+		return config{}, fmt.Errorf("min-macos %q is below the minimum supported macOS version %s", minMacOS, defaultMinMacOS)
+	}
 
-	iconPath := strings.TrimSpace(opts.IconPath)
-	if iconPath != "" {
-		if !filepath.IsAbs(iconPath) {
-			iconPath = filepath.Join(absDir, iconPath)
+	resolveFile := func(raw, label string) (string, error) {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			return "", nil
 		}
-		iconPath = filepath.Clean(iconPath)
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(absDir, p)
+		}
+		p = filepath.Clean(p)
+		st, err := os.Stat(p)
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", label, err)
+		}
+		if !st.Mode().IsRegular() {
+			return "", fmt.Errorf("%s %q is not a regular file", label, p)
+		}
+		return p, nil
+	}
+
+	iconPath, err := resolveFile(opts.IconPath, "icon")
+	if err != nil {
+		return config{}, err
+	}
+	if iconPath != "" {
 		if !strings.EqualFold(filepath.Ext(iconPath), ".icns") {
 			return config{}, fmt.Errorf("icon path %q must have .icns extension", iconPath)
 		}
-		st, err := os.Stat(iconPath)
+		data, err := os.ReadFile(iconPath)
 		if err != nil {
-			return config{}, fmt.Errorf("icon: %w", err)
+			return config{}, fmt.Errorf("read icon: %w", err)
 		}
-		if !st.Mode().IsRegular() {
-			return config{}, fmt.Errorf("icon %q is not a regular file", iconPath)
+		if err := validateICNSHeader(data); err != nil {
+			return config{}, fmt.Errorf("icon %q is not a valid icns file: %w", iconPath, err)
 		}
+	}
+
+	entitlements, err := resolveFile(opts.Entitlements, "entitlements")
+	if err != nil {
+		return config{}, err
+	}
+	if entitlements != "" {
+		data, err := os.ReadFile(entitlements)
+		if err != nil {
+			return config{}, err
+		}
+		if _, err := parsePlistXML(data); err != nil {
+			return config{}, fmt.Errorf("invalid entitlements plist: %w", err)
+		}
+	}
+
+	var customPlist map[string]any
+	infoPlistPath, err := resolveFile(opts.InfoPlist, "info-plist")
+	if err != nil {
+		return config{}, err
+	}
+	if infoPlistPath != "" {
+		data, err := os.ReadFile(infoPlistPath)
+		if err != nil {
+			return config{}, err
+		}
+		customPlist, err = parsePlistXML(data)
+		if err != nil {
+			return config{}, fmt.Errorf("invalid -info-plist XML plist: %w", err)
+		}
+	}
+
+	documentTypes, err := parseDocumentTypes(opts.DocumentTypes, absDir)
+	if err != nil {
+		return config{}, err
+	}
+
+	signIdentity := strings.TrimSpace(opts.SignIdentity)
+	hardened := strings.HasPrefix(signIdentity, "Developer ID Application:")
+	if opts.HardenedRuntime != nil {
+		hardened = *opts.HardenedRuntime
+	}
+	timestamp := signIdentity != "" && signIdentity != "-"
+	if opts.Timestamp != nil {
+		timestamp = *opts.Timestamp
 	}
 
 	return config{
 		dir: absDir, pkg: pkg, output: out, name: name, execName: execName,
 		bundleID: bundleID, version: version, buildVersion: buildVersion,
-		minMacOS: minMacOS, iconPath: iconPath, signIdentity: strings.TrimSpace(opts.SignIdentity),
-		universal: opts.Universal,
+		minMacOS: minMacOS, iconPath: iconPath, signIdentity: signIdentity,
+		universal: opts.Universal, entitlements: entitlements,
+		hardenedRuntime: hardened, timestamp: timestamp, customPlist: customPlist,
+		lsUIElement: opts.LSUIElement, documentTypes: documentTypes, ldFlags: opts.LDFlags,
 	}, nil
+}
+
+const defaultMinMacOS = "12.0"
+
+func atLeastVersion(v string, wantMajor, wantMinor int) bool {
+	parts := strings.Split(v, ".")
+	maj, err1 := strconv.Atoi(parts[0])
+	minor := 0
+	err2 := error(nil)
+	if len(parts) > 1 {
+		minor, err2 = strconv.Atoi(parts[1])
+	}
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	if maj != wantMajor {
+		return maj > wantMajor
+	}
+	return minor >= wantMinor
+}
+
+// codesignSignArgs builds deterministic codesign argv:
+// --force [--options runtime] [--timestamp] [--entitlements p] --sign ID bundle.
+func codesignSignArgs(bundlePath, identity string, hardened, timestamp bool, entitlements string) []string {
+	args := []string{"--force"}
+	if hardened {
+		args = append(args, "--options", "runtime")
+	}
+	if timestamp {
+		args = append(args, "--timestamp")
+	}
+	if entitlements != "" {
+		args = append(args, "--entitlements", entitlements)
+	}
+	return append(args, "--sign", identity, bundlePath)
+}
+
+func goBuildArgs(ldFlags, outPath, pkg string) []string {
+	args := []string{"build"}
+	if strings.TrimSpace(ldFlags) != "" {
+		args = append(args, "-ldflags="+ldFlags)
+	}
+	return append(args, "-o", outPath, pkg)
 }
 
 func sanitizeExecutable(name string) string {
@@ -277,31 +415,78 @@ func escapeXML(s string) string {
 }
 
 func renderInfoPlist(c config) string {
-	var b strings.Builder
-	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-	b.WriteString("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n")
-	b.WriteString("<plist version=\"1.0\">\n<dict>\n")
-	keyStr := func(k, v string) {
-		b.WriteString("  <key>" + escapeXML(k) + "</key><string>" + escapeXML(v) + "</string>\n")
+	m := make(map[string]any, len(c.customPlist)+14)
+	for k, v := range c.customPlist {
+		m[k] = v
 	}
-	keyStr("CFBundleDevelopmentRegion", "en")
-	keyStr("CFBundleExecutable", c.execName)
-	keyStr("CFBundleIdentifier", c.bundleID)
-	keyStr("CFBundleInfoDictionaryVersion", "6.0")
-	keyStr("CFBundleName", c.name)
-	keyStr("CFBundlePackageType", "APPL")
-	keyStr("CFBundleShortVersionString", c.version)
-	keyStr("CFBundleVersion", c.buildVersion)
+	if _, ok := m["CFBundleDevelopmentRegion"]; !ok {
+		m["CFBundleDevelopmentRegion"] = "en"
+	}
+	if _, ok := m["CFBundleInfoDictionaryVersion"]; !ok {
+		m["CFBundleInfoDictionaryVersion"] = "6.0"
+	}
+	m["CFBundleExecutable"] = c.execName
+	m["CFBundleIdentifier"] = c.bundleID
+	m["CFBundleName"] = c.name
+	m["CFBundlePackageType"] = "APPL"
+	m["CFBundleShortVersionString"] = c.version
+	m["CFBundleVersion"] = c.buildVersion
+	m["CFBundleSupportedPlatforms"] = []any{"MacOSX"}
+	m["NSHighResolutionCapable"] = true
 	if c.minMacOS != "" {
-		keyStr("LSMinimumSystemVersion", c.minMacOS)
+		m["LSMinimumSystemVersion"] = c.minMacOS
+	} else {
+		delete(m, "LSMinimumSystemVersion")
 	}
 	if c.iconPath != "" {
-		keyStr("CFBundleIconFile", "AppIcon.icns")
+		m["CFBundleIconFile"] = "AppIcon.icns"
 	}
-	b.WriteString("  <key>CFBundleSupportedPlatforms</key>\n  <array><string>MacOSX</string></array>\n")
-	b.WriteString("  <key>NSHighResolutionCapable</key><true/>\n")
-	b.WriteString("</dict>\n</plist>\n")
-	return b.String()
+	if c.lsUIElement {
+		m["LSUIElement"] = true
+	}
+	if c.documentTypes != nil {
+		m["CFBundleDocumentTypes"] = c.documentTypes
+	}
+	return marshalPlistXML(m)
+}
+
+// replaceBundleAtomically swaps a verified staged bundle into target using only
+// same-filesystem renames. When target exists it is first moved into a sibling
+// backup directory; if publishing the staged bundle fails, the backup is renamed
+// back. If rollback itself fails, the backup is preserved and its path returned
+// in the error. rename is injected by tests (production passes os.Rename).
+func replaceBundleAtomically(target, stageApp string, rename func(string, string) error) error {
+	if rename == nil {
+		rename = os.Rename
+	}
+	exists, err := preflightOutput(target)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		if err := rename(stageApp, target); err != nil {
+			return fmt.Errorf("publish bundle: %w", err)
+		}
+		return nil
+	}
+	backupDir, err := os.MkdirTemp(filepath.Dir(target), ".kite-backup-*")
+	if err != nil {
+		return fmt.Errorf("create bundle backup directory: %w", err)
+	}
+	backupApp := filepath.Join(backupDir, filepath.Base(target))
+	if err := rename(target, backupApp); err != nil {
+		_ = os.Remove(backupDir)
+		return fmt.Errorf("move previous bundle to backup: %w", err)
+	}
+	if err := rename(stageApp, target); err != nil {
+		if rbErr := rename(backupApp, target); rbErr != nil {
+			return fmt.Errorf("publish bundle: %w; rollback previous bundle also failed: %v (original bundle backup preserved at %s)", err, rbErr, backupDir)
+		}
+		_ = os.Remove(backupDir)
+		return fmt.Errorf("publish bundle: %w (previous bundle restored)", err)
+	}
+	_ = os.RemoveAll(backupDir)
+	return nil
 }
 
 // lipoVerifyArchArgs follows lipo's documented syntax
@@ -348,6 +533,18 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	}
 	execPath := filepath.Join(macosDir, c.execName)
 
+	// Validate inner icon images via iconutil before spending time compiling.
+	if c.iconPath != "" {
+		iconutil, err := exec.LookPath("iconutil")
+		if err != nil {
+			return Result{}, errors.New("iconutil not found in PATH (required to validate .icns icon)")
+		}
+		verifyIcon := exec.CommandContext(ctx, iconutil, "-c", "iconset", c.iconPath, "-o", filepath.Join(stageRoot, "icon-verify.iconset"))
+		if out, err := verifyIcon.CombinedOutput(); err != nil {
+			return Result{}, fmt.Errorf("icon validation failed (iconutil): %w\n%s", err, strings.TrimSpace(string(out)))
+		}
+	}
+
 	if c.universal {
 		lipo, err := exec.LookPath("lipo")
 		if err != nil {
@@ -356,7 +553,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 		thinPaths := make([]string, 0, 2)
 		for _, goarch := range []string{"arm64", "amd64"} {
 			thin := filepath.Join(stageRoot, "thin-"+goarch)
-			goBuild := exec.CommandContext(ctx, "go", "build", "-o", thin, c.pkg)
+			goBuild := exec.CommandContext(ctx, "go", goBuildArgs(c.ldFlags, thin, c.pkg)...)
 			goBuild.Dir = c.dir
 			goBuild.Env = buildArchEnv(os.Environ(), goarch)
 			if out, err := goBuild.CombinedOutput(); err != nil {
@@ -375,7 +572,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 			}
 		}
 	} else {
-		goBuild := exec.CommandContext(ctx, "go", "build", "-o", execPath, c.pkg)
+		goBuild := exec.CommandContext(ctx, "go", goBuildArgs(c.ldFlags, execPath, c.pkg)...)
 		goBuild.Dir = c.dir
 		goBuild.Env = buildEnv(os.Environ())
 		if out, err := goBuild.CombinedOutput(); err != nil {
@@ -404,25 +601,19 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 		if err != nil {
 			return Result{}, errors.New("codesign not found in PATH")
 		}
-		args := []string{"--force", "--sign", c.signIdentity, stageApp}
+		args := codesignSignArgs(stageApp, c.signIdentity, c.hardenedRuntime, c.timestamp, c.entitlements)
 		if out, err := exec.CommandContext(ctx, codesign, args...).CombinedOutput(); err != nil {
 			return Result{}, fmt.Errorf("codesign failed: %w\n%s", err, strings.TrimSpace(string(out)))
 		}
-		verify := exec.CommandContext(ctx, codesign, "--verify", "--strict", stageApp)
+		verify := exec.CommandContext(ctx, codesign, "--verify", "--deep", "--strict", stageApp)
 		if out, err := verify.CombinedOutput(); err != nil {
 			return Result{}, fmt.Errorf("codesign verification failed: %w\n%s", err, strings.TrimSpace(string(out)))
 		}
 	}
 
-	// Recheck immediately before replacing an existing bundle.
-	if _, err := preflightOutput(c.output); err != nil {
+	// Recheck marker and atomically swap with rename-backup rollback.
+	if err := replaceBundleAtomically(c.output, stageApp, os.Rename); err != nil {
 		return Result{}, err
-	}
-	if err := os.RemoveAll(c.output); err != nil {
-		return Result{}, fmt.Errorf("remove previous bundle: %w", err)
-	}
-	if err := os.Rename(stageApp, c.output); err != nil {
-		return Result{}, fmt.Errorf("publish bundle: %w", err)
 	}
 	return Result{
 		AppPath:    c.output,
