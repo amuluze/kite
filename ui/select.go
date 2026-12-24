@@ -17,9 +17,9 @@ func Select(options []string, selected *Signal[string]) *Node {
 	n.options = append([]string(nil), options...)
 	n.st.PaddingLeft, n.st.PaddingRight = 10, 10
 	n.st.PaddingTop, n.st.PaddingBottom = 6, 6
-	n.st.Radius = 6
-	n.st.FontSize = 14
 	th := n.resolvedTheme()
+	n.st.Radius = th.Metrics.RadiusControl
+	n.st.FontSize = th.Metrics.FontSizeBody
 	n.st.Background = th.Field
 	n.st.Foreground = th.Text
 	n.st.BorderWidth = 1

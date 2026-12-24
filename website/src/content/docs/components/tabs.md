@@ -39,7 +39,7 @@ ui.Column().Fill().Pad(16).Gap(12).Children(func() {
 
 ## 布局、绘制与边界
 
-- 单项宽度为 `max(64, 标签文字宽度 + 24)`，自然条高 30 pt；可用 `.Width(...)` / `.Height(...)` 覆盖外框尺寸。
+- 单项宽度为 `max(64, 标签文字宽度 + 24)`，默认自然条高取 `Theme.Metrics.RowHeight`（默认 30 pt），默认字号取 `FontSizeBody`（14 pt）；可用 `.Width(...)` / `.Height(...)` 覆盖外框尺寸。
 - 当前选中标签绘制 `SurfaceAlt` 浅底、2 pt `Accent` 下划线与 `Text`（或显式 `Foreground`）文字色；未选中标签用 `Muted` 文字。聚焦时在选中标签外绘制 `Focus` 焦点环，底部贯穿 `Border` 分隔线。
 - 标签绘制受内容区 `OpClip` 裁剪，命中测试同样忽略裁剪在视口外的标签。**横向溢出时标签条支持横向滚动**：横向滚轮/触控板手势按 `scrollX` 平移标签（到左右边界后把剩余横向增量冒泡给外层横向 Scroll），支持 `.ScrollToX(offset)` / `.ScrollXOffset()` 程序化设置与读取偏移（只改偏移不改选中项），方向键 `Left`/`Right`/`Home`/`End` 或外部 `selected.Set` 改变选中标签时会把选中标签自动滚入可见视口。标签条自身不绘制可见滚动条（外层 `HorizontalScroll` 的滚动条与内层标签滚动相互独立）；暂不支持**图标标签**（支持动态 `SetOptions` 与 `.Closable` 关闭按钮）。
 - 传入的 `options` 切片会被拷贝，修改原切片不会影响标签条；需要动态增删标签时调用 `SetOptions(newOptions)`（内部同样拷贝，并重算自然宽度、横向滚动范围与选中下标；当前 `selected` 信号不在新列表中时回退显示第 0 项但不改写信号）。`options` 为空时标签条不可聚焦、点击不会聚焦，仅绘制底部基线。

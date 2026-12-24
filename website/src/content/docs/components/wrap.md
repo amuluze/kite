@@ -3,7 +3,7 @@ title: "Wrap 自动换行文本"
 description: "按节点内容宽度自动换行，保留显式换行；英文优先空格断行，中文按字符断行。"
 ---
 
-`Wrap(v)` 显示会按内容宽度自动换行的文本。`v` 可为字符串、信号、Memo 或 `func() string`；文本随信号变化时自动重新换行与布局。英文等拉丁文本优先在空格处断行，CJK 文本与超长单词按 rune 断行；显式 `\n` 始终保留。行高使用当前字号与字重的共享文本度量（`TextMeasurer`）。
+`Wrap(v)` 显示会按内容宽度自动换行的文本。`v` 可为字符串、信号、Memo 或 `func() string`；文本随信号变化时自动重新换行与布局。英文等拉丁文本优先在空格处断行，CJK 文本与超长单词按 rune 断行；显式 `\n` 始终保留。默认字号取 `Theme.Metrics.FontSizeBody`（14 pt，显式 `.FontSize` 覆盖）；行高为 `max(ceil(ascent+descent), Theme.Metrics.LineHeight)`（`LineHeight` 默认 0 即完全按当前字号与字重的共享文本度量 `TextMeasurer` 计算），自然高度、绘制与选择命中使用同一行高。
 
 [页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go) · [换行实现（ui/text.go）](https://github.com/amuluze/kite/blob/main/ui/text.go)
 

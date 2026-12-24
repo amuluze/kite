@@ -48,11 +48,7 @@ func (e *Engine) CharacterIndexForPoint(x, y float64) uint {
 		runeIdx = e.textIndexAtX(runes, x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight)
 	} else {
 		lines := splitTextLines(display)
-		m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-		lineH := math.Ceil(m.Ascent + m.Descent)
-		if lineH <= 0 {
-			lineH = n.st.FontSize
-		}
+		lineH, _ := e.multiLineHeight(n)
 		li := 0
 		if lineH > 0 {
 			li = int(math.Floor((y - cr.Y + n.scrollY) / lineH))

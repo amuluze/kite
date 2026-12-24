@@ -122,8 +122,9 @@ func NewEngine(view func(), width, height int) *Engine {
 
 // SetTheme rethemes this engine's existing tree and future dynamic branches and
 // pins that theme on this engine: later global ui.SetTheme calls do not override
-// it. Un-pinned engines continue to follow global SetTheme. It only marks paint
-// dirty; layout is unchanged because Theme currently holds colors only.
+// it. Un-pinned engines continue to follow global SetTheme. Color-only changes
+// mark paint dirty only; changes to Theme.Metrics re-measure and re-layout, while
+// explicit FontSize and Radius attributes stay in effect.
 func (e *Engine) SetTheme(t Theme) {
 	if e == nil || e.closed.Load() {
 		return
@@ -136,8 +137,13 @@ func (e *Engine) setThemeSnapshot(th *Theme) {
 	if e == nil || th == nil || e.closed.Load() {
 		return
 	}
+	metricsChanged := e.theme == nil || e.theme.Metrics != th.Metrics
 	e.theme = th
 	traverse(e.root, func(n *Node) { n.applyTheme(th) })
+	if metricsChanged {
+		e.measureEpoch++
+		e.markAllLayoutDirty()
+	}
 	e.invalidateNow()
 }
 

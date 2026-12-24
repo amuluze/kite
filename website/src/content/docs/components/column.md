@@ -42,9 +42,9 @@ ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 ## 布局与规则
 
 - 默认交叉轴对齐为 AlignStart，子元素保持自身宽度；使用 .Align(ui.AlignStretch) 或 .FillWidth() 可让子元素横向撑满。
-- 子元素的 .Fill() / .FillHeight() 与 Spacer() 一起参与主轴剩余空间分配；容器自身需要确定高度（.Fill() 或固定高度）后才有多余空间。
+- 子元素的 .Fill() / .FillHeight()（无 `Basis` 时隐式 Grow=1）与 Spacer() 一起分配主轴剩余空间；容器主轴模式非 `DimAuto`（或为合成根节点）时弹性子项才扩展。`Grow`/`Shrink`/`Basis`/`NoShrink` 与 `Min*`/`Max*` 参与两阶段 Flex；`DimFixed` 高度默认不收缩，垂直主轴只受显式 `MinHeight` 夹取。`Margin` 在子项外框之外计入总高。详见 [布局](/docs/layout/)。
 - 作为视图顶层元素时，Column 会被根容器拉伸到窗口宽度；只有调用 .Fill() 才会同时占满高度。
-- 默认内边距与间距为 0；字号默认 14 pt，前景色取主题 Text token。
+- 默认内边距与间距为 0；未显式 `.FontSize` 的字号取 `Theme.Metrics.FontSizeBody`（14 pt），前景色取主题 Text token。
 
 ## API
 
@@ -62,7 +62,10 @@ ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 | Pad / PadXY | `func (n *Node) Pad(v float64) *Node · PadXY(x, y float64) *Node` | 设置四边内边距或水平/垂直内边距。 |
 | Gap | `func (n *Node) Gap(v float64) *Node` | 设置相邻子元素之间的间距。 |
 | Align / Justify | `func (n *Node) Align(a AlignMode) *Node · Justify(j JustifyMode) *Node` | 设置交叉轴对齐与主轴分布。 |
-| Fill / FillWidth / FillHeight | `func (n *Node) Fill() *Node · FillWidth() *Node · FillHeight() *Node` | 设置尺寸为填充父容器；Fill 同时设置宽高。 |
+| Fill / FillWidth / FillHeight | `func (n *Node) Fill() *Node · FillWidth() *Node · FillHeight() *Node` | 设置尺寸为填充父容器；Fill 同时设置宽高并带隐式主轴 Grow=1。 |
+| Min/Max 约束 | `func (n *Node) MinWidth(v any) *Node · MaxWidth(v any) *Node · MinHeight(v any) *Node · MaxHeight(v any) *Node` | 设置外框最小/最大尺寸（含 `ui.Percent` 或响应式值），`Dim{}` 清除。 |
+| Margin | `func (n *Node) Margin(v float64) *Node · MarginXY(x, y float64) *Node · MarginLTRB(l, t, r, b float64) *Node` | 设置外框之外的 Margin（外占位推进，避免相邻重叠）。 |
+| Flex 权重与单项对齐 | `func (n *Node) Grow(weight ...float64) *Node · Shrink(weight ...float64) *Node · NoShrink(on ...bool) *Node · Basis(v Dim) *Node · AlignSelf(a AlignMode) *Node` | 链式 Flex 基础尺寸与伸缩权重、单项交叉轴对齐覆盖。 |
 
 ## 相关组件
 

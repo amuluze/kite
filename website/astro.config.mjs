@@ -57,6 +57,7 @@ export default defineConfig({
               items: [
                 'components/column',
                 'components/row',
+                'components/flow',
                 'components/stack',
                 'components/center',
                 'components/divider',

@@ -6,7 +6,9 @@ type Node struct {
 	engine     *Engine
 	parent     *Node
 	children   []*Node
-	layoutKids []*Node // reusable scratch for layoutChildren when fragments are spliced
+	layoutKids []*Node    // reusable scratch for layoutChildren when fragments are spliced
+	flexItems  []flexItem // reusable flex-item scratch (no per-frame allocation)
+	flowLines  []flowLine // reusable flow line scratch (no per-frame allocation)
 	owner      *owner
 	kind       Kind
 
@@ -497,6 +499,9 @@ func (n *Node) contentRect() Rect {
 
 func (n *Node) padX() float64 { return n.st.PaddingLeft + n.st.PaddingRight }
 func (n *Node) padY() float64 { return n.st.PaddingTop + n.st.PaddingBottom }
+
+func (n *Node) marginX() float64 { return n.st.MarginLeft + n.st.MarginRight }
+func (n *Node) marginY() float64 { return n.st.MarginTop + n.st.MarginBottom }
 
 // dynamicState rebuilds the children of a Show container whenever its
 // condition changes.

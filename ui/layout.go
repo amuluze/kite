@@ -1,11 +1,17 @@
 package ui
 
-import "math"
+import (
+	"math"
+	"strings"
+	"unicode"
+)
 
 // Size is a width/height pair in points.
 type Size struct {
 	W, H float64
 }
+
+const unconstrainedMain = math.MaxFloat64 / 4
 
 func (e *Engine) layout() {
 	e.ensureBuilt()
@@ -133,7 +139,23 @@ func (e *Engine) translateSubtree(n *Node, dx, dy float64) {
 	}
 }
 
-// measure returns a node's natural outer size, honoring fixed dimensions.
+// multiLineHeight returns the shared Wrap/TextArea line box height: font ascent
+// + descent rounded up, raised to Theme.Metrics.LineHeight when set.
+func (e *Engine) multiLineHeight(n *Node) (float64, TextMetrics) {
+	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+	lh := math.Ceil(m.Ascent + m.Descent)
+	if lh <= 0 {
+		lh = n.st.FontSize
+	}
+	if minLH := n.resolvedTheme().Metrics.LineHeight; minLH > lh {
+		lh = minLH
+	}
+	return lh, m
+}
+
+// measure returns a node's natural outer size, honoring fixed dimensions and
+// Min/Max constraints. Fill and Percent dimensions stay natural here so they do
+// not inflate auto-sized ancestors.
 func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 	if n == nil {
 		return Size{}
@@ -167,10 +189,15 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		case kindButton:
 			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
 			w = m.Width
-			h = math.Ceil(m.Ascent + m.Descent)
-			if h <= 0 {
-				h = n.st.FontSize
+			lh := math.Ceil(m.Ascent + m.Descent)
+			if lh <= 0 {
+				lh = n.st.FontSize
 			}
+			minInner := n.resolvedTheme().Metrics.ControlHeight - n.padY()
+			if minInner > lh {
+				lh = minInner
+			}
+			h = lh
 		case kindRichText:
 			maxWrap := maxW
 			if n.st.Width.Mode == DimFixed {
@@ -191,11 +218,7 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 				maxWrap = n.st.Width.Value
 			}
 			lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, maxWrap-n.padX(), n.maxLines, n.ellipsis, n.ellipsisMarker())
-			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-			lineH := math.Ceil(m.Ascent + m.Descent)
-			if lineH <= 0 {
-				lineH = n.st.FontSize
-			}
+			lineH, _ := e.multiLineHeight(n)
 			for _, line := range lines {
 				if lw := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width; lw > w {
 					w = lw
@@ -216,11 +239,7 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			// size while only explicit newlines change the natural height.
 			w = math.Max(0, 220-n.padX())
 			lines := splitTextLines(n.text)
-			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-			lineH := math.Ceil(m.Ascent + m.Descent)
-			if lineH <= 0 {
-				lineH = n.st.FontSize
-			}
+			lineH, _ := e.multiLineHeight(n)
 			h = math.Max(60, float64(len(lines))*lineH)
 		case kindCheckbox:
 			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
@@ -229,8 +248,9 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 				line = n.st.FontSize
 			}
 			const box = 18.0
+			gap := n.resolvedTheme().Metrics.SpaceSM
 			if n.text != "" {
-				w = box + 8 + m.Width
+				w = box + gap + m.Width
 			} else {
 				w = box
 			}
@@ -247,9 +267,10 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			h = n.pickerNaturalContentHeight(cw)
 		case kindSwitch:
 			const trackW, trackH = 38.0, 22.0
+			gap := n.resolvedTheme().Metrics.SpaceSM
 			w = trackW
 			if n.text != "" {
-				w += 8 + e.measureText(n.text, n.st.FontSize, n.st.FontWeight).Width
+				w += gap + e.measureText(n.text, n.st.FontSize, n.st.FontWeight).Width
 			}
 			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
 			h = math.Max(trackH, math.Ceil(m.Ascent+m.Descent))
@@ -261,7 +282,7 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			for _, label := range n.options {
 				w += e.tabItemWidthFor(n, label)
 			}
-			h = tabStripHeight
+			h = n.resolvedTheme().Metrics.RowHeight
 		case kindSelect:
 			maxText := 0.0
 			for _, label := range n.options {
@@ -284,38 +305,153 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		w += n.padX()
 		h += n.padY()
 	}
-	s := applyDims(n, w, h)
+	s := applyDims(n, w, h, maxW, maxH)
 	n.measured, n.measuredMaxW, n.measuredMaxH = s, maxW, maxH
 	n.measuredEpoch = e.measureEpoch
 	n.measureDirty = false
 	return s
 }
 
-// applyDims applies fixed dimensions to a natural size. Fill is left to
-// placement: resolving it here would report the whole available space as a
-// child's natural size and inflate every auto-sized ancestor.
-func applyDims(n *Node, w, h float64) Size {
+func constraintValue(d Dim, percentBase float64) (float64, bool) {
+	switch d.Mode {
+	case DimFixed:
+		return max(0, d.Value), true
+	case DimPercent:
+		if percentBase <= 0 || percentBase >= unconstrainedMain || math.IsInf(percentBase, 0) || math.IsNaN(percentBase) {
+			return 0, false
+		}
+		return max(0, percentBase*d.Value/100), true
+	}
+	return 0, false
+}
+
+func applyConstraint(minD, maxD Dim, v, percentBase float64) float64 {
+	if minD.Mode == DimAuto && maxD.Mode == DimAuto {
+		return max(0, v)
+	}
+	return applyConstraintSlow(minD, maxD, v, percentBase)
+}
+
+func applyConstraintSlow(minD, maxD Dim, v, percentBase float64) float64 {
+	if mx, ok := constraintValue(maxD, percentBase); ok && v > mx {
+		v = mx
+	}
+	if mn, ok := constraintValue(minD, percentBase); ok && v < mn {
+		v = mn
+	}
+	return max(0, v)
+}
+
+func applyDims(n *Node, w, h float64, maxW, maxH float64) Size {
+	// Percent Min/Max resolve against the containing block's available size
+	// (maxW/maxH), never against the node's own fixed Width/Height value.
 	if n.st.Width.Mode == DimFixed {
 		w = n.st.Width.Value
 	}
 	if n.st.Height.Mode == DimFixed {
 		h = n.st.Height.Value
 	}
-	return Size{W: max(0, w), H: max(0, h)}
+	w = applyConstraint(n.st.MinWidth, n.st.MaxWidth, max(0, w), maxW)
+	h = applyConstraint(n.st.MinHeight, n.st.MaxHeight, max(0, h), maxH)
+	return Size{W: w, H: h}
+}
+
+type flowLine struct {
+	start, end int
+	cross      float64
+	outerW     float64
+}
+
+func (e *Engine) flowItemOuter(n *Node, c *Node, nat Size, availW, availH float64, definiteH bool) (outerW, outerH float64) {
+	w := nat.W
+	switch c.st.Width.Mode {
+	case DimFixed:
+		w = c.st.Width.Value
+	case DimPercent:
+		w = availW * c.st.Width.Value / 100
+	}
+	w = applyConstraint(c.st.MinWidth, c.st.MaxWidth, max(0, w), availW)
+	h := nat.H
+	if c.st.Height.Mode == DimFixed {
+		h = c.st.Height.Value
+	} else if c.st.Height.Mode == DimPercent && definiteH {
+		h = availH * c.st.Height.Value / 100
+	}
+	h = applyConstraint(c.st.MinHeight, c.st.MaxHeight, max(0, h), availH)
+	return w + c.marginX(), h + c.marginY()
+}
+
+func (e *Engine) flowNaturalItemSize(c *Node, availW, availH float64) Size {
+	maxW := availW
+	if c.kind == kindWrap {
+		// Keep natural main width independent of line breaks so wrapping to lines
+		// matches placement of Flow items.
+		maxW = unconstrainedMain
+	}
+	return e.measure(c, maxW, availH)
+}
+
+func (e *Engine) computeFlowLines(n *Node, children []*Node, availW, availH float64, out []flowLine) ([]flowLine, float64, float64) {
+	out = out[:0]
+	definiteH := n.st.Height.Mode != DimAuto
+	start := 0
+	lineW, lineCross := 0.0, 0.0
+	maxLineW, totalH := 0.0, 0.0
+	for i, c := range children {
+		nat := e.flowNaturalItemSize(c, availW, availH)
+		ow, oh := e.flowItemOuter(n, c, nat, availW, availH, definiteH)
+		candidate := ow
+		if i > start {
+			candidate = lineW + n.st.Gap + ow
+		}
+		if i > start && candidate > availW {
+			endCross := lineCross
+			out = append(out, flowLine{start: start, end: i, cross: endCross, outerW: lineW})
+			totalH += endCross + n.st.Gap
+			if lineW > maxLineW {
+				maxLineW = lineW
+			}
+			start = i
+			lineW, lineCross = ow, oh
+		} else {
+			lineW = candidate
+			if oh > lineCross {
+				lineCross = oh
+			}
+		}
+	}
+	if len(children) > start {
+		out = append(out, flowLine{start: start, end: len(children), cross: lineCross, outerW: lineW})
+		totalH += lineCross
+		if lineW > maxLineW {
+			maxLineW = lineW
+		}
+	}
+	return out, maxLineW, totalH
 }
 
 func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 	cw := math.Max(0, maxW-n.padX())
 	ch := math.Max(0, maxH-n.padY())
 	children := layoutChildren(n)
+	if len(children) == 0 {
+		return n.padX(), n.padY()
+	}
+	if n.st.flowWrap && n.kind != kindScroll {
+		lines, maxLineW, totalH := e.computeFlowLines(n, children, cw, ch, n.flowLines)
+		n.flowLines = lines
+		return maxLineW + n.padX(), totalH + n.padY()
+	}
 	switch n.dir {
 	case Vertical:
 		for i, c := range children {
 			cs := e.measure(c, cw, ch)
-			if cs.W > w {
-				w = cs.W
+			ow := cs.W + c.marginX()
+			oh := cs.H + c.marginY()
+			if ow > w {
+				w = ow
 			}
-			h += cs.H
+			h += oh
 			if i > 0 {
 				h += n.st.Gap
 			}
@@ -323,9 +459,9 @@ func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 	case Horizontal:
 		for i, c := range children {
 			cs := e.measure(c, cw, ch)
-			w += cs.W
-			if cs.H > h {
-				h = cs.H
+			w += cs.W + c.marginX()
+			if oh := cs.H + c.marginY(); oh > h {
+				h = oh
 			}
 			if i > 0 {
 				w += n.st.Gap
@@ -334,17 +470,253 @@ func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 	case Overlay:
 		for _, c := range children {
 			cs := e.measure(c, cw, ch)
-			if cs.W > w {
-				w = cs.W
+			if ow := cs.W + c.marginX(); ow > w {
+				w = ow
 			}
-			if cs.H > h {
-				h = cs.H
+			if oh := cs.H + c.marginY(); oh > h {
+				h = oh
 			}
 		}
 	}
 	w += n.padX()
 	h += n.padY()
 	return w, h
+}
+
+func itemAlign(c *Node, parent *Node) AlignMode {
+	if c.st.alignSelfSet {
+		return c.st.AlignSelf
+	}
+	return parent.st.Align
+}
+
+func mainDimOf(c *Node, horizontal bool) Dim {
+	if horizontal {
+		return c.st.Width
+	}
+	return c.st.Height
+}
+
+func mainMinMaxOf(c *Node, horizontal bool) (Dim, Dim) {
+	if horizontal {
+		return c.st.MinWidth, c.st.MaxWidth
+	}
+	return c.st.MinHeight, c.st.MaxHeight
+}
+
+func crossMinMaxOf(c *Node, horizontal bool) (Dim, Dim) {
+	if horizontal {
+		return c.st.MinHeight, c.st.MaxHeight
+	}
+	return c.st.MinWidth, c.st.MaxWidth
+}
+
+func (e *Engine) autoMinMainWidth(c *Node) float64 {
+	switch c.kind {
+	case kindButton, kindText:
+		return e.measureText(c.text, c.st.FontSize, c.st.FontWeight).Width + c.padX()
+	case kindWrap:
+		return e.longestWordWidth(c) + c.padX()
+	}
+	return 0
+}
+
+func (e *Engine) longestWordWidth(c *Node) float64 {
+	best := 0.0
+	var word strings.Builder
+	flush := func() {
+		if word.Len() == 0 {
+			return
+		}
+		if w := e.measureText(word.String(), c.st.FontSize, c.st.FontWeight).Width; w > best {
+			best = w
+		}
+		word.Reset()
+	}
+	for _, r := range c.text {
+		switch {
+		case unicode.IsSpace(r):
+			flush()
+		case r >= 0x2E80:
+			// CJK and wide runes break between characters in wrapText.
+			flush()
+			if w := e.measureText(string(r), c.st.FontSize, c.st.FontWeight).Width; w > best {
+				best = w
+			}
+		default:
+			word.WriteRune(r)
+		}
+	}
+	flush()
+	return best
+}
+
+type flexItem struct {
+	node        *Node
+	base        float64
+	main        float64
+	min         float64
+	max         float64
+	grow        float64
+	shrink      float64
+	mBefore     float64
+	mTotal      float64
+	natCross    float64
+	hasMax      bool
+	explicitMin bool
+	frozen      bool
+}
+
+func flexItemsFor(parent *Node, count int) []flexItem {
+	buf := parent.flexItems
+	if cap(buf) < count {
+		buf = make([]flexItem, count)
+	} else {
+		buf = buf[:count]
+	}
+	// Every slot is fully overwritten before use; skip clear(buf) on the hot path.
+	parent.flexItems = buf
+	return buf
+}
+
+func clampItemMain(it *flexItem, v float64) float64 {
+	if it.hasMax && v > it.max {
+		v = it.max
+	}
+	if v < it.min {
+		v = it.min
+	}
+	return v
+}
+
+// distributeFlex runs positive Grow distribution from remaining free space and
+// negative Shrink distribution proportional to ShrinkWeight*Basis, freezing
+// items that hit their min/max constraints and re-distributing the remainder.
+func distributeFlex(e *Engine, items []flexItem, availMain, occupied float64, definite, horizontal bool) float64 {
+	if definite && occupied < availMain-1e-9 {
+		for i := range items {
+			items[i].frozen = items[i].grow <= 0
+		}
+		for pass := 0; pass < len(items); pass++ {
+			free := availMain - occupied
+			if free <= 1e-9 {
+				break
+			}
+			totalGrow := 0.0
+			for i := range items {
+				if !items[i].frozen {
+					totalGrow += items[i].grow
+				}
+			}
+			if totalGrow <= 0 {
+				break
+			}
+			clampedAny := false
+			for i := range items {
+				it := &items[i]
+				if it.frozen || it.grow <= 0 {
+					continue
+				}
+				raw := it.main + free*(it.grow/totalGrow)
+				nm := clampItemMain(it, raw)
+				if nm != raw {
+					it.frozen = true
+					clampedAny = true
+				}
+				occupied += nm - it.main
+				it.main = nm
+			}
+			if !clampedAny {
+				break
+			}
+		}
+	}
+
+	if occupied > availMain+1e-9 {
+		for i := range items {
+			it := &items[i]
+			if !it.explicitMin && horizontal {
+				// Compute text/word min-content measurements only when shrinking.
+				it.min = e.autoMinMainWidth(it.node)
+			}
+			it.frozen = it.shrink <= 0 || it.main <= it.min+1e-9
+		}
+		for pass := 0; pass <= len(items); pass++ {
+			deficit := occupied - availMain
+			if deficit <= 1e-9 {
+				break
+			}
+			denom := 0.0
+			for i := range items {
+				if !items[i].frozen {
+					denom += items[i].shrink * items[i].base
+				}
+			}
+			if denom <= 0 {
+				break
+			}
+			clampedAny := false
+			for i := range items {
+				it := &items[i]
+				if it.frozen {
+					continue
+				}
+				raw := it.main - deficit*((it.shrink*it.base)/denom)
+				nm := clampItemMain(it, raw)
+				if nm > raw {
+					it.frozen = true
+					clampedAny = true
+				}
+				occupied += nm - it.main
+				it.main = nm
+			}
+			if !clampedAny {
+				break
+			}
+		}
+	}
+	return occupied
+}
+
+// justifyMain returns the leading offset and effective gap between items after
+// flex sizing, for main-axis free space = avail - occupied.
+func justifyMain(j JustifyMode, count int, baseGap, freeSpace float64) (lead, gap float64) {
+	space := math.Max(0, freeSpace)
+	gap = baseGap
+	switch j {
+	case JustifyCenter:
+		lead = space / 2
+	case JustifyEnd:
+		lead = space
+	case JustifySpaceBetween:
+		if count > 1 {
+			gap = baseGap + space/float64(count-1)
+		}
+	case JustifyAround:
+		if count > 0 {
+			share := space / float64(count)
+			lead = share / 2
+			gap = baseGap + share
+		}
+	case JustifyEvenly:
+		if count >= 0 {
+			lead = space / float64(count+1)
+			gap = baseGap + space/float64(count+1)
+		}
+	}
+	return lead, gap
+}
+
+func resolveFlexBasis(d Dim, avail float64, natMain float64) float64 {
+	switch d.Mode {
+	case DimFixed:
+		return max(0, d.Value)
+	case DimPercent:
+		return max(0, avail*d.Value/100)
+	case DimFill:
+		return max(0, avail)
+	}
+	return max(0, natMain)
 }
 
 func (e *Engine) placeChildren(parent *Node, cr Rect) {
@@ -363,130 +735,183 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 		e.placeScrollChildren(parent, cr)
 		return
 	}
+	if parent.st.flowWrap {
+		e.placeFlowChildren(parent, cr, children)
+		return
+	}
 	switch parent.dir {
 	case Overlay:
 		for _, c := range children {
 			nat := e.measure(c, cr.W, cr.H)
-			cw := resolveCrossW(c, nat.W, cr.W, parent.st.Align)
-			ch := resolveDim(c.st.Height, nat.H, cr.H)
-			ox, oy := crossOffset(parent.st.Align, cr.W-cw), mainOffset(parent.st.Justify, cr.H-ch)
+			availW := math.Max(0, cr.W-c.marginX())
+			availH := math.Max(0, cr.H-c.marginY())
+			cw := resolveCrossW(c, nat.W, availW, itemAlign(c, parent))
+			ch := resolveDim(c.st.Height, nat.H, availH)
+			cw = applyConstraint(c.st.MinWidth, c.st.MaxWidth, cw, availW)
+			ch = applyConstraint(c.st.MinHeight, c.st.MaxHeight, ch, availH)
+			ox := c.st.MarginLeft + crossOffset(itemAlign(c, parent), availW-cw)
+			oy := c.st.MarginTop + mainOffset(parent.st.Justify, availH-ch)
 			e.placeTree(c, Rect{X: cr.X + ox, Y: cr.Y + oy, W: cw, H: ch})
 		}
 	case Vertical:
-		definite := parent.kind == kindRoot || parent.st.Height.Mode != DimAuto
-		flexCount := 0
-		fixedMain := 0.0
-		for _, c := range children {
-			nat := e.measure(c, cr.W, cr.H)
-			if flexMainHeight(c, definite) {
-				flexCount++
-				continue
-			}
-			if c.st.Height.Mode == DimFixed {
-				fixedMain += max(0, c.st.Height.Value)
-			} else {
-				fixedMain += nat.H
-			}
-		}
-		gapTotal := parent.st.Gap * float64(max(0, len(children)-1))
-		extra := math.Max(0, cr.H-fixedMain-gapTotal)
-		flexSize := 0.0
-		if flexCount > 0 {
-			flexSize = extra / float64(flexCount)
-		}
-		totalMain := 0.0
-		for _, c := range children {
-			main := 0.0
-			if flexMainHeight(c, definite) {
-				main = flexSize
-			} else if c.st.Height.Mode == DimFixed {
-				main = max(0, c.st.Height.Value)
-			} else {
-				main = e.measure(c, cr.W, cr.H).H
-			}
-			totalMain += main
-		}
-		gap := parent.st.Gap
-		startOffset := mainOffset(parent.st.Justify, cr.H-totalMain-gapTotal)
-		if parent.st.Justify == JustifySpaceBetween && len(children) > 1 {
-			gap = math.Max(gap, (cr.H-totalMain)/float64(len(children)-1))
-			startOffset = 0
-		}
-		cursor := cr.Y + startOffset
-		for _, c := range children {
-			nat := e.measure(c, cr.W, cr.H)
-			main := 0.0
-			if flexMainHeight(c, definite) {
-				main = flexSize
-			} else if c.st.Height.Mode == DimFixed {
-				main = max(0, c.st.Height.Value)
-			} else {
-				main = nat.H
-			}
-			crossW := resolveCrossW(c, nat.W, cr.W, parent.st.Align)
-			crossX := cr.X
-			if c.kind != kindSpacer {
-				crossX += crossOffset(parent.st.Align, cr.W-crossW)
-			}
-			e.placeTree(c, Rect{X: crossX, Y: cursor, W: crossW, H: main})
-			cursor += main + gap
-		}
+		e.placeLinearFlex(parent, cr, children, false)
 	case Horizontal:
-		definite := parent.kind == kindRoot || parent.st.Width.Mode != DimAuto
-		flexCount := 0
-		fixedMain := 0.0
-		for _, c := range children {
-			nat := e.measure(c, cr.W, cr.H)
-			if flexMainWidth(c, definite) {
-				flexCount++
-				continue
+		e.placeLinearFlex(parent, cr, children, true)
+	}
+}
+
+func (e *Engine) placeLinearFlex(parent *Node, cr Rect, children []*Node, horizontal bool) {
+	n := len(children)
+	availMain := cr.H
+	crossAvail := cr.W
+	if horizontal {
+		availMain, crossAvail = cr.W, cr.H
+	}
+	definite := parent.kind == kindRoot || mainDimOf(parent, horizontal).Mode != DimAuto
+	gapTotal := parent.st.Gap * float64(max(0, n-1))
+	items := flexItemsFor(parent, n)
+	sumMainMargins := 0.0
+
+	for i, c := range children {
+		nat := e.measure(c, cr.W, cr.H)
+		md := mainDimOf(c, horizontal)
+		natMain := nat.H
+		if horizontal {
+			natMain = nat.W
+		}
+		base := natMain
+		if c.st.Basis.Mode != DimAuto {
+			base = resolveFlexBasis(c.st.Basis, availMain, natMain)
+		} else if md.Mode == DimFixed {
+			base = max(0, md.Value)
+		} else if md.Mode == DimFill {
+			if definite {
+				base = 0
 			}
-			if c.st.Width.Mode == DimFixed {
-				fixedMain += max(0, c.st.Width.Value)
-			} else {
-				fixedMain += nat.W
+		} else if md.Mode == DimPercent && definite {
+			base = max(0, availMain*md.Value/100)
+		} else if horizontal && c.kind == kindWrap && md.Mode == DimAuto {
+			base = e.measure(c, unconstrainedMain, cr.H).W
+		}
+
+		minD, maxD := mainMinMaxOf(c, horizontal)
+		minM, explicitMin := 0.0, minD.Mode != DimAuto
+		if explicitMin {
+			minM, _ = constraintValue(minD, availMain)
+		}
+		maxM, hasMax := 0.0, maxD.Mode != DimAuto
+		if hasMax {
+			maxM, _ = constraintValue(maxD, availMain)
+			if maxM < minM {
+				maxM = minM
 			}
 		}
-		gapTotal := parent.st.Gap * float64(max(0, len(children)-1))
-		extra := math.Max(0, cr.W-fixedMain-gapTotal)
-		flexSize := 0.0
-		if flexCount > 0 {
-			flexSize = extra / float64(flexCount)
+		main := base
+		if hasMax && main > maxM {
+			main = maxM
 		}
-		totalMain := 0.0
-		for _, c := range children {
-			main := 0.0
-			if flexMainWidth(c, definite) {
-				main = flexSize
-			} else if c.st.Width.Mode == DimFixed {
-				main = max(0, c.st.Width.Value)
-			} else {
-				main = e.measure(c, cr.W, cr.H).W
+		if main < minM {
+			main = minM
+		}
+		if main < 0 {
+			main = 0
+		}
+
+		grow := 0.0
+		if c.st.growSet {
+			grow = c.st.GrowWeight
+		} else if md.Mode == DimFill || c.kind == kindSpacer {
+			grow = 1
+		}
+		shrink := 0.0
+		if c.st.shrinkSet {
+			shrink = c.st.ShrinkWeight
+		} else if md.Mode != DimFixed {
+			// DimFixed keeps its fixed size unless Shrink is declared; flexible
+			// auto/fill/percent/basis items shrink by default weight 1.
+			shrink = 1.0
+		}
+
+		mBefore, mTotal, natCross := c.st.MarginTop, c.marginY(), nat.W
+		if horizontal {
+			mBefore, mTotal, natCross = c.st.MarginLeft, c.marginX(), nat.H
+		}
+		items[i] = flexItem{
+			node: c, base: base, main: main, min: minM, max: maxM,
+			grow: grow, shrink: shrink, mBefore: mBefore, mTotal: mTotal, natCross: natCross,
+			hasMax: hasMax, explicitMin: explicitMin, frozen: false,
+		}
+		sumMainMargins += main + mTotal
+	}
+
+	occupied := distributeFlex(e, items, availMain, sumMainMargins+gapTotal, definite, horizontal)
+	lead, stepGap := justifyMain(parent.st.Justify, n, parent.st.Gap, availMain-occupied)
+
+	originMain, originCross := cr.Y, cr.X
+	if horizontal {
+		originMain, originCross = cr.X, cr.Y
+	}
+	cursor := originMain + lead
+	for i := range items {
+		it := &items[i]
+		c := it.node
+		align := itemAlign(c, parent)
+		if horizontal {
+			mcB, mcA := c.st.MarginTop, c.st.MarginBottom
+			innerCross := math.Max(0, crossAvail-mcB-mcA)
+			crossH := resolveCrossH(c, it.natCross, innerCross, align)
+			crossH = applyConstraint(c.st.MinHeight, c.st.MaxHeight, crossH, innerCross)
+			crossY := originCross + mcB + crossOffset(align, innerCross-crossH)
+			e.placeTree(c, Rect{X: cursor + it.mBefore, Y: crossY, W: it.main, H: crossH})
+		} else {
+			mcB, mcA := c.st.MarginLeft, c.st.MarginRight
+			innerCross := math.Max(0, crossAvail-mcB-mcA)
+			crossW := resolveCrossW(c, it.natCross, innerCross, align)
+			crossW = applyConstraint(c.st.MinWidth, c.st.MaxWidth, crossW, innerCross)
+			crossX := originCross + mcB
+			if c.kind != kindSpacer {
+				crossX += crossOffset(align, innerCross-crossW)
 			}
-			totalMain += main
+			e.placeTree(c, Rect{X: crossX, Y: cursor + it.mBefore, W: crossW, H: it.main})
 		}
-		gap := parent.st.Gap
-		startOffset := mainOffset(parent.st.Justify, cr.W-totalMain-gapTotal)
-		if parent.st.Justify == JustifySpaceBetween && len(children) > 1 {
-			gap = math.Max(gap, (cr.W-totalMain)/float64(len(children)-1))
-			startOffset = 0
+		cursor += it.main + it.mTotal + stepGap
+	}
+}
+
+func (e *Engine) placeFlowChildren(parent *Node, cr Rect, children []*Node) {
+	definiteH := parent.st.Height.Mode != DimAuto
+	lines := parent.flowLines[:0]
+	// Recompute line grouping with placement natural widths so measurement and
+	// placement share the exact line-break rule.
+	lines, _, _ = e.computeFlowLines(parent, children, cr.W, cr.H, lines)
+	parent.flowLines = lines
+
+	lineY := cr.Y
+	for _, ln := range lines {
+		// Horizontal line origin respects JustifyStart/Center/End.
+		lead, _ := justifyMain(parent.st.Justify, ln.end-ln.start, 0, cr.W-ln.outerW)
+		if parent.st.Justify == JustifySpaceBetween || parent.st.Justify == JustifyAround || parent.st.Justify == JustifyEvenly {
+			lead = 0
 		}
-		cursor := cr.X + startOffset
-		for _, c := range children {
-			nat := e.measure(c, cr.W, cr.H)
-			main := 0.0
-			if flexMainWidth(c, definite) {
-				main = flexSize
-			} else if c.st.Width.Mode == DimFixed {
-				main = max(0, c.st.Width.Value)
-			} else {
-				main = nat.W
+		x := cr.X + lead
+		for idx := ln.start; idx < ln.end; idx++ {
+			c := children[idx]
+			nat := e.flowNaturalItemSize(c, cr.W, cr.H)
+			ow, oh := e.flowItemOuter(parent, c, nat, cr.W, cr.H, definiteH)
+			crossSpan := ln.cross
+			itemOuterH := oh
+			// Stretch auto-height items to fill the line's cross span.
+			if itemAlign(c, parent) == AlignStretch && c.st.Height.Mode == DimAuto {
+				stretchOuter := crossSpan
+				itemOuterH = max(c.marginY(), stretchOuter)
 			}
-			crossH := resolveCrossH(c, nat.H, cr.H, parent.st.Align)
-			crossY := cr.Y + crossOffset(parent.st.Align, cr.H-crossH)
-			e.placeTree(c, Rect{X: cursor, Y: crossY, W: main, H: crossH})
-			cursor += main + gap
+			itemW := ow - c.marginX()
+			itemH := max(0, itemOuterH-c.marginY())
+			y := lineY + c.st.MarginTop + crossOffset(itemAlign(c, parent), crossSpan-itemOuterH)
+			e.placeTree(c, Rect{X: x + c.st.MarginLeft, Y: y, W: max(0, itemW), H: itemH})
+			x += ow + parent.st.Gap
 		}
+		lineY += ln.cross + parent.st.Gap
 	}
 }
 
@@ -502,10 +927,7 @@ func (e *Engine) placeScrollChildren(parent *Node, cr Rect) {
 	contentH := 0.0
 	for i, c := range children {
 		h := e.measure(c, cr.W, cr.H).H
-		if c.st.Height.Mode == DimFixed {
-			h = max(0, c.st.Height.Value)
-		}
-		contentH += h
+		contentH += h + c.marginY()
 		if i > 0 {
 			contentH += parent.st.Gap
 		}
@@ -520,31 +942,28 @@ func (e *Engine) placeScrollChildren(parent *Node, cr Rect) {
 	for _, c := range children {
 		nat := e.measure(c, cr.W, cr.H)
 		h := nat.H
-		if c.st.Height.Mode == DimFixed {
-			h = max(0, c.st.Height.Value)
-		}
-		crossW := resolveCrossW(c, nat.W, cr.W, parent.st.Align)
-		crossX := cr.X
+		align := itemAlign(c, parent)
+		innerCross := math.Max(0, cr.W-c.marginX())
+		crossW := resolveCrossW(c, nat.W, innerCross, align)
+		crossW = applyConstraint(c.st.MinWidth, c.st.MaxWidth, crossW, innerCross)
+		crossX := cr.X + c.st.MarginLeft
 		if c.kind != kindSpacer {
-			crossX += crossOffset(parent.st.Align, cr.W-crossW)
+			crossX += crossOffset(align, innerCross-crossW)
 		}
-		e.placeTree(c, Rect{X: crossX, Y: cursor, W: crossW, H: h})
-		cursor += h + parent.st.Gap
+		e.placeTree(c, Rect{X: crossX, Y: cursor + c.st.MarginTop, W: crossW, H: h})
+		cursor += c.st.MarginTop + h + c.st.MarginBottom + parent.st.Gap
 	}
 }
 
 // placeHorizontalScrollChildren lays children left to right with no definite
-// main width, so Width Fill degrades to natural width and long content scrolls.
+// main width, so Width Fill and Percent degrade to natural width and long
+// content scrolls.
 func (e *Engine) placeHorizontalScrollChildren(parent *Node, cr Rect) {
 	children := layoutChildren(parent)
-	const unconstrainedW = math.MaxFloat64 / 4
 	contentW := 0.0
 	for i, c := range children {
-		w := e.measure(c, unconstrainedW, cr.H).W
-		if c.st.Width.Mode == DimFixed {
-			w = max(0, c.st.Width.Value)
-		}
-		contentW += w
+		w := e.measure(c, unconstrainedMain, cr.H).W
+		contentW += w + c.marginX()
 		if i > 0 {
 			contentW += parent.st.Gap
 		}
@@ -553,26 +972,16 @@ func (e *Engine) placeHorizontalScrollChildren(parent *Node, cr Rect) {
 	parent.scrollX = clamp(parent.scrollX, 0, parent.scrollXMax)
 	cursor := cr.X - parent.scrollX
 	for _, c := range children {
-		nat := e.measure(c, unconstrainedW, cr.H)
+		nat := e.measure(c, unconstrainedMain, cr.H)
 		w := nat.W
-		if c.st.Width.Mode == DimFixed {
-			w = max(0, c.st.Width.Value)
-		}
-		crossH := resolveCrossH(c, nat.H, cr.H, parent.st.Align)
-		crossY := cr.Y
-		if c.kind != kindSpacer {
-			crossY += crossOffset(parent.st.Align, cr.H-crossH)
-		}
-		e.placeTree(c, Rect{X: cursor, Y: crossY, W: w, H: crossH})
-		cursor += w + parent.st.Gap
+		align := itemAlign(c, parent)
+		innerCross := math.Max(0, cr.H-c.marginY())
+		crossH := resolveCrossH(c, nat.H, innerCross, align)
+		crossH = applyConstraint(c.st.MinHeight, c.st.MaxHeight, crossH, innerCross)
+		crossY := cr.Y + c.st.MarginTop + crossOffset(align, innerCross-crossH)
+		e.placeTree(c, Rect{X: cursor + c.st.MarginLeft, Y: crossY, W: w, H: crossH})
+		cursor += c.st.MarginLeft + w + c.st.MarginRight + parent.st.Gap
 	}
-}
-func flexMainHeight(c *Node, definite bool) bool {
-	return definite && (c.st.Height.Mode == DimFill || (c.kind == kindSpacer && c.st.Height.Mode == DimAuto))
-}
-
-func flexMainWidth(c *Node, definite bool) bool {
-	return definite && (c.st.Width.Mode == DimFill || (c.kind == kindSpacer && c.st.Width.Mode == DimAuto))
 }
 
 func resolveDim(d Dim, natural, available float64) float64 {
@@ -580,7 +989,9 @@ func resolveDim(d Dim, natural, available float64) float64 {
 	case DimFixed:
 		return max(0, d.Value)
 	case DimFill:
-		return available
+		return max(0, available)
+	case DimPercent:
+		return max(0, available*d.Value/100)
 	}
 	return natural
 }
@@ -589,8 +1000,8 @@ func resolveCrossW(c *Node, natural, available float64, align AlignMode) float64
 	switch c.st.Width.Mode {
 	case DimFixed:
 		return max(0, c.st.Width.Value)
-	case DimFill:
-		return available
+	case DimFill, DimPercent:
+		return resolveDim(c.st.Width, natural, available)
 	}
 	if align == AlignStretch && c.kind != kindSpacer {
 		return available
@@ -602,8 +1013,8 @@ func resolveCrossH(c *Node, natural, available float64, align AlignMode) float64
 	switch c.st.Height.Mode {
 	case DimFixed:
 		return max(0, c.st.Height.Value)
-	case DimFill:
-		return available
+	case DimFill, DimPercent:
+		return resolveDim(c.st.Height, natural, available)
 	}
 	if align == AlignStretch && c.kind != kindSpacer {
 		return available
@@ -611,41 +1022,24 @@ func resolveCrossH(c *Node, natural, available float64, align AlignMode) float64
 	return natural
 }
 
-func alignOffset(align AlignMode, slack float64) float64 {
-	if slack <= 0 {
-		return 0
-	}
-	switch align {
-	case AlignCenter:
-		return slack / 2
-	case AlignEnd:
-		return slack
-	}
-	return 0
-}
-
 func mainOffset(j JustifyMode, slack float64) float64 {
-	if slack <= 0 {
-		return 0
-	}
+	space := math.Max(0, slack)
 	switch j {
-	case JustifyCenter:
-		return slack / 2
+	case JustifyCenter, JustifyAround, JustifyEvenly:
+		return space / 2
 	case JustifyEnd:
-		return slack
+		return space
 	}
 	return 0
 }
 
 func crossOffset(align AlignMode, slack float64) float64 {
-	if slack <= 0 {
-		return 0
-	}
+	space := math.Max(0, slack)
 	switch align {
 	case AlignCenter:
-		return slack / 2
+		return space / 2
 	case AlignEnd:
-		return slack
+		return space
 	}
 	return 0
 }

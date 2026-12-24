@@ -57,7 +57,7 @@ ui.Column().Gap(10).Children(func() {
 - `.Password()`（或 `.Password(true)`）启用圆点掩码并禁止复制/剪切密码到剪贴板，粘贴、撤销/重做与 IME 输入仍可用；`.Password(false)` 关闭掩码。掩码下点选、光标、水平滚动与候选窗位置均按圆点宽度计算，预编辑也不会泄露原始字符。
 - 值为单个字符串信号；不需要手动维护横向滚动 API。
 - 多行编辑使用 [TextArea](/components/textarea/)；IME 组合输入通过 `NSTextInputClient` 显示预编辑文本并在提交时替换选区；键入内容来自系统 keyDown / IME。
-- 输入框默认内边距 9×7 pt、6 pt 圆角、Field 背景与 1 pt Border 边框；聚焦时边框变为 Focus。
+- 输入框默认内边距 9×7 pt、默认圆角取 `Theme.Metrics.RadiusControl`（6 pt）、默认字号取 `FontSizeBody`（14 pt）、Field 背景与 1 pt Border 边框；聚焦时边框变为 Focus。显式 `.Radius`/`.FontSize` 不被 `SetTheme` 覆盖。
 
 ## API
 

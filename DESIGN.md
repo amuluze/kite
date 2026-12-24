@@ -63,12 +63,13 @@
 - 强调前景：`OnAccent` 与 `CheckMark` 固定为 `#ffffff`；只放在 Accent 实心背景之上。主按钮聚焦时使用 `OnAccent` 2 pt 内缩焦点环，与 Accent 背景保持对比。
 - 字体：系统字体栈（CoreText `NSFont systemFontOfSize:weight:`），中文由系统自动回退，不打包自定义字族。
 - 字重：仅 Regular、Medium、Semibold、Bold 四档；Medium 用于按钮，Bold 用于标题与关键数值。
-- 字号档位与用途：11（页脚）、12（字段标签与说明）、14（正文、按钮、输入框，默认）、26（页面标题）、44（关键数值）。
-- 圆角：4（复选框）、6（输入框）、7（按钮）；2 用于滑块轨道；圆形控件使用半径一半。
-- 间距节奏：4（紧凑控件间）、8（复选框与标签）、10（控件组）、14（区块间）、24（页面内边距）。
+- 尺寸 Metrics 归属：主题尺度统一来自 `ui.Theme.Metrics`（`ThemeMetrics`，取值事实见 `ui/theme.go`）；明暗默认主题 Metrics 相同，显式 `FontSize`/`Radius`/`Padding` 覆盖不被 `SetTheme` 改写。
+- 字号档位与用途：`Metrics.FontSizeBody`（14，正文、按钮、输入框等未显式字号控件默认）、`Metrics.FontSizeCaption`（12，字段标签/说明 token）、`Metrics.FontSizeTitle`（26，页面标题 token）；11（页脚）、44（关键数值）作为示例/页面的显式局部展示字号，不另建全局散值档。
+- 圆角：`Metrics.RadiusSmall`（4，复选框方框默认）、`Metrics.RadiusControl`（6，按钮、输入框、Select 默认；按钮原 7 统一为 6）、`Metrics.RadiusLarge`（10，卡片/大面板 token，容器默认仍为 0）；2 用于滑块轨道；圆形与胶囊控件使用半径一半。
+- 间距节奏：`Metrics.SpaceXS`（4，紧凑尺度 token）、`Metrics.SpaceSM`（8，复选框与开关标签间距默认）、`Metrics.SpaceMD`（14，按钮水平内边距默认与区块间距档）、`Metrics.SpaceLG`（24，页面内边距 token）；控件组局部间距 10 仍可用显式 `.Gap(10)`。响应式间距走顶层 `ui.Padding*`/`ui.Gap`（`NumberValue`）。
 - 阴影层级：静态表面不设阴影或发光；层级只靠留白、`Divider` 与明度差表达。
 - 边框：默认 1 pt；输入框聚焦时边框变为 `Focus`，不叠加光晕。普通按钮聚焦绘制 2 pt 内缩 `Focus` 焦点环，主按钮使用 `OnAccent`；复选框与滑块聚焦绘制 2 pt 外环，焦点环不改变布局。
-- 行高：由 CoreText 的 ascent + descent 决定，布局与绘制共用同一度量，避免文字与控件错位。
+- 行高：单行与默认多行由 CoreText 的 ascent + descent 决定（`ceil`）；`Metrics.LineHeight`（默认 0）作为 `Wrap`/`TextArea` 最小行高 pt，自然高度、绘制、滚动、光标/选区与 IME 矩形共用同一行高。
 
 ## 语气与文案规则
 
