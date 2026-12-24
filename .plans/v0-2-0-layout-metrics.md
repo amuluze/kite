@@ -1,10 +1,10 @@
 # v0.2.0 类型化布局与主题 metrics（P1-A）实施 Plan
 
-> 状态: in_progress
+> 状态: done
 > task-id: v0-2-0-layout-metrics
 > 最后更新: 2026-12-24
 > 来源: 用户 2026-12-23 要求按 `.plans/roadmap-v0-2-v1.md` §3.1 实现 v0.2.0；2026-12-24 用户在本地门禁全过后明确选择方案 3「提交推送开 PR，CI 通过后合并并发布 v0.2.0」；未建独立 `.specs/tasks/`，以路线图 §3.1 与 §4 作为验收规格来源，无 Domain Spec（约束落点见 `README.md`、`DESIGN.md`、`website/src/content/docs/docs/layout.md` 与 `styling.md`）。
-> 进度说明: 本地实现、测试、基准与本地门禁已全部完成并通过；用户已授权分支提交、push、PR、squash 合并到 `main` 与 v0.2.0 tag/Release 发布，发布证据完成后将状态改为 `done`。
+> 进度说明: 已按用户授权完成分支提交、PR #2（CI 通过）squash 合并到 `main`、annotated tag `v0.2.0` 与公开 GitHub Release 发布及全部回读核验，2026-12-24 收口为 `done`。
 
 ## 范围与硬约束
 
@@ -73,7 +73,8 @@ eng.SetTheme(t) // metrics 变化触发重排；已 .FontSize(20) 或 .Radius(9)
 | 文档与 API 对账 | `cd website && bun install --frozen-lockfile && bun run doc:check` | 退出码 0 | `通过`（门禁自测 `# pass 9`、`# fail 0`；36 内容页、35 sidebar 项、23 组件页对账（含新增 `components/flow.md` 及 sidebar/卡片双向登记）与 8 篇指南，**296 条函数签名与 12 个 struct 字段**核对通过、28 个 GitHub 源码链接与 122 个本地链接通过；astro check 0 errors；构建 37 页、**2791 个链接含锚点 0 缺失**；仅保留未配置 `site` 的 sitemap 提示。最终同步 `v0.2.0` 版本声明、`AGENTS.md` 与迁移说明后于 2026-12-24 复跑，日志 `/tmp/v02-doc-check-pr.log`；同日 Go build/vet/test/race 与三平台交叉构建全部复跑通过）。 |
 | 破坏性检查（变异测试） | 在 ovnfs 隔离检出 `v02-mut-flex`、`v02-mut-theme` 分别移除 `clampItemMain` 下限夹取与把 `setThemeSnapshot` 的 `metricsChanged` 改为 `false` 后跑 `go test ./ui`（检出目录） | 变异必须被测试抓出（非零退出），随后销毁检出 | `通过`（flex 变异退出码 1：`TestV02FlexShrinkWeightsMinFreezeAndNoShrink` 报 `clamped first shrink min W = 60, want 80`；theme 变异退出码 1：`SetTheme with changed Metrics did not run layout` 等 2 项失败；两个 ovnfs 检出均已 `ovnfs rm` 销毁，日志在 `/tmp/v02-mut-flex.log`、`/tmp/v02-mut-theme.log`，用户工作树未被变异）。 |
 | 代码复核 | 只读 `reviewer` 子代理 + 主 Agent 按 Plan/路线图自检 | 无未处理 P0/P1 发现 | `通过`（主 Agent 自检发现并修复 3 项边界：`applyDims` 对固定 Width 节点的 Percent Min/Max 误以自身宽为基准、无界滚动哨兵参与 Percent MinWidth 运算、负/NaN Percent 未归 0；核查父子嵌套 scratch 隔离、Flow measure/place 共用换行函数、LineHeight 全链路一致）。只读子代理独立复核 `不可验证`：配置的 minimax 子代理模型 Token Plan 配额耗尽（`scout` 与 `reviewer` 各尝试 1 次均在约 1s 返回 HTTP 429 code 2056，未读取代码）。 |
-| arm64 hosted runner 容量探测 | 临时分支独立 `arm64` job（`macos-latest` 或 `macos-15`）跑 PR checks | 记录是否获得 runner；必需 `go` context 保持不变 | `未执行`（按 AGENTS.md 未经用户明确要求不做 git commit/push，探测需在远端分支/PR 引入新 workflow job；同日本仓 `macos-latest` arm64 已有两次 15m 容量获取失败记录，故 `.github/workflows/ci.yml` 未改动，继续保持已验证的 `macos-15-intel` 必需 `go` + `darwin/arm64` 交叉编译；待用户确认推送 PR 后可先以非必需 `arm64` job 实测，避免挤占 15 分钟窗口）。 |
+| arm64 hosted runner 容量探测 | 临时分支独立 `arm64` job（`macos-latest` 或 `macos-15`）跑 PR checks | 记录是否获得 runner；必需 `go` context 保持不变 | `未执行`（按用户 2026-12-24 选择的方案 3，本 PR 只跑既有必需 `go`/`docs` 检查，未引入额外 `arm64` job；`.github/workflows/ci.yml` 保持不变，继续维持已实测稳定的 `macos-15-intel` 原生 `go`（本次 PR 与 main 分别 119s/93s 直接成功）加 `darwin/arm64` 交叉编译）。 |
+| 远端 PR CI、合并 main、main CI、tag 与 Release | `gh pr checks 2`、`gh pr merge 2 --squash --delete-branch`、`gh run list --branch main`、`gh api .../git/refs/tags/v0.2.0`、`gh release view v0.2.0` | PR 必需 `go`/`docs` 通过；合并 commit 在 `main` 且 CI 绿；annotated tag `v0.2.0`（非轻量 tag）指向合并 commit；Release 公开 non-draft/non-prerelease；分支保护保留 | `通过`（2026-12-24：特性分支提交 `a686c7e90306387847407844371223f32d7f835b`；PR #2 https://github.com/amuluze/kite/pull/2 run `51486433237` 中 `go` job `159111325865` 119s `success`、`docs` job `159111326314` 26s `success`；squash 合并为 `main` 提交 `3e3afc1997ea4594aa698fdac90040106a45d399`（mergedAt `01:55:49Z`），远端分支已删除；`main` CI run `51486809945` 通过（`go` job `159112564837` 93s、`docs` job `159112565171` 36s）；annotated tag 对象 `ca8da839b18a1d0a7560792f9893e507221a1b66`（type `tag`、message `Kite v0.2.0`）指向合并 commit `3e3afc1`，本地 tag 对象与远端一致；Release https://github.com/amuluze/kite/releases/tag/v0.2.0 `isDraft=false`、`isPrerelease=false`、`publishedAt=2026-12-24T01:59:12Z`、`targetCommitish=main`、仅 GitHub 自动源码归档无二进制资产；分支保护回读 `strict=true`、必需检查 `go`/`docs`、禁强推/删分支保持原配置；README/AGENTS/getting-started 版本声明已在合并提交中更新为 `v0.2.0`。注：执行过程中本机代理 `127.0.0.1:7897` 到 GitHub 的上游隧道故障（`SSL_ERROR_SYSCALL`），本次 GitHub 操作通过会话命令内临时绕过代理直连完成，未修改用户代理软件或 `.gitconfig`。） |
 
 ## 风险与回滚 / 幂等语义
 
