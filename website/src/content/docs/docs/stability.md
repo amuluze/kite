@@ -54,6 +54,7 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | --- | --- | --- |
 | v1.1.0 `ui.Grid` 等宽网格布局与回归 | `通过` | `ui/grid_test.go` 7 个行为测试（列/行/部分行、Align/AlignSelf/Stretch、Percent/FillHeight、Justify 行分布、Show 动态占格、Scroll/无界 Scroll + Padding/Margin、非正列数 panic）；`CGO_ENABLED=0 go test ./ui -count=1` 与 `-race ./ui -run '^TestGrid'` 通过 |
 | G8 公开 API 冻结基线门禁（808 → 809 有意增加 `ui.Grid`） | `通过` | `website/scripts/check-docs.mjs` 新增 `buildAPIFreezeSnapshot`/`checkAPIFreeze`/`--update-api-freeze` 与 2 个反例自测（门禁自测 19 pass / 0 fail）；反向覆盖 812 导出符号（缺失 0、豁免 0）、冻结基线 809 个非 Experimental 符号；`api.mdx` 由生成脚本更新为 988 条签名 |
+| v1.1.0 正式发布（PR #13 → squash 合并 → main CI 双绿 → tag/Release） | `通过` | PR #13 CI run [`51622020764`](https://github.com/amuluze/kite/actions/runs/51622020764) 双绿后合并为 `42904279acc57eecbcf13c8c419787defd4828d9`；main CI run [`51624374762`](https://github.com/amuluze/kite/actions/runs/51624374762) 双绿后发布 annotated tag `v1.1.0` 与公开源码正式 Release [Kite v1.1.0](https://github.com/amuluze/kite/releases/tag/v1.1.0)（REST ID `496359347`，`prerelease=false`、`assets=0`，`/releases/latest` 指向 `v1.1.0`）；tag 触发 Release workflow run [`51625790988`](https://github.com/amuluze/kite/actions/runs/51625790988) 防覆盖 preflight 按设计拒绝改写（`dry-run`/`build-signed` skipped） |
 | 纯 Go 无 cgo 构建、vet、gofmt、AST `import "C"` 扫描、非 macOS 桩交叉 build | `通过` | `TestNoCgoImportsAST` 扫描全仓 >50 个 `.go` 文件 AST import；CI `go` job 同时保留 grep 与 AST 步骤；`CGO_ENABLED=0 go build/vet ./...` 与 darwin/arm64、linux/amd64、windows/amd64 交叉构建 |
 | 并发 race（`./ui`、`./update`） | `通过` | `CGO_ENABLED=0 go test -race ./ui ./update ./internal/updatetool` 与 CI `-race ./ui ./update` |
 | Ed25519 签名 canonical 编码与跨语言测试向量 | `通过` | 固定 RFC 8032 seed 由独立 Python 参考数学实现生成向量，Go 测试断言 canonical hex、消息 SHA-256 与确定性签名逐字节相等，见 [跨语言测试向量](/docs/updating/#跨语言测试向量) |
@@ -92,7 +93,7 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 ## v1.1.0 发布状态与豁免
 
 - **已完成本地收口**：版本/示例/文档更新为 `v1.1.0`；新增 `ui.Grid` 与组件页/布局指南，`api.mdx` 重新生成，G8 冻结基线有意从 808 更新为 809 个非 Experimental 符号（仅新增 `ui.Grid`）；迁移表追加 `v1.1.0` 行，相对 `v1.0.0` 无破坏性导出签名变化。
-- **豁免沿用与发布执行**：项目负责人 2026-12-24 签字豁免的 `不可验证`/`未执行` 非关键边界继续适用于 `v1.1.0`（未新增豁免范围、四态不变，已写入 `v1.1.0` Release Notes）；PR/合并/打 `v1.1.0` tag/公开 Release 执行与回读结果在发布后补记。
+- **发布结果（2026-12-24/25）**：PR #13（分支 `feat/v1.1.0-grid-release`，提交 `6e874b00f7e7c81a075cb4925e2b324407adb5e5`）CI run [`51622020764`](https://github.com/amuluze/kite/actions/runs/51622020764) `go`（job `159559957130`）/`docs`（job `159559957628`）双绿后 squash 合并为 `42904279acc57eecbcf13c8c419787defd4828d9`；该合并提交 `main` CI run [`51624374762`](https://github.com/amuluze/kite/actions/runs/51624374762) `docs`（job `159567863555`）/`go`（job `159567864040`）双绿后发布 annotated tag `v1.1.0`（tag object `9732eadefdd8c07849725cc9616e600cae3fba0b`，API peel 至合并提交）与公开源码正式 Release [Kite v1.1.0](https://github.com/amuluze/kite/releases/tag/v1.1.0)（REST ID `496359347`，`prerelease=false`、`draft=false`、`assets=0`，`/releases/latest` 指向 `v1.1.0`，源码归档 HTTP 200）；tag 触发的 Release workflow run [`51625790988`](https://github.com/amuluze/kite/actions/runs/51625790988) 在 `preflight` 按设计以「Release v1.1.0 already exists; refusing to overwrite published release assets」拒绝改写（`dry-run`/`build-signed` 均 `skipped`，未触碰 secrets、未上传资产）。项目负责人 2026-12-24 签字豁免的 `不可验证`/`未执行` 非关键边界继续适用于 `v1.1.0`（未新增豁免范围、四态不变，已写入 `v1.1.0` Release Notes）。
 
 ## v1.0.0 发布状态与豁免
 

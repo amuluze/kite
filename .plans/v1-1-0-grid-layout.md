@@ -1,6 +1,6 @@
 # v1.1.0 — Grid 等宽网格与 1.0 后纯增量 API 治理首例
 
-> 状态: in_progress（2026-12-25 本地完成 `ui.Grid` 等宽网格布局、行为测试、组件页/布局指南/生成 API 参考与 G8 冻结基线有意增量更新；用户已授权发布 `v1.1.0` 正式版，版本/迁移/文档已更新并准备提交 PR/CI/tag/Release，发布结果见文末补记）
+> 状态: done（2026-12-25 完成 `ui.Grid` 等宽网格布局、行为测试、组件页/布局指南/生成 API 参考与 G8 冻结基线有意增量更新；用户授权发布 `v1.1.0` 正式版，PR #13 → squash 合并 `42904279` → `main` CI 双绿 → annotated tag `v1.1.0` 与公开源码正式 Release 已完成并回读核验，发布结果见文末补记）
 > task-id: v1-1-0-grid-layout
 > 基线: `main` `75641c37b6489205d2e9d1cac541c215129b59c7` + 本地 post-1.0 生产硬化工作树（G8 API 冻结基线 808 个非 Experimental 符号已就绪）
 > 来源: 实现进度深入分析结论「按真实应用需求扩展能力」与路线图 §3.1 将 Grid 留待需求证明后单独立项的裁决；规范 `DOCUMENT.md`/`TEST.md`/`AGENTS.md`。
@@ -49,4 +49,15 @@
 - **对现有布局零影响**：`gridCols` 默认 0，所有新分支仅在 `>0` 时进入；全量 `ui` 测试回归通过。
 - **子进程/无头验证**：Grid 属纯 `ui` 平台无关布局，无原生/窗口依赖；无需附加实机证据。
 - **API 冻结治理**：G8 基线有意新增 1 个 `ui.Grid` 符号，`api.mdx` 与组件页同步覆盖；任何后续 API 增删改仍需显式更新基线与文档，无静默漂移。
-- **回滚**：纯新增布局路径，可 revert 本轮文件回到 v1.0.0 基线；`api-freeze.json` 可由 `--update-api-freeze` 幂等重建。
+- **回滚**：纯新增布局路径，可 revert 相关文档/门禁提交回到 v1.0.0 基线（已发布 `v1.1.0` tag/Release 不删除重写）；`api-freeze.json` 可由 `--update-api-freeze` 幂等重建。
+
+## 发布结果补记（2026-12-25）
+
+| 环节 | 状态与回读证据 |
+| --- | --- |
+| PR #13 与 PR CI | 分支 `feat/v1.1.0-grid-release` 提交 `6e874b00f7e7c81a075cb4925e2b324407adb5e5`（23 文件）；PR #13 CI run [`51622020764`](https://github.com/amuluze/kite/actions/runs/51622020764)：`docs` job `159559957628`（`pass` 52s）与 `go` job `159559957130`（`macos-15-intel`，`pass` 3m9s）双绿 |
+| Squash 合并与 main CI | squash 合入 `main` 为 `42904279acc57eecbcf13c8c419787defd4828d9`；合并提交 `main` CI run [`51624374762`](https://github.com/amuluze/kite/actions/runs/51624374762)：`docs` job `159567863555`（`pass` 44s）、`go` job `159567864040`（`pass` 3m10s）双绿后才打 tag；特性分支远端已删除 |
+| Annotated tag `v1.1.0` | tag object `9732eadefdd8c07849725cc9616e600cae3fba0b`；GitHub ref API 回读 `object.type=tag`，tag object API 回读 `object.type=commit` 且 peel 为 `42904279acc57eecbcf13c8c419787defd4829`（合并提交） |
+| 公开正式源码 Release | [Kite v1.1.0](https://github.com/amuluze/kite/releases/tag/v1.1.0)（REST ID `496359347`）：`publishedAt=2026-12-24T16:33:52Z`、`prerelease=false`、`draft=false`、`assets=0`（仅源码归档；`archive/refs/tags/v1.1.0.tar.gz` 实测 HTTP 200）；`/releases/latest` 回读已从 `v1.0.0` 切换到 `v1.1.0`；Release Notes 写入 Grid/G8/硬化摘要并沿用 2026-12-24 签字豁免 |
+| 保留触发的 `release.yml` 实跑结果 | workflow run [`51625790988`](https://github.com/amuluze/kite/actions/runs/51625790988)（`event=push` tag `v1.1.0`）结论 `failure`：`preflight` job `159572589108` 在「Verify tag ancestry CI and non-overwrite」以 `##[error]Release v1.1.0 already exists; refusing to overwrite published release assets` 退出（前序 semver/ancestry/README 当前版本/CI 检查通过）；`dry-run` job `159572690406` 与 `build-signed` job `159572691011` 均 `skipped`，未触碰 secrets、未上传资产、未改动 tag 与 Release |
+| 收尾提交与收尾 CI | 本补记与 `website/README.md` 快照更新后复跑 `cd website && npm run doc:check`（退出 0）并在 `main` 提交收尾文档、推送；收尾提交哈希与 `main` 收尾 CI 结果记录于最终回复与 GitHub Actions 回读 |
