@@ -55,7 +55,7 @@ ui.Column().Gap(10).Children(func() {
 - 文本绘制、选区高亮、光标与预编辑下划线都裁剪在内容区内；聚焦时 `FocusedCaretRect` 同步扣除水平滚动偏移，失焦后滚动复位到开头显示文本首部。
 - `.Placeholder("…")` 在值为空时绘制 `Muted` 提示文字，输入或外部写入非空文本后自动隐藏；它与正文共用内容区裁剪，失焦或聚焦时空值均可显示。
 - `.Password()`（或 `.Password(true)`）启用圆点掩码并禁止复制/剪切密码到剪贴板，粘贴、撤销/重做与 IME 输入仍可用；`.Password(false)` 关闭掩码。掩码下点选、光标、水平滚动与候选窗位置均按圆点宽度计算，预编辑也不会泄露原始字符。
-- 值为单个字符串信号；不需要手动维护横向滚动 API。
+- 值为单个字符串信号；不需要手动维护横向滚动 API。需要透明背景、无边框的基底输入框自行加样式（如 `StyleWhen(Focused(), BorderWidth(...), ...)`）时使用 `TextFieldBase(value)`，它完整复用本页文本编辑与 IME 行为（见 [自定义组件](/docs/custom-components/)）。
 - 多行编辑使用 [TextArea](/components/textarea/)；IME 组合输入通过 `NSTextInputClient` 显示预编辑文本并在提交时替换选区；键入内容来自系统 keyDown / IME。
 - 输入框默认内边距 9×7 pt、默认圆角取 `Theme.Metrics.RadiusControl`（6 pt）、默认字号取 `FontSizeBody`（14 pt）、Field 背景与 1 pt Border 边框；聚焦时边框变为 Focus。显式 `.Radius`/`.FontSize` 不被 `SetTheme` 覆盖。
 

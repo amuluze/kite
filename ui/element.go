@@ -92,6 +92,10 @@ type Node struct {
 	onHover  func(bool)
 	key      string
 
+	// inter lazily holds custom focus/event/AX/conditional-style state on nodes
+	// that opt in, keeping plain nodes compact.
+	inter *nodeInteraction
+
 	// Layout result, absolute top-left coordinates.
 	abs Rect
 
@@ -189,12 +193,20 @@ func newElement(kind Kind) *Node {
 }
 
 func (n *Node) styleChanged() {
+	if n.inter != nil && n.inter.onShadowStyle != nil {
+		n.inter.onShadowStyle()
+		return
+	}
 	if n.engine != nil {
 		n.engine.layoutNodeChanged(n, true)
 	}
 }
 
 func (n *Node) paintChanged() {
+	if n.inter != nil && n.inter.onShadowPaint != nil {
+		n.inter.onShadowPaint()
+		return
+	}
 	if n.engine != nil {
 		n.engine.invalidateNow()
 	}
@@ -465,8 +477,11 @@ func (n *Node) selectionBounds(runeLen int) (start, end int) {
 
 // focusable reports whether a node takes keyboard focus.
 func (n *Node) focusable() bool {
-	if n.effectiveDisabled() || ((n.kind == kindTabs || n.kind == kindSelect) && len(n.options) == 0) {
+	if n == nil || n.detached || n.effectiveDisabled() || ((n.kind == kindTabs || n.kind == kindSelect) && len(n.options) == 0) {
 		return false
+	}
+	if n.inter != nil && n.inter.focusableSet {
+		return n.inter.focusable
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
 		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
@@ -474,10 +489,10 @@ func (n *Node) focusable() bool {
 }
 
 func (n *Node) interactive() bool {
-	if n.effectiveDisabled() {
+	if n == nil || n.effectiveDisabled() {
 		return false
 	}
-	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
+	return n.customInteractive() || n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
 		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
 		n.kind == kindColorPicker || (n.kind == kindRichText && n.hasLinkSpans()) ||
 		((n.kind == kindText || n.kind == kindWrap) && n.textSelectable) || n.clickable()

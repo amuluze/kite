@@ -44,7 +44,7 @@ ui.Row().Gap(10).Align(ui.AlignCenter).Children(func() {
 - 聚焦后 `Left` / `Down` 减少 1% 量程，`Right` / `Up` 增加 1% 量程，`PageDown` / `PageUp` 减少/增加 10% 量程，`Home` / `End` 跳到最小/最大值；配置 `.Step(step)` 后方向键移动到严格高于/低于当前值的最近步进网格点（网格以 `min` 为锚点，外部非网格值如 `2.3` 按 `0.5` 步进先落到 `2.5` 再到 `2.0`），`PageUp`/`PageDown` 移动 10 个步进并夹取/吸附到网格，`Home`/`End` 仍精确落到 `min`/`max`（下次方向键回到网格）。
 - 写入与显示都会把值限制在 `[min, max]`（`min > max` 自动交换上下界，与 `Progress` 一致）；外部信号超界时仅显示夹取值、不改写信号。`.Step` 只对用户输入（点击、拖动、键盘）做吸附，外部 `signal.Set` 写入的非网格值保持原值显示。
 - 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时点击与拖动不改变数值，轨道填充与滑块绘制为 Track/Border 灰化样式，并级联到后代。
-- 当前仅支持水平方向，支持 `.Step` 步进吸附，但没有刻度（Marks）API（当前边界）。
+- 默认水平方向；链式 `.Vertical()` 可切为垂直滑块（值越大越靠上，自然尺寸为宽 22、高 180 pt，点击/拖动按纵向比例换算），没有刻度（Marks）API。要自绘滑块外观可用 `SliderBase(value, min, max)`（无子节点画最小轨道与旋钮，有 `Children` 只画自定义子内容，见 [自定义组件](/docs/custom-components/)）。
 - 滑块区域高度 22 pt，轨道左右各留 8 pt 给圆形滑块；建议设置宽度（默认 180 pt）或使用 FillWidth()。
 
 ## API
@@ -53,7 +53,8 @@ ui.Row().Gap(10).Align(ui.AlignCenter).Children(func() {
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
-| Slider | `func Slider(value *Signal[float64], min, max float64) *Node` | 创建绑定到 *Signal[float64] 的水平滑块（`min > max` 自动交换）。 |
+| Slider | `func Slider(value *Signal[float64], min, max float64) *Node` | 创建绑定到 *Signal[float64] 的滑块（默认水平，`min > max` 自动交换）。 |
+| Vertical / Horizontal | `func (n *Node) Vertical(on ...bool) *Node · Horizontal(on ...bool) *Node` | 切换垂直或水平方向（垂直时最大值在上端）。 |
 
 ### 方法与样式
 

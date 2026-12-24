@@ -34,7 +34,7 @@ ui.Column().Gap(12).Children(func() {
 
 - 无标签时自然内容尺寸为 38×22 pt（加自定义内边距后为外框尺寸）；带标签宽度为轨道 + `Theme.Metrics.SpaceSM` 间距（默认 8 pt，随 `SetTheme` 的 Metrics 变化更新）+ 标签文字宽度，高度取轨道高度与字行高度的较大者；默认字号取 `FontSizeBody`（14 pt）。
 - 轨道与滑块使用 `Theme` 的 `Field`、`Accent`、`AccentHover`、`AccentPressed`、`Track`、`OnAccent` 等语义令牌，主题切换时自动重绘。
-- 标签参数当前为静态字符串；需要响应式长标签时可在行内并排 `Switch(value)` 与 `Text(labelSignal)`。开关切换不做滑动补间动画。
+- 标签参数当前为静态字符串；需要响应式长标签时可在行内并排 `Switch(value)` 与 `Text(labelSignal)`。开关切换不做滑动补间动画。需要自绘开关外观时使用 `SwitchBase(value)`（无障碍角色为 `AXSwitch`，见 [自定义组件](/docs/custom-components/)）。
 
 ## API
 

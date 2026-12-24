@@ -67,7 +67,12 @@ func registerViewClass() {
 		method("acceptsFirstResponder", func(self id, _ objc.SEL) bool { return true }),
 		method("acceptsFirstMouse:", func(self id, _ objc.SEL, ev id) bool { return true }),
 		method("becomeFirstResponder", func(self id, _ objc.SEL) bool { return true }),
-		method("resignFirstResponder", func(self id, _ objc.SEL) bool { return true }),
+		method("resignFirstResponder", func(self id, _ objc.SEL) bool {
+			if st := lookupView(self); st != nil && st.callbacks.OnFocusLoss != nil {
+				st.callbacks.OnFocusLoss()
+			}
+			return true
+		}),
 		method("viewDidChangeEffectiveAppearance", func(self id, _ objc.SEL) {
 			if st := lookupView(self); st != nil && st.callbacks.OnAppearanceChange != nil {
 				st.callbacks.OnAppearanceChange(darkAppearance(self))

@@ -65,7 +65,7 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 	if disabled && n.kind == kindButton {
 		bg = th.SurfaceAlt
 	}
-	if !disabled && n.clickable() {
+	if !disabled && n.clickable() && !n.isBare() && !n.hasStyleProp(stylePropBackground) {
 		pressed, hovered := th.Pressed, th.Hover
 		if n.kind == kindButton && n.primary {
 			pressed, hovered = th.AccentPressed, th.AccentHover
@@ -100,7 +100,7 @@ func (e *Engine) paintNode(n *Node, s *Scene) {
 		})
 	}
 
-	if n.kind == kindButton && n.focused && !disabled {
+	if n.kind == kindButton && n.focused && !disabled && !n.isBare() {
 		ring := th.Focus
 		if n.primary {
 			ring = th.OnAccent
@@ -472,6 +472,9 @@ func (e *Engine) paintTextArea(n *Node, s *Scene) {
 }
 
 func (e *Engine) paintCheckbox(n *Node, s *Scene) {
+	if n.isBare() && len(n.children) > 0 {
+		return
+	}
 	cr := n.contentRect()
 	const box = 18.0
 	bx := cr.X
@@ -526,50 +529,30 @@ func (e *Engine) paintCheckbox(n *Node, s *Scene) {
 }
 
 func (e *Engine) paintSlider(n *Node, s *Scene) {
-	cr := n.contentRect()
-	const thumb = 16.0
-	trackX := cr.X + thumb/2
-	trackW := cr.W - thumb
-	if trackW <= 0 {
+	if n.isBare() && len(n.children) > 0 {
 		return
 	}
-	cy := cr.Y + cr.H/2
-	lo, hi := n.sliderMin, n.sliderMax
-	frac := 0.0
-	if hi > lo {
-		frac = clamp((n.sliderValue-lo)/(hi-lo), 0, 1)
+	track, thumbR, fillR, ok := sliderGeometry(n)
+	if !ok {
+		return
 	}
-	tx := trackX + frac*trackW
 	th := n.resolvedTheme()
 	fill, knob := th.Accent, th.Accent
 	if n.effectiveDisabled() {
 		fill, knob = th.Track, th.Border
 	}
-	s.Ops = append(s.Ops, Op{
-		Kind:   OpRect,
-		Rect:   Rect{X: trackX, Y: cy - 2, W: trackW, H: 4},
-		Radius: 2,
-		Color:  th.Track,
-	})
-	if tx > trackX {
-		s.Ops = append(s.Ops, Op{
-			Kind:   OpRect,
-			Rect:   Rect{X: trackX, Y: cy - 2, W: tx - trackX, H: 4},
-			Radius: 2,
-			Color:  fill,
-		})
+	s.Ops = append(s.Ops, Op{Kind: OpRect, Rect: track, Radius: 2, Color: th.Track})
+	if (n.dir != Vertical && fillR.W > 0) || (n.dir == Vertical && fillR.H > 0) {
+		s.Ops = append(s.Ops, Op{Kind: OpRect, Rect: fillR, Radius: 2, Color: fill})
 	}
 	s.Ops = append(s.Ops, Op{
-		Kind:   OpRect,
-		Rect:   Rect{X: tx - thumb/2, Y: cy - thumb/2, W: thumb, H: thumb},
-		Radius: thumb / 2,
-		Color:  knob,
+		Kind: OpRect, Rect: thumbR, Radius: thumbR.W / 2, Color: knob,
 	})
 	if n.focused && !n.effectiveDisabled() {
 		s.Ops = append(s.Ops, Op{
 			Kind:   OpStrokeRect,
-			Rect:   Rect{X: tx - thumb/2 - 3, Y: cy - thumb/2 - 3, W: thumb + 6, H: thumb + 6},
-			Radius: (thumb + 6) / 2,
+			Rect:   thumbR.Inset(-3),
+			Radius: (thumbR.W + 6) / 2,
 			Color:  th.Focus,
 			Width:  2,
 		})
