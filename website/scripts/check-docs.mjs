@@ -332,8 +332,9 @@ export function collectGoDeclarations(godocTexts) {
         addToMapSet(funcs, name, norm);
       }
     }
-    for (const m of text.matchAll(/^type ([A-Z][A-Za-z0-9_]*)(?:\[[^\]]*\])? struct \{\n([\s\S]*?)^\}/gm)) {
-      addToMapSet(structs, m[1], canonicalStructFields(m[2]));
+    for (const m of text.matchAll(/^[ \t]*type ([A-Z][A-Za-z0-9_]*)(?:\[[^\]]*\])? struct(?:\s*\{([^\n]*)\}|\s*\{\n([\s\S]*?)^\})/gm)) {
+      const body = m[2] !== undefined ? m[2] : (m[3] || '');
+      addToMapSet(structs, m[1], canonicalStructFields(body));
     }
   }
   return { funcs, methods, structs };

@@ -260,6 +260,12 @@ test('Experimental section gate and checkGoApiSpans receiver-exact collision che
   assert.equal(checkGoApiSpans([{ path: 'f', text: '`func (b *B) Close()`' }], decls).errors.length, 0);
   assert.equal(checkGoApiSpans([{ path: 'f', text: '`func (a *A) Close() error`' }], decls).errors.length, 0);
 
+  // Linux stub structs render as single-line `type App struct{}` in go doc.
+  const stubDecls = collectGoDeclarations(['package kite\ntype App struct{}\ntype Window struct {}\n']);
+  assert.equal(stubDecls.structs.get('App').has(''), true);
+  assert.equal(stubDecls.structs.get('Window').has(''), true);
+  assert.equal(checkGoApiSpans([{ path: 'f', text: '`type App struct { }` · `type Window struct { }`' }], stubDecls).errors.length, 0);
+
   const expInv = { packages: [{ import_path: 'p', types: [], funcs: [{ name: 'Special', signature: 'func Special()', experimental: true }], methods: [], fields: [] }] };
   assert.ok(checkExperimentalSection(expInv, '## 其它\n`func Special()`\n').errors.length > 0);
   assert.equal(checkExperimentalSection(expInv, '## 实验区（Experimental API）\n`func Special()`\n## 下一节\n').errors.length, 0);
