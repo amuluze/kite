@@ -187,6 +187,8 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 在任意节点上调用 `.OnDropFiles(func(paths []string){ ... })` 即可把它声明为**从 Finder 或其他应用拖入文件的放置目标**（macOS 原生通过 `NSDraggingDestination` 实现，`KiteView` 注册了 `NSFilenamesPboardType` 与 `public.file-url`）：
 
 ```go
+uploadFiles := func(paths []string) {}
+
 ui.Column().Width(360).Height(120).Border(1, ui.ThemeBorder).Pad(12).
 	OnDropFiles(func(paths []string) {
 		// paths 为绝对路径切片拷贝，可安全修改或留存

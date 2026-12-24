@@ -34,6 +34,15 @@ func TestMain(m *testing.M) {
 		fmt.Println("KITE_WINDOW_SMOKE_OK")
 		os.Exit(0)
 	}
+	if os.Getenv(resourceSmokeEnv) == "1" {
+		runtime.LockOSThread()
+		if err := runResourceBaselineMainThreadSmoke(); err != nil {
+			fmt.Fprintln(os.Stderr, "KITE_RESOURCE_SMOKE_FAIL:", err)
+			os.Exit(1)
+		}
+		fmt.Println("KITE_RESOURCE_SMOKE_OK")
+		os.Exit(0)
+	}
 	os.Exit(m.Run())
 }
 

@@ -151,6 +151,9 @@ func TestInteractive(t *testing.T) {
 `Click*`、`Type`、`Press`、`Drag` 等方法在派发事件后都会刷新并保存当前场景；在测试里自己调用 `Engine().Handle...` 后，调用 `tt.Scene()` 或 `tt.Texts()` 重新构建场景即可。`Scene` 与输入处理会先排空 `ui.Post` 队列，`tt.Pump()` 则提供显式的“后台投递完成 → 刷新一帧”同步点：
 
 ```go
+func verifyPostPump(t *testing.T) {
+count := ui.NewSignal(0)
+view := func() { ui.Textf("%d", count) }
 tt := ui.NewTester(view, 320, 200)
 go func() {
 	ui.Post(func() {
@@ -161,6 +164,7 @@ go func() {
 tt.Pump()
 if !tt.HasText("1") {
 	t.Fatalf("after pump: %v", tt.Texts())
+}
 }
 ```
 
@@ -174,7 +178,8 @@ if !tt.HasText("1") {
 
 需要更精确的文本度量时，可以直接使用引擎：
 
-```go
+```go no-compile 依赖测试自定义 TextMeasurer 替身 myMeasurer，展示 Engine 手动装配接口
+view := func() { ui.Text("hi") }
 e := ui.NewEngine(view, 480, 320)
 e.SetTextMeasurer(myMeasurer)   // 实现 ui.TextMeasurer
 e.SetInvalidator(func() { /* 请求重绘 */ })

@@ -2,6 +2,9 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
 export default defineConfig({
+  // 正式部署域名确定后在构建环境设置 KITE_SITE_URL（例如 https://docs.example.com）。
+  // base 保持根路径 '/'：容器 nginx 在根路径提供静态文件，站内文档卡片使用绝对 /docs/... 链接。
+  site: process.env.KITE_SITE_URL || undefined,
   integrations: [
     starlight({
       title: 'Kite',
@@ -42,7 +45,7 @@ export default defineConfig({
         },
         {
           label: '指南',
-          items: ['docs/layout', 'docs/styling', 'docs/custom-components', 'docs/input', 'docs/testing', 'docs/packaging'],
+          items: ['docs/layout', 'docs/styling', 'docs/custom-components', 'docs/input', 'docs/testing', 'docs/packaging', 'docs/updating', 'docs/stability'],
         },
         {
           label: '原理',

@@ -7,7 +7,9 @@ import test from 'node:test';
 import {
   canonicalStructFields,
   checkCLIFlagTables,
+  checkExperimentalSection,
   checkGoApiSpans,
+  checkReverseSymbolCoverage,
   checkStructure,
   collectGoDeclarations,
   extractSidebarSlugs,
@@ -64,6 +66,43 @@ function fixturePackagingText(specs = FIXTURE_FLAG_SPECS) {
   return `---\ntitle: 打包\ndescription: 打包\n---\n\n${sections.join('\n')}`;
 }
 
+const FIXTURE_INVENTORY = {
+  packages: [
+    {
+      import_path: 'github.com/amuluze/kite',
+      types: [
+        {
+          name: 'Config',
+          kind: 'struct',
+          signature: 'type Config struct',
+          struct_body: 'type Config struct {\n\tTitle string\n\tWidth, Height int\n}',
+          experimental: false,
+        },
+      ],
+      funcs: [],
+      methods: [],
+      fields: [
+        { type_name: 'Config', field_name: 'Title' },
+        { type_name: 'Config', field_name: 'Width' },
+        { type_name: 'Config', field_name: 'Height' },
+      ],
+    },
+    {
+      import_path: 'github.com/amuluze/kite/ui',
+      types: [],
+      funcs: [{ name: 'Button', signature: 'func Button[V StringValue](label V) *Node', experimental: false }],
+      methods: [],
+      fields: [],
+    },
+  ],
+};
+
+const FIXTURE_API_MDX =
+  '---\ntitle: API\ndescription: API 参考\n---\n\n' +
+  '`type Config struct { Title string; Width, Height int }`\n\n' +
+  '`func Button[V StringValue](label V) *Node`\n\n' +
+  '## 实验区\n\n无。\n';
+
 function makeFixture(overrides = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-docs-'));
   const website = path.join(root, 'website');
@@ -73,7 +112,7 @@ function makeFixture(overrides = {}) {
     sidebar: [
       { label: '开始', items: ['docs/getting-started', 'docs/packaging'] },
       { label: '组件', items: [{ label: '按钮', slug: 'components/button' }, { label: '目录', slug: 'components' }] },
-      { label: '参考', items: [{ label: '文档', slug: 'docs' }] },
+      { label: '参考', items: [{ label: '文档', slug: 'docs' }, 'api'] },
     ],
   })]}),
 `,
@@ -85,6 +124,7 @@ function makeFixture(overrides = {}) {
     'website/src/content/docs/docs/getting-started.md':
       '---\ntitle: 开始使用\ndescription: 指南\n---\n\n见 [架构](/docs/architecture/) 与 ![图](../../../assets/pic.png)。\n',
     'website/src/content/docs/docs/packaging.md': fixturePackagingText(),
+    'website/src/content/docs/api.mdx': FIXTURE_API_MDX,
     'website/src/content/docs/components/button.md':
       '---\ntitle: Button\ndescription: 按钮\n---\n\n' +
       '[源码](https://github.com/amuluze/kite/blob/main/ui/widgets.go)\n\n## 示例\n\n正文。\n\n## API\n\n' +
@@ -106,6 +146,7 @@ function makeFixture(overrides = {}) {
     cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
     runGoDoc: (pkg) => (pkg === 'github.com/amuluze/kite' ? GO_DOC_ROOT : GO_DOC_UI),
     runFlagSpecs: () => JSON.stringify(FIXTURE_FLAG_SPECS),
+    runInventory: () => FIXTURE_INVENTORY,
   };
 }
 
@@ -119,7 +160,7 @@ test('extractSidebarSlugs distinguishes slugs from labels and external links', (
   assert.deepEqual(slugs, ['docs/a', 'docs/b']);
 });
 
-test('clean fixture passes structure, Go API and CLI flag checks', () => {
+test('clean fixture passes structure, Go API, reverse symbol coverage and CLI flag checks', () => {
   const fx = makeFixture();
   try {
     const { errors, stats } = runDocChecks({
@@ -127,15 +168,107 @@ test('clean fixture passes structure, Go API and CLI flag checks', () => {
       websiteDir: fx.website,
       runGoDoc: fx.runGoDoc,
       runFlagSpecs: fx.runFlagSpecs,
+      runInventory: fx.runInventory,
     });
     assert.deepEqual(errors, []);
     assert.equal(stats.components, 1);
     assert.equal(stats.guides, 2);
     assert.ok(stats.checkedFuncs >= 1);
     assert.equal(stats.cliFlags, FIXTURE_FLAG_SPECS.length);
+    assert.ok(stats.checkedSymbols > 0);
+    assert.equal(stats.missingSymbols, 0);
   } finally {
     fx.cleanup();
   }
+});
+
+test('runDocChecks G5 rejects uncovered symbol injected via inventory or removed from api.mdx', () => {
+  const fx = makeFixture({
+    files: {
+      'website/src/content/docs/api.mdx': FIXTURE_API_MDX.replace('`type Config struct { Title string; Width, Height int }`\n', ''),
+    },
+  });
+  try {
+    const { errors, stats } = runDocChecks({
+      repoRoot: fx.root,
+      websiteDir: fx.website,
+      runGoDoc: fx.runGoDoc,
+      runFlagSpecs: fx.runFlagSpecs,
+      runInventory: fx.runInventory,
+    });
+    assert.ok(errors.some((e) => e.includes('kite.Config')));
+    assert.ok(stats.missingSymbols >= 1);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('reverse coverage is receiver-exact and enforces allowlist reason and non-staleness', () => {
+  const inv = {
+    packages: [
+      {
+        import_path: 'example.com/p',
+        types: [
+          { name: 'A', kind: 'other', signature: 'type A int', experimental: false },
+          { name: 'B', kind: 'other', signature: 'type B int', experimental: false },
+          { name: 'S', kind: 'struct', signature: 'type S struct', struct_body: 'type S struct {\n\tA int\n\tB string\n}', experimental: false },
+        ],
+        funcs: [],
+        methods: [
+          { recv_base: 'A', name: 'Close', signature: 'func (a *A) Close() error', experimental: false },
+          { recv_base: 'B', name: 'Close', signature: 'func (b *B) Close()', experimental: false },
+        ],
+        fields: [
+          { type_name: 'S', field_name: 'A' },
+          { type_name: 'S', field_name: 'B' },
+        ],
+      },
+    ],
+  };
+  // Document A.Close but NOT B.Close; S struct documented fully, B type not documented.
+  const docs = [{ path: 'api.mdx', text: '`type A`\n`func (a *A) Close() error`\n`type S struct { A int; B string }`\n' }];
+  const r = checkReverseSymbolCoverage(inv, docs);
+  assert.ok(r.errors.some((e) => e.includes('p.B.Close')));
+  assert.ok(!r.errors.some((e) => e.includes('p.A.Close')));
+  assert.ok(!r.errors.some((e) => e.includes('字段 example.com.p.S.B')));
+
+  // Allowlisting B.Close + type B with non-empty reasons passes, others zero.
+  const okAllow = checkReverseSymbolCoverage(inv, docs, {
+    'method:example.com/p.B.Close': 'internal test alias intentionally hidden',
+    'type:example.com/p.B': 'alias type documented under A only',
+  });
+  assert.deepEqual(okAllow.errors, []);
+  assert.equal(okAllow.stats.allowlistedSymbols, 2);
+
+  // Empty reason fails, stale symbol key fails, redundant covered key fails.
+  const badAllow = checkReverseSymbolCoverage(inv, docs, {
+    'method:example.com/p.B.Close': '  ',
+    'type:example.com/p.Ghost': 'ghost entry',
+    'method:example.com/p.A.Close': 'redundant entry',
+  });
+  assert.ok(badAllow.errors.some((e) => e.includes('非空理由')));
+  assert.ok(badAllow.errors.some((e) => e.includes('不存在的符号')));
+  assert.ok(badAllow.errors.some((e) => e.includes('冗余豁免')));
+});
+
+test('Experimental section gate and checkGoApiSpans receiver-exact collision check', () => {
+  // Two methods named Close on different receiver types; attributing A's signature to B must fail.
+  const decls = collectGoDeclarations([
+    'package p\nfunc (a *A) Close() error\nfunc (b *B) Close()\n',
+  ]);
+  assert.ok(checkGoApiSpans([{ path: 'f', text: '`func (b *B) Close() error`' }], decls).errors.length > 0);
+  assert.equal(checkGoApiSpans([{ path: 'f', text: '`func (b *B) Close()`' }], decls).errors.length, 0);
+  assert.equal(checkGoApiSpans([{ path: 'f', text: '`func (a *A) Close() error`' }], decls).errors.length, 0);
+
+  // Linux stub structs render as single-line `type App struct{}` in go doc.
+  const stubDecls = collectGoDeclarations(['package kite\ntype App struct{}\ntype Window struct {}\n']);
+  assert.equal(stubDecls.structs.get('App').has(''), true);
+  assert.equal(stubDecls.structs.get('Window').has(''), true);
+  assert.equal(checkGoApiSpans([{ path: 'f', text: '`type App struct { }` · `type Window struct { }`' }], stubDecls).errors.length, 0);
+
+  const expInv = { packages: [{ import_path: 'p', types: [], funcs: [{ name: 'Special', signature: 'func Special()', experimental: true }], methods: [], fields: [] }] };
+  assert.ok(checkExperimentalSection(expInv, '## 其它\n`func Special()`\n').errors.length > 0);
+  assert.equal(checkExperimentalSection(expInv, '## 实验区（Experimental API）\n`func Special()`\n## 下一节\n').errors.length, 0);
 });
 
 test('CLI flag table gate catches missing, unknown, duplicate and wrong default flags', () => {
@@ -167,6 +300,7 @@ test('runDocChecks rejects CLI flag spec drift against packaging.md via injected
       websiteDir: fx.website,
       runGoDoc: fx.runGoDoc,
       runFlagSpecs: () => JSON.stringify(drifted),
+      runInventory: fx.runInventory,
     });
     assert.ok(errors.some((e) => e.includes('packaging.md(kite build)') && e.includes('-dir')));
   } finally {

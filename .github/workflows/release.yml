@@ -115,10 +115,12 @@ jobs:
           NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          UPDATE_ED25519_PRIVATE_KEY: ${{ secrets.UPDATE_ED25519_PRIVATE_KEY }}
+          UPDATE_ED25519_PUBLIC_KEY: ${{ secrets.UPDATE_ED25519_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           set +x
-          for name in APPLE_CERT_P12_BASE64 APPLE_CERT_P12_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER; do
+          for name in APPLE_CERT_P12_BASE64 APPLE_CERT_P12_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER UPDATE_ED25519_PRIVATE_KEY UPDATE_ED25519_PUBLIC_KEY; do
             eval "val=\${$name:-}"
             if [ -z "$val" ]; then
               echo "::error::Required release secret $name is empty in the 'release' Environment"
@@ -136,6 +138,8 @@ jobs:
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
           DEVELOPER_ID_APPLICATION: ${{ secrets.DEVELOPER_ID_APPLICATION }}
           ENTITLEMENTS_PLIST_BASE64: ${{ secrets.ENTITLEMENTS_PLIST_BASE64 }}
+          UPDATE_ED25519_PRIVATE_KEY: ${{ secrets.UPDATE_ED25519_PRIVATE_KEY }}
+          UPDATE_ED25519_PUBLIC_KEY: ${{ secrets.UPDATE_ED25519_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           set +x
@@ -224,9 +228,37 @@ jobs:
 
           ZIP_OUT="dist/release/Kite-${VERSION}-universal2.zip"
           ditto -c -k --keepParent "$APP_OUT" "$ZIP_OUT"
+
+          # Ed25519 update appcast signing (stdlib only via internal/updatetool).
+          # Private key is decoded from env to a 0600 file inside $WORK_DIR only,
+          # never placed on argv or echoed; removed immediately after signing
+          # (trap cleanup also removes all of $WORK_DIR on any exit path).
+          UPDATE_PRIV_FILE="$WORK_DIR/ed25519-update.key"
+          UPDATE_PUB_FILE="$WORK_DIR/ed25519-update.pub"
+          printf '%s' "$UPDATE_ED25519_PRIVATE_KEY" | base64 -D > "$UPDATE_PRIV_FILE"
+          chmod 600 "$UPDATE_PRIV_FILE"
+          printf '%s' "$UPDATE_ED25519_PUBLIC_KEY" | base64 -D > "$UPDATE_PUB_FILE"
+          chmod 644 "$UPDATE_PUB_FILE"
+
+          UPDATETOOL_BIN="$WORK_DIR/updatetool"
+          go build -o "$UPDATETOOL_BIN" ./internal/updatetool
+          # CI self-test: verify private/public key pair match and Ed25519 roundtrip.
+          "$UPDATETOOL_BIN" selftest -private "$UPDATE_PRIV_FILE" -public "$UPDATE_PUB_FILE"
+
+          APP_DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/$(basename "$ZIP_OUT")"
+          "$UPDATETOOL_BIN" manifest \
+            -version "$VERSION" \
+            -min-os "12.0" \
+            -notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+            -key-id "kite-release-${VERSION}" \
+            -private "$UPDATE_PRIV_FILE" \
+            -artifact "darwin:universal2:${ZIP_OUT}:${APP_DOWNLOAD_URL}" \
+            -out dist/release/appcast.json
+          rm -f "$UPDATE_PRIV_FILE" "$UPDATE_PUB_FILE"
+
           go version -m "$APP_OUT"/Contents/MacOS/* > dist/release/sbom.txt 2>/dev/null || go list -m all > dist/release/sbom.txt
-          (cd dist/release && shasum -a 256 *.dmg *.zip > SHA256SUMS)
-          echo "Signed, notarized and stapled artifacts ready in dist/release"
+          (cd dist/release && shasum -a 256 *.dmg *.zip appcast.json > SHA256SUMS)
+          echo "Signed, notarized and stapled artifacts and signed appcast.json ready in dist/release"
 
       - name: Assert temporary keychain removed
         if: always()
@@ -262,7 +294,8 @@ jobs:
           cat > "$NOTES" <<EOF
           Kite $TAG — signed, notarized universal2 distribution of Kite.
 
-          - Artifacts: DMG (recommended), ZIP (.app) and SHA256SUMS checksums, sbom.txt (go version -m dependency list).
+          - Artifacts: DMG (recommended), ZIP (.app), SHA256SUMS checksums, sbom.txt (go version -m dependency list) and Ed25519-signed appcast.json (pure-Go update manifest).
+          - Fixed HTTPS appcast URL for stable releases: https://github.com/${REPO}/releases/latest/download/appcast.json (prerelease candidates pin explicit version URLs).
           - Compatibility and migration notes: see README.md and website/src/content/docs/docs/packaging.md on main.
 
           Source-only framework users: go get github.com/amuluze/kite@$TAG
@@ -275,5 +308,6 @@ jobs:
           gh release create "$TAG" --repo "$REPO" --title "Kite $TAG" --notes-file "$NOTES" $PRE_FLAG \
             "dist/release/Kite-${VERSION}-universal2.dmg" \
             "dist/release/Kite-${VERSION}-universal2.zip" \
+            dist/release/appcast.json \
             dist/release/SHA256SUMS \
             dist/release/sbom.txt

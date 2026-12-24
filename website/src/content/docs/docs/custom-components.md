@@ -17,6 +17,11 @@ Kite 组件扩展协议让你只用公开 API 写出可 Tab 聚焦、键盘可�
 典型声明顺序如下（完整示例见下文「完整示例：星级评分」）：
 
 ```go
+keyHandler := func(e ui.KeyEvent) bool { return false }
+downHandler := func(e ui.PointerEvent) bool { return true }
+axLabel := "3"
+hoverColor := ui.RGB(220, 235, 255)
+
 ui.Column().Key("stars").Width(120).Height(28).Focusable().
     OnKey(keyHandler).            // func(ui.KeyEvent) bool，返回 true 消费按键
     OnPointerDown(downHandler).   // func(ui.PointerEvent) bool，返回 true 捕获指针
