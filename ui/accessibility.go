@@ -383,6 +383,8 @@ func (e *Engine) AccessibilityNodeAction(target *Node, action string, value ...s
 		target.detached || target.effectiveDisabled() || !nodeAttached(e.root, target) {
 		return false
 	}
+	prevCtx := e.enterEngineContext()
+	defer prevCtx.restore()
 	switch action {
 	case "press":
 		switch target.kind {

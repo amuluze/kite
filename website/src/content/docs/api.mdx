@@ -47,8 +47,25 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | OnCleanup | `func OnCleanup(fn func())` | 把 fn 注册到当前 owner（视图分支、Each 行、Effect 当前 run 或根 owner）的清理列表；释放时按 LIFO 执行。fn 为 nil 是 no-op；非 nil 在无 active owner 时 panic。所有清理均会被尝试执行，若多个 panic 则在资源清理完毕后重抛首个 panic。 |
 | Bind | `func Bind[T comparable](read func() T, write func(T)) *Effect` | 把读取函数的变化写入目标：首次立即写入，之后仅在值变化时写入。 |
 | Batch | `func Batch(fn func())` | 合并批量写入，在 fn 返回后统一刷新队列。 |
-| Post / DrainPosted | `func Post(fn func()) bool · func DrainPosted()` | 从任意 goroutine 投递 UI 线程任务，按 FIFO 执行且不在调用方内联运行；`Scene`、输入与 `Tester.Pump` 自动排空，`DrainPosted` 仅由 UI/测试线程手动调用。 |
+| Post / DrainPosted | `func Post(fn func()) bool · func DrainPosted()` | **进程级兼容投递**：从任意 goroutine 投递任务，唤醒全部注册窗口并由首个 pump 者执行，不在调用方内联运行。多窗口隔离请用 `Engine.Post` 或 `Context.Post`。全局 `DrainPosted` 仅由 UI/测试线程调用。 |
+| Engine.Post / Engine.DrainPosted | `func (e *Engine) Post(fn func()) bool · DrainPosted()` | **单窗口私有队列投递**：`Engine.Post` 只进入本引擎队列并只调用本引擎的唤醒回调（原生即该窗口的 `Invalidate` → 对应视图 `kiteInvalidate:` → `OnWake`），不会被另一个窗口排空执行；引擎关闭后立即返回 false 并丢弃已排队未执行的任务。`Engine.DrainPosted` 先排空本引擎私有队列再排空全局兼容队列，由 `Scene`、输入、`Tester.Pump` 与原生 `OnWake` 自动调用。 |
+| Watch / WatchOn | `func Watch[T comparable](read func() T, apply func(v, prev T)) *Effect · func WatchOn[T comparable](init bool, read func() T, apply func(v, prev T)) *Effect` | 派生值副作用订阅：`Watch` 首跑不调 `apply`，之后仅在 `read()` 结果 `==` 变化时于 untracked 下调 `apply(v, prev)`；`WatchOn(true, ...)` 首跑也调一次 `apply`（`prev` 为 `T` 零值）。 |
+| Selector | `func NewSelector[K comparable](source func() K) *Selector[K] · func (s *Selector[K]) Is(k K) bool · Peek(k K) bool · Stop()` | 键选择器：`Is(k)` 只订阅 `k` 的桶，仅当 `source` 键从 `k` 移出或移入（匹配结果翻转）才唤醒读者，移动选择时无关 `Is` 读者零重跑；`Peek` 不订阅，`Stop` 幂等退订（有外层 owner 时随 owner 销毁自动停止）。 |
+| Set | `func NewSet[K comparable](keys ...K) *Set[K] · func (s *Set[K]) Has(k K) bool · PeekHas(k K) bool · Add(keys ...K) · Delete(keys ...K) · Toggle(k K) · Replace(keys ...K) · Clear() · Keys() []K · Len() int` | 细粒度键集合（零值可用）：`Has` 只唤醒成员关系变化的键读者；无变化写入（重复 Add、删除不存在键、清空空集合）不唤醒任何读者；`Replace` 去重保首次顺序，`Keys` 按插入序返回新切片，`Keys`/`Len` 订阅键集合变化。 |
+| CurrentContext / Context | `func CurrentContext() *Context · func (c *Context) Engine() *Engine · Post(fn func()) bool · Cleanup(fn func())` | 窗口作用域上下文：在视图构建、`Show`/`Each`/`Dynamic` 分支构建、`Effect`/`Memo` 执行与 `Engine` 事件回调内非 nil（其他位置返回 nil）。`Engine` 返回所属引擎，`Post` 投递到所属窗口队列并唤醒对应窗口（引擎关闭后返回 false），`Cleanup` 注册到当前 owner 或上下文携带 owner（事件回调中挂在窗口根 owner 随 `Close` 清理）。 |
 | 值约束 | `StringValue · BoolValue · NumberValue · ColorValue` | 组件属性可接受具体值、函数或 *Signal/*Memo：StringValue 含 string/string 函数；BoolValue 含 bool、无参 bool 函数、`Condition`（节点条件函数）与 *Signal/*Memo[bool]；NumberValue 含 int、float64 及其函数与 Signal/Memo；ColorValue 为 Color、ThemeColor、func() Color、*Signal[Color] 或 *Memo[Color]。 |
+
+## 数据模型、动态子树与异步边界
+
+包：`ui` · 细粒度数据模型、keyed 动态片段与异步加载/错误边界；均为平台无关 API，只依赖标准库。
+
+| 名称 | 签名 | 说明 |
+| --- | --- | --- |
+| Dynamic | `func Dynamic(fn func()) *Node · func DynamicOn[K comparable](key func() K, fn func(K)) *Node · func DynamicOnFunc[K any](key func() K, equal func(a, b K) bool, fn func(K)) *Node` | 布局透明的动态片段（`kindDynamic`）：`Dynamic` 在 `fn` 帧直接读取的响应源变化时重跑 `fn`（子控件内部绑定不触发整体重建）；`DynamicOn` 仅当 `key()` 按 `==` 变化时重建并传新 key 给 `fn`；`DynamicOnFunc` 支持非 comparable key 配 `equal`（nil 时每次依赖触发都重建）。三者构建 panic 均保留上一已提交分支与其 owner 并回滚半成品新节点。 |
+| Store / Field | `func NewStore[T any](v T) *Store[T] · func (s *Store[T]) Get() T · Peek() T · Set(v T) · Update(fn func(*T)) · func Field[T any, E any](s *Store[T], path func(T) E, eq ...func(a, b E) bool) *Memo[E]` | 结构/对象级状态容器（`Store` 零值可用）：`Get` 订阅根变化，`Peek` 不订阅，`Set` 对运行时可比较值用 `==` 跳过相等写入，`Update` 原地修改 `*T` 后唤醒根读者。`Field` 返回字段级缓存 `*Memo[E]`，用 `eq`（默认安全 `==`，非可比较类型需传 `eq` 否则总视为变化）比较选中字段：修改未读取字段不会唤醒该字段绑定。`path` 用只读纯函数选择器避免裸字段指针绕过追踪。 |
+| Reconcile / ListValueFunc | `func Reconcile[T any, K comparable](prev, next []T, key func(T) K, equal ...func(a, b T) bool) []T · func ListValueFunc[T any](v []T, equal ...func(a, b T) bool) *Signal[[]T]` | `Reconcile` 纯函数按 key 把 `next` 对齐到 `prev`（同键 FIFO 匹配）：未给 `equal` 时同键复用旧元素，给 `equal` 时内容相等才复用旧引用、否则用 `next` 新值——配合 `Each` 时复用旧指针引用可避免重解码数据引发整行重建且不改输入切片。`ListValueFunc` 构造切片信号，Set 时按逐项 `equal`（默认逐项安全 `==`）判断相等，支持非 comparable 元素比较。 |
+| Async / NewAsync | `func NewAsync[K comparable, T any](source func() K, fetch func(context.Context, K) (T, error)) *Async[T] · func (a *Async[T]) Get() T · Peek() T · Err() error · IsPending() bool · Refresh()` | 键控异步资源：`source` 在 UI 线程响应式读取；key 变化取消旧 `context.Context`、清空上一 key 值并发起新 fetch，`fetch` 在后台 goroutine 执行，结果经所属 `Engine.Post` 回 UI 线程并按 generation 与取消状态丢弃迟到结果；owner 销毁取消 in-flight。同 key `Refresh` 走 SWR（`Get` 返回旧值同时 `IsPending` 为 true），绑定到所属 Engine 的 `Refresh` 也可从后台 goroutine 调用（自动投递回窗口队列）。`Get` 在计算内于初始 pending/error 抛内部私有 sentinel（外部计算返回快照不 panic），`Peek` 始终不订阅不 panic 返回最近值，`Err`/`IsPending` 响应式订阅状态。`fetch` 内不要直接读写 UI 信号或节点。 |
+| Loading / Errored | `func Loading(fallback func(), body func()) *Node · func Errored(fallback func(err error, reset func()), body func()) *Node` | 布局透明边界组件：`Loading` 在内部 `Async` 首次加载未完成时显示 `fallback`，就绪后挂载 `body`（同 key 重验证不闪回退；body 分支订阅保持存活、隐藏时不在绘制/命中树中）；不消费普通用户 panic。`Errored` 捕获内部 Async 错误与 `body` 构建/子计算运行期普通 panic，按当前 `err` 延迟构建 `fallback`；`reset` 清错误并重试失败计算与失败 Async 源（重试 pending 期间保留错误回退，成功后恢复 body）。普通 panic 无 `Errored` 时原样上抛，不会被当作 loading 状态。 |
 
 ## 样式、颜色与主题
 

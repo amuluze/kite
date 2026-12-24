@@ -82,8 +82,10 @@ type Engine struct {
 	clipboard       Clipboard
 	urlOpener       func(string)
 
-	closed atomic.Bool
-	wakeID uint64
+	closed   atomic.Bool
+	wakeID   uint64
+	postQ    *enginePostQueue
+	buildGID uint64
 
 	scene Scene
 	// sceneBufs alternate between builds, so no frame allocates a display
@@ -116,6 +118,8 @@ func NewEngine(view func(), width, height int) *Engine {
 	}
 	e.root = &Node{kind: kindRoot, engine: e, theme: th, st: defaultStyleFor(th), layoutDirty: true, measureDirty: true}
 	e.root.owner = newOwner(nil)
+	e.root.owner.engine = e
+	e.postQ = &enginePostQueue{}
 	e.root.st.Background = th.Background
 	e.root.st.Align = AlignStretch
 	e.root.dir = Vertical
@@ -172,6 +176,12 @@ func (e *Engine) SetInvalidator(fn func()) {
 		return
 	}
 	e.invalidate = fn
+	q := e.postQueue()
+	q.mu.Lock()
+	if !q.closed {
+		q.wake = fn
+	}
+	q.mu.Unlock()
 	e.registerWake(fn)
 }
 
@@ -223,14 +233,13 @@ func (e *Engine) ensureBuilt() {
 	if e.built {
 		return
 	}
+	checkBuildGID(e)
 	e.built = true
-	prevB, prevO := curBuilder, currentOwner
+	prevCtx := captureContext()
 	currentOwner = e.root.owner
-	curBuilder = &builder{engine: e, parent: e.root, owner: e.root.owner, prev: prevB}
-	defer func() {
-		curBuilder = prevB
-		currentOwner = prevO
-	}()
+	curEngine = e
+	curBuilder = &builder{engine: e, parent: e.root, owner: e.root.owner, prev: curBuilder}
+	defer prevCtx.restore()
 	e.view()
 }
 
@@ -264,7 +273,7 @@ func (e *Engine) Resize(width, height float64) {
 // buffers: a scene stays intact until the second rebuilding Scene call after
 // it, and is overwritten by that call. Copy the slice to keep it longer.
 func (e *Engine) Scene(width, height, scale float64) Scene {
-	DrainPosted()
+	e.DrainPosted()
 	if width > 0 && height > 0 {
 		if e.width != width || e.height != height {
 			e.width, e.height = width, height
@@ -388,7 +397,7 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 	if e == nil || e.closed.Load() {
 		return
 	}
-	DrainPosted()
+	e.DrainPosted()
 	e.ensureLayout()
 	if e.pointerCapture != nil {
 		capNode := e.pointerCapture
@@ -499,7 +508,9 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 	if e == nil || e.closed.Load() {
 		return
 	}
-	DrainPosted()
+	prevCtx := e.enterEngineContext()
+	defer prevCtx.restore()
+	e.DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
 		return
@@ -630,7 +641,9 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	if e == nil || e.closed.Load() {
 		return
 	}
-	DrainPosted()
+	prevCtx := e.enterEngineContext()
+	defer prevCtx.restore()
+	e.DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
 		return
@@ -1259,7 +1272,9 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 	if e == nil || e.closed.Load() {
 		return
 	}
-	DrainPosted()
+	prevCtx := e.enterEngineContext()
+	defer prevCtx.restore()
+	e.DrainPosted()
 	e.ensureLayout()
 	// Escape always releases custom pointer capture, even if an OnKey handler
 	// consumes the key to suppress default blur behavior.
@@ -1730,7 +1745,7 @@ func (e *Engine) ContextMenuAt(x, y float64) []MenuItem {
 	if e == nil || e.closed.Load() {
 		return nil
 	}
-	DrainPosted()
+	e.DrainPosted()
 	e.ensureLayout()
 	n := contextMenuNodeAt(e.root, x, y)
 	if n == nil {
@@ -1770,7 +1785,7 @@ func (e *Engine) HandleMouseLeave() {
 	if e == nil || e.closed.Load() {
 		return
 	}
-	DrainPosted()
+	e.DrainPosted()
 	e.ensureLayout()
 	e.releasePointerCapture()
 	e.setHovered(nil)
@@ -1791,7 +1806,9 @@ func (e *Engine) HandleScrollDelta(x, y, dx, dy float64) {
 	if e == nil || e.closed.Load() {
 		return
 	}
-	DrainPosted()
+	prevCtx := e.enterEngineContext()
+	defer prevCtx.restore()
+	e.DrainPosted()
 	e.ensureLayout()
 	if dx == 0 && dy == 0 {
 		return

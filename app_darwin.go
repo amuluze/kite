@@ -98,7 +98,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			scene := eng.Scene(width, height, scale)
 			macos.PaintScene(ctx, width, height, scene)
 		},
-		OnWake:       func() { ui.DrainPosted() },
+		OnWake:       func() { eng.DrainPosted() },
 		OnScroll:     func(x, y, dx, dy float64) { eng.HandleScrollDelta(x, y, dx, dy) },
 		OnMouseMove:  func(x, y float64) { eng.HandleMouseMove(x, y) },
 		OnCursorKind: func(x, y float64) ui.CursorKind { return eng.CursorKindAt(x, y) },
