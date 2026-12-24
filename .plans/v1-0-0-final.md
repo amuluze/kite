@@ -1,6 +1,6 @@
 # v1.0.0 — 正式冻结、全证据矩阵与发布
 
-> 状态: in_progress（2026-12-24 完成本地版本/文档/迁移指南/稳定性承诺/边界与阻塞状态更新及全量 Go/文档门禁；项目负责人已于 2026-12-24 明确签字豁免全部未验证/未执行非关键边界并授权发布正式版；PR/合并/打 `v1.0.0` tag/公开 Release 执行中，发布结果见文末补记）
+> 状态: done（2026-12-24 完成本地版本/文档/迁移指南/稳定性承诺/边界与阻塞状态更新及全量 Go/文档门禁；项目负责人已签字豁免全部未验证/未执行非关键边界并授权发布正式版；PR #12 → squash 合并 `794845c` → `main` CI 双绿 → annotated tag `v1.0.0` 与公开源码正式 Release 已完成并回读核验，发布结果见文末补记。真实公证分发、人工实机矩阵与正式签名更新演练仍按四态保持 `不可验证`/`未执行` 且已签字豁免，未冒充通过）
 > task-id: v1-0-0-final
 > 基线: `main` `51d1123`（`v1.0.0-rc.1` 已作为预发布 Release 发布且 `release.yml` 防覆盖 preflight 按设计拒绝改写；最新正式版本为 `v0.8.0`；开工时工作树干净）
 > 来源: `.plans/roadmap-v0-2-v1.md` §3.8 `v1.0.0-rc.1 → v1.0.0` 退出条件与 §4.1–4.4；规范 `DOCUMENT.md`（§3.10）/`TEST.md`（§8.1）/`AGENTS.md`。Task Spec 未单独建文件，范围与验收以本 Plan 和路线图 §3.8 为准；本轮用户指令为「按照路线图开始实现 v1.0.0 最终计划」。
@@ -51,18 +51,29 @@
 | 正式签名旧版更新到 `v1.0.0`（或 `rc.2`）与故障包注入演练 | `未执行` | `v1.0.0-rc.1` Release 已发布；仍需公证凭据产出正式签名公证包后执行端到端更新与损坏包拒绝/自动回滚演练；本机 ad-hoc 更新成功/退出回滚/SIGKILL 崩溃回滚/PID 超时保护在 rc.1 已 `通过` |
 | 人工输入法/Emoji/密码框矩阵、VoiceOver 朗读、多屏拔插/睡眠唤醒/跨应用剪贴板、2 小时 soak | `未执行` | 需人工桌面会话、辅助功能权限、物理硬件或长时运行；逐项发布前 Checklist 见 `stability.md`，未冒充通过 |
 | 非关键边界豁免与 Release Notes签字 | `通过` | 项目负责人于 2026-12-24 明确签字豁免全部未验证/未执行非关键边界并授权发布正式版；`README.md`、`stability.md` 与 `v1.0.0` Release Notes 逐条记录豁免项，四态保持 `不可验证`/`未执行` 不冒充通过 |
-| 提交/PR/合并/打 `v1.0.0` tag/公开 Release | `未执行`（未授权） | 所有本轮改动仅在本地工作树；按 `AGENTS.md` 需通过 PR 与 `go`/`docs` 必需 CI 双绿后打 tag，且同名 Release 不可覆盖 |
+| 提交/PR/合并/打 `v1.0.0` tag/公开 Release | `通过` | PR #12 CI run `51611672452` 双绿 → squash 合并 `794845cbddff7ac8567714dcf469e4ca47b76d53` → main CI run `51613262928` 双绿 → annotated tag `v1.0.0`（object `37007956e1e43ad533e67a320b931d79e69b18a7`）→ 公开源码 Release ID `496287886`（`prerelease=false`、`assets=0`、latest 指向 `v1.0.0`）；release.yml run `51614823227` preflight 防覆盖守卫按设计拒绝改写（dry-run/build-signed skipped） |
 
 ## 风险与回滚 / 幂等语义
 
-- **提前把未发布版本写成已发布**：`README.md` 保留「当前已发布正式版：`v0.8.0`」并标注 `v1.0.0` 最终证据与豁免待签字；`AGENTS.md` 写明正式 tag/Release 待授权，避免文档暗示已完成发布。
-- **豁免被默认代签**：所有 `不可验证`/`未执行` 项原样保留在 README 边界、`stability.md` 与发布前 Checklist；`stability.md` 明确「本轮实现未代签豁免」，发布前仍要求项目负责人逐条确认。
+- **提前把未发布版本写成已发布**：发布前 `README.md` 保留「当前已发布正式版：`v0.8.0`」并标注 `v1.0.0` 最终证据与豁免待签字；`AGENTS.md` 写明正式 tag/Release 待授权；发布结果补记后已回写为正式发布状态，避免文档与实际状态漂移。
+- **豁免被默认代签**：所有 `不可验证`/`未执行` 项原样保留在 README 边界、`stability.md` 与发布前 Checklist；豁免由项目负责人在 2026-12-24 明确签字确认并授权发布，未由实现过程代签，四态不因豁免而改变。
 - **缺公证凭据导致伪造通过**：只更新阻塞事实（有 Developer ID 证书、缺 App Store Connect 凭据/环境 secrets/干净测试机），不把伪工具契约测试或 ad-hoc 签名写成真实公证通过；`release.yml` 的 `build-signed` 只在 `release` Environment secrets 非空且 `dry-run` 通过后运行。
 - **API 冻结漂移**：本轮仅文档/版本；无 Go 源码与公开签名变化，`doc:check` 979 条签名/79 struct/811 导出符号对账通过；若后续为证据补齐需要代码变更，只能缺陷修复/性能改进/纯增量且需重新跑全门禁。
-- **回滚**：本轮为纯文档/计划变更，回滚可 revert 该提交；已发布 `v1.0.0-rc.1` tag/Release 保持不变，不删除重写；正式 `v1.0.0` 未发布前任何签名/公证/Release 步骤均可停止且不产生公开资产。
+- **回滚**：本轮为纯文档/计划变更，文档收尾提交可 revert；已发布 `v1.0.0-rc.1` 与正式 `v1.0.0` tag/Release 保持不变，不删除重写、不覆盖资产；后续补测或修复通过新版本 tag/Release 发布。
 
-## Release Notes 草案（项目负责人 2026-12-24 已签字豁免并授权发布）
+## Release Notes（2026-12-24 已发布，[GitHub Release](https://github.com/amuluze/kite/releases/tag/v1.0.0)）
 
 - `v1.0.0`：Kite 1.0 正式版，API 正式冻结；相对 `v1.0.0-rc.1` 无导出签名/行为变化，升级只需 `go get github.com/amuluze/kite@v1.0.0`。
 - 核心内容承接 rc.1：纯 Go `update` 包（Ed25519 appcast、防降级、下载 hash/签名/Team ID/票据校验、纯 Go helper 同卷原子替换与崩溃/非零退出回滚）、文档反向覆盖与代码块编译门禁、诊断基线；v0.1–v0.8 迁移见 `website/src/content/docs/docs/stability.md`。
 - 已知边界与豁免项（项目负责人 2026-12-24 签字豁免，与 README「当前边界」一致）：正式签名公证商用分发（`不可验证`，缺 App Store Connect 凭据/干净 macOS 12/Intel 与 Rosetta 2 实机）、人工 IME/Emoji 矩阵与 VoiceOver（`未执行`）、多屏拔插/睡眠唤醒/跨应用剪贴板（`未执行`）、2 小时 soak（`未执行`）、正式签名包 `rc.1 → v1.0.0` 更新与故障注入演练（`未执行`）。本版本正式分发以源码与 Go module 为主（GitHub Release 无二进制资产）；没有任何必需项为 `失败`。
+
+## 发布结果补记（2026-12-24）
+
+| 环节 | 状态与回读证据 |
+| --- | --- |
+| PR #12 与 PR CI | 分支 `feat/v1.0.0-final` 提交 `d853746626d4ae9d3bd1b88801b784bd47b7fc34`（9 文件）；PR #12 CI run [`51611672452`](https://github.com/amuluze/kite/actions/runs/51611672452)：`go` job `159525224820`（`macos-15-intel`，`pass` 3m49s）与 `docs` job `159525225371`（`ubuntu-latest`，`pass` 1m3s）双绿 |
+| Squash 合并与 main CI | 2026-12-24 squash 合入 `main` 为 `794845cbddff7ac8567714dcf469e4ca47b76d53`；合并提交 `main` CI run [`51613262928`](https://github.com/amuluze/kite/actions/runs/51613262928)：`docs` job `159530560180`（`pass` 45s）、`go` job `159530560612`（`pass` 3m42s）双绿后才打 tag；特性分支远端已由合并命令删除 |
+| Annotated tag `v1.0.0` | 本地 tag object `37007956e1e43ad533e67a320b931d79e69b18a7`；GitHub ref API 回读 `object.type=tag`、tag object API 回读 `object.type=commit` 且 peel 为 `794845cbddff7ac8567714dcf469e4ca47b76d53`，与合并提交一致 |
+| 公开正式源码 Release | [Kite v1.0.0](https://github.com/amuluze/kite/releases/tag/v1.0.0)（REST ID `496287886`）：`publishedAt=2026-12-24T15:28:03Z`、`prerelease=false`、`draft=false`、`assets=0`（仅源码归档；`archive/refs/tags/v1.0.0.tar.gz` 实测 HTTP 200）；`/releases/latest` 回读已从 `v0.8.0` 切换到 `v1.0.0`；Release Notes 逐条写入项目负责人 2026-12-24 签字豁免的非关键边界 |
+| 保留触发的 `release.yml` 实跑结果 | workflow run [`51614823227`](https://github.com/amuluze/kite/actions/runs/51614823227)（`event=push` tag `v1.0.0`）结论 `failure`：`preflight` job `159535814904` 在「Verify tag ancestry CI and non-overwrite」步骤 `失败`，日志为 `##[error]Release v1.0.0 already exists; refusing to overwrite published release assets`（semver、`origin/main` 祖先、README `当前版本` 匹配与 `go`/`docs` 检查均通过后命中防覆盖守卫）；`dry-run` job `159535930610` 与 `build-signed` job `159535930495` 均 `skipped`，未触碰 secrets、未上传资产、未改动 tag 与 Release |
+| 收尾提交与收尾 CI | 本补记与 `website/README.md` 快照更新后复跑 `cd website && npm run doc:check`（退出 0）并在 `main` 提交收尾文档、推送；收尾提交哈希、推送与 `main` 收尾 CI 结果记录于最终回复与 GitHub Actions 回读（收尾提交不改变任何行为/版本内容） |

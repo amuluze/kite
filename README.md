@@ -3,7 +3,7 @@
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它同时吸收 MyGo 1.0 原生 UI 与 Viva 的优点：视图只运行一次、状态用信号绑定；组件与样式类型化、无反射、无运行时样式解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
 当前版本：`v1.0.0`（1.0 正式版，API 已冻结；相对 `v1.0.0-rc.1` 无导出签名变化；未验证/未执行非关键边界已于 2026-12-24 签字豁免并写入 Release Notes）。<br>
-当前已发布正式版：`v0.8.0`（source tag；`v1.0.0-rc.1` 为预发布候选）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
+当前已发布正式版：`v1.0.0`（source tag；`v1.0.0-rc.1` 为预发布候选）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
 
 ```go
 count := ui.NewSignal(0)
