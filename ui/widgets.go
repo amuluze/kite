@@ -53,6 +53,24 @@ func Stack() *Node {
 	return n
 }
 
+// Grid returns a container that lays its children out in a fixed number of
+// equal-width columns and implicit auto-height rows, in source order (row
+// major). columns must be at least 1. Gap spaces columns and rows alike; each
+// row's height is the tallest cell's outer height. Align/AlignSelf control
+// horizontal alignment inside a cell (AlignStretch fills the cell width);
+// Vertical Fill/Percent heights resolve against the row height. Justify
+// distributes the grid's rows vertically when the grid has extra height.
+// Dynamic Show/Each fragments participate like Column/Row.
+func Grid(columns int) *Node {
+	if columns < 1 {
+		panic("ui: Grid columns must be >= 1")
+	}
+	n := newElement(kindBox)
+	n.dir = Vertical
+	n.gridCols = columns
+	return n
+}
+
 // Text displays a string bound to a signal, memo or function. Plain strings do
 // not create a binding.
 func Text[V StringValue](v V) *Node {

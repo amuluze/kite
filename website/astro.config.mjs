@@ -61,6 +61,7 @@ export default defineConfig({
                 'components/column',
                 'components/row',
                 'components/flow',
+                'components/grid',
                 'components/stack',
                 'components/center',
                 'components/divider',

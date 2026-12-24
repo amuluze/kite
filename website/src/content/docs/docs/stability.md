@@ -1,11 +1,11 @@
 ---
 title: 稳定性承诺与迁移
-description: v1.0.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 semver 规则与全量实机证据矩阵。
+description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 semver 规则与全量实机证据矩阵。
 ---
 
 ## 1.0 API 冻结承诺
 
-自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：承诺稳定面在 `v1.0.0-rc.1` 之后**不再修改导出签名**，除非出现安全或数据损坏缺陷且无法通过内部修复解决。允许进入 1.0 版本的改动仅限缺陷修复、性能改进与纯增量 API；`v1.0.0` 相对 `v1.0.0-rc.1` 无任何导出签名或行为变化（仅版本与文档收口）。
+自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：承诺稳定面在 `v1.0.0-rc.1` 之后**不再修改导出签名**，除非出现安全或数据损坏缺陷且无法通过内部修复解决。允许进入 1.0 版本的改动仅限缺陷修复、性能改进与纯增量 API；`v1.0.0` 相对 `v1.0.0-rc.1` 无任何导出签名或行为变化（仅版本与文档收口）。`v1.1.0` 为 1.0 后首个 minor：仅纯增量新增 `ui.Grid(columns int)`（G8 冻结基线由 808 有意更新为 809 个非 Experimental 符号），并加入 G8 公开 API 冻结基线门禁与 post-1.0 生产硬化（原生 smoke 扩展、本机真实 Developer ID 硬签/DMG 验证记录），不改任何既有导出签名或默认行为。
 
 承诺稳定的 API 面（GoDoc 首行标有 `Experimental:` 的符号、`internal/` 内部包除外）：
 
@@ -28,9 +28,9 @@ description: v1.0.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 - **弃用（Deprecation）**：任何计划移除或替换的稳定导出符号，必须至少提前**一个 minor 版本**在 GoDoc 首行段落以标准 `Deprecated: ...` 标记写明弃用原因与替代 API，并同步 `api.mdx` 与迁移指南给出可编译的替代路径示例；移除或改签名只能发生在下一个 major 版本（如 `v2.0.0`）。
 - **不纳入承诺的范围**：`internal/` 下所有包、`Experimental:` 标注符号、非文档承诺的私有协议细节（如 updater helper 的 `job.json` 文件字段布局——它只在单次 helper 调用内传递，不是跨版本持久格式）。
 
-## 从 v0.1 到 v1.0.0 迁移一览
+## 从 v0.1 到 v1.1.0 迁移一览
 
-如果你在 v0.1–v1.0.0-rc.1 任一次预览版或候选版上构建应用，升级到 `v1.0.0` 时请对照下表逐项检查（完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
+如果你在 v0.1–v1.0.0 任一次预览版、候选版或正式版上构建应用，升级到 `v1.1.0` 时请对照下表逐项检查（完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
 
 | 版本 | 主要行为与破坏性变化 | 迁移做法 |
 | --- | --- | --- |
@@ -44,13 +44,16 @@ description: v1.0.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | v0.8.0 | `LSMinimumSystemVersion` 默认写入 `12.0` 且拒绝 `<12.0`；`codesign` 验签升级为 `--deep --strict`；hardened runtime/timestamp/entitlements/DMG/notarize 加入；`.icns` 严格校验；严格 rename 原子替换 | 旧 `.app` 若依赖 macOS `<12.0` 需自行调整代码并知悉新下限（CLI 拒绝 `<12.0`）；真 `.icns` 图标文件；`bundle.Options` 用字段名构造 |
 | v1.0.0-rc.1 | 新增独立 `update` 包（不自动改既有应用行为，未 import `update` 零影响）；文档反向覆盖、代码块编译、AST `import "C"` 门禁上线；`ui.Engine.Diagnostics` 与 `kite.NativeResourceStats` 诊断计数只读快照加入；`Experimental:` 符号单列实验区 | 正常升级 `go get github.com/amuluze/kite@v1.0.0-rc.1` 即可；需要使用自动更新时按 [自动更新](/docs/updating/) 接入公钥与 appcast |
 | v1.0.0 | 相对 `v1.0.0-rc.1` 无破坏性导出 API 变化；将 rc.1 的 API 冻结候选转为正式稳定承诺（仅版本/文档收口，无新增签名） | 正常升级 `go get github.com/amuluze/kite@v1.0.0` 即可；rc.1 用户无需改代码 |
+| v1.1.0 | 新增 `ui.Grid(columns int)` 固定列数等宽网格容器（隐式自动行、Gap、Align/Justify、Fill/Percent 高度，纯增量 API）；新增 G8 公开 API 冻结基线门禁（`website/scripts/api-freeze.json`，809 个非 Experimental 符号）；post-1.0 生产硬化（原生主线程 smoke 扩展与本机真实 Developer ID 硬签/DMG 验证记录） | 无需迁移：既有 Column/Row/Flow/Stack 默认行为不变；按需采用 [Grid 组件页](/components/grid/)，后续导出符号变更需按 G8 显式更新基线并通过 `doc:check` |
 
 ## 本版验证与全量实机证据矩阵（`TEST.md` §8.1 四态）
 
-验证环境基线：开发机 macOS 27.2.1 arm64（Apple M1 Pro）、Go 1.25.12、Node 22.22.2、Bun 1.4.2；远端 CI `go` job 在 GitHub 托管 `macos-15-intel`（原生 x86_64 macOS 15）执行，`docs` job 在 `ubuntu-latest` 执行。日期：2026-12-24（后续重跑以 `.plans/v1-0-0-final.md`、`.plans/v1-0-0-rc-1-updater-api-freeze.md` 与 CI run 为准）。
+验证环境基线：开发机 macOS 27.2.1 arm64（Apple M1 Pro）、Go 1.25.12、Node 22.22.2、Bun 1.4.2；远端 CI `go` job 在 GitHub 托管 `macos-15-intel`（原生 x86_64 macOS 15）执行，`docs` job 在 `ubuntu-latest` 执行。日期：2026-12-24（v1.0.0） / 2026-12-25（v1.1.0 增量，后续重跑以 `.plans/v1-1-0-grid-layout.md`、`.plans/post-1-0-production-hardening.md`、`.plans/v1-0-0-final.md` 与 CI run 为准）。
 
 | 矩阵项 | 状态 | 证据、命令与路径 / 阻塞原因 |
 | --- | --- | --- |
+| v1.1.0 `ui.Grid` 等宽网格布局与回归 | `通过` | `ui/grid_test.go` 7 个行为测试（列/行/部分行、Align/AlignSelf/Stretch、Percent/FillHeight、Justify 行分布、Show 动态占格、Scroll/无界 Scroll + Padding/Margin、非正列数 panic）；`CGO_ENABLED=0 go test ./ui -count=1` 与 `-race ./ui -run '^TestGrid'` 通过 |
+| G8 公开 API 冻结基线门禁（808 → 809 有意增加 `ui.Grid`） | `通过` | `website/scripts/check-docs.mjs` 新增 `buildAPIFreezeSnapshot`/`checkAPIFreeze`/`--update-api-freeze` 与 2 个反例自测（门禁自测 19 pass / 0 fail）；反向覆盖 812 导出符号（缺失 0、豁免 0）、冻结基线 809 个非 Experimental 符号；`api.mdx` 由生成脚本更新为 988 条签名 |
 | 纯 Go 无 cgo 构建、vet、gofmt、AST `import "C"` 扫描、非 macOS 桩交叉 build | `通过` | `TestNoCgoImportsAST` 扫描全仓 >50 个 `.go` 文件 AST import；CI `go` job 同时保留 grep 与 AST 步骤；`CGO_ENABLED=0 go build/vet ./...` 与 darwin/arm64、linux/amd64、windows/amd64 交叉构建 |
 | 并发 race（`./ui`、`./update`） | `通过` | `CGO_ENABLED=0 go test -race ./ui ./update ./internal/updatetool` 与 CI `-race ./ui ./update` |
 | Ed25519 签名 canonical 编码与跨语言测试向量 | `通过` | 固定 RFC 8032 seed 由独立 Python 参考数学实现生成向量，Go 测试断言 canonical hex、消息 SHA-256 与确定性签名逐字节相等，见 [跨语言测试向量](/docs/updating/#跨语言测试向量) |
@@ -64,8 +67,9 @@ description: v1.0.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | 文档 Go 代码块批量编译与 `examples/` Tester 测试 | `通过` | 全部非 `no-compile` 代码块在临时 module 实编译退出 0；`no-compile` 块均有原因并计入清单；`examples/counter` 与 `examples/gallery` 全部 `Tester` 测试通过 |
 | 泄漏基线（`Show`/`Each` 500 轮、`Effect`/`OnCleanup` 销毁、原生菜单/窗口/图片缓存回归） | `通过`（确定性缩放循环） | `ui` `Diagnostics` 500 轮后 `Owners`/`Cleanups`/`MountedNodes` 与基线完全相等、`Engine.Close` 后清零；原生主线程 smoke：100 次菜单重建 tag 数 `2→2`、清空归 0，200 次真实 `NSWindow` 开关后 `windowStates`/`viewStates`/打开窗口列表全部回基线，图片缓存注入 160 张保持 64 上限 |
 | 本机预览桌面/移动、亮/暗、Pagefind 搜索与 sitemap/robots | `通过` | 本地 `astro preview` + omp 托管 Chromium 实际操作页面控件：`html[data-theme]` 经主题 `<select>` 切 `dark` 并跨页保持、切回 `light`；`390×844` 移动视口菜单按钮可见；Pagefind 搜索弹窗输入 `UpdaterModel` 返回 2 条真实结果（API 参考与自动更新页）；截图 `/tmp/v100rc1-desktop-home.png`、`/tmp/v100rc1-dark-stability.png`、`/tmp/v100rc1-mobile-updating.png`、`/tmp/v100rc1-search-pagefind.png`（其中 `dark-stability` 与 `mobile-updating` 两张已用图像读取目检版式无误，另两张同批次截图留存于上述路径）。`sitemap.xml`/`robots.txt` 静态端点由 `check-sitemap.mjs` 校验通过，`KITE_SITE_URL` 注入域名已验证 |
-| 干净 macOS 12 与最新 macOS 带 quarantine DMG Gatekeeper 双击放行、离线公证 staple、Developer ID Team ID 不变更新 | `不可验证` | 阻塞条件：2026-12-24 复核本机 `security find-identity -v -p codesigning` 现有 1 个有效 `Developer ID Application: wang jialong (4DWWF6YZRP)`，但未发现 notarytool keychain profile 或 `~/.appstoreconnect/private_keys`，GitHub `release` Environment secrets 只读 API 返回 404，且无干净 macOS 12 机器。未冒充通过；v0.8.0 公证产物声明按路线图同样为 `不可验证` |
-| Intel 真机或 Rosetta 2 运行正式 universal2 签名包 | `不可验证`（正式包）；`通过`（交叉编译） | `macos-15-intel` CI 原生 x86_64 测试与交叉编译 darwin/arm64 通过；无正式 Developer ID 签名 universal2 DMG 在真实 Rosetta 2 跑通 |
+| 本机 Developer ID 硬签 universal2 app + 签名 DMG（hardened runtime/timestamp/Team ID） | `通过` | 2026-12-24 实测 `kite build -universal -sign "Developer ID Application: wang jialong (4DWWF6YZRP)" -hardened-runtime -timestamp ...` 与 `kite dmg -sign ...`：`codesign --verify --deep --strict` 通过、`lipo -verify_arch arm64` 与 `x86_64` 通过、DMG `codesign --verify --strict` 与 `hdiutil verify` 通过、`TeamIdentifier=4DWWF6YZRP`、Runtime 12.0.0；`spctl -a -t exec` 报 `source=Unnotarized Developer ID`、`stapler validate` 无票据（预期，缺公证凭据） |
+| 干净 macOS 12 与最新 macOS 带 quarantine DMG Gatekeeper 双击放行、离线公证 staple、Developer ID Team ID 不变更新 | `不可验证` | 阻塞条件：2026-12-24 复核本机 `security find-identity -v -p codesigning` 现有 1 个有效 `Developer ID Application: wang jialong (4DWWF6YZRP)`，但未发现 notarytool keychain profile 或 `~/.appstoreconnect/private_keys`，GitHub `release` Environment secrets 只读 API 返回 404，且无干净 macOS 12 机器。上项已通过本机硬签/验签，但 Apple 云端公证、staple 票据、Gatekeeper 放行与干净机实跑仍不可验证。未冒充通过；v0.8.0 公证产物声明按路线图同样为 `不可验证` |
+| Intel 真机或 Rosetta 2 运行正式 universal2 签名包 | `不可验证`（实跑）；`通过`（交叉编译与本机签名产物架构） | `macos-15-intel` CI 原生 x86_64 测试与交叉编译 darwin/arm64 通过；2026-12-24 本机已产出 Developer ID 签名 universal2 app/DMG 且 `lipo -verify_arch arm64/x86_64` 通过，但未在 Intel 真机/Rosetta 2 实跑 |
 | 至少两种输入法（含第三方/日/韩输入法、Emoji 面板）候选窗/重写/取消上屏/密码框人工矩阵 | `未执行`（人工项） | 需要人工在桌面会话切换具体输入法操作并截图记录；自动化已覆盖的 `replacementRange`/marked text/候选窗 `firstRectForCharacterRange` 非退化矩形见既有测试（不替代第三方输入法人工矩阵） |
 | VoiceOver 逐控件朗读与自定义 AX 动作人工核验 | `未执行`（人工辅助功能权限项） | 需开启 VoiceOver 与辅助功能权限人工听读；`AXNode` 快照与 `posinset/setsize`/密码框属性有既有单测，不冒充 VoiceOver 朗读通过 |
 | 外接多显示器拔插 frame 恢复、睡眠唤醒后 Retina 跨屏移动、真人跨应用剪贴板粘贴 | `未执行`（物理硬件/人工项） | 单显示器/虚拟机无热插拔外接显示器条件，睡眠唤醒与人工跨应用操作需人工执行；frame 恢复越界回退逻辑已有纯函数单测 |
@@ -85,6 +89,11 @@ description: v1.0.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 7. 发布后使用旧正式签名包在干净测试账户内从固定 appcast URL 更新到 `v1.0.0`（或预发布 `v1.0.0-rc.2`），并人为注入损坏包（错误签名、错 size、启动即崩溃包）验证拒绝与自动回滚，确认 `codesign TeamIdentifier` 前后一致。
 8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。
 
+## v1.1.0 发布状态与豁免
+
+- **已完成本地收口**：版本/示例/文档更新为 `v1.1.0`；新增 `ui.Grid` 与组件页/布局指南，`api.mdx` 重新生成，G8 冻结基线有意从 808 更新为 809 个非 Experimental 符号（仅新增 `ui.Grid`）；迁移表追加 `v1.1.0` 行，相对 `v1.0.0` 无破坏性导出签名变化。
+- **豁免沿用与发布执行**：项目负责人 2026-12-24 签字豁免的 `不可验证`/`未执行` 非关键边界继续适用于 `v1.1.0`（未新增豁免范围、四态不变，已写入 `v1.1.0` Release Notes）；PR/合并/打 `v1.1.0` tag/公开 Release 执行与回读结果在发布后补记。
+
 ## v1.0.0 发布状态与豁免
 
 - **已完成本地收口**：版本/示例/文档更新为 `v1.0.0`；迁移表追加 `v1.0.0` 行（相对 `v1.0.0-rc.1` 无导出签名变化）；`v1.0.0` API 冻结承诺与 1.0 后 semver 规则转正；证据矩阵与阻塞条件刷新。
@@ -93,4 +102,4 @@ description: v1.0.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 
 ## 用户豁免与当前边界声明位置
 
-截至 `v1.0.0`，上述未验证的人工/证书/硬件矩阵项属于 `不可验证` 或 `未执行`（**没有任何必需项处于 `失败` 状态**）。项目负责人已于 2026-12-24 明确签字豁免上述全部非关键边界，豁免不改变四态并已逐条写入正式 `v1.0.0` Release Notes；仓库根 `README.md` 的「当前边界」一节原样列出这些边界声明，绝不藏进脚注或把未执行写成通过。
+截至 `v1.0.0` 与 `v1.1.0`，上述未验证的人工/证书/硬件矩阵项属于 `不可验证` 或 `未执行`（**没有任何必需项处于 `失败` 状态**）。项目负责人已于 2026-12-24 明确签字豁免上述全部非关键边界，豁免不改变四态并已逐条写入正式 `v1.0.0` 与 `v1.1.0` Release Notes；仓库根 `README.md` 的「当前边界」一节原样列出这些边界声明，绝不藏进脚注或把未执行写成通过。
