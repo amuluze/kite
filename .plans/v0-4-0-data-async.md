@@ -3,7 +3,7 @@
 > 状态: done
 > task-id: v0-4-0-data-async
 > 最后更新: 2026-12-24
-> 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.4.0」；规格为 `.plans/roadmap-v0-2-v1.md` §3.3（无独立 Task/Domain Spec，稳定不变量回写 `programming-model.md` 与 `api.mdx`）。已经只读 `V04PlanReviewer` 复核并按 P0/P1/P2 修订（见风险与关键契约）。
+> 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.4.0」；规格为 `.plans/roadmap-v0-2-v1.md` §3.3（无独立 Task/Domain Spec，稳定不变量回写 `programming-model.md` 与 `api.mdx`）。已经只读 `V04PlanReviewer` 复核并按 P0/P1/P2 修订（见风险与关键契约）。用户选 3 后已完成 PR #4/#5 合并与源码 Release `v0.4.0` 发布（annotated tag 指向 `main` CI 全绿提交 `50541703`）。
 
 ## 范围与硬约束
 
@@ -86,9 +86,10 @@ ui.Column().Children(func() {
 | CI 等价全量与布局基准 | 根目录：gofmt（含未跟踪新文件无输出）、`! grep -rn --include='*.go' 'import "C"' .`、`CGO_ENABLED=0 go build ./...`、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./... -count=1`、`CGO_ENABLED=0 go test -race ./ui -count=1`、linux/windows amd64 交叉 build；`CGO_ENABLED=0 go test -run=^$ -bench=BenchmarkLayout -benchmem -count=5 ./ui` | 全退出码 0；布局基准相对 91007 ns/op 回退 ≤20% 且 `0 allocs/op` | `通过`（全部门禁退出码 0，既有测试断言零放宽。布局基准最终 5 次为 `87485/88502/88381/87434/87258 ns/op`，中位 **87485 ns/op**，较基线 `91007 ns/op` 变化 **-3.87%**（未回退），每次 **0 B/op、0 allocs/op**，日志 `/tmp/v04-bench-baseline.txt`、`/tmp/v04-bench-final.txt`） |
 | 文档与签名对账 | `cd website && bun run doc:check`；脚本核对 `api.mdx` 新符号覆盖；提取 `programming-model.md` 新代码块到临时 module 编译并运行 `go test` | `doc:check` 退出 0；新导出符号 100% 收录且签名对账一致；新示例可编译可运行 | `通过`（`doc:check` 退出码 0：自测 9 pass/0 fail，37 内容页、36 sidebar 项、23 组件页、9 指南；核对 **354** 条函数签名与 13 个结构体字段、28 个 GitHub 源码链接、135 个本地链接；`astro check` 0 errors；构建 38 页，2966 个 `href/src`（含 `#` 锚点）0 缺失，日志 `/tmp/v04-doc-check.log`。脚本核对 29 个 v0.4 新符号标记全部写入 `api.mdx`；5 段新文档示例代码在 `/tmp` 临时 module `replace` 本仓库后 `go test` 通过：DynamicOn 切换、Store 按钮点击、Async 首载问候 #1→切用户 #2→SWR 刷新全部按预期渲染，临时目录已删除，日志 `/tmp/v04-doc-code-verify.log`；版本声明 `README.md`/`AGENTS.md`/`getting-started.md` 已同步为 `v0.4.0`） |
 | 破坏性变异与代码复核 | 6 个 `ovnfs` 隔离检出（含未提交与未跟踪文件）分别注入单一变异后跑目标测试，随后 `ovnfs rm` | 每个变异都必须使目标测试非零失败（0 存活）；独立 reviewer 子代理审查记录四态 | 变异部分 `通过`：6/6 全部杀死（退出码均 1）——①去 `gen != a.gen` 校验 → `TestAsyncKeyChangeCancelsOldAndDropsLateResults` 失败（`peek="result-1"` 覆盖了 result-3）；②`Engine.Post` 退回全局队列 → `TestEnginePostIsolatedPerEngineAndClose` 失败（`wake2=50`）；③`Selector` bump 全部桶 → `TestSelectorIsOnlyWakesFlippedReaders` 失败（`runs=(2,2,2,1)`）；④`Dynamic` 回滚 `n.children=nil` → `TestDynamicOnPanicPreservesOldBranchAndContext` 失败（`texts=[]`）；⑤`Set.Has` 改订阅 `listDep` → `TestSetHasPerKeyAndCollectionMethods` 失败（`Add(c)` 唤醒无关读者）；⑥`Field` 默认 equal 恒 false → `TestStoreFieldOnlyWakesChangedFieldReaders` 失败（`nameRuns=2`）。日志 `/tmp/v04-mut1.log`..`v04-mut6.log`，6 个检出已全部 `ovnfs rm` 销毁。独立 `reviewer` 子代理结果记 **`不可验证`**：`V04CodeReviewer` 启动 0.99s 即因子代理模型配额失败退出（429 `Token Plan 用量上限`，request_id `077bcb4a60ca236331075da3db9b23a2`），未取得子代理审查报告；已按技能约定由主 Agent 对照审查清单完成代码自审并补强上述 3 处边界/线程安全点，Plan 阶段 `V04PlanReviewer` 复核（已完成并吸收全部 P0/P1 修正）除外） |
-| 远端提交/PR/合并/tag/Release | 用户显式授权后的 git/gh 流程 | 本轮指令「按路线图开始实现 v0.4.0」不包含提交与发布授权 | `未执行`（用户本轮未要求 commit/push/PR/合并/打 tag/发 Release；全部改动保留在本地工作树未提交，`main` 分支干净基线 `61c0eea` 未移动） |
+| 远端提交/PR/合并 CI | 用户选 3 授权完整发布流程：`feat/v0.4.0-data-async` PR #4（head `eee0b64857`）→ `main` 首合并 `22399dab7a`；其 `main` CI `-race` 失败后修复分支 `fix/v0.4.0-errored-retry-reset` PR #5（head `3ff9f3a48c`）→ squash 合并最终提交 `50541703c9` | PR 必需 `go`/`docs` 全绿方可合并；最终 tag 指向的 `main` 合并提交 CI 必须全绿后才允许打 tag | `通过`（PR #4 CI run `51514400155` `go` 100s / `docs` 27s 均 `success` 后 squash 为 `22399dab7aaeb2a38d7dd75726d02e20b2c4e5ff`，mergedAt `2026-12-24T05:06:22Z`。该首合并提交 `main` CI run `51514715483` 在 `macos-15-intel` `go test -race ./ui`（job `159204199374`）捕获 `TestErroredWithAsyncInsideBodyResetRetries` 竞态失败，据此**未打 tag**。根因定位为重试进行中二次 `reset` 丢失 `retrySources` 中活跃源，经确定性测试 `TestErroredRetryAgainWhilePendingCancelsStaleFetch`（修复前 3/3 RED）与修复后 9000 次多核 `-race` 压力验证后，提交 `3ff9f3a48c2c1e96ba058ae0f4d3d028dd75c67c` 走 PR #5，PR CI run `51516638588`（`go` job `159210420656` 115s、`docs` job `159210420977` 34s 均 `success`）后 squash 合并为 `50541703c9941e9571b9b9770aba4fa87593874b`（mergedAt `2026-12-24T05:21:38Z`）；合并提交 `main` CI run `51516977956`（`go` job `159211514284`、`docs` job `159211514614`）全部 `success` 后才进入打 tag 步骤） |
+| tag / Release | 在合并提交 `main` CI 全绿后创建 annotated tag `v0.4.0` 与公开源码 Release，并回读核验 tag 解引用与 Release 字段及分支保护 | annotated tag 指向全绿合并提交；Release 公开、非预发布、无二进制附件；分支保护不变 | `通过`（annotated tag 对象 `0cb0d8902735547bfb67968cb350d99937814918`，`type=tag`，peeled commit 为 `50541703c9941e9571b9b9770aba4fa87593874b`；Release `id=495662986` https://github.com/amuluze/kite/releases/tag/v0.4.0 ，`draft=false`、`prerelease=false`、`publishedAt=2026-12-24T05:23:22Z`，`assets` 数 0 仅源码归档；分支保护回读 `strict=true`、必需检查 `["go","docs"]`、禁强推 `allow_force_pushes=false`、禁删除 `allow_deletions=false` 未变；本地 `main` 与 tag 对象已离线精确同步至同一 SHA） |
 
-未覆盖本地验收数：0（远端提交/发布动作按授权约定显式标 `未执行`；独立 reviewer 子代理复核因外部配额 429 标 `不可验证`，已用主 Agent 自审 + 6 路破坏性变异实证补足断言有效性验证）。
+未覆盖验收数：0（本地与远端 CI/发布门禁均通过；外部独立 reviewer 代码复核子代理一项因模型配额 429 记为不可验证并保留说明，已由主 Agent 自审、6 路破坏性变异与真实 `macos-15-intel` CI 实证补足）。
 
 ## 实施步骤（6 步）
 
@@ -97,7 +98,7 @@ ui.Column().Children(func() {
 3. 实现 `derive.go`（Watch/Selector/Set）与 `dynamic.go`。检查：WP2 测试全绿且既有 `Show`/`Each`/`TestDynamicPanicRollback` 不破。
 4. 实现 `store.go`。检查：WP3 测试全绿。
 5. 实现 `reactive.go` sentinel/错误路由与 `Memo.ensure`，以及 `async.go`（Async + Loading/Errored 边界）。检查：WP4 测试 `-race` 全绿。
-6. 独立 `reviewer` 代码审查并修复；同步 `programming-model.md`、`api.mdx`、版本声明 `v0.4.0`；跑全量 CI 门禁、基准、变异、文档代码块编译与签名反向核对并回填证据。检查：全部门禁退出 0，Plan 改 `done`（不提交 git）。
+6. 独立 `reviewer` 代码审查并修复；同步 `programming-model.md`、`api.mdx`、版本声明 `v0.4.0`；跑全量 CI 门禁、基准、变异、文档代码块编译与签名反向核对并回填证据。检查：全部门禁退出 0，Plan 改 `done`（后续已获用户选 3 授权提交、合并与发布 v0.4.0）。
 
 ## 风险与回滚 / 幂等语义
 
