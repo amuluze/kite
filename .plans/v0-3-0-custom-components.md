@@ -1,6 +1,6 @@
 # v0.3.0 自定义组件协议与无外观 Base（P1-B）实施 Plan
 
-> 状态: in_progress
+> 状态: done
 > task-id: v0-3-0-custom-components
 > 最后更新: 2026-12-24
 > 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.3.0」；规格为 `.plans/roadmap-v0-2-v1.md` §3.2 与 §4（无独立 Task/Domain Spec）。
@@ -11,7 +11,7 @@
 - 交付 §3.2：Focusable/Focus/RequestFocus/Blur/FocusedSig/IsFocused；OnKey/OnPointerDown/Move/Up/OnHover（冒泡、指针捕获与释放）；Role/AccessibilityValue/AccessibilityHint 与原生 node-ref AX 动作及 SetValue 桥；BaseStyle 后接 `.Style` 覆盖、Base 五件套、StyleWhen 与 Hovered/Pressed/Focused；Select/Tabs 响应式 options 与统一 SetOptions；子区域命中几何；自定义组件指南与 API 文档。
 - 非目标：终端/代码编辑器专用 TextInputContext、表单验证框架、Node arena 重写。
 - 硬约束：视图只运行一次；`ui` 只用标准库且平台无关；无 cgo、无 `import "C"`；枚举只追加不重排；处理器放按需分配的 `inter *nodeInteraction` side struct（`Node` 仅加 1 个指针字段），普通 Text 零额外分配；样式所有权沿用 `styleOwners` 后声明胜出。
-- 提交与发布路径（用户 2026-12-24 明确选择方案 3「提交推送开 PR，CI 通过后合并并发布 v0.3.0」，已授权 commit/push/PR/squash 合并/tag/Release）：分支 `feat/v0.3.0-custom-components` → PR（必需 `go`/`docs` 通过）→ squash 合并到 `main` → 确认合并提交 `main` CI `success` → 打 annotated tag `v0.3.0` 并发布公开源码 GitHub Release。版本声明（README `当前版本` 与 `go get`、AGENTS、`getting-started.md`）已在 PR 内同步为 `v0.3.0`。发布全链路证据完成后将状态改为 `done`。
+- 提交与发布路径（用户 2026-12-24 明确选择方案 3「提交推送开 PR，CI 通过后合并并发布 v0.3.0」，已授权 commit/push/PR/squash 合并/tag/Release）：分支 `feat/v0.3.0-custom-components` → PR（必需 `go`/`docs` 通过）→ squash 合并到 `main` → 确认合并提交 `main` CI `success` → 打 annotated tag `v0.3.0` 并发布公开源码 GitHub Release。版本声明（README `当前版本` 与 `go get`、AGENTS、`getting-started.md`）已在 PR 内同步为 `v0.3.0`。发布全链路已于 2026-12-24 全部完成并回读核验，Plan 收口为 `done`。
 
 ## 调用方用法与取舍
 
@@ -52,7 +52,7 @@ ratingNode = ui.Column().Key("stars").Focusable().
 | 全量、race、交叉构建与文档 | `CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...`；`go test -race ./ui`；darwin/arm64、linux/windows 交叉 build；`cd website && bun run doc:check` | 全部退出码 0；既有测试除明确新契约外零放宽 | `通过`（2026-12-24 干净工作树复跑：gofmt 无输出、零 `import "C"`，build/vet/`go test ./...` 7 包全过，`go test -race ./ui` 通过，三平台交叉 build 通过；`doc:check` 通过：自测 9 pass/0 fail，37 内容页、36 sidebar 项、23 组件页、9 篇指南覆盖，332 条函数签名与 13 个 struct 字段对账通过，astro check 0 errors，38 页 2946 个链接/锚点 0 缺失，日志 `/tmp/v03-doc-check-final.log`。既有测试零修改零放宽；顺带修复 `claimStyleProp` 在 nil map 时静默丢静态所有权的存量缺陷）。 |
 | 布局性能与变异 | `CGO_ENABLED=0 go test -run=^$ -bench=BenchmarkLayout -benchmem -count=5 ./ui`；ovnfs 隔离检出破坏性变异后销毁 | 基线中位 91359 ns/op（`0 allocs/op`），回退 ≤20%；变异使目标测试非零失败 | `通过`（最终安静复测 5 次 `90030/91823/92010/92162/92182 ns/op`，中位 **92010 ns/op**，相对基线 91359 **+0.71%** ≤20%，每次 **0 B/op、0 allocs/op**，日志 `/tmp/v03-bench-final2.txt`。共做 4 次 ovnfs 隔离破坏性变异并全部杀死：① 禁用 `HandleKey` 的 `bubbleKey` → 星级/键盘冒泡测试退出码 1；② 原生 AX 闭包退回 `actFnLocal(idx)` 索引 → 原生 smoke 退出码 1；③ `StyleWhen` 关闭不恢复 → 三个 StyleWhen 测试退出码 1；④ 初始 AX 字符串值多加一次 `retain` → `CFRetainCount = 2, want 1` smoke 退出码 1。检出均已 `ovnfs rm` 销毁，日志 `/tmp/v03-mut-key.log`、`/tmp/v03-mut-ax.log`、`/tmp/v03-mut-style.log`、`/tmp/v03-mut-retain.log`）。 |
 | 独立代码复核与回归 | 只读 `reviewer` 子代理全量审查 + `ui/review_regression_test.go` | 无未处理 P0/P1；reviewer 指出的问题均有复现断言并修复通过 | `通过`（`V03Reviewer` 独立审查报告：P0 0 项；P1 4 项、P2 4 项。处理：P1-1 多层关闭丢低层值已由新声明顺序解析器覆盖并有 `TestReviewFocusThenHoverBlurRestoresHover`；P1-2 悬停链误染外层可点击祖先底色 → 拆分 `n.hovered` 直接绘制态与 `hoverInChain` 链信号并测试通过；P1-3 `Text.Role` 产生两个 AX 快照项 → 补 `emitted=true` 与 `prevLen` 精确定位并测索引动作不偏移；P1-4 `nsString` 初始值双 retain 泄漏 → 去多余 retain 并在原生 smoke 加 `CFGetRetainCount == 1` 初始与 SetValue 后断言，经变异④验证能抓泄漏；P2-5 `colorSetting` 交接在解析器中所有分支统一拷贝；P2-6 离开回调改为内→外顺序并测 `[p+ c+ c- p-]`；P2-7 Escape 捕获释放移到 `OnKey` 冒泡之前，即使 `OnKey` 消费 Escape 也释放捕获且保留焦点；P2-8 单独 `OnPointerUp` 也纳入 `e.pressed` 释放追踪（含按下后在外部释放）。回归测试修复前 4 项明确 RED 失败，修复后连同新增边界测试与全量 `go test ./...`、vet、race、交叉构建全部通过）。 |
-| 提交/PR/合并/tag/Release | 远端 `gh` | 本轮未授权 | `未执行`（待用户明确指令） |
+| 提交/PR/合并/tag/Release | 远端 `gh api` / `gh release view` / `gh run list` 回读 | PR 必需 `go`/`docs` 通过；合并 commit 在 `main` 且 main CI `success`；annotated tag 指向合并 commit；Release 公开 non-draft/non-prerelease；分支保护保持 | `通过`（2026-12-24：分支提交 `663757eb78cf283ef6ca915c54c855b16138ee72`；PR #3 https://github.com/amuluze/kite/pull/3 run `51498425612` 中 `go` job `159150857716` 120s `success`、`docs` job `159150857122` 35s `success`；squash 合并为 `main` 提交 `a2b7f952275740f46c9b9158980ab4dc1008d40b`（mergedAt `2026-12-24T03:16:14Z`），远端特性分支已删除；合并提交 `main` CI run `51498856470` `success`（`go` job `159152254432` 108s、`docs` job `159152254858` 25s）；main CI 绿后创建 annotated tag `v0.3.0`（tag 对象 `37183e36e7a3aab773b66ea1234fa847ac380646`，`type=tag`）指向 `a2b7f952`，本地与远端 tag 对象及 peeled commit 一致；GitHub Release https://github.com/amuluze/kite/releases/tag/v0.3.0 `isDraft=false`、`isPrerelease=false`、`publishedAt=2026-12-24T03:18:38Z`、`targetCommitish=main`、仅源码归档；README/AGENTS/getting-started 版本声明在 tag 指向的合并提交内已更新为 `v0.3.0`；分支保护回读 `strict=true`、必需检查 `go`/`docs`、禁强推/禁删保持原配置。注：本轮 git HTTPS push 传输在本机网络下间歇超时，分支与 tag 通过 GitHub Git Data API 以与本地完全相同的 tree/commit/tag 字节（SHA 逐字节一致）推送并 API 校验。） |
 
 ## 实施步骤（6 步）
 
@@ -70,4 +70,4 @@ ratingNode = ui.Column().Key("stars").Focusable().
 - `setAccessibilityValue:` 仅指针参数，规避 SysV 聚合参数拆槽风险；`axActions.value` retain/release 对称，`axActionStore` 与 `el` 释放幂等。
 - options 响应式只读 `Peek` 恢复选中索引、不回写 selected 信号，避免绑定回写循环；未匹配沿用回退 0 显示约定。
 
-未覆盖验收数：0（远端发布不在本轮验收范围，显式标 `未执行`）。
+未覆盖验收数：0（本地实现、测试、独立复核与远端发布验收均已闭环）。
