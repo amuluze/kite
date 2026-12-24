@@ -153,8 +153,14 @@ func (e *Engine) paintNodeClipped(n *Node, s *Scene, clip Rect, hasClip bool) {
 	// and all descendants. A single deferred unwind guarantees matching pops
 	// on every return path (including Scroll's early return and panics).
 	layerPushed := false
-	if n.inter != nil && n.inter.opacitySet && n.inter.opacity < 1 {
-		s.Ops = append(s.Ops, Op{Kind: OpPushLayer, Value: clampAlpha(n.inter.opacity)})
+	nodeAlpha := 1.0
+	if ov, ok := n.transitionOpacityOverride(); ok {
+		nodeAlpha = ov
+	} else if n.inter != nil && n.inter.opacitySet {
+		nodeAlpha = clampAlpha(n.inter.opacity)
+	}
+	if nodeAlpha < 1 {
+		s.Ops = append(s.Ops, Op{Kind: OpPushLayer, Value: clampAlpha(nodeAlpha)})
 		layerPushed = true
 	}
 	tfPushed := false
@@ -198,6 +204,9 @@ func (e *Engine) paintNodeInner(n *Node, s *Scene, clip Rect, hasClip bool) {
 			bg = hovered
 		}
 	}
+	if ov, ok := n.transitionColorOverride(TransitionBackground); ok {
+		bg = ov
+	}
 	if bg.A > 0 {
 		s.Ops = append(s.Ops, Op{
 			Kind:   OpRect,
@@ -206,19 +215,24 @@ func (e *Engine) paintNodeInner(n *Node, s *Scene, clip Rect, hasClip bool) {
 			Color:  bg,
 		})
 	}
-	if n.st.BorderWidth > 0 && n.st.BorderColor.A > 0 {
+	if n.st.BorderWidth > 0 {
 		border := n.st.BorderColor
 		if (n.kind == kindTextInput || n.kind == kindTextArea || n.kind == kindSelect || n.kind == kindColorPicker) && n.focused && !disabled {
 			border = th.Focus
 		}
-		w := n.st.BorderWidth
-		s.Ops = append(s.Ops, Op{
-			Kind:   OpStrokeRect,
-			Rect:   n.abs.Inset(w / 2),
-			Radius: math.Max(0, n.st.Radius-w/2),
-			Color:  border,
-			Width:  w,
-		})
+		if ov, ok := n.transitionColorOverride(TransitionBorderColor); ok {
+			border = ov
+		}
+		if border.A > 0 {
+			w := n.st.BorderWidth
+			s.Ops = append(s.Ops, Op{
+				Kind:   OpStrokeRect,
+				Rect:   n.abs.Inset(w / 2),
+				Radius: math.Max(0, n.st.Radius-w/2),
+				Color:  border,
+				Width:  w,
+			})
+		}
 	}
 
 	if n.kind == kindButton && n.focused && !disabled && !n.isBare() {
@@ -243,7 +257,7 @@ func (e *Engine) paintNodeInner(n *Node, s *Scene, clip Rect, hasClip bool) {
 			Width:  2.5,
 		})
 	}
-	fg := n.st.Foreground
+	fg := n.paintFg()
 	if disabled {
 		fg = th.Muted
 	}
@@ -372,7 +386,7 @@ func (e *Engine) paintWrapVisible(n *Node, s *Scene, clip Rect, hasClip bool) {
 	}
 	e.paintStaticSelectionVisible(n, s, clipTop, clipBottom)
 	th := n.resolvedTheme()
-	color := n.st.Foreground
+	color := n.paintFg()
 	if n.effectiveDisabled() {
 		color = th.Muted
 	}
@@ -463,7 +477,7 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 	s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 	th := n.resolvedTheme()
 	disabled := n.effectiveDisabled()
-	fg := n.st.Foreground
+	fg := n.paintFg()
 	if disabled {
 		fg = th.Muted
 	}
@@ -541,7 +555,7 @@ func (e *Engine) paintTextAreaVisible(n *Node, s *Scene, clip Rect, hasClip bool
 	s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 	th := n.resolvedTheme()
 	disabled := n.effectiveDisabled()
-	fg := n.st.Foreground
+	fg := n.paintFg()
 	if disabled {
 		fg = th.Muted
 	}
@@ -708,7 +722,7 @@ func (e *Engine) paintCheckbox(n *Node, s *Scene) {
 	}
 	if n.text != "" {
 		label := Rect{X: bx + box + gap, Y: cr.Y, W: cr.W - box - gap, H: cr.H}
-		color := n.st.Foreground
+		color := n.paintFg()
 		if disabled {
 			color = th.Muted
 		}

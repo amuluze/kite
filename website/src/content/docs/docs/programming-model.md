@@ -339,7 +339,9 @@ ui.PrimaryButton("Save").OnClick(func() {
 
 ## 应用菜单
 
-`App.SetMenu` 使用 AppKit 原生 `NSMenu` / `NSMenuItem`，不会把菜单替换为自绘皮肤。它必须在主线程调用，通常在 `NewApp` 与 `Run` 之间安装；回调在主线程执行，可直接读写信号。非 macOS 平台的同名方法返回不支持错误。
+`App.SetMenu` 使用 AppKit 原生 `NSMenu` / `NSMenuItem`，不会把菜单替换为自绘皮肤。它必须在主线程调用；回调在主线程执行，可直接读写信号。非 macOS 平台的同名方法返回不支持错误。
+
+v0.7 起，`NewApp()` 会默认安装标准主菜单 `DefaultMainMenu()`（App 菜单含 About、Hide/Hide Others/Show All、Quit；Edit 菜单含 Undo/Redo/Cut/Copy/Paste/Select All 与快捷键；Window 菜单含 Minimize、Zoom、Close、Bring All to Front）。用 `SetMenu(...)` 整体替换、`SetDefaultMenu(false)` 关闭标准菜单或 `SetDefaultMenu(true)` 恢复标准菜单；`Config.DefaultMenu`（`*bool`）可为 `NewWindow` 对应的应用指定覆盖。
 
 菜单类型来自根包 `kite`，修饰键常量来自 `ui`：
 
@@ -361,8 +363,21 @@ err := a.SetMenu(
 
 - 第一个 `Menu` 位于 macOS 应用菜单槽位（菜单栏上该位置的标题由系统管理，子菜单 `title` 仍按 `Menu.Title` 构建）。`MenuItem.Items != nil` 创建嵌套子菜单（空非 nil 切片也表示空子菜单），其 `OnClick` 忽略；`Separator` 优先渲染为分隔线。
 - `Shortcut` 传给 AppKit `keyEquivalent`；非空 `Shortcut` 搭配零 `Modifiers` 时默认映射为 `Cmd`，显式 `Modifiers` 则按 `ModShift/ModCtrl/ModAlt/ModCmd` 组合映射。菜单启用 AppKit 的 `autoenablesItems` 并由 `KiteAppDelegate` 实现 `validateMenuItem:`：普通项（`Action == MenuActionNone`）`Disabled` 始终按声明状态生效，`Checked` 按声明状态绘制；内置 `Action` 项在 `Disabled` 之外还会按当前聚焦文本控件状态动态启用/禁用。
-- 再次调用 `SetMenu` 会整体替换主菜单并注销旧菜单项回调（旧菜单残留项的 tag 不再命中新回调）；需要更新勾选态或禁用态时，重新传入更新后的菜单结构。菜单是原生 AppKit 对象，不属于 `ui.Scene`，不能用 `ui.NewTester` 查找菜单项；可单独测试传给 `OnClick` 的业务函数。
-- **内置编辑命令（`Action`）**：`MenuItem.Action` 可设为 `ui.MenuActionUndo` / `Redo` / `Cut` / `Copy` / `Paste` / `SelectAll`，非 `MenuActionNone` 时覆盖同一项的 `OnClick`（子菜单与分隔线忽略 Action）。通过 `App.SetMenu` 使用时，命令交给当前 `keyWindow`（退回 `mainWindow` 或最近仍打开且支持菜单的窗口）的聚焦 TextInput/TextArea；通过 `Node.ContextMenu` 使用时直接交给该菜单所属窗口的聚焦文本控件。快捷键文字仍需在 `Shortcut` 上声明（例如 Undo 用 `"z"`、Redo 用 `"z"` + `Modifiers: ui.ModCmd | ui.ModShift`）。命令复用键盘编辑路径：密码框会拒绝 Cut/Copy（返回 false），单行粘贴仍规范换行，Undo/Redo 与输入法提交历史保持一致。无可用焦点文本控件时命令安全空转，返回的布尔值由 `Engine.PerformMenuAction(action)` 提供。菜单项的 `Disabled` 仍是静态快照，如需随焦点启用/禁用请重建菜单或保持启用并由目标路由安全空转。
+- 再次调用 `SetMenu`（或 `SetDefaultMenu`）会整体替换主菜单、注销旧菜单项回调 tag 并使旧 generation 的 `MenuHandle` 失效（返回 false）。**原地更新单个菜单项不需要重建菜单栏**：给 `MenuItem.Key` 设置非空唯一标识后，通过 `App.MenuHandle(key)` 获取句柄调用 `SetChecked` / `SetDisabled` / `SetTitle`，只修改对应 `NSMenuItem`，菜单 generation 不变；`SetDisabled` 同时更新 `validateMenuItem:` 使用的禁用标记，不会被自动校验覆盖。菜单是原生 AppKit 对象，不属于 `ui.Scene`，不能用 `ui.NewTester` 查找菜单项；可单独测试传给 `OnClick` 的业务函数。
+- **`MenuItem.Selector` 原生选择子**：当 `Selector` 非空且 `Action == MenuActionNone` 时，菜单项使用原生 AppKit action selector 且 `target = nil`（走 AppKit first responder 响应链，如 `terminate:`、`hide:`、`performClose:`、`orderFrontStandardAboutPanel:`），`OnClick` 忽略。`KiteView` 同时实现了 `undo:`/`redo:`/`cut:`/`copy:`/`paste:`/`selectAll:` 标准编辑选择子并转发到窗口 `MenuAction` 处理路径。
+- **快捷键与退出路径**：菜单快捷键由 AppKit 在主菜单 `keyEquivalent` 阶段匹配，优先于 `KiteView.keyDown`。`Quit` 走 `terminate:`（触发 `applicationShouldTerminate:`，框架会依次询问各打开窗口的 `OnShouldClose`，任一返回 false 则取消本次退出），`Close` 走 `performClose:`（触发 `windowShouldClose:` → `OnShouldClose`），因此 Cmd+Q 与 Cmd+W 都遵循同一 `OnShouldClose` 策略。`KiteView.keyDown` 中旧的硬编码 Cmd+Q 已移除。程序调用 `Window.Close()` 仍绕过 `OnShouldClose` 直接关闭并触发 `OnClosed`。
+
+```go
+// 原地勾选/禁用切换示例（不重建菜单栏）：
+a := kite.NewApp()
+_ = a.SetMenu(kite.Menu{Title: "View", Items: []kite.MenuItem{
+	{Title: "Show Grid", Key: "view.grid", Checked: true, OnClick: toggleGrid},
+}})
+gridMenuItem := a.MenuHandle("view.grid")
+gridMenuItem.SetChecked(false) // 原地取消勾选，menu generation 不变
+gridMenuItem.SetDisabled(true) // 原地禁用且不被 auto-validation 覆盖
+```
+- **内置编辑命令（`Action`）**：`MenuItem.Action` 可设为 `ui.MenuActionUndo` / `Redo` / `Cut` / `Copy` / `Paste` / `SelectAll`，非 `MenuActionNone` 时覆盖同一项的 `OnClick`（子菜单与分隔线忽略 Action）。通过 `App.SetMenu` 使用时，命令交给当前 `keyWindow`（退回 `mainWindow` 或最近仍打开且支持菜单的窗口）的聚焦 TextInput/TextArea；通过 `Node.ContextMenu` 使用时直接交给该菜单所属窗口的聚焦文本控件。快捷键文字仍需在 `Shortcut` 上声明（例如 Undo 用 `"z"`、Redo 用 `"z"` + `Modifiers: ui.ModCmd | ui.ModShift`）。命令复用键盘编辑路径：密码框会拒绝 Cut/Copy（返回 false），单行粘贴仍规范换行，Undo/Redo 与输入法提交历史保持一致。无可用焦点文本控件时命令安全空转，返回的布尔值由 `Engine.PerformMenuAction(action)` 提供。对带 `Action` 的内置编辑项，`Disabled` 是静态禁用前提并叠加 `CanPerformMenuAction` 动态校验；对自定义 `OnClick` 项可用 `MenuHandle(key).SetDisabled` 原地切换禁用态。
 
 - **菜单项动态校验（`CanPerformMenuAction`）**：带 `Action` 的菜单项在打开菜单或匹配快捷键前由 AppKit 调用 `validateMenuItem:` 自动更新可用态：`Undo` 需有撤销历史、`Redo` 需有重做历史、`Cut`/`Copy` 需非密码框且选区非空、`Paste` 需剪贴板文本非空、`SelectAll` 在聚焦可编辑文本控件上可用。也可直接调用 `eng.CanPerformMenuAction(action)` 做无副作用的可用性查询（`PerformMenuAction` 的路由语义保持不变）。
 
@@ -437,6 +452,69 @@ ui.Button("导入图片…").OnClick(func() {
 - 取消语义：OpenFile 取消返回 `(nil, nil)`，SaveFile 取消返回 `("", nil)`；只有窗口不可用/已关闭、从非主线程调用或面板创建失败才返回非 nil `error`。
 - 选项映射：`Directory` 经 `NSURL fileURLWithPath:` 设置初始目录；`FileName` 设置文件名输入框内容；`AllowMultiple` 只影响 OpenFile，`AllowDirectories` 允许 OpenFile 选择目录，`CanCreateDirectories` 允许 SaveFile 新建文件夹。
 - 与原生菜单、Alert 一样，面板不在 `ui.Scene` 中，不能用 `Tester` 点击。无窗口测试中不要从非主线程伪造窗口句柄弹面板；建议把路径处理逻辑拆成纯函数单独测试，实机验证面板交互。
+
+## 窗口生命周期、位置尺寸与 frame 持久化
+
+- 位置与尺寸：`Window.Position()` / `SetPosition(x, y)` 使用**主屏左上原点**的屏幕点坐标（原生层自动与 AppKit Cocoa 左下原点互换）；`Config.Position`（`*Point`）指定初始位置（nil 默认居中），`Config.Center` 控制居中，`Config.Floating` 让窗口初始处于浮动置顶层级。`Size()` / `SetSize(w, h)` 返回与设置内容尺寸，`SetSize` 是 `Resize` 的别名并受 `MinWidth`/`MinHeight` 夹取。另有 `Center()`、`Minimize()`、`Zoom()`、`IsFullscreen()` / `SetFullscreen(bool)`（读取 `NSWindowStyleMaskFullScreen`，切换调用 `toggleFullScreen:`，全屏 Space 动画为异步，建议在已显示且上屏的窗口上调用）、`SetAlwaysOnTop(bool)` 与窗口级 `SetOpacity(alpha)`（夹取 `[0,1]`，区别于子树组透明度 `Node.Opacity`）。
+- 显隐与焦点：`Show()`（`orderFront:` 提到前面但不激活应用）、`Hide()`（`orderOut:` 隐藏窗口，**不关闭窗口、不触发 `OnShouldClose`**）、`Focus()`（`makeKeyAndOrderFront:` 并聚焦内容视图）。
+- `TerminateAfterLastWindowClosed`（`Config` 中 `*bool`，nil 默认 true 保持兼容）与 `App.SetTerminateAfterLastWindowClosed` 控制最后一个窗口关闭后是否终止进程。`Config.OnLastWindowClosed` 在最后一个窗口关闭时主线程回调。Dock 图标点击 reopen（`applicationShouldHandleReopen:hasVisibleWindows:`）时：若设置了 `Config.OnReopen` 则调用它（由应用显式决定重建还是显示主窗口），否则默认重显已有隐藏窗口并走标准 AppKit 恢复流程。
+- 自动窗口 Tab：`DisableAutomaticWindowTabbing`（`*bool`，nil 默认 true 保持 Kite 既有禁用自动 Tab 的行为）控制 `NSWindow.setAllowsAutomaticWindowTabbing`。
+- **Frame 持久化**：`SaveWindowFrame(path)` 仅用标准库 `encoding/json` 把窗口外框（Cocoa 左下屏幕点坐标，字段 `x`/`y`/`width`/`height`）写到调用方指定的确切路径（权限 `0600`）。框架**绝不自动创建目录、绝不写入 `~/Library` 等用户配置目录**，路径选择由应用负责。`RestoreWindowFrame(path)` 读取该 JSON：若保存的 frame 与当前任何 `NSScreen.visibleFrame` 都无交集（如外接显示器已拔出），自动回退居中到主可见屏并按屏幕尺寸与最小尺寸夹取；部分越界的窗口会被平移回可见框内。空路径、文件不存在（`errors.Is(err, os.ErrNotExist)` 可判）或非法 JSON 返回错误。
+
+## 非阻塞 Sheet 与自定义表单弹窗
+
+- **保留同步 API**：`Window.Alert`、`Window.OpenFile`、`Window.SaveFile` 继续使用 AppKit `runModal` 同步模态返回（适合简单启动脚本）。
+- **非阻塞 Sheet（推荐在事件回调里使用）**：`Window.AlertSheet(opts)` 立即返回 `<-chan int`（容量 1），`Window.OpenFileSheet(opts)` / `Window.SaveFileSheet(opts)` 立即返回 `<-chan FileSheetResult`（容量 1）。它们在父窗口上附加 window-modal sheet，**不嵌套 `runModal`、不阻塞外层 Go 回调栈**（避免在菜单或点击回调中重入运行循环）。
+  - `AlertSheet` 投递所选按钮下标（0 对应 `Buttons[0]`）或取消 `-1`，随后关闭通道。
+  - 文件 sheet 投递一个 `FileSheetResult`（`Paths` 用于打开结果、`Path` 用于保存结果，用户取消时为空字符串/nil 切片且 `Err == nil`）后关闭通道；`OpenFileSheet` 多选结果在 `Paths` 中。通道中结果在原生 UI 完成回调后产生，在消费端如需更新 UI 信号可在读取后正常写入（同主线程事件上下文或切回主线程）。父窗口先关闭时，框架会自动收尾所有未结 sheet 并向其通道投递取消值、关闭通道，不悬挂 goroutine。
+
+```go
+// 在按钮点击回调中非阻塞弹出确认 Sheet：
+ch, err := w.AlertSheet(kite.AlertOptions{Title: "Delete item?", Buttons: []string{"Delete", "Cancel"}})
+if err == nil {
+	go func() {
+		idx := <-ch // 外层事件回调立即返回，不嵌套 runModal
+		if idx == 0 {
+			// 注意从后台 goroutine 修改 UI 状态请通过窗口 Engine.Post 投递回主线程
+			w.Engine().Post(func() { statusSig.Set("Deleted") })
+		}
+	}()
+}
+```
+（`w` 为 `*kite.Window`；后台 goroutine 不直接改 UI 状态，用 `w.Engine().Post` 投递回主线程。）
+
+- **自定义内容表单弹窗 `Window.ShowFormModal(opts)`**：在子窗口中运行独立的 `ui.Engine` 子树，以 window-modal sheet 形式非阻塞呈现。弹窗内部包含 `opts.View` 构建的自定义表单控件，以及底部 Cancel / Confirm 按钮行；主题、CoreText 文本度量与系统剪贴板与父窗口共享。
+  - 键盘规则：弹窗挂载时外层容器先获得焦点以接住键盘冒泡；`Escape` 始终以 `confirmed=false` 取消；`Enter`（未按 Shift）触发默认确认 `confirmed=true`；`Shift+Enter` 留给多行输入换行。Cancel/Confirm 按钮点击效果相同。
+  - 关闭与清理：`OnClose(confirmed)` 恰好调用一次，`Done()` 缓冲通道收到同一个 bool 后关闭。子窗口关闭时自动调用子 `Engine.Close()`，沿 v0.1 `owner` 树统一释放弹窗内部的 `Signal` 订阅、`Effect` 与清理回调，不复制第二套生命周期。也可通过 `handle.Engine()` 拿子引擎在测试中驱动输入或焦点（macOS 原生窗口内 `KiteView` 的 IME `firstRectForCharacterRange` 候选窗定位同样生效）。
+
+```go
+name := ui.NewSignal("")
+h, err := w.ShowFormModal(kite.FormModalOptions{
+	Title:        "Rename",
+	ConfirmLabel: "Save",
+	CancelLabel:  "Cancel",
+	View: func() {
+		ui.TextInput(name).Width(260).Height(30)
+	},
+	OnClose: func(confirmed bool) {
+		if confirmed {
+			w.Engine().Post(func() { titleSig.Set(name.Peek()) })
+		}
+	},
+})
+if err != nil {
+	return // 处理非主线程或窗口已关闭等错误
+}
+_ = h // 也可通过 <-h.Done() 接收结果，或 h.Close() 以取消关闭
+```
+
+## 菜单栏状态项（StatusItem）与本地通知
+
+- `App.NewStatusItem(opts)` 在 macOS 系统状态栏创建 `NSStatusItem`（须主线程）：`opts.Title` 显示文本（或 `opts.SymbolName` 指定 SF Symbol 图标，`Tooltip` 悬浮提示），`opts.Menus` 生成点击时弹出的原生 `NSMenu`（与主菜单共用 `MenuItem` 回调、`MenuAction`、`Checked`/`Disabled` 和快捷键机制）。`StatusItem.SetTitle` 改标题、`SetMenu` 原地替换菜单并清理旧 tag；`Close()` 幂等移除状态项并释放所有原生菜单回调 tag 与对象引用。核心不提供跨平台托盘抽象，也未在 v0.7 引入 `NSPopover` 内嵌引擎（先用原生菜单）。
+- 本地通知使用 `UNUserNotificationCenter`（系统 UserNotifications 框架）：
+  - **环境边界（重要）**：`UNUserNotificationCenter` 要求进程运行在带 `CFBundleIdentifier` 的 `.app` bundle 中。直接在未打包二进制（`go run`、`go test` 裸可执行文件）里访问 `currentNotificationCenter` 会触发系统异常。Kite 所有通知入口都先做环境守卫检查（`bundleIdentifier` 非空 + `bundlePath` 以 `.app` 结尾 + 框架与类可用），任一不满足立即返回匹配 `errors.Is(err, kite.ErrNotificationsUnavailable)` 的错误，绝不触碰 `UNUserNotificationCenter`，不会抛异常或弹窗。
+  - `App.NotificationAuthorizationStatus()` 异步查询当前授权状态，`App.RequestNotificationAuthorization()` 异步请求 Alert+Sound 权限，两者都返回缓冲通道并投递一个 `NotificationAuthResult`（含 `Status NotificationAuthStatus` 与 `Err`）后关闭。
+  - `App.Notify(kite.NotifyOptions{Title, Subtitle, Body})` 在已授权且打包环境就绪时提交本地通知请求并返回 `error`。发送真实可见通知需先用 `kite build` 打包为 `.app` 并确保用户授予通知权限；未打包环境只走错误返回分支，不会弹出测试通知。全局快捷键（Carbon EventHotKey）不属于 v0.7 范围。
 
 ## 常见陷阱
 

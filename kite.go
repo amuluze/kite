@@ -45,4 +45,34 @@ type Config struct {
 	// TitleBarStyle selects a standard title bar (default) or a hidden,
 	// transparent full-size-content title bar with traffic lights visible.
 	TitleBarStyle TitleBarStyle
+	// DefaultMenu overrides the app-wide default main menu for this window's
+	// app when non-nil: true installs DefaultMainMenu(), false installs an
+	// empty menu bar. Nil leaves App's setting (default enabled) unchanged.
+	DefaultMenu *bool
+	// Position sets the initial top-left position in screen points (origin at
+	// the primary screen's top-left). Nil centers the window by default.
+	Position *Point
+	// Center centers the initial window (used when Position is nil).
+	Center bool
+	// Floating starts the window at the floating always-on-top window level.
+	Floating bool
+	// DisableAutomaticWindowTabbing overrides macOS automatic window tabbing
+	// for the app when non-nil. Nil keeps Kite's default (tabbing disabled).
+	DisableAutomaticWindowTabbing *bool
+	// TerminateAfterLastWindowClosed overrides NSApplication's
+	// applicationShouldTerminateAfterLastWindowClosed policy. Nil keeps the
+	// default true (terminate when the last window closes).
+	TerminateAfterLastWindowClosed *bool
+	// OnLastWindowClosed runs on the main thread when the last open window closes.
+	OnLastWindowClosed func()
+	// OnReopen runs on the main thread for Dock icon reopen events
+	// (applicationShouldHandleReopen). Nil restores existing hidden windows
+	// using standard AppKit reopen behavior.
+	OnReopen func()
+	// OnMagnify runs on trackpad pinch magnification events with view
+	// coordinates and the event's magnification delta (scale = 1 + delta).
+	OnMagnify func(x, y, magnification float64)
+	// OnSwipe runs on trackpad swipe gestures. Nil (default) does not
+	// intercept swipe gestures and leaves scrolling untouched.
+	OnSwipe func(dir SwipeDirection)
 }

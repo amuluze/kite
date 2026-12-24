@@ -31,6 +31,8 @@ type MenuItemSpec struct {
 	Items     []MenuItemSpec
 	OnClick   func()
 	Validate  func() bool
+	Key       string
+	Selector  string
 }
 
 type MenuSpec struct {
@@ -138,6 +140,10 @@ func initMenu(title string) id {
 }
 
 func buildMenuItems(menu id, specs []MenuItemSpec, target id, tags *[]int) {
+	buildMenuItemsWithKeys(menu, specs, target, tags, nil, nil)
+}
+
+func buildMenuItemsWithKeys(menu id, specs []MenuItemSpec, target id, tags *[]int, keyItems map[string]id, retained *[]id) {
 	for _, spec := range specs {
 		if spec.Separator {
 			// separatorItem is autoreleased; addItem retains it for the pool drain.
@@ -147,18 +153,25 @@ func buildMenuItems(menu id, specs []MenuItemSpec, target id, tags *[]int) {
 		title := nsString(spec.Title)
 		key := nsString(spec.Shortcut)
 		action := sel("kiteMenuItemAction:")
+		itemTarget := target
+		if spec.Selector != "" && spec.Items == nil {
+			action = sel(spec.Selector)
+			itemTarget = 0 // nil target: AppKit first responder chain routing.
+		}
 		item := send(send(class("NSMenuItem"), "alloc"), "initWithTitle:action:keyEquivalent:", uintptr(title), uintptr(action), uintptr(key))
 		release(title)
 		release(key)
-		send(item, "setTarget:", uintptr(target))
+		send(item, "setTarget:", uintptr(itemTarget))
 
 		if spec.Items != nil {
 			sub := initMenu(spec.Title)
-			buildMenuItems(sub, spec.Items, target, tags)
+			buildMenuItemsWithKeys(sub, spec.Items, target, tags, keyItems, retained)
 			send(item, "setSubmenu:", uintptr(sub))
 			release(sub)
 		} else {
-			send(item, "setKeyEquivalentModifierMask:", shortcutMask(spec.Modifiers))
+			if spec.Shortcut != "" {
+				send(item, "setKeyEquivalentModifierMask:", shortcutMask(spec.Modifiers))
+			}
 			if spec.Checked {
 				send(item, "setState:", 1)
 			} else {
@@ -169,10 +182,17 @@ func buildMenuItems(menu id, specs []MenuItemSpec, target id, tags *[]int) {
 				enabled = spec.Validate()
 			}
 			send(item, "setEnabled:", boolArg(enabled))
-			if spec.OnClick != nil || spec.Validate != nil {
+			if spec.Selector == "" && (spec.OnClick != nil || spec.Validate != nil) {
 				tag := putMenuEntry(menuEntry{click: spec.OnClick, disabled: spec.Disabled, validate: spec.Validate})
 				send(item, "setTag:", uintptr(tag))
 				*tags = append(*tags, tag)
+			}
+		}
+		if spec.Key != "" && keyItems != nil {
+			if _, exists := keyItems[spec.Key]; !exists {
+				rit := retain(item)
+				keyItems[spec.Key] = rit
+				*retained = append(*retained, rit)
 			}
 		}
 		send(menu, "addItem:", uintptr(item))
@@ -180,14 +200,18 @@ func buildMenuItems(menu id, specs []MenuItemSpec, target id, tags *[]int) {
 	}
 }
 
-// buildMenuBar builds a retained NSMenu (caller releases). Pass target objects
-// implementing kiteMenuItemAction: and validateMenuItem: (KiteAppDelegate).
 func buildMenuBar(menus []MenuSpec, target id) (bar id, tags []int) {
+	bar, tags, _, _ = buildMenuBarWithKeys(menus, target)
+	return bar, tags
+}
+
+func buildMenuBarWithKeys(menus []MenuSpec, target id) (bar id, tags []int, keyItems map[string]id, retained []id) {
+	keyItems = map[string]id{}
 	withPool(func() {
 		bar = initMenu("")
 		for _, m := range menus {
 			sub := initMenu(m.Title)
-			buildMenuItems(sub, m.Items, target, &tags)
+			buildMenuItemsWithKeys(sub, m.Items, target, &tags, keyItems, &retained)
 			title := nsString(m.Title)
 			emptyKey := nsString("")
 			top := send(send(class("NSMenuItem"), "alloc"), "initWithTitle:action:keyEquivalent:", uintptr(title), 0, uintptr(emptyKey))
@@ -199,7 +223,7 @@ func buildMenuBar(menus []MenuSpec, target id) (bar id, tags []int) {
 			release(sub)
 		}
 	})
-	return bar, tags
+	return bar, tags, keyItems, retained
 }
 
 func buildContextMenu(specs []MenuItemSpec, target id) (menu id, tags []int) {
@@ -237,10 +261,142 @@ func (a *App) SetMenu(menus []MenuSpec) error {
 	if !isMainThread() {
 		return errors.New("kite: SetMenu must be called on the main thread")
 	}
-	bar, tags := buildMenuBar(menus, a.delegate)
+	return a.installMenu(menus)
+}
+
+// installMenu swaps NSApplication.mainMenu and replaces key/tag registries. It
+// performs no thread check itself so package unit tests may build menus on test
+// goroutines; public SetMenu enforces isMainThread before calling it.
+func (a *App) installMenu(menus []MenuSpec) error {
+	if a == nil || a.app == 0 {
+		return errors.New("kite: app not initialized")
+	}
+	bar, tags, keyItems, retained := buildMenuBarWithKeys(menus, a.delegate)
 	send(a.app, "setMainMenu:", uintptr(bar))
 	release(bar) // NSApplication retains the main menu.
-	clearMenuTags(a.menuTags)
-	a.menuTags = tags
+	a.swapMenuRegistry(tags, keyItems, retained)
 	return nil
+}
+
+// swapMenuRegistry atomically replaces tracked menu tags, key->item map and
+// menu generation under menuCallbackMu, then releases old retained items.
+// Pure registry bookkeeping: does not touch NSApplication.
+func (a *App) swapMenuRegistry(tags []int, keyItems map[string]id, retained []id) {
+	menuCallbackMu.Lock()
+	oldRetained := a.menuRetainedItems
+	oldTags := a.menuTags
+	a.menuTags = tags
+	a.menuRetainedItems = retained
+	a.menuKeyItems = keyItems
+	a.menuGen++
+	for _, tag := range oldTags {
+		delete(menuEntries, tag)
+	}
+	menuCallbackMu.Unlock()
+	for _, old := range oldRetained {
+		release(old)
+	}
+}
+
+// MainMenuTitles returns the current NSApplication main menu's top-level item
+// titles (diagnostic introspection; may run on any thread).
+func (a *App) MainMenuTitles() []string {
+	if a == nil || a.app == 0 {
+		return nil
+	}
+	bar := send(a.app, "mainMenu")
+	if bar == 0 {
+		return nil
+	}
+	n := sendInt(bar, "numberOfItems")
+	out := make([]string, 0, n)
+	for i := 0; i < n; i++ {
+		item := send(bar, "itemAtIndex:", uintptr(i))
+		out = append(out, goString(send(item, "title")))
+	}
+	return out
+}
+
+// MenuGeneration returns the current menu bar generation (changes on each SetMenu).
+func (a *App) MenuGeneration() uint64 {
+	if a == nil {
+		return 0
+	}
+	menuCallbackMu.Lock()
+	defer menuCallbackMu.Unlock()
+	return a.menuGen
+}
+
+// HasMenuItemKey reports whether key exists in this App's current menu generation.
+func (a *App) HasMenuItemKey(gen uint64, key string) bool {
+	if a == nil || key == "" {
+		return false
+	}
+	menuCallbackMu.Lock()
+	defer menuCallbackMu.Unlock()
+	return a.menuGen == gen && a.menuKeyItems[key] != 0
+}
+
+// SetMenuItemChecked updates an item's NSMenuItem state in place for the given
+// menu generation. Returns false on stale generation or missing key.
+func (a *App) SetMenuItemChecked(gen uint64, key string, checked bool) bool {
+	if a == nil || key == "" {
+		return false
+	}
+	menuCallbackMu.Lock()
+	defer menuCallbackMu.Unlock()
+	if a.menuGen != gen {
+		return false
+	}
+	item := a.menuKeyItems[key]
+	if item == 0 {
+		return false
+	}
+	send(item, "setState:", boolArg(checked))
+	return true
+}
+
+// SetMenuItemDisabled updates an item's enabled state and its callback tag's
+// disabled flag so NSMenu auto-validation agrees with MenuHandle.SetDisabled.
+func (a *App) SetMenuItemDisabled(gen uint64, key string, disabled bool) bool {
+	if a == nil || key == "" {
+		return false
+	}
+	menuCallbackMu.Lock()
+	defer menuCallbackMu.Unlock()
+	if a.menuGen != gen {
+		return false
+	}
+	item := a.menuKeyItems[key]
+	if item == 0 {
+		return false
+	}
+	send(item, "setEnabled:", boolArg(!disabled))
+	if tag := sendInt(item, "tag"); tag > 0 {
+		if entry, ok := menuEntries[tag]; ok {
+			entry.disabled = disabled
+			menuEntries[tag] = entry
+		}
+	}
+	return true
+}
+
+// SetMenuItemTitle updates an item's title in place for the given generation.
+func (a *App) SetMenuItemTitle(gen uint64, key string, title string) bool {
+	if a == nil || key == "" {
+		return false
+	}
+	menuCallbackMu.Lock()
+	defer menuCallbackMu.Unlock()
+	if a.menuGen != gen {
+		return false
+	}
+	item := a.menuKeyItems[key]
+	if item == 0 {
+		return false
+	}
+	s := nsString(title)
+	msgSetTitle(item, sel("setTitle:"), s)
+	release(s)
+	return true
 }

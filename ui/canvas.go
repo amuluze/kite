@@ -449,7 +449,12 @@ func Icon(src any, size ...float64) *Node {
 			if n.effectiveDisabled() {
 				fg = n.resolvedTheme().Muted
 			}
+			// Path geometry is authored in its own local coordinate space; translate
+			// by the icon's content rect origin so icons at non-zero layout positions
+			// draw inside their node box instead of screen (0, 0).
+			c.PushTransform(Translate(r.X, r.Y))
 			c.FillPath(v, fg)
+			c.PopTransform()
 		}
 	case *Image:
 		if v == nil {

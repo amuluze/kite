@@ -114,20 +114,18 @@ func registerViewClass() {
 			if st == nil {
 				return
 			}
+			if st.window != nil {
+				st.window.rememberMouseEvent(ev)
+			}
 			x, y := eventPoint(self, ev)
-			if st.callbacks.OnWindowDragAt != nil && st.callbacks.OnWindowDragAt(x, y, uintptr(ev)) {
+			mods := modifiersFromFlags(msgUint(ev, sel("modifierFlags")))
+			if mods&ui.ModCtrl != 0 {
+				if st.callbacks.OnRightMouseDown != nil {
+					st.callbacks.OnRightMouseDown(x, y, uintptr(ev))
+				}
 				return
 			}
-			if win := send(self, "window"); win != 0 {
-				send(win, "makeFirstResponder:", uintptr(self))
-			}
-			if st.callbacks.OnMouseDown != nil {
-				clickCount := sendInt(ev, "clickCount")
-				if clickCount < 1 {
-					clickCount = 1
-				}
-				st.callbacks.OnMouseDown(x, y, clickCount, modifiersFromFlags(msgUint(ev, sel("modifierFlags"))))
-			}
+			viewHandleMouseDown(st, self, x, y, sendInt(ev, "clickCount"), mods, st.window)
 		}),
 		method("rightMouseDown:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
@@ -180,14 +178,36 @@ func registerViewClass() {
 		}),
 		method("scrollWheel:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
-			if st == nil || st.callbacks.OnScroll == nil {
+			if st == nil || (st.callbacks.OnScroll == nil && st.callbacks.OnScrollPhase == nil) {
 				return
 			}
 			x, y := eventPoint(self, ev)
 			precise := sendBool(ev, "hasPreciseScrollingDeltas")
 			dx := msgSendFloat(ev, sel("scrollingDeltaX"))
 			dy := msgSendFloat(ev, sel("scrollingDeltaY"))
-			st.callbacks.OnScroll(x, y, normalizeScrollDelta(dx, precise), normalizeScrollDelta(dy, precise))
+			viewHandleScroll(st, x, y, dx, dy, precise, uint(msgUint(ev, sel("momentumPhase"))))
+		}),
+		method("magnifyWithEvent:", func(self id, _ objc.SEL, ev id) {
+			st := lookupView(self)
+			if st == nil || st.callbacks.OnMagnify == nil || ev == 0 {
+				return
+			}
+			x, y := eventPoint(self, ev)
+			viewHandleMagnify(st, x, y, msgSendFloat(ev, sel("magnification")))
+		}),
+		method("swipeWithEvent:", func(self id, _ objc.SEL, ev id) {
+			st := lookupView(self)
+			// Do not hijack swipes when no callback is registered; leave scroll events untouched.
+			if st == nil || st.callbacks.OnSwipe == nil || ev == 0 {
+				return
+			}
+			viewHandleSwipe(st, msgSendFloat(ev, sel("deltaX")), msgSendFloat(ev, sel("deltaY")))
+		}),
+		// NSDraggingSource methods for file drag-out via StartFileDrag.
+		method("draggingSession:sourceOperationMaskForDraggingContext:", func(self id, _ objc.SEL, session id, context int) uint {
+			return nsDragOperationCopy
+		}),
+		method("draggingSession:endedAtPoint:operation:", func(self id, _ objc.SEL, session id, endPoint NSPoint, operation uint) {
 		}),
 		method("flagsChanged:", func(self id, _ objc.SEL, ev id) {
 			st := lookupView(self)
@@ -205,12 +225,8 @@ func registerViewClass() {
 			chars := goString(send(ev, "characters"))
 			repeat := sendBool(ev, "isARepeat")
 			mods := modifiersFromFlags(msgUint(ev, sel("modifierFlags")))
-			if mods&ui.ModCmd != 0 && (chars == "q" || chars == "Q") {
-				if activeApp != nil {
-					activeApp.Quit()
-				}
-				return
-			}
+			// Cmd+Q is handled by the standard main-menu Quit item (terminate:),
+			// not hardcoded here; without a menu item Cmd+Q reaches OnKey normally.
 			key := keyName(code)
 			ke := keyEvent(code, chars, mods, repeat)
 			if mods&ui.ModCmd != 0 {
@@ -363,7 +379,35 @@ func registerViewClass() {
 				st.callbacks.OnKey(ev)
 			}
 		}),
+		// Standard AppKit responder-chain editing selectors: when a menu item
+		// or NSEditMenuInteraction targets these selectors on KiteView, route to
+		// the engine's built-in MenuAction editing handler.
+		method("undo:", func(self id, _ objc.SEL, sender id) {
+			dispatchViewEditSelector(self, ui.MenuActionUndo)
+		}),
+		method("redo:", func(self id, _ objc.SEL, sender id) {
+			dispatchViewEditSelector(self, ui.MenuActionRedo)
+		}),
+		method("cut:", func(self id, _ objc.SEL, sender id) {
+			dispatchViewEditSelector(self, ui.MenuActionCut)
+		}),
+		method("copy:", func(self id, _ objc.SEL, sender id) {
+			dispatchViewEditSelector(self, ui.MenuActionCopy)
+		}),
+		method("paste:", func(self id, _ objc.SEL, sender id) {
+			dispatchViewEditSelector(self, ui.MenuActionPaste)
+		}),
+		method("selectAll:", func(self id, _ objc.SEL, sender id) {
+			dispatchViewEditSelector(self, ui.MenuActionSelectAll)
+		}),
 	})
+}
+
+func dispatchViewEditSelector(self id, action ui.MenuAction) {
+	st := lookupView(self)
+	if st != nil && st.callbacks.OnMenuAction != nil {
+		st.callbacks.OnMenuAction(action)
+	}
 }
 
 func keyEvent(code uint16, chars string, mods ui.Modifiers, repeat bool) ui.KeyEvent {

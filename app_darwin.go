@@ -4,6 +4,7 @@ package kite
 
 import (
 	"errors"
+	"sync"
 	"sync/atomic"
 
 	"github.com/amuluze/kite/internal/macos"
@@ -13,7 +14,8 @@ import (
 // App is a native macOS application. Create it on the main goroutine; Run
 // blocks until the app terminates.
 type App struct {
-	app *macos.App
+	app                *macos.App
+	defaultMenuEnabled bool
 }
 
 // Window is a native window running a ui.Engine.
@@ -31,7 +33,9 @@ type Window struct {
 // NewApp initializes the macOS application and installs its delegate. It
 // must be called on the main goroutine.
 func NewApp() *App {
-	return &App{app: macos.NewApp()}
+	a := &App{app: macos.NewApp(), defaultMenuEnabled: true}
+	_ = a.SetDefaultMenu(true)
+	return a
 }
 
 // NewWindow creates a window that runs view once and renders its UI. Call it
@@ -98,8 +102,21 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			scene := eng.Scene(width, height, scale)
 			macos.PaintScene(ctx, width, height, scene)
 		},
-		OnWake:       func() { eng.DrainPosted() },
-		OnScroll:     func(x, y, dx, dy float64) { eng.HandleScrollDelta(x, y, dx, dy) },
+		OnWake:        func() { eng.DrainPosted() },
+		OnScroll:      func(x, y, dx, dy float64) { eng.HandleScrollDelta(x, y, dx, dy) },
+		OnScrollPhase: func(x, y, dx, dy float64, mPhase uint) { eng.HandleScrollDeltaPhase(x, y, dx, dy, mPhase) },
+		OnMagnify: func(x, y, mag float64) {
+			if cfg.OnMagnify != nil {
+				cfg.OnMagnify(x, y, mag)
+			}
+		},
+		OnSwipe: func(dx, dy float64) {
+			if cfg.OnSwipe != nil {
+				if dir, ok := swipeDirectionFromDelta(dx, dy); ok {
+					cfg.OnSwipe(dir)
+				}
+			}
+		},
 		OnMouseMove:  func(x, y float64) { eng.HandleMouseMove(x, y) },
 		OnCursorKind: func(x, y float64) ui.CursorKind { return eng.CursorKindAt(x, y) },
 		OnMouseDown: func(x, y float64, clickCount int, mods ui.Modifiers) {
@@ -154,12 +171,15 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 			}
 			return eng.AccessibilityNodeAction(node, action)
 		},
-		OnFocusLoss: func() { eng.HandleFocusLoss() },
+		OnFocusLoss: func() { eng.CancelActiveGestures() },
 		OnCaretRect: func() (float64, float64, float64, float64, bool) {
 			r, ok := eng.FocusedCaretRect()
 			return r.X, r.Y, r.W, r.H, ok
 		},
 		OnAppearanceChange: applyAppearance,
+		OnReduceMotionChange: func(reduce bool) {
+			eng.SetReduceMotion(reduce)
+		},
 		OnShouldClose: func() bool {
 			if cfg.OnShouldClose == nil {
 				return true
@@ -177,6 +197,11 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		},
 	}
 
+	initX, initY := 0.0, 0.0
+	hasPos := cfg.Position != nil
+	if hasPos {
+		initX, initY = float64(cfg.Position.X), float64(cfg.Position.Y)
+	}
 	nw, err := a.app.NewWindow(macos.WindowOptions{
 		Title:          cfg.Title,
 		Width:          cfg.Width,
@@ -186,6 +211,10 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		TitleBarHidden: cfg.TitleBarStyle == TitleBarHidden,
 		Resizable:      cfg.Resizable,
 		Background:     bg,
+		Floating:       cfg.Floating,
+		HasPosition:    hasPos,
+		InitialX:       initX,
+		InitialY:       initY,
 	}, cb)
 	if err != nil {
 		return nil, err
@@ -217,6 +246,19 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	}
 	rootW = w
 	eng.SetInvalidator(native.Invalidate)
+	eng.SetReduceMotion(macos.ReduceMotionEnabled())
+	if cfg.DefaultMenu != nil {
+		_ = a.SetDefaultMenu(*cfg.DefaultMenu)
+	}
+	if cfg.TerminateAfterLastWindowClosed != nil {
+		a.app.SetTerminateAfterLastWindowClosed(*cfg.TerminateAfterLastWindowClosed)
+	}
+	if cfg.OnLastWindowClosed != nil || cfg.OnReopen != nil {
+		a.app.SetLifecycleCallbacks(cfg.OnLastWindowClosed, cfg.OnReopen)
+	}
+	if cfg.DisableAutomaticWindowTabbing != nil {
+		a.app.SetDisableAutomaticWindowTabbing(*cfg.DisableAutomaticWindowTabbing)
+	}
 	return w, nil
 }
 
@@ -317,9 +359,129 @@ func nativeMenuItems(items []MenuItem, dispatch func(ui.MenuAction), validate fu
 			Items:     nativeMenuItems(item.Items, dispatch, validate),
 			OnClick:   onClick,
 			Validate:  validateFn,
+			Key:       item.Key,
+			Selector:  item.Selector,
 		}
 	}
 	return out
+}
+
+// NewStatusItem creates a macOS menu-bar status item (NSStatusItem) showing opts.Title
+// or opts.SymbolName icon and opening opts.Menus as a native NSMenu on click.
+// Call on the main thread after NewApp. Close the returned StatusItem when no
+// longer needed to remove it and release its menu callback tags.
+func (a *App) NewStatusItem(opts StatusItemOptions) (*StatusItem, error) {
+	if a == nil || a.app == nil {
+		return nil, errors.New("kite: app not initialized")
+	}
+	nativeSpec := macos.StatusItemOptions{
+		Title:      opts.Title,
+		Tooltip:    opts.Tooltip,
+		SymbolName: opts.SymbolName,
+	}
+	if len(opts.Menus) > 0 {
+		dispatch := func(action ui.MenuAction) { a.app.PerformMenuAction(action) }
+		validate := func(action ui.MenuAction) bool { return a.app.CanPerformMenuAction(action) }
+		nativeSpec.Menus = make([]macos.MenuSpec, len(opts.Menus))
+		for i, m := range opts.Menus {
+			nativeSpec.Menus[i] = macos.MenuSpec{Title: m.Title, Items: nativeMenuItems(m.Items, dispatch, validate)}
+		}
+	}
+	ns, err := a.app.NewStatusItem(nativeSpec)
+	if err != nil {
+		return nil, err
+	}
+	var mu sync.Mutex
+	closed := false
+	rebuild := func(menus []Menu) ([]macos.MenuSpec, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if closed {
+			return nil, errors.New("kite: status item is closed")
+		}
+		dispatch := func(action ui.MenuAction) { a.app.PerformMenuAction(action) }
+		validate := func(action ui.MenuAction) bool { return a.app.CanPerformMenuAction(action) }
+		out := make([]macos.MenuSpec, len(menus))
+		for i, m := range menus {
+			out[i] = macos.MenuSpec{Title: m.Title, Items: nativeMenuItems(m.Items, dispatch, validate)}
+		}
+		return out, nil
+	}
+	return &StatusItem{
+		setTitleFn: func(t string) {
+			mu.Lock()
+			isClosed := closed
+			mu.Unlock()
+			if !isClosed {
+				ns.SetTitle(t)
+			}
+		},
+		setMenuFn: func(menus ...Menu) error {
+			specs, err := rebuild(menus)
+			if err != nil {
+				return err
+			}
+			return ns.SetMenu(specs)
+		},
+		closeFn: func() {
+			mu.Lock()
+			closed = true
+			mu.Unlock()
+			ns.Close()
+		},
+	}, nil
+}
+
+// SetDefaultMenu enables or disables Kite's standard main menu (DefaultMainMenu)
+// on the application menu bar. Must run on the main thread. Disabling installs
+// an empty main menu; a later SetMenu replaces either with custom menus.
+func (a *App) SetDefaultMenu(enabled bool) error {
+	if a == nil || a.app == nil {
+		return errors.New("kite: app not initialized")
+	}
+	if enabled {
+		if err := a.SetMenu(DefaultMainMenu()...); err != nil {
+			return err
+		}
+	} else if err := a.SetMenu(); err != nil {
+		return err
+	}
+	a.defaultMenuEnabled = enabled
+	return nil
+}
+
+// DefaultMenuEnabled reports whether the standard default main menu is enabled.
+func (a *App) DefaultMenuEnabled() bool {
+	return a != nil && a.defaultMenuEnabled
+}
+
+// SetTerminateAfterLastWindowClosed sets whether NSApplication terminates when
+// its last window closes (default true).
+func (a *App) SetTerminateAfterLastWindowClosed(enabled bool) {
+	if a == nil || a.app == nil {
+		return
+	}
+	a.app.SetTerminateAfterLastWindowClosed(enabled)
+}
+
+// MenuHandle returns a handle for in-place updates of the menu item tagged with
+// MenuItem.Key == key in the current menu bar, or nil when no item has that key
+// in the current bar. Call on the main thread. Handles obtained before a
+// subsequent SetMenu become stale and return false from their methods.
+func (a *App) MenuHandle(key string) *MenuHandle {
+	if a == nil || a.app == nil || key == "" {
+		return nil
+	}
+	na := a.app
+	gen := na.MenuGeneration()
+	if !na.HasMenuItemKey(gen, key) {
+		return nil
+	}
+	return &MenuHandle{
+		setCheckedFn:  func(v bool) bool { return na.SetMenuItemChecked(gen, key, v) },
+		setDisabledFn: func(v bool) bool { return na.SetMenuItemDisabled(gen, key, v) },
+		setTitleFn:    func(t string) bool { return na.SetMenuItemTitle(gen, key, t) },
+	}
 }
 
 // Run builds a single-window app from cfg and view and runs it until it
