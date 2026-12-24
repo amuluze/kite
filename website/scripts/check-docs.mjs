@@ -396,14 +396,132 @@ export function checkGoApiSpans(docFiles, decls) {
   return { errors, checkedFuncs, checkedStructs };
 }
 
+export function parseCLIFlagSpecs(jsonText) {
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (err) {
+    throw new Error(`kite __flags-json 输出不是合法 JSON：${err.message}`);
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new Error('kite __flags-json 必须输出非空 JSON 数组');
+  }
+  for (const item of parsed) {
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      typeof item.command !== 'string' ||
+      !item.command ||
+      typeof item.name !== 'string' ||
+      !item.name ||
+      typeof item.default !== 'string' ||
+      typeof item.usage !== 'string'
+    ) {
+      throw new Error(`CLI flag 条目结构不完整：${JSON.stringify(item)}`);
+    }
+  }
+  return parsed;
+}
+
+export function canonicalFlagDefaultCell(defaultValue) {
+  return '`' + (defaultValue === '' ? '""' : defaultValue) + '`';
+}
+
+export function checkCLIFlagTables(packagingText, specs) {
+  const errors = [];
+  const byCommand = new Map();
+  for (const s of specs) {
+    if (!byCommand.has(s.command)) byCommand.set(s.command, []);
+    byCommand.get(s.command).push(s);
+  }
+  for (const required of ['build', 'dmg', 'notarize']) {
+    if (!byCommand.has(required)) errors.push(`CLI 参数规格缺少子命令 ${required}`);
+  }
+
+  let checkedFlags = 0;
+  for (const command of byCommand.keys()) {
+    const label = `packaging.md(kite ${command})`;
+    const headingRe = new RegExp(`^###\\s+kite\\s+${command}\\s+参数\\s*$`, 'm');
+    const m = headingRe.exec(packagingText);
+    if (!m) {
+      errors.push(`${label}: 缺少 "### kite ${command} 参数" 小节`);
+      continue;
+    }
+    const rest = packagingText.slice(m.index + m[0].length);
+    const nextHeading = /^#{1,6}\s+/m.exec(rest);
+    const section = nextHeading ? rest.slice(0, nextHeading.index) : rest;
+    const tableLines = section.split(/\r?\n/).filter((l) => l.trim().startsWith('|'));
+
+    const expected = new Map();
+    for (const s of byCommand.get(command)) {
+      if (expected.has(s.name)) errors.push(`${label}: CLI 规格中重复参数 -${s.name}`);
+      expected.set(s.name, s);
+    }
+
+    const found = new Set();
+    for (const line of tableLines) {
+      const cells = line
+        .trim()
+        .slice(1, line.trim().endsWith('|') ? -1 : undefined)
+        .split('|')
+        .map((c) => c.trim());
+      if (cells.length === 1 && cells[0] === '') continue;
+      if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue; // separator row
+      if (cells[0] === '参数' && cells[1] === '默认值') continue; // header row
+      const flagMatch = cells[0].match(/^`(-[A-Za-z0-9][A-Za-z0-9-]*)`$/);
+      if (!flagMatch) continue; // positional argument documentation row
+      const flagName = flagMatch[1].slice(1);
+      if (found.has(flagName)) {
+        errors.push(`${label}: 参数表重复列出 -${flagName}`);
+      }
+      found.add(flagName);
+      const spec = expected.get(flagName);
+      if (!spec) {
+        errors.push(`${label}: 参数表中 -${flagName} 在 CLI 中不存在（未知参数）`);
+        continue;
+      }
+      checkedFlags++;
+      const wantCell = canonicalFlagDefaultCell(spec.default);
+      if (cells[1] !== wantCell) {
+        errors.push(`${label}: -${flagName} 默认值不一致\n    文档: ${cells[1] ?? '(缺失)'}\n    CLI: ${wantCell}`);
+      }
+      if (!cells.slice(2).join(' ').trim()) {
+        errors.push(`${label}: -${flagName} 缺少非空说明列`);
+      }
+    }
+    for (const name of expected.keys()) {
+      if (!found.has(name)) errors.push(`${label}: 参数表缺少 CLI 参数 -${name}`);
+    }
+  }
+  return { errors, checkedFlags };
+}
+
+export function loadCLIFlagSpecs(repoRoot, runFlagSpecs) {
+  const runner =
+    runFlagSpecs ||
+    (() =>
+      execFileSync('go', ['run', './cmd/kite', '__flags-json'], {
+        cwd: repoRoot,
+        env: { ...process.env, CGO_ENABLED: '0' },
+        encoding: 'utf8',
+        maxBuffer: 8 * 1024 * 1024,
+      }));
+  try {
+    return parseCLIFlagSpecs(runner());
+  } catch (err) {
+    throw new Error(`读取 kite __flags-json 失败（需要本机 Go 工具链）：${err.message}`);
+  }
+}
+
 export function runDocChecks({
   repoRoot = DEFAULT_REPO_ROOT,
   websiteDir = DEFAULT_WEBSITE_DIR,
   runGoDoc,
+  runFlagSpecs,
 } = {}) {
   const structure = checkStructure({ repoRoot, websiteDir });
   const errors = [...structure.errors];
-  let apiStats = { checkedFuncs: 0, checkedStructs: 0 };
+  let apiStats = { checkedFuncs: 0, checkedStructs: 0, cliFlags: 0 };
   try {
     const decls = loadGoDocDeclarations(repoRoot, runGoDoc);
     const contentDir = path.join(websiteDir, 'src', 'content', 'docs');
@@ -412,7 +530,21 @@ export function runDocChecks({
       .map((file) => ({ path: path.relative(repoRoot, file), text: fs.readFileSync(file, 'utf8') }));
     const api = checkGoApiSpans(docFiles, decls);
     errors.push(...api.errors);
-    apiStats = { checkedFuncs: api.checkedFuncs, checkedStructs: api.checkedStructs };
+    apiStats.checkedFuncs = api.checkedFuncs;
+    apiStats.checkedStructs = api.checkedStructs;
+  } catch (err) {
+    errors.push(err.message);
+  }
+  try {
+    const packagingPath = path.join(websiteDir, 'src', 'content', 'docs', 'docs', 'packaging.md');
+    if (!fs.existsSync(packagingPath)) {
+      errors.push('缺少 website/src/content/docs/docs/packaging.md，无法对账 CLI 参数');
+    } else {
+      const specs = loadCLIFlagSpecs(repoRoot, runFlagSpecs);
+      const cli = checkCLIFlagTables(fs.readFileSync(packagingPath, 'utf8'), specs);
+      errors.push(...cli.errors);
+      apiStats.cliFlags = cli.checkedFlags;
+    }
   } catch (err) {
     errors.push(err.message);
   }
@@ -430,7 +562,8 @@ if (invoked) {
     console.log(
       `文档结构与 API 对账通过：${stats.pages} 个内容页、${stats.sidebarSlugs} 个侧边栏项、` +
         `${stats.components} 个组件页、${stats.guides} 篇指南；核对 ${stats.checkedFuncs} 条函数签名与 ` +
-        `${stats.checkedStructs} 个结构体字段、${stats.githubLinks} 个 GitHub 源码链接、${stats.localLinks} 个本地链接`,
+        `${stats.checkedStructs} 个结构体字段、${stats.cliFlags} 个 CLI 参数、` +
+        `${stats.githubLinks} 个 GitHub 源码链接、${stats.localLinks} 个本地链接`,
     );
   }
 }

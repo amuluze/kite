@@ -31,7 +31,7 @@ func TestBuildAppBundleEndToEndAndAdHocSigning(t *testing.T) {
 import "fmt"
 func main() { fmt.Println("kite-bundle-ok") }
 `)
-	iconData := []byte("fake-icns-resource-for-bundle-seal-test")
+	iconData := makeTestICNSData(t)
 	writeFile("Icon.icns", string(iconData))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
