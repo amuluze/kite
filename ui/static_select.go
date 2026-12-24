@@ -197,6 +197,10 @@ func (e *Engine) staticIndexAtPoint(n *Node, x, y float64) int {
 // paintStaticSelection emits translucent Accent selection rectangles before
 // the node's glyphs are drawn. Returns nothing; called from paintNode.
 func (e *Engine) paintStaticSelection(n *Node, s *Scene) {
+	e.paintStaticSelectionVisible(n, s, 0, 0)
+}
+
+func (e *Engine) paintStaticSelectionVisible(n *Node, s *Scene, clipTop, clipBottom float64) {
 	if n == nil || !n.textSelectable || n.effectiveDisabled() {
 		return
 	}
@@ -213,6 +217,9 @@ func (e *Engine) paintStaticSelection(n *Node, s *Scene) {
 	for _, info := range e.staticLineInfos(n) {
 		lo, hi := max(a, info.srcStart), min(b, info.srcStart+info.srcLen)
 		if hi <= lo {
+			continue
+		}
+		if clipBottom > clipTop && (info.top+info.h < clipTop || info.top > clipBottom) {
 			continue
 		}
 		ca, cb := lo-info.srcStart, hi-info.srcStart

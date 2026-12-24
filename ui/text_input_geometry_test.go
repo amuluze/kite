@@ -16,7 +16,7 @@ func TestTextInputNaturalGeometryStableAndTypingSkipsRemeasure(t *testing.T) {
 				TextInput(NewSignal("")).Key("siblingB").Width(90)
 			})
 			Row().Gap(8).Children(func() {
-				TextArea(areaVal).Key("areaA")
+				TextArea(areaVal).Key("areaA").NoWrap() // NoWrap pins explicit-newline natural height semantics
 				TextInput(NewSignal("")).Key("siblingC").Width(80)
 			})
 		})

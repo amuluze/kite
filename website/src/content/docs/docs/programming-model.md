@@ -252,6 +252,14 @@ ui.Column().Children(func() {
 - **`Reconcile(prev, next, key, equal...)` 纯数据对齐函数**：把新切片 `next` 按 `key` 与旧切片 `prev` 做 FIFO 配对（同键多条按出现顺序配对）。不传 `equal` 时同 key 直接复用 `prev` 的元素；传了 `equal(a, b)` 时只有内容相等才复用旧元素（如旧 `*Item` 指针），内容变了才用 `next` 的新元素，新出现的 key 用新元素。返回新切片，不修改 `prev` 和 `next`。复用旧指针意味着传给 `Each` 后 `existing.item == item` 成立，**行节点、行内输入状态与行 owner 全部保留**，位置变化只做布局移动而不重建。
 - **`ListValueFunc(v, equal...)`**：构造一个切片 `*Signal[[]T]`，Set 时按长度与逐项 `equal`（默认逐项安全 `==`）判等，相等内容的新 slice 不唤醒读者；对非 comparable 元素可传元素比较函数。`Each` 本身的 `T` 约束仍要求 `comparable`（元素是指针时 `*Item` 天然 comparable）。
 
+### 大规模列表：何时用 List 而不是 Each
+
+`Each` 是非虚拟化的全量挂载：`items` 有 20,000 项时会构建 20,000 行，适合几十到几百行的动态表单与列表（配合 `Reconcile` 可以按 key 复用未变行）。万行日志或表格使用 [List 虚拟列表](/components/list/)：
+
+- `List` 内部是固定行高的 `kindScroll` 容器，只挂载与视口相交的行加上下 `overscan`（默认 3）行；离开窗口的行连同其行 owner 与 `OnCleanup` 立即销毁，因此挂载节点数与绑定数只与窗口大小有关。
+- 行按 `key` 复用：滚动时重叠 key 的行保留 `*Node` 和行内状态，纯滚动不会重跑这些行的 item 绑定；数据源重排或同 key item 内容变化时 `row` 构建函数**不重跑**，而是更新 `row.Index()` 与 `row.Item()` 的内部信号让绑定原地刷新（对比 `Each` 在 item 值不等时会整行重建）。
+- `List` 的 `T` 不要求 `comparable`（`ListValue[T]` 约束已放宽到 `T any`，`Each` 自身 `T comparable` 约束不变）；当前只支持固定 `RowHeight`，换取 O(1) 偏移、精确滚动条 `scrollMax` 和稳定窗口预算。详情与键盘/选择模型见 [List 组件页](/components/list/)。
+
 ## 异步数据与边界：Async、Loading 与 Errored
 
 `Async` 把「跟随 key 拉取数据」封装为响应式值，底层保持 Kite 的主线程状态红线：所有 `Async` 内部状态只在 UI 线程读写，后台 goroutine 只执行用户 `fetch` 并通过投递把结果送回窗口。

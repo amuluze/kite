@@ -133,6 +133,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnMenuAction:    func(action ui.MenuAction) { eng.PerformMenuAction(action) },
 		OnCanMenuAction: eng.CanPerformMenuAction,
 		OnKey:           func(ev ui.KeyEvent) { eng.HandleKey(ev) },
+		OnModifiers:     func(mods ui.Modifiers) { eng.HandleModifiers(mods) },
 		OnTextState: func() (string, int, int, string, bool) {
 			return eng.FocusedTextState()
 		},

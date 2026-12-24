@@ -218,5 +218,108 @@ func runCustomAXBridgeSmoke(a *App, w *Window) error {
 		return fmt.Errorf("windowDidResignKey: did not release capture: cap=%v focusCalls=%d note=%x", eng.PointerCapture(), eng2FocusCount, note)
 	}
 
+	// Native flagsChanged: selector forwards modifierFlags through OnModifiers.
+	{
+		if !sendBool(w.view, "respondsToSelector:", uintptr(sel("flagsChanged:"))) {
+			return fmt.Errorf("KiteView does not respond to flagsChanged:")
+		}
+		nsApp := send(class("NSApplication"), "sharedApplication")
+		if nsApp != 0 && sendBool(nsApp, "respondsToSelector:", uintptr(sel("modifierFlags"))) {
+			modCalls := 0
+			lastMods := ui.Modifiers(0)
+			w.state.callbacks.OnModifiers = func(m ui.Modifiers) {
+				modCalls++
+				lastMods = m
+			}
+			send(w.view, "flagsChanged:", uintptr(nsApp))
+			if modCalls != 1 || lastMods != modifiersFromFlags(msgUint(nsApp, sel("modifierFlags"))) {
+				return fmt.Errorf("flagsChanged: OnModifiers wiring failed: calls=%d mods=%v", modCalls, lastMods)
+			}
+			w.state.callbacks.OnModifiers = nil
+		}
+	}
+
+	// Virtual List native bridge: AXList/AXRow roles, AXSelected and 0-based AXIndex
+	// on KiteAXElement plus native accessibilityPerformPress selection routing.
+	{
+		items := make([]string, 500)
+		for i := range items {
+			items[i] = fmt.Sprintf("log-row-%d", i)
+		}
+		selL := ui.NewSignal(2)
+		engL := ui.NewEngine(func() {
+			ui.List(items, func(s string) string { return s }, func(lr ui.ListRow[string]) {
+				ui.Text(lr.Item)
+			}).RowHeight(20).Overscan(2).Selection(selL).Width(240).Height(100)
+		}, 400, 320)
+		defer engL.Close()
+		engL.SetTextMeasurer(TextMeasurer{})
+		engL.SetTheme(ui.DefaultTheme)
+		engL.SetInvalidator(func() { w.Invalidate() })
+		engL.Scene(400, 320, 1)
+
+		w.state.callbacks.OnAXSnapshot = engL.AccessibilitySnapshot
+		w.state.callbacks.OnAXNodeAction = func(node *ui.Node, action, value string) bool {
+			return engL.AccessibilityNodeAction(node, action, value)
+		}
+		w.state.axCacheValid = false
+
+		arrL := send(w.view, "accessibilityChildren")
+		listFound := false
+		row2, row3, row4 := id(0), id(0), id(0)
+		nL := sendInt(arrL, "count")
+		if nL > 30 || nL < 3 {
+			return fmt.Errorf("native virtual List AX children count = %d, want window-bounded (3..30)", nL)
+		}
+		for i := 0; i < nL; i++ {
+			el := send(arrL, "objectAtIndex:", uintptr(i))
+			switch {
+			case elemRole(el) == string(ui.AXRoleList):
+				listFound = true
+			case elemRole(el) == string(ui.AXRoleRow):
+				switch lbl := goString(send(el, "accessibilityLabel")); lbl {
+				case "log-row-2":
+					row2 = el
+				case "log-row-3":
+					row3 = el
+				case "log-row-4":
+					row4 = el
+				}
+			}
+		}
+		isSelNative := func(el id) bool {
+			if el == 0 {
+				return false
+			}
+			if sendBool(el, "respondsToSelector:", uintptr(sel("isAccessibilitySelected"))) {
+				return sendBool(el, "isAccessibilitySelected")
+			}
+			return sendBool(el, "accessibilitySelected")
+		}
+		if !listFound || row2 == 0 || row3 == 0 || row4 == 0 {
+			return fmt.Errorf("native List AX elements missing: list=%v row2=%x row3=%x row4=%x count=%d", listFound, row2, row3, row4, nL)
+		}
+		if !isSelNative(row2) || isSelNative(row3) {
+			return fmt.Errorf("native AXSelected initial mismatch: row2=%v row3=%v want true,false", isSelNative(row2), isSelNative(row3))
+		}
+		if sendBool(row2, "respondsToSelector:", uintptr(sel("setAccessibilityIndex:"))) {
+			if idxVal := sendInt(row2, "accessibilityIndex"); idxVal != 2 {
+				return fmt.Errorf("native AXIndex for row index 2 = %d, want 0-based 2", idxVal)
+			}
+		}
+
+		// Native press on row 4 selects index 4 and updates native AXSelected.
+		if !sendBool(row4, "accessibilityPerformPress") || selL.Peek() != 4 {
+			return fmt.Errorf("native press on AXRow-4 failed: sel=%d want 4", selL.Peek())
+		}
+		w.state.axCacheValid = false
+		arrL2 := send(w.view, "accessibilityChildren")
+		row4New := findElemByLabel(arrL2, "log-row-4")
+		row2New := findElemByLabel(arrL2, "log-row-2")
+		if row4New == 0 || row2New == 0 || !isSelNative(row4New) || isSelNative(row2New) {
+			return fmt.Errorf("native AXSelected after press mismatch: row4=%v row2=%v (want true,false)", isSelNative(row4New), isSelNative(row2New))
+		}
+	}
+
 	return nil
 }

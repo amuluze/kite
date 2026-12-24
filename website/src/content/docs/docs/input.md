@@ -53,9 +53,9 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 | 按键 | 行为 |
 | --- | --- |
 | 可打印字符 | 在光标位置插入并写入信号；视图自动更新。 |
-| `Backspace` | 删除光标前一个字符。 |
-| `Delete` | 删除光标后一个字符。 |
-| `Left` / `Right` | 光标左移/右移一个字符。 |
+| `Backspace` | 删除光标前一个 **grapheme 簇**（UAX #29 扩展字素簇：emoji ZWJ 家庭序列、旗帜对、组合音标整体删除，不留半个代理对或孤立组合符）。 |
+| `Delete` | 删除光标后一个 grapheme 簇。 |
+| `Left` / `Right` | 光标左移/右移一个 grapheme 簇（不会停在组合音标或 ZWJ 序列内部）。 |
 | `Home` / `End` | 光标移到文本开头/末尾。 |
 | `Shift + Left/Right/Home/End` | 扩展选区；光标移动并保留锚点，选区以 `Accent` 25% 高亮。 |
 | `Shift + 点击文本` | 从当前选区锚点扩展到点击位置（跨行同理）；按住 Shift 点击后继续拖动也保持该锚点按字符扩展。 |
@@ -68,14 +68,14 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 | `Cmd/Ctrl + Z` | 撤销文本编辑（含粘贴、剪切与 IME 提交）。 |
 | `Shift + Cmd + Z`、`Cmd/Ctrl + Y` | 重做文本编辑。 |
 | `Enter` | 调用 `.OnSubmit`（如果有），不插入换行。 |
-| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、ColorPicker、含可点击链接的 RichText 链接组）之间前后移动；循环（ColorPicker 内部 Tab 先在子区域间切换，到末个子区域后离开控件）。 |
+| `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、ColorPicker、List、含可点击链接的 RichText 链接组）以及显式 `.Focusable()` 的自定义容器之间前后移动（List 整体一个停靠点，不逐行 Tab）；循环（ColorPicker 内部 Tab 先在子区域间切换，到末个子区域后离开控件）。 |
 | `Left` / `Right` / `Up` / `Down` / `Home` / `End`（RichText 链接组聚焦时） | 在当前 RichText 内的链接片段间移动焦点（方向键首尾不循环），当前链接绘制焦点框；再按 `Tab` 离开链接组到下一控件。 |
 | `Enter` / 空格（RichText 链接组聚焦时） | 激活当前链接片段（执行 `OnClick`，否则经 URL 处理器打开 `Span.URL`）。 |
 | `Escape` | 输入框失焦。 |
 | 点击空白区域 | 清除焦点。 |
-| 单击 / 双击 / 三击文本 | 单击放置光标并按住按字符拖选；双击选词，三击选整行；双击/三击后继续拖动会按词或按行扩展选区。 |
+| 单击 / 双击 / 三击文本 | 单击在最近的 grapheme 边界放置光标并按住按簇扩展拖选；双击选词（词边界吸附到完整 grapheme 簇，落在非词单元如旗帜/符号上时选中完整簇），三击选整行；双击/三击后继续拖动会按词或按行扩展选区。 |
 
-通过键盘聚焦时位于文本末尾；点击会在最近的字符边界放置光标。光标位置以 rune 计数保存。macOS 原生窗口使用 `NSEvent.clickCount` 区分单击、双击与三击；单击文本按字符单元选择，双击优先选择单词（字母、数字、下划线连续段），三击选择当前行及换行符。输入框是单行控件：超宽文本裁剪在内容区内，聚焦时随光标、鼠标定位与 IME 预编辑自动水平滚动，失焦后回到文本开头。`.Placeholder(text)` 在空值时绘制 `Muted` 提示文字；`.Password()` 将正文与预编辑统一显示为圆点、按圆点宽度定位光标，并禁止复制与剪切到剪贴板（粘贴保留）。
+通过键盘聚焦时位于文本末尾；点击会在最近的 grapheme 簇边界放置光标（点命中测量前缀到簇边界，绝不落在组合序列中间）。内部光标与选区位置以 **rune 索引**保存且恒为 grapheme 簇边界；grapheme 分段遵循 Unicode 16.0.0 UAX #29（GB3–GB13，含 GB9c 印度语辅音连写、GB11 emoji ZWJ、GB12/13 区域指示符配对，纯 Go 区间表零外部依赖）。macOS 原生窗口使用 `NSEvent.clickCount` 区分单击、双击与三击；单击文本按字符单元选择，双击优先选择单词（字母、数字、下划线连续段），三击选择当前行及换行符。输入框是单行控件：超宽文本裁剪在内容区内，聚焦时随光标、鼠标定位与 IME 预编辑自动水平滚动，失焦后回到文本开头。`.Placeholder(text)` 在空值时绘制 `Muted` 提示文字；`.Password()` 将正文与预编辑统一显示为圆点、按圆点宽度定位光标，并禁止复制与剪切到剪贴板（粘贴保留）。
 
 ## 多行输入
 
@@ -83,12 +83,38 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 
 - `Enter` 插入 `\n`；`Cmd/Ctrl+Enter` 触发 `OnSubmit`。
 - 单击在对应的行与最近字符边界放置光标，双击选词、三击选整行（含换行符），按住或双击/三击后继续拖动可按字符、词或行跨行扩展选区；选区范围限制在文本内，拖出裁剪区域会夹紧到首尾行。
-- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、ColorPicker、含链接的 RichText 链接组）之间切换焦点；`Escape` 失焦。
-- `Up` / `Down` 在行间移动并尽量保持列；`Home` / `End` 移到当前行首/行尾；`Backspace` / `Delete` 可跨越换行。
+- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、ColorPicker、List、含链接的 RichText 链接组）以及显式 `.Focusable()` 容器之间切换焦点；`Escape` 失焦。
+- `Up` / `Down` 沿**视觉行**移动并尽量保持行内目标横向位置（软换行下相邻视觉行也按视觉行步进）；`Home` / `End` 移到当前逻辑段落行首/行尾（`Cmd+Up`/`Cmd+Down` 移到文档首/尾）；`Backspace` / `Delete` 按 grapheme 簇删除并可跨越换行。
 - `Shift` 加方向/行首尾/词移动键扩展选区；选区跨行绘制高亮；`Cmd/Ctrl+A/C/X/V` 全选/复制/剪切/粘贴，粘贴保留换行；`Cmd+Up/Down` 跳文档首尾，`Option` 与 `Backspace/Delete` 组合按词删除。
 - 撤销/重做快捷键同样可用；每个输入框独立保存最近 100 次文本快照，只记录文本变更（纯光标移动不写入历史，新建编辑分支会清空重做栈）。外部程序直接调用 `signal.Set` 写入文本会清空历史，避免把程序化覆盖误撤回到旧输入。
-- 不设置高度时按行数自然增高（最小内容高度 60 pt）；固定高度或 `.FillHeight()` 时内容区域裁剪。手动滚轮/触控板支持内部纵向与横向滚动（只动视口不动光标，不弹回），也可调用 `ScrollTo` / `ScrollToX` 与 `ScrollOffset` / `ScrollXOffset`。
-- 没有软换行：超宽行按内容区裁剪，但可通过横向滚轮或横向光标移动查看；不绘制 `TextArea` 内部可见滚动条。内层滚到边界或该方向无溢出时，后续滚轮增量向外层同类滚动容器冒泡；光标移动/键入/点击/预编辑会重新显示光标。
+- 不设置高度时按视觉行数自然增高（最小内容高度 60 pt）；固定高度或 `.FillHeight()` 时内容区域裁剪，绘制只生成视口内视觉行的文本行与选区矩形。
+- **软换行默认开启（v0.5.0 起）**：超宽文本按内容宽自动折行（折点按 grapheme 簇与空格优先级），`.WrapLines(true)` 显式开启、`.WrapLines(false)` 或 `.NoWrap()` 切回不折行。`.NoWrap()` 下超宽行按内容区裁剪但可通过横向滚轮或光标移动查看；不绘制 `TextArea` 内部可见滚动条。内层滚到边界或该方向无溢出时，后续滚轮增量向外层同类滚动容器冒泡；光标移动/键入/点击/预编辑会按视觉行重新显示光标。迁移注意：v0.4 及以前无软换行的长行行为需加 `.NoWrap()` 恢复。
+
+## List 虚拟列表的选择与焦点
+
+[List](/components/list/) 容器本身参与 Tab 焦点链（整体一个停靠点）。单选/多选（`.MultiSelect(true)`）下方向键 `Up`/`Down` 与 `Home`/`End` 移动选中/活动索引并自动把该行 `EnsureVisible`；多选下 `Shift+Up`/`Down` 扩选区间，鼠标 `Shift+Click` 选范围、`Cmd/Ctrl+Click` 切换单行。键盘焦点保持在 List 容器上（roving focus）：若焦点原本在行内某个子控件上而该行滚出 overscan 被销毁，引擎会把窗口焦点移到 List 容器并保留选中项，滚动回窗口后按当前选中项继续键盘导航。
+
+## BiDi / RTL 支持矩阵
+
+v0.5 文本折行、光标移动与 grapheme 坐标的主向为 **LTR（从左到右）**。以下矩阵明确本版支持边界（不把半实现的 UAX #9 混排光标宣称为已支持）：
+
+| 场景 / 能力 | v0.5 状态 | 说明 |
+| --- | --- | --- |
+| LTR 文本（拉丁、CJK、日文、韩文等）排版、折行与光标编辑 | 支持 | 按 LTR 逻辑序贪心折行，grapheme 簇级光标/删除/选区与 IME UTF-16 边界转换完整。 |
+| 单行内嵌单向 RTL 单词的字形塑形与视觉字形顺序 | 由 CoreText 处理 | 原生后端绘制 `OpText` 走 CoreText `CTLine` 字体塑形与单向 run 字形映射，常见内嵌短 RTL 单词显示由 CoreText 处理；引擎命中与折行仍以 LTR 逻辑坐标近似。 |
+| 纯 RTL 段落或 LTR/RTL 多方向混排的 UAX #9 行级重排 | 未支持 | `wrapText`/`TextArea` 折行按 LTR 逻辑序贪心切分，不实现完整 UAX #9 paragraph direction 与多 run 双向重排。 |
+| 多方向混排的双向视觉光标映射（视觉↔逻辑位置双向映射） | 未支持 | 点击坐标与左右方向键按 LTR 逻辑 rune/视觉行模型近似，不保证 RTL 混排行上的视觉列一致。 |
+| RTL 系统级完整输入法/阿拉伯语连字承诺 | 未支持（不在本版范围） | CoreText 渲染层可塑形基础阿拉伯字形，但本版未做 UAX #9 + glyph position 级 caret 映射，也未做阿拉伯语 IME 专项实机验收。 |
+
+## 坐标单位与转换函数
+
+公开 API 中字符位置的参数/返回值单位固定如下，禁止同一 `index` 混用：
+
+| 坐标类型 | 含义与所在 API | 转换入口 |
+| --- | --- | --- |
+| rune 索引（`runeIndex`） | Go rune（Unicode 码点）序号 `0..len([]rune(text))`；`FocusedTextState()` 的 `caret`/`anchor` 与内部编辑光标使用它，保持在 grapheme 簇边界。 | 传给 `UTF16IndexFromRuneIndex(text, runeIndex)` 转 UTF-16 码元偏移。 |
+| UTF-16 码元索引（`utf16Index` / `TextRange`） | `NSTextInputClient` 范围单位（一个 BMP 字符 1 个码元，一个星平面 emoji 代理对 2 个码元）；用于 `TextRange`、`FocusedIMERanges()`、`CharacterIndexForPoint()`。 | `RuneIndexFromUTF16Index(text, utf16Index)` 转 rune 索引（落在代理对中间向下夹到该 rune 起点）；在 rune 边界位置 `UTF16IndexFromRuneIndex` 与 `RuneIndexFromUTF16Index` 严格互逆。 |
+| grapheme 簇序号（`graphemeIndex`） | UAX #29 扩展字素簇序号 `0..GraphemeCount(text)`；一个簇可含多个 rune（如 `e\u0301` 为 2 个 rune、1 个簇；家庭 emoji ZWJ 为 7 个 rune、1 个簇）。 | `RuneIndexAtGraphemeIndex(text, g)` 返回第 `g` 簇起始 rune 索引（`g == GraphemeCount` 返回总 rune 数）；`GraphemeIndexAtRuneIndex(text, runeIndex)` 返回包含该 rune 位置的簇序号；在每个簇边界严格互逆。 |
 
 ## 输入法组合（IME）
 
