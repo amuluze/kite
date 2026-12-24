@@ -1,6 +1,6 @@
 # v0.7.0 macOS 桌面能力与受控交互动效（P2-B）实施 Plan
 
-> 状态: done（2026-12-24 完成 WP1–WP4 代码、TDD、原生主线程 smoke、实机渲染 PNG 目检、6 路变异、全量门禁与文档收口；本轮用户仅要求「按路线图开始实现 v0.7.0」，commit/push/PR/tag/Release 未授权，标 `未执行`）
+> 状态: done（2026-12-24 完成 WP1–WP4 实现与全部本地门禁；用户随后选 3 走完整发布流程，PR #8 squash 合入 `main`、合并提交 `main` CI 双绿、annotated tag `v0.7.0` 与公开源码 GitHub Release 均已发布并回读核验）
 > task-id: v0-7-0-desktop-shell-transitions
 > 基线: `main` `523e82de525d7ca2139840e9462e590fa1802608`（v0.6.0 已发布），工作树干净；参考机 Apple M1 Pro、`BenchmarkLayout` 基线中位 `90,313 ns/op`（5 次值 88780/89256/90313/90417/91655，`0 B/op, 0 allocs/op`）。
 > 来源: `.plans/roadmap-v0-2-v1.md` §3.6 与 §4.1–4.4；设计约束 `DESIGN.md`（WP4 先改「禁止无意义动画」条目）；规范 `DOCUMENT.md` / `TEST.md` / `AGENTS.md`。
@@ -57,7 +57,7 @@ Throughput checkpoint：主 Agent 单线按共享状态依赖顺序推进（`ui`
 | 性能、变异与全量 Go 门禁 | 最终 Go 编辑后全套：gofmt、零 `import "C"`、`CGO_ENABLED=0 go build ./...`、`go vet ./...`、`go test ./... -count=1`、`go test -race ./ui`、`internal/macos` Smoke/Icon/Menu/Notify `-race`、三平台交叉构建；`BenchmarkLayout -count=5`；6 路 `ovnfs` 变异 | `通过`：全部门禁退出码 0；`BenchmarkLayout` 中位 `90,313 → 90,298 ns/op`（`-0.02%`，预算 ≤20%，`0 allocs/op` 不变）。6 路隔离语义变异（漏清 dragSlider、去惯性抑制、过渡结束继续排帧标脏、SetDisabled 漏改 auto-validation、去非 `.app` 校验、去 Ctrl+click 分支）全部编译通过且被测试断言捕获（日志 `/tmp/v07-mut-v07mut{1..6}.log`），checkout 已全部清理 | `通过` |
 | 文档、版本与 `doc:check` | `api.mdx`（508 签名/26 结构体）、`programming-model.md`/`input.md`/`styling.md`/`architecture.md`/`icon.md` 同步；`README.md`/`AGENTS.md`/`getting-started.md` 版本 `v0.7.0`；`DESIGN.md` 动画基线；`bun run doc:check`；4 段新代码块离线验证 | `通过`：`doc:check` 全退出 0（自测 9 pass，40 内容页/39 sidebar/26 组件页/9 指南，41 构建页，3371 链接/锚点 0 缺失）；4 段新代码块在 `GOPROXY=off` 临时 module 编译/实跑全部退出 0；全部新增导出符号文档反查 0 缺失；无重复二级标题 | `通过` |
 | 外部 reviewer 子代理复核 | 子模型套餐配额 HTTP 429 未恢复，未重复消耗轮次 | 外部子模型独立复核不可用；已由主 Agent 自检（含抓出并修复 Icon 位置真 Bug 与非主线程 AppKit 测试竞争、6 路变异、渲染图目检）补偿 | `不可验证` |
-| git commit/push/PR/tag/Release | 本轮用户未授权远端操作 | 改动全部留在本地工作树，远端零写入 | `未执行`（未授权） |
+| git commit/push/PR/tag/Release | 用户选 3 走完整发布流程：分支 `feat/v0.7.0-desktop-shell-transitions` 提交 `60398b9d9e9d95b85747e4b5fa96835356477d23`（57 文件），PR #8 首轮 CI run `51543423638` `go`（job `159297642228`，`macos-15-intel` x86_64 原生测试与交叉构建）与 `docs`（job `159297641685`）双绿后于 2026-12-24T08:17:58Z squash 合并为 `ffad979daa9e5f3ed7315e5b7ba405fb91213f4d`；`main` 合并提交 CI run `51543987967` `go`（job `159299502525`）与 `docs`（job `159299502952`）双绿后创建 annotated tag `v0.7.0`（tag object `f4c3f83af4c65917fe17c268a081716c028917fb`，API peel 核验目标 commit 为 `ffad979d`）并发布公开 GitHub Release（ID `495821280`） | `通过`：远端 tag `object.type=tag` peel 到指定合并提交，Release `draft=false`、`prerelease=false`、`assets` 二进制资产为 0（仅 GitHub 自动生成的 Source code zip/tar.gz 源码归档）；PR 描述已回填全部远端证据；分支保护 `strict=true`、`contexts=['go','docs']` 核验未变 | `通过` |
 
 ## 实施偏差与 Plan 补充记录（按 implement 步骤 5 显式登记）
 
