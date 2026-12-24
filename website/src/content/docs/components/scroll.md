@@ -23,6 +23,9 @@ ui.Scroll().Key("list").Fill().Align(ui.AlignStretch).Gap(8).Children(func() {
 ### 贴底跟随流式内容
 
 ```go
+type Message struct{ ID int; Text string }
+
+items := []Message{{ID: 1, Text: "你好"}}
 list := ui.Scroll().Key("list").FillHeight().Align(ui.AlignStretch)
 
 ui.Column().Fill().Children(func() {

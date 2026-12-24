@@ -179,6 +179,8 @@ Go `flag` 解析器同时接受单横线 `-key` 与双横线 `--key` 两种写�
 - 无 Apple 证书时，`.github/workflows/release.yml` 的安全性由 `internal/bundle/release_workflow_test.go` 在常规 `ci.yml` 的 `go test ./...` 中守护：测试静态断言权限与 secrets 隔离、无 `--clobber`/`--password`，并提取上述实际 bash 步骤脚本在伪工具环境中实跑，验证成功与注入失败两种情况下临时 keychain 和 `.p12` 都被清理、输出不含秘密内容、同名 Release 存在时不调用 `gh release create`。
 - 手动 dry-run 触发方式（需已登录有权限的 `gh` 并获授权）：`gh workflow run release.yml --ref main -f dry_run=true`。正式分发 tag 需先确认 `main` 对应提交 CI 全绿且 `README.md` 版本已对齐。
 
+`build-signed` 还会把 stapled 后的 `.app` 打成 `Kite-<VERSION>-universal2.zip`（纯 Go `update` 包的下载安装包格式），并在 `$WORK_DIR` 内用 `internal/updatetool` 对 Ed25519 更新密钥做配对自测（`UPDATE_ED25519_PRIVATE_KEY` / `UPDATE_ED25519_PUBLIC_KEY` 两个 Environment secret，均为 base64 编码原始密钥字节；同样先检查非空、只经 `env:` 与 `0600` 文件传递、签名后立即删除文件并受 `trap` 清理保护），生成随 Release 一起上传的 `appcast.json` 并计入 `SHA256SUMS`。同名 Release 已存在时仍拒绝发布；`appcast.json` 在首次 `gh release create` 时作为初始资产上传，无 `--clobber` 覆盖。应用侧接入见 [自动更新](/docs/updating/)。
+
 ## 验证方式与当前边界
 
 本机手动检查打包与 DMG 产物：
@@ -197,4 +199,4 @@ hdiutil verify dist/MyApp-universal2.dmg
 
 - **已通过自动化测试覆盖**：Info.plist 合并优先级与类型保留、非法 entitlements 拒绝、默认 `LSMinimumSystemVersion=12.0` 与 `<12.0` 拒绝、`icns` magic/长度与 `iconutil` 双重校验、原子替换三次 rename（移动旧包/发布新包/回滚）逐级失败注入、DMG 伪工具顺序与失败保留旧镜像、真实 `hdiutil` 生成/校验/只读挂载并在挂载卷内运行可执行文件、公证凭据互斥与伪 `notarytool`/`stapler`/`spctl` 顺序和短路、超时 submission ID 传递、临时 keychain 脚本清理与秘密零泄漏契约、CLI 参数与 `packaging.md` 门禁对账。
 - **不可验证（当前环境不具备条件）**：真实 `Developer ID Application` 证书签名后的 Apple 公证服务提交、真实 `stapler staple` 票据下载、在带 quarantine 属性的干净 macOS 用户或虚拟机上双击 DMG 后 Gatekeeper 直接放行，以及在 Intel Mac 与 Apple Silicon（含 Rosetta）上分别实跑正式分发产物。这些步骤需要有效的 Apple Developer Program 证书与公证凭据（以及受保护的 `release` Environment secrets），无凭据环境绝不能写成已通过。源码 `go test` 与 dry-run 通过不代表公证产物已通过 Gatekeeper。
-- **非目标**：Windows 安装包/签名、Mac App Store 沙盒打包上传、像素级自定义 DMG 背景布局与 `.DS_Store` 定位（不依赖 Python/`osascript`）、自动更新（路线图归入 v1.0）。
+- **非目标**：Windows 安装包/签名、Mac App Store 沙盒打包上传、像素级自定义 DMG 背景布局与 `.DS_Store` 定位（不依赖 Python/`osascript`）。自动更新已由显式 opt-in 的独立包 `github.com/amuluze/kite/update` 提供（不进 `ui` 依赖闭包，`kite build` 不默认捆绑），详见 [自动更新](/docs/updating/)。

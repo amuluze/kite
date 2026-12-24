@@ -9,13 +9,13 @@ import (
 	"github.com/amuluze/kite/ui"
 )
 
-func main() {
+func counterView() func() {
 	count := ui.NewSignal(0)
 	name := ui.NewSignal("Kite")
 	checked := ui.NewSignal(false)
 	volume := ui.NewSignal(40.0)
 
-	view := func() {
+	return func() {
 		ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 			ui.Text("Kite Counter").FontSize(26).Bold()
 			ui.Text("Pure Go · no cgo · native macOS UI").FontSize(12).Foreground(ui.ThemeMuted)
@@ -53,13 +53,15 @@ func main() {
 			ui.Text("Kite v0.1.0 · view runs once · bindings update in place").FontSize(11).Foreground(ui.ThemeMuted)
 		})
 	}
+}
 
+func main() {
 	if err := kite.Run(kite.Config{
 		Title:     "Kite Counter",
 		Width:     480,
 		Height:    520,
 		Resizable: true,
-	}, view); err != nil {
+	}, counterView()); err != nil {
 		log.Fatal(err)
 	}
 }

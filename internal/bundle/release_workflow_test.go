@@ -2,12 +2,19 @@ package bundle
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/amuluze/kite/update"
 )
 
 func readReleaseWorkflow(t *testing.T) (string, string) {
@@ -148,6 +155,13 @@ func TestReleaseSignedStepScriptTrapAndSecretSafety(t *testing.T) {
 	if out, err := buildCmd.CombinedOutput(); err != nil {
 		t.Fatalf("building real kite CLI failed: %v\n%s", err, out)
 	}
+	realUpdatetool := filepath.Join(realKiteDir, "updatetool-real")
+	utBuild := exec.Command("go", "build", "-o", realUpdatetool, "./internal/updatetool")
+	utBuild.Dir = root
+	utBuild.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := utBuild.CombinedOutput(); err != nil {
+		t.Fatalf("building real updatetool failed: %v\n%s", err, out)
+	}
 
 	for _, mode := range []string{"success", "fail-go-build", "fail-codesign"} {
 		t.Run(mode, func(t *testing.T) {
@@ -175,6 +189,11 @@ for a in "$@"; do
 done
 if [ "$last" = "./cmd/kite" ]; then
   cp "$KITE_REAL_BIN" "$out"
+  chmod 755 "$out"
+  exit 0
+fi
+if [ "$last" = "./internal/updatetool" ]; then
+  cp "$KITE_UPTOOL_REAL_BIN" "$out"
   chmod 755 "$out"
   exit 0
 fi
@@ -274,7 +293,17 @@ exit 0
 			p12Password := "P12-Passw0rd-SuperSecret-987654"
 			p12RawMarker := "RAW-P12-PRIVATE-BYTES-MARKER-000001"
 			p8RawMarker := "RAW-P8-API-KEY-PRIVATE-MARKER-000002"
+			upPub, upPriv, err := ed25519.GenerateKey(rand.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			upPrivB64 := base64.StdEncoding.EncodeToString(upPriv)
+			upPubB64 := base64.StdEncoding.EncodeToString(upPub)
 			env := []string{
+				"GITHUB_REPOSITORY=amuluze/kite",
+				"UPDATE_ED25519_PRIVATE_KEY=" + upPrivB64,
+				"UPDATE_ED25519_PUBLIC_KEY=" + upPubB64,
+				"KITE_UPTOOL_REAL_BIN=" + realUpdatetool,
 				"HOME=" + workDir,
 				"PATH=" + fakeBin + string(os.PathListSeparator) + os.Getenv("PATH"),
 				"RUNNER_TEMP=" + runnerTemp,
@@ -312,7 +341,7 @@ exit 0
 
 			out, runErr := runScript(script)
 			outText := string(out)
-			for _, secret := range []string{p12Password, p12RawMarker, p8RawMarker} {
+			for _, secret := range []string{p12Password, p12RawMarker, p8RawMarker, upPrivB64, hex.EncodeToString(upPriv), strings.TrimSpace(string(upPriv))} {
 				if strings.Contains(outText, secret) {
 					t.Fatalf("script leaked secret material %q into output:\n%s", secret, outText)
 				}
@@ -349,7 +378,7 @@ exit 0
 				for _, e := range entries {
 					names = append(names, e.Name())
 				}
-				wantFiles := []string{"Kite-0.8.0-universal2.dmg", "Kite-0.8.0-universal2.zip", "SHA256SUMS", "sbom.txt"}
+				wantFiles := []string{"Kite-0.8.0-universal2.dmg", "Kite-0.8.0-universal2.zip", "appcast.json", "SHA256SUMS", "sbom.txt"}
 				for _, wf := range wantFiles {
 					b, err := os.ReadFile(filepath.Join(relDir, wf))
 					if err != nil || len(b) == 0 {
@@ -358,6 +387,33 @@ exit 0
 				}
 				if !strings.Contains(traceText, "<notarytool> <submit>") || !strings.Contains(traceText, "<stapler> <staple>") {
 					t.Fatalf("success run did not exercise notary submission and stapling:\n%s", traceText)
+				}
+				if !strings.Contains(outText, "ok: Ed25519 key pair matches") {
+					t.Fatalf("expected updatetool selftest pair verification output, got:\n%s", outText)
+				}
+				// Verify real signed appcast.json matches public key and real zip size/sha256.
+				appcastRaw, rerr := os.ReadFile(filepath.Join(relDir, "appcast.json"))
+				if rerr != nil {
+					t.Fatal(rerr)
+				}
+				var m update.Manifest
+				if err := json.Unmarshal(appcastRaw, &m); err != nil {
+					t.Fatalf("appcast.json invalid JSON: %v", err)
+				}
+				if err := update.VerifyManifest(upPub, m); err != nil {
+					t.Fatalf("appcast.json Ed25519 signature failed VerifyManifest: %v", err)
+				}
+				zipRaw, _ := os.ReadFile(filepath.Join(relDir, "Kite-0.8.0-universal2.zip"))
+				sum := sha256.Sum256(zipRaw)
+				if m.Version != "0.8.0" || len(m.Artifacts) != 1 || m.Artifacts[0].Size != int64(len(zipRaw)) || m.Artifacts[0].SHA256 != hex.EncodeToString(sum[:]) {
+					t.Fatalf("appcast artifact size/sha256 mismatch with zip: %+v (zip len %d sha %x)", m.Artifacts, len(zipRaw), sum)
+				}
+				if m.Artifacts[0].URL != "https://github.com/amuluze/kite/releases/download/v0.8.0/Kite-0.8.0-universal2.zip" {
+					t.Fatalf("unexpected appcast download URL: %s", m.Artifacts[0].URL)
+				}
+				sumsRaw, _ := os.ReadFile(filepath.Join(relDir, "SHA256SUMS"))
+				if !strings.Contains(string(sumsRaw), "appcast.json") {
+					t.Fatalf("SHA256SUMS should include appcast.json: %s", string(sumsRaw))
 				}
 			} else {
 				if runErr == nil {
@@ -410,6 +466,7 @@ exit 0
 			}
 			os.WriteFile(filepath.Join(relDir, "SHA256SUMS"), []byte("sums"), 0o644)
 			os.WriteFile(filepath.Join(relDir, "sbom.txt"), []byte("sbom"), 0o644)
+			os.WriteFile(filepath.Join(relDir, "appcast.json"), []byte("{}"), 0o644)
 
 			marker := filepath.Join(fakeBin, "created.marker")
 			runPub := func(exists string) error {
@@ -444,8 +501,8 @@ exit 0
 			lastLine := ""
 			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 			lastLine = lines[len(lines)-1]
-			if !strings.Contains(lastLine, "release create "+tag) || strings.Contains(lastLine, "--clobber") {
-				t.Fatalf("unexpected gh release create argv: %s", lastLine)
+			if !strings.Contains(lastLine, "release create "+tag) || strings.Contains(lastLine, "--clobber") || !strings.Contains(lastLine, "appcast.json") {
+				t.Fatalf("unexpected gh release create argv (want release create, appcast.json, no --clobber): %s", lastLine)
 			}
 			if tag == "v0.8.0-alpha.1" && !strings.Contains(lastLine, "--prerelease") {
 				t.Fatalf("prerelease tag missing --prerelease flag: %s", lastLine)

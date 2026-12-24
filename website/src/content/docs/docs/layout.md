@@ -8,6 +8,9 @@ Kite 的布局是声明式的：控件只描述自身尺寸、内外边距、弹
 ## 容器与 Children
 
 ```go
+save := func() {}
+cancel := func() {}
+
 ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 	ui.Text("Settings").FontSize(26).Bold()
 	ui.Row().Gap(10).Children(func() {
@@ -37,6 +40,8 @@ ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 | `DimPercent` | `ui.Percent(50)`（表示 50%） | 在确定的父主轴或交叉轴上按父内容区可用宽高的百分比解析；在无界滚动主轴退化为自然尺寸。 |
 
 ```go
+name := ui.NewSignal("")
+
 ui.Column().Width(320).Height(200).Children(func() {
 	ui.TextInput(name).FillWidth()                // 横向填满内容区
 	ui.Wrap("Half width hint").Width(ui.Percent(50)) // 宽度为父内容区宽度的 50%
@@ -64,7 +69,7 @@ ui.Column().PadXY(16, 8)
 ui.Column().Style(ui.PaddingLTRB(16, 8, 24, 8)) // 顶层 Attr
 
 gap := ui.NewSignal(8.0) // 推断为 *Signal[float64]
-ui.Row().Style(ui.Gap(gap), ui.Padding(gap)).Children(...) // 响应式：顶层 Attr 接受 NumberValue
+ui.Row().Style(ui.Gap(gap), ui.Padding(gap)).Children(func() {}) // 响应式：顶层 Attr 接受 NumberValue
 ```
 
 - 链式 `.Pad(v)`、`.PadXY(x, y)`、`.Gap(v)` 参数仍为 `float64`（内边距 LTRB 用顶层 `ui.PaddingLTRB`）。

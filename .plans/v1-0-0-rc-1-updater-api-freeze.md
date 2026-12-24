@@ -1,0 +1,47 @@
+# v1.0.0-rc.1 — 纯 Go 自动更新、全证据矩阵与 API 冻结
+
+> 状态: done（2026-12-24 完成 WP1–WP6 代码、TDD、跨语言向量、真实进程更新/回滚演练、伪工具+真实 `updatetool` 流水线契约、反向覆盖/代码块编译/sitemap 门禁、原生与 `ui` 泄漏基线、6 路破坏性变异、真实浏览器预览冒烟与文档版本收口；本轮用户仅要求「按路线图开始实现 v1.0.0-rc.1」，commit/push/PR/tag/Release 未授权标 `未执行`。`v1.0.0-rc.1` 为预发布候选版本（对应 Release 应为 `prerelease=true`），非正式 `v1.0.0`。）
+
+## 实施摘要与偏差记录（相对开工时 Plan）
+
+- **独立 opt-in 包 `update`**（不进 `ui` 依赖闭包，`go list -deps github.com/amuluze/kite/ui` 测试断言无 `update`）：`New(Config) (*Updater, error)`、`Check(ctx) (Release, error)`、`Download(ctx, release, progress) error`、`DownloadedRelease()`、`InstallAndRelaunch() error`；`Release` 定义为 `type Release = Manifest` 别名，签名 `Signature` 为 standard base64 字符串。公开 `Config` 只含 `PublicKey`/`AppcastURL`/`CurrentVersion`/`KeyID`/`MaxArtifactBytes`/`RequestTimeout`/`CacheDir`/`BundleID`（无任何 `Insecure` 字段或导出 `RoundTripper`），测试注入 `transport`/`verifier`/`currentIdentity` 均包内未导出。
+- **Canonical 编码**：保留路线图 `version\narch\nsize\nsha256\nurl\n` 相对顺序，同时绑定全部 envelope 元数据（`key_id`/`min_os`/`mandatory`/`published_at` UTC 归一/`notes_url`/artifact 计数行）与按 `(os, arch)` UTF-8 升序的完整 artifact 列表，杜绝多包/改 `key_id`/改 `mandatory` 篡改；字段禁控制字符保证行位置一一对应。跨语言向量用**独立 Python RFC 8032 参考数学实现**计算并由 Go `ed25519.Verify` 交叉验证，hex/SHA-256/base64 签名硬编码进测试与 `docs/updating.md`。
+- **纯 Go helper 回滚实测发现并修复的真实设计点**：
+  - staged 包可执行文件名可能不同于目标包（实测 `NewDemo` vs `Demo`）——helper 启动新版时从 staged 包 `Info.plist` 的 `CFBundleExecutable` 取新可执行路径，回滚重启旧版仍用目标原 `ExecRel`；
+  - 缓存目录可能与目标 `.app` 跨卷——helper 先把 staged bundle 复制到目标同目录 `.kite-new-<nonce>.app` 再同卷 `Rename`，杜绝 `EXDEV`；
+  - 切换前复核目标与备份同目录、`EvalSymlinks` 目标 canonical 非 symlink、备份路径不存在；PID 未退出超时写 `aborted_timeout` 退出码 2 绝不改目标；存活确认要求 marker token 精确匹配**且** grace 期内未提前退出；确认健康后才删 `.old-<nonce>` 备份；回滚先把失败包移 `.failed-<nonce>` 再 `Rename` 恢复备份（绝不先删备份）。
+  - `init()` 两处窄钩子：`os.Args[1]=="__kite_updater_helper"` 时执行 helper 后退出；环境含 `KITE_UPDATER_MARKER_FILE`+`KITE_UPDATER_LAUNCH_TOKEN` 时写 `0600` token 标记文件。helper 启动子进程时 stdin/stdout/stderr 接 `/dev/null` 且 `Setsid`，子进程 stdout 管道不会拖住 helper 退出或测试 `CombinedOutput`。
+- **Release CI appcast 集成**：`release.yml` `build-signed` 在 `$WORK_DIR` trap 区内新增 `UPDATE_ED25519_PRIVATE_KEY`/`UPDATE_ED25519_PUBLIC_KEY` secrets（`env:` 引用、`base64 -D` 落 `0600` 文件、`updatetool selftest` 公私钥配对自测、`updatetool manifest` 实算 zip `size`/`sha256` 签名出 `appcast.json`、立即删密钥文件、trap 与后置步骤双核验），`appcast.json` 计入 `SHA256SUMS` 并作为 `gh release create` 初始资产上传（无 `--clobber`）。**固定 appcast URL 采用 GitHub 原生 `releases/latest/download/appcast.json`** 而非可变 `updates-latest` 标签——它在发布非预发布 Release 时原子切换且不覆盖任何已发布资产，与 §4.3.4 不可覆盖规则一致；预发布 RC 演练钉具体版本 URL。
+- **API 与工程冻结门禁**：
+  - `internal/apidump` 纯 AST 导出符号清单（函数、精确 receiver 方法、类型、导出 struct 字段）在测试中逐条与 `go doc -all` 交叉核对；`check-docs.mjs` 新增 G5 反向覆盖（`GO_PACKAGES` 扩到 `update`），且修复了原有 G2 `funcs` 按裸方法名匹配导致 `(*A).Close` 可顶替 `(*B).Close` 的碰撞弱点、跨包同名 `Config` struct 覆盖以及泛型 struct/tag/空导出字段判断。`api.mdx` 由 `generate-api-reference.mjs` 确定性生成 JSX 标记区间内的完整参考表与 `## 实验区`（3 个非构建标签文件的 `Experimental:` 符号：`Canvas.CachedPath`、`FormModalHandle.Engine`、`EncodeManifestJSON`，保证 macOS 与 Linux CI GoDoc 一致）。**allowlist 为空（0 缺失、0 豁免）**。
+  - `internal/docblockwrap` AST 包装器支持 import 置顶、未用 import 剪枝、`AllErrors` 部分 AST 分离混排的顶层声明与尾部语句、非调用裸表达式与顶层 `:=`/`var` 自动 `_ =`；`check-code-blocks.mjs` 单进程一次 `go build` 批量编译并把错误映射回文档原行。文档中原有 20 余处依赖上下文局部变量的示例已补齐自包含上下文（可直接复制运行），仅 1 处外部 `TextMeasurer` 替身片段用 `go no-compile <原因>` 并计入清单。
+  - AST `import "C"` 扫描 `TestNoCgoImportsAST` 加入 `go test .` 并在 `ci.yml` 增加显式步骤（保留原 grep 步骤），CI `-race` 扩到 `./ui ./update`。
+  - `package.json` 加 `"packageManager": "bun@1.4.2"`、`Dockerfile` 固定 `oven/bun:1.4.2`（不改依赖与 `bun.lock`）。sitemap/robots 用**零新增依赖**静态端点 `src/pages/sitemap.xml.ts`、`src/pages/robots.txt.ts`（不碰 Starlight 样式/布局覆盖），`site` 由 `KITE_SITE_URL` 环境变量注入，`base` 保持 `'/'`。正式域名未确定（GitHub `homepage` 为 null、nginx `server_name _`），故不设写死的未知域名，定域后设 `KITE_SITE_URL` 即生成正式绝对 URL。
+
+## 验证证据与四态矩阵（2026-12-24，macOS 27.2.1 arm64 M1 Pro / Go 1.25.12 / Node 22.22.2 / Bun 1.4.2）
+
+| 验收项 | 四态 | 实际命令与结果证据 |
+| --- | --- | --- |
+| 静态/构建/无 cgo/跨平台 | `通过` | gofmt 无输出；`CGO_ENABLED=0 go build ./...`、`go vet ./...` 退出 0；`TestNoCgoImportsAST` 扫描 >50 个 `.go` 文件无 `import "C"`；`GOOS=darwin/arm64`、`linux/amd64`、`windows/amd64` `CGO_ENABLED=0 go build ./...` 全退出 0（测试中发现并修复了 `resource_stats.go` 漏加 darwin 构建标签问题，修复后重跑通过） |
+| 全量测试与 race | `通过` | `CGO_ENABLED=0 go test ./... -count=1 -timeout 300s` 所有包 ok（`update` 4.6s、`internal/bundle` 30.8s、`internal/macos` 9.4s）；`CGO_ENABLED=0 go test -race ./ui ./update ./internal/updatetool -count=1` 全 ok |
+| 签名/canonical 跨语言向量/semver 防降级/HTTPS | `通过` | `TestCrossLanguageVectorExact`（canonical hex、SHA-256 `d006863f...`、base64 签名 `oOM6...` 逐字节相等）、控制字符/重复 artifact/大写 sha/http URL 拒绝、HTTPS 与公钥配置校验、`Check` 篡改 `mandatory`/错 key/`KeyID` 不符/`min_os` 不满足/`ErrDowngrade`/`ErrUpToDate`/4 MiB 上限/未知 JSON 字段全拒绝 |
+| 下载流式 size/hash/取消与 ZIP/DMG/签名校验 | `通过` | 流式进度单调到 1.0、伪造内存 `Release` 直接 `Download` 拒签、错 hash/少字节/多字节拒绝、`MaxArtifactBytes` 在发 HTTP 前拒绝、慢流 `ctx` 取消后无 `.part` 残留；zip-slip/绝对路径/symlink 逃逸拒绝；伪 `hdiutil` DMG attach→copy→detach 与 `codesign --verify --deep --strict`→Team ID→`stapler`/`spctl` 顺序验证；真实 ad-hoc `codesign` 包验签通过、改一字节后验签失败；`UpdaterModel` 配合 `ui.NewTester` 与 `ui.Post` 状态机到 `Available`/`Ready` 且文本绑定更新、Cancel 忽略迟到回调 |
+| 真实进程安装成功、故障退出/崩溃回滚、PID 超时保护 | `通过` | 真实 `go build` 编译 `internal/updatetestapp` 多版本 `.app` 并 ad-hoc codesign：`TestLiveHelperUpdateHappyPathAndRollbackOnExitAndCrash` 三个子测试实跑全过（v1 运行中启动 helper→v1 退出→helper 切换→启动 v2 并确认 token→删备份；v2 `exit(1)` 与 `SIGKILL` 自崩溃后 helper 自动恢复 `.old-<nonce>` 并重启旧版 v1，`running.pid` 为新存活 PID、版本号回到 `1.0.0-rc.1`）；`TestHelperPIDWaitTimeoutNeverTouchesOldBundle` 真实 sleeping 子进程超时不退出时旧包不变；非 `.app`/symlink 逃逸拒绝测试通过 |
+| `release.yml` Ed25519 `appcast.json` 与私钥隔离 | `通过`（脚本契约）；`不可验证`（真实 Apple 签名 CI） | `release_workflow_test.go` 编译真实 `kite` 与真实 `updatetool` 在伪工具环境跑 `Setup temporary keychain...`：success / `fail-go-build` / `fail-codesign` 三路径均清理 `$WORK_DIR` 与临时 keychain 且后置 `Assert temporary keychain removed` 通过；日志不含私钥 base64/hex/原文；success 产出 `appcast.json` 经 `update.VerifyManifest` 公钥验签通过且 `size`/`sha256` 与 zip 精确相等、进入 `SHA256SUMS`；publish 步骤含 `appcast.json`、无 `--clobber`、同名 Release 拒绝覆盖。真实 Apple 证书打包签名环境未配置 |
+| 文档反向覆盖、代码块编译、CLI/G2 签名核对 | `通过` | `node scripts/generate-api-reference.mjs` 生成后 `bun run doc:check`：自测 **17 pass / 0 fail**；**979 条函数/方法签名**（含精确接收者）与 **79 个 struct** 过 `go doc` 核对；反向覆盖 **811 个导出符号，缺失 0、豁免 0**；代码块 **94 段中 93 段编译通过、1 段 `no-compile` 带非空原因列清单**；`Experimental` 单列检查通过 |
+| 泄漏基线与性能预算 | `通过`（确定性缩放循环与基准）；`未执行`（2 小时 soak） | `ui` `Diagnostics` 500 轮 `Show` 分支挂载/卸载循环后 `Owners/Cleanups/MountedNodes/Computations` 与基线完全相等，`Engine.Close` 后清零；原生主线程 smoke（`TestNativeResourceBaselineMainThreadSmoke`，2.38s）：100 次 `SetMenu` tag 数 `2→2`、清空归 0，200 次真实 `NSWindow` 开关后 `openWindows`/`windowStates`/`viewStates` 全回基线 0，图片缓存突发 160 张保持 64 上限（16 KiB / 32 MiB）。`BenchmarkLayout` 基线中位 `88,808 ns/op` → 收口 5 次（`93354, 92344, 95686, 103640, 95625`）中位 **`95,625 ns/op`（+7.68%，预算 ≤20%），`0 B/op, 0 allocs/op` 不变**。2 小时连续实机 soak 与 Activity Monitor 曲线标 `未执行`（时长与人工环境限制） |
+| 站点 sitemap/锁版本与本地预览浏览器冒烟 | `通过`（本地构建与本地预览）；`不可验证`（正式部署域名） | `KITE_SITE_URL=https://docs.example.com bun run doc:check` 与默认 `bun run doc:check` 均退出 0（43 构建 HTML 页，3663 / 3706 链接 0 缺失，`sitemap.xml` 42 URL、`robots.txt` 通过）。本地 `astro preview` 127.0.0.1:4329 + omp 托管 Chromium 实操作：原生主题 `<select>` 切 dark 跨页保持、切回 light；390×844 移动视口菜单按钮可见；Pagefind 搜索 `UpdaterModel` 返回 2 条真实结果；4 张截图在 `/tmp/v100rc1-*.png`（其中暗色与移动端两张已目检）。正式生产域名未确定，`site` 已在配置接线支持 `KITE_SITE_URL` |
+| `examples/` 测试 | `通过` | `examples/counter` 抽取 `counterView()` 后新增 `Tester` 测试（Increment/Reset、Checkbox `Show` 切换、TextInput `Type`+Enter 提交）与 `examples/gallery` 既有全部测试在 `go test ./examples/...` 通过 |
+| 破坏性变异（6 路隔离 `ovnfs`） | `通过` | 去 Check 验签、去降级拦截、去下载 SHA256 比对、崩溃/非零退出也判成功不回滚、跳过 G5 缺失检查、放行非 0600 私钥——6 个 checkout 均编译（含 vet）通过且被测试断言判 `FAIL`（日志 `/tmp/v100-mut-v100mut{1..6}.log`），6 个 checkout 已全部删除 |
+| 干净 macOS 12 带 quarantine Gatekeeper/正式公证包/Rosetta 2 实跑正式签名包 | `不可验证` | 本机 `security find-identity -p codesigning` 实测 `0 valid identities found`（v0.8.0 已核实），无 Apple Developer ID 证书/公证私钥与干净 macOS 12 机器；v0.8.0 公证产物声明按路线图同样为 `不可验证`，未冒充通过 |
+| 多输入法/Emoji/密码框人工矩阵、VoiceOver 朗读、多屏拔插/睡眠唤醒/跨应用剪贴板人工项 | `未执行` | 需人工桌面会话与辅助功能权限或外接显示器硬件，已写入 `docs/stability.md` 发布前人工 Checklist 与 README「当前边界」 |
+| 旧正式签名包干净账户更新到 rc、`rc.1` 发布后 `rc.1 → rc.2` 正式演练与故障注入演练 | `未执行` | 需先发布 Developer ID 正式包与 `v1.0.0-rc.1` 后再产出 `rc.2`；本地 ad-hoc 故障包注入自动回滚已 `通过`。最终 `v1.0.0` 退出条件中的豁免项需用户明确签字（已原样列在 README「当前边界」与 `stability.md`，未藏脚注；当前无任何必需项为 `失败`） |
+| git commit/push/PR/tag/Release | `未执行`（未授权） | 所有改动留在本地工作树，版本字符串已更新为 `v1.0.0-rc.1`（注意：`v1.0.0-rc.1` 含预发布后缀，`release.yml` 的 preflight 支持 semver 预发布 tag，对应 GitHub Release 发布时应带 `--prerelease`） |
+
+## 风险与回滚 / 幂等语义（落实后状态）
+
+1. **覆盖运行中的应用**：已由真实 sleeping 进程超时测试和 `app.Quit()`/`OnShouldClose` 取消路径保证——原 PID 未退出时 helper 永不触碰 `.app`。
+2. **新包崩溃无限挂起或回滚丢包**：grace 有界（测试 1000ms，默认 5s），回滚先移动失败包再恢复备份 rename，备份恢复失败保留备份路径在 `result.json` 与 stderr；实测非零退出与 SIGKILL 崩溃均成功回滚并重启旧版。
+3. **篡改/降级/中继攻击**：签名绑定完整 envelope 与排序 artifact 集合，`Check` 与 `Download` 双重验签，HTTPS 与 `LimitReader` 双层限长，zip-slip 与 symlink 二阶段创建防逃逸；公开 `Config` 无不安全开关。
+4. **门禁误伤或跨平台差异**：`Experimental:` 只放在非构建标签文件保证 macOS/Linux `go doc` 一致；生成标记用 MDX 兼容的 `{/* ... */}` JSX 注释（曾用 HTML `<!-- -->` 被 MDX 编译拦截后改正），生成描述文本转义 `<`/`>`/`{`/`}` HTML 实体避免 MDX JSX 误解析；代码块包装工具带 Go 单测并在 CI `doc:check` 无外部 secrets 运行。
+5. **私钥泄露**：`updatetool` 拒绝非 `0600`/symlink 私钥文件，CI 私钥只经 `env:` → `$WORK_DIR` `0600` 文件 → 用完即删 + trap 清理，有日志零泄漏契约测试与变异验证。
