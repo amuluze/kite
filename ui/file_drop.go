@@ -20,18 +20,24 @@ func (n *Node) OnDropFiles(fn func(paths []string)) *Node {
 }
 
 func dropTargetAt(n *Node, x, y float64) *Node {
+	return dropTargetAtMat(n, x, y, IdentityTransform())
+}
+
+func dropTargetAtMat(n *Node, x, y float64, mat AffineTransform) *Node {
 	if n == nil || n.detached || n.effectiveDisabled() {
 		return nil
 	}
-	if n.kind == kindScroll && !n.contentRect().Contains(x, y) {
+	mn := mat.Mul(nodeTransform(n))
+	lx, ly := localPointInSpace(mn, x, y)
+	if n.kind == kindScroll && !n.contentRect().Contains(lx, ly) {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {
-		if hit := dropTargetAt(n.children[i], x, y); hit != nil {
+		if hit := dropTargetAtMat(n.children[i], x, y, mn); hit != nil {
 			return hit
 		}
 	}
-	if n.onDropFiles != nil && n.abs.Contains(x, y) {
+	if n.onDropFiles != nil && n.abs.Contains(lx, ly) {
 		return n
 	}
 	return nil

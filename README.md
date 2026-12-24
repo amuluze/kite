@@ -2,7 +2,7 @@
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它同时吸收 MyGo 1.0 原生 UI 与 Viva 的优点：视图只运行一次、状态用信号绑定；组件与样式类型化、无反射、无运行时样式解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
-当前版本：`v0.5.0`（早期预览）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
+当前版本：`v0.6.0`（早期预览）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
 
 ```go
 count := ui.NewSignal(0)
@@ -33,14 +33,14 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 ## 特性
 
 - **原生 macOS 窗口与菜单**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义；`App.SetMenu` 创建原生应用菜单栏、子菜单、快捷键与勾选态；`Window.Alert` 显示原生模态 `NSAlert`；`Window.OpenFile` / `Window.SaveFile` 弹出原生文件打开/保存面板；任意节点可挂 `.OnDropFiles(fn)` 接收 Finder 文件拖入（悬停 Accent 描边反馈）；输入框悬停自动显示 I 型光标，链接悬停显示手型光标。
-- **原生绘制**：CoreGraphics 画圆角矩形、描边与线段；CoreText 排版并绘制文字（含中文），布局与绘制共用同一套度量。
+- **原生绘制与 v0.6 绘制原语**：CoreGraphics 画圆角矩形、描边、线段与纯 Go `Path`（NonZero/EvenOdd 填充、线帽/连接/虚线）、位图（`LoadImage` 标准库解码 PNG/JPEG/GIF，`FitContain/Cover/Stretch/Original` 与圆角裁剪，后端有界 LRU `CGImage` 缓存不逐帧重建）、外阴影、多色线性渐变、`BeginTransparencyLayer` 子树组透明度与 2D 仿射变换；CoreText 绘制文字（CTLine 缓存与颜色解耦，绘制时设置填充色与字距），布局与绘制共用同一套度量。`Op` 布局在 v0.6 一次性定好供 1.0 冻结（新 `OpKind` 只追加、专用载荷进 `Scene` 表由 `Ref` 索引），`PaintScene` 严格断言状态栈平衡。
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`、`OnCleanup`；写入相等值不触发；Memo 值未变时截断传播。Effect 每次重跑或 `Stop` 前释放本次运行创建的子 Effect/Memo 与清理回调；`Show`/`Each`/`Dynamic` 分支或行移除、窗口关闭均释放所属 owner。
 - **细粒度数据与异步模型**：`Context`/`CurrentContext` 窗口作用域上下文与窗口私有投递队列；`Watch`/`WatchOn`、`Selector`（按 `Is(k)` 翻转精确唤醒）、键级 `Set`；`Store` + `Field` 字段级缓存与按 key 复用旧引用的 `Reconcile`、`ListValueFunc`；键控 `Async`（取消、`context.Context` 传递、generation 丢弃迟到结果、同 key SWR）与 `Loading`/`Errored` 边界（普通 panic 与内部 pending 严格分离）。
 - **跨线程投递**：`Engine.Post(fn)` 与 `Context.Post(fn)` 使用窗口私有队列并只唤醒所属窗口（多窗口互不错执行、互不抢唤醒）；`ui.Post(fn)` 保留为进程级兼容队列。AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
-- **控件集**：`Column`、`Row`、`Flow`（横向换行容器，也可 `.Flow(on)` 开关）、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`ColorPicker`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`List`（固定行高虚拟列表）、`Show`、`Each`。
+- **控件集**：`Column`、`Row`、`Flow`（横向换行容器，也可 `.Flow(on)` 开关）、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`ColorPicker`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`List`（固定行高虚拟列表）、`Icon`（`Path` 或 `*Image` 图标）、`ImageView`（位图组件）、`Show`、`Each`。
 - **样式**：`Style(attrs...)` 可复用；`Width/Height`（顶层 Attr 泛型约束 `LengthValue`，支持响应式）与 `Percent`、泛型 `MinWidth/MaxWidth/MinHeight/MaxHeight`、`Padding*`/`Gap`/`Margin*`（顶层接受 `NumberValue` 响应式，链式 `Pad`/`Gap`/`Margin` 保持 float64）、`Grow/Shrink/NoShrink/Basis/Align/AlignSelf/Justify`、`Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`；显式 `Background` 不被通用 hover 色覆盖；`BaseStyle` + `StyleWhen`（内置 `Hovered()`/`Pressed()`/`Focused()` 或 `Condition`）提供可覆盖的状态外观层；链式样式遇到不支持的 `any` 类型在构造时 panic；`ui.Theme*` 颜色令牌随窗口主题解析，`ui.Theme.Metrics` 提供字号/圆角/间距/控件尺寸尺度；`SetTheme` 仅颜色变化只重绘，`Metrics` 变化触发重排并保留显式 `.FontSize`/`.Radius`。
-- **自定义组件协议**：任意容器可 `.Focusable()` 进入 Tab 链（`*Node` 即引用句柄，`RequestFocus`/`Blur`/`FocusedSig`）；`OnKey`/`OnPointerDown`/`OnPointerMove`/`OnPointerUp`/`OnHover` 支持向祖先冒泡、返回 `true` 消费，自定义指针捕获在移出控件但仍在窗口内持续送达、在离开窗口/窗口失焦/Escape/禁用/摘除时释放；`Role`/`AccessibilityValue`/`AccessibilityHint`/`OnAXSetValue` 自定义无障碍，原生动作闭包绑定稳定节点身份并支持原生 `setAccessibilityValue:`；提供无外观 `ButtonBase`/`CheckboxBase`/`SwitchBase`/`SliderBase`（支持垂直）/`TextFieldBase`；`Tabs`/`Select` 支持响应式 options 与通用 `SetOptions`；`PartRect`/`ItemRect` 公开子区域几何。详见文档站「自定义组件」指南。
+- **自定义组件协议**：任意容器可 `.Focusable()` 进入 Tab 链（`*Node` 即引用句柄，`RequestFocus`/`Blur`/`FocusedSig`）；`OnKey`/`OnPointerDown`/`OnPointerMove`/`OnPointerUp`/`OnHover` 支持向祖先冒泡、返回 `true` 消费，自定义指针捕获在移出控件但仍在窗口内持续送达、在离开窗口/窗口失焦/Escape/禁用/摘除时释放；`Role`/`AccessibilityValue`/`AccessibilityHint`/`OnAXSetValue` 自定义无障碍，原生动作闭包绑定稳定节点身份并支持原生 `setAccessibilityValue:`；提供无外观 `ButtonBase`/`CheckboxBase`/`SwitchBase`/`SliderBase`（支持垂直）/`TextFieldBase`；`Tabs`/`Select` 支持响应式 options 与通用 `SetOptions`；`PartRect`/`ItemRect` 公开子区域几何。任意节点支持 `.Draw(fn)` / `.DrawOver(fn)` 通过平台无关 `Canvas` 写自定义路径、位图、渐变、阴影、局部透明度/变换层与按尺寸缓存的 `CachedPath`（绘制回调内禁用 `Signal.Set`，用 `Peek` + 外层 `Effect` 调 `Repaint()`）；`.Transform(t)` 同步变换绘制、逆矩阵命中测试、IME `FocusedCaretRect` 与无障碍 `Bounds` 四链路，`.Opacity(v)` 做子树组透明度，奇异矩阵自动退化为恒等。详见文档站「自定义组件」指南。
 - **布局**：列/行/横向 `Flow` 换行/叠层/垂直与横向滚动；`Show`/`Each` 为布局透明片段（类似 CSS `display: contents`）；`Px`/自然/`Fill`/`Percent`（无界滚动主轴退化自然尺寸）、Min/Max 外框夹取；两阶段线性 Flex（Grow、按 `Shrink×Basis` 收缩、min/max 冻结重分配、横向 `min-width:auto` 内容下限、`DimFixed` 默认不收缩）；`Margin` 外占位、`JustifySpaceBetween/Around/Evenly`、`AlignSelf`；滚动容器裁剪、叠加滚动条与贴底跟随；绘制视口剔除只发射与 clip 相交的 Scroll 子树及 Wrap/TextArea 可视行文本与选区。
 - **大规模列表与文本/Tester 升级**：`List` 按 key 虚拟化行窗口（固定 `RowHeight`、默认 `overscan=3`、非 comparable `T` 可用，离窗销毁行 owner，`Index`/`Item` 信号原地更新不重建行），单/多选与方向键/Home/End、`EnsureVisible`/`ScrollToIndex`、roving focus 与 `AXRoleList`/`AXRoleRow`（`AXSelected`、1 起 `PosInSet`/`SetSize` 与原生 `AXIndex`）；`TextArea` 默认软换行（`.NoWrap()` 回退）带按段落增量行缓存；Unicode 16.0 UAX #29 grapheme 簇级光标/删除/折行与公开 rune/UTF-16/grapheme 坐标互转函数（BiDi 支持矩阵见 `docs/input.md`）；Tester 手动虚拟时钟 `SetClock`/`Advance`、定时/帧回调队列、修饰键 `HoldModifiers`/`ReleaseModifiers` 与 `Engine.HandleModifiers`（原生 `flagsChanged:` 接入）、`AssertTexts`/`WaitFor`。
 - **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发；禁用控件吞掉按下避免穿透）、文本鼠标定位与拖选、Shift+点击扩展选区、双击选词/三击选行与按词/行拖选、滚轮滚动、右键原生上下文菜单（.ContextMenu）、滑块点击与拖拽及方向键/Home/End/PageUp/PageDown、单行/多行文本编辑（字符、Backspace、Delete、方向键、Home/End、Option 按词移动与删除、Cmd 行/文档移动与删除、Shift 选区、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Tab/Shift+Tab 焦点遍历、Escape 失焦；单行 Enter 提交，多行 Enter 换行、Cmd/Ctrl+Enter 提交）、按钮键盘激活（聚焦后按 Enter 或空格）、复选框/开关空格切换、禁用态（指针与键盘忽略、灰化绘制并级联到后代）、IME 组合输入（NSTextInputClient 预编辑/提交与候选窗定位）、剪贴板快捷键（Cmd/Ctrl+A/C/X/V）。
@@ -50,7 +50,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
 
-作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v0.5.0`；在本仓库检出中直接构建与运行：
+作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v0.6.0`；在本仓库检出中直接构建与运行：
 
 ```bash
 CGO_ENABLED=0 go build ./...

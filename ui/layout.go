@@ -154,6 +154,9 @@ func (e *Engine) multiLineHeight(n *Node) (float64, TextMetrics) {
 	if minLH := n.resolvedTheme().Metrics.LineHeight; minLH > lh {
 		lh = minLH
 	}
+	if n.inter != nil && n.inter.lineHeight > lh {
+		lh = n.inter.lineHeight
+	}
 	return lh, m
 }
 

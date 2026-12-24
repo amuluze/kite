@@ -457,6 +457,7 @@ func (e *Engine) richLinkSpanAtPoint(n *Node, x, y float64) int {
 	if n == nil || n.kind != kindRichText {
 		return -1
 	}
+	x, y = e.viewPointToLocal(n, x, y)
 	cr := n.contentRect()
 	if !cr.Contains(x, y) {
 		return -1

@@ -70,12 +70,13 @@ func (e *Engine) beginScrollbarDrag(x, y float64) bool {
 	jump := false
 	// Prefer grabbing a thumb before falling back to track-jump anywhere.
 	for _, sc := range chain {
+		lx, ly := e.viewPointToLocal(sc, x, y)
 		for _, ax := range [2]Direction{Vertical, Horizontal} {
 			g, ok := scrollbarGeometryFor(sc, ax)
-			if ok && g.thumb.Contains(x, y) {
-				coord, thumbStart := y, g.thumb.Y
+			if ok && g.thumb.Contains(lx, ly) {
+				coord, thumbStart := ly, g.thumb.Y
 				if ax == Horizontal {
-					coord, thumbStart = x, g.thumb.X
+					coord, thumbStart = lx, g.thumb.X
 				}
 				target, axis, grab = sc, ax, coord-thumbStart
 				break
@@ -87,9 +88,10 @@ func (e *Engine) beginScrollbarDrag(x, y float64) bool {
 	}
 	if target == nil {
 		for _, sc := range chain {
+			lx, ly := e.viewPointToLocal(sc, x, y)
 			for _, ax := range [2]Direction{Vertical, Horizontal} {
 				g, ok := scrollbarGeometryFor(sc, ax)
-				if ok && g.track.Contains(x, y) {
+				if ok && g.track.Contains(lx, ly) {
 					thumbLen := g.thumb.W
 					if ax == Vertical {
 						thumbLen = g.thumb.H
@@ -127,6 +129,7 @@ func (e *Engine) updateScrollbarDrag(x, y float64) {
 	if !ok {
 		return
 	}
+	x, y = e.viewPointToLocal(s, x, y)
 	coord, trackStart, trackLen := y, g.track.Y, g.track.H
 	if e.scrollDragAxis == Horizontal {
 		coord, trackStart, trackLen = x, g.track.X, g.track.W

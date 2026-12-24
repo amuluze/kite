@@ -228,6 +228,7 @@ func (e *Engine) textIndexAtPoint(n *Node, x, y float64) int {
 	if n == nil {
 		return 0
 	}
+	x, y = e.viewPointToLocal(n, x, y)
 	cr := n.contentRect()
 	if n.kind == kindTextInput {
 		display, _, _, _ := e.textInputDisplay(n)

@@ -33,18 +33,24 @@ func (e *Engine) WindowDragAt(x, y float64) bool {
 // Scroll viewports. Non-interactive labels inside a WindowDrag node resolve
 // to that ancestor drag surface.
 func windowDragCandidateAt(n *Node, x, y float64) *Node {
+	return windowDragCandidateAtMat(n, x, y, IdentityTransform())
+}
+
+func windowDragCandidateAtMat(n *Node, x, y float64, mat AffineTransform) *Node {
 	if n == nil || n.detached || n.effectiveDisabled() {
 		return nil
 	}
-	if n.kind == kindScroll && !n.contentRect().Contains(x, y) {
+	mn := mat.Mul(nodeTransform(n))
+	lx, ly := localPointInSpace(mn, x, y)
+	if n.kind == kindScroll && !n.contentRect().Contains(lx, ly) {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {
-		if hit := windowDragCandidateAt(n.children[i], x, y); hit != nil {
+		if hit := windowDragCandidateAtMat(n.children[i], x, y, mn); hit != nil {
 			return hit
 		}
 	}
-	if n.abs.Contains(x, y) && (n.windowDrag || n.interactive() || pointerBlockingNode(n)) {
+	if n.abs.Contains(lx, ly) && (n.windowDrag || n.interactive() || pointerBlockingNode(n)) {
 		return n
 	}
 	return nil

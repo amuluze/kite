@@ -42,6 +42,8 @@ ui.Wrap(summary).FillWidth().MaxLines(2)
 | Ellipsis | `func (n *Node) Ellipsis(symbol string) *Node` | 自定义 `MaxLines` 截断时追加的省略字符串（如 `"..."`、`"──"`）；传 `""` 恢复默认 `"…"`；Text、Wrap、RichText 通用。 |
 | Selectable | `func (n *Node) Selectable(on ...bool) *Node` | 开启/关闭只读选择（默认 true），支持跨行拖选与剪贴板复制。 |
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | 限制最大绘制行数与受约束的自然高度；默认最后一行加 `…`（第二个参数可传 false 关闭），`lines <= 0` 取消。 |
+| LineHeight | `func (n *Node) LineHeight(h float64) *Node` | 设置最小行盒高度（pt，大于字体/主题行高时生效，`<= 0` 清除），参与自然高度计算。 |
+| LetterSpacing | `func (n *Node) LetterSpacing(pt float64) *Node` | 设置已排好行内的字符间距（pt）与绘制字距、行内对齐宽度；自动折行断点计算当前不计额外字距，字距较大时请给足显式 `Width` 余量。 |
 
 ## 相关组件
 
