@@ -56,7 +56,7 @@ ui.Column().Gap(10).Children(func() {
 
 - 点击方框或标签区域都会切换并获得焦点；切换结果写回绑定的信号，并触发读取该信号的所有绑定。
 - 复选框参与 `Tab` / `Shift+Tab` 焦点遍历；聚焦时在方框外绘制 2 pt `Focus` 焦点环，按空格切换（重复按键不重复触发）。
-- 标签支持 StringValue（字符串、信号、memo 或函数），标签文本变化时布局会重新测量。方框默认圆角取 `Theme.Metrics.RadiusSmall`（4 pt），方框与标签间距取 `SpaceSM`（8 pt，绘制与宽度测量一致），默认字号取 `FontSizeBody`（14 pt）；显式 `.Radius` 覆盖方框圆角且不被 `SetTheme` 改写。
+- 标签支持 StringValue（字符串、信号、memo 或函数），标签文本变化时布局会重新测量。需要完全自绘复选框指示内容时可用 `CheckboxBase(value)` 配合 `.Children(...)`（无子节点时画最小 18 pt 指示框，见 [自定义组件](/docs/custom-components/)）。方框默认圆角取 `Theme.Metrics.RadiusSmall`（4 pt），方框与标签间距取 `SpaceSM`（8 pt，绘制与宽度测量一致），默认字号取 `FontSizeBody`（14 pt）；显式 `.Radius` 覆盖方框圆角且不被 `SetTheme` 改写。
 - 若传入的信号为 nil，控件仍会在内部切换显示状态，但不会驱动外部逻辑；建议始终传入信号。
 - 可通过 `.Disabled()` 或 `.Style(ui.Disabled(sig))` 禁用；禁用时点击不切换，方框与标签绘制为 Muted/Track 灰化样式，并级联到后代。
 - 不确定态通过 `.Indeterminate()`（静态）或 `.Style(ui.Indeterminate(bool / *Signal[bool] / *Memo[bool] / func() bool))`（响应式）设置，仅对 Checkbox 生效（Switch 忽略）。不确定态优先于勾选勾线绘制短横线，**不改变绑定的 checked 信号**；用户点击或按空格会先退出不确定态并把值置为 `true`（与 macOS 混合态复选框一致）。外部绑定再次写入 `Indeterminate` 会恢复对应状态。

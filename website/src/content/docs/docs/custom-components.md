@@ -1,0 +1,228 @@
+---
+title: 自定义组件
+description: 用 Focusable、键盘/指针处理器、StyleWhen、无外观 Base 控件与自定义无障碍 Role/Value 构建行为完整、可换肤的自定义控件。
+---
+
+Kite 组件扩展协议让你只用公开 API 写出可 Tab 聚焦、键盘可达、支持指针拖拽捕获、屏幕阅读器可读且可自由换肤的自定义控件，而不必把内置控件拼凑后只挂一个点击回调。本指南中的组合已在 `NewTester`、原生主线程 AX 桥与 CoreGraphics 像素测试中被直接验证。
+
+## 心智模型与组合顺序
+
+一个可复用自定义控件由四层正交能力组合而成：
+
+1. **行为与状态**：普通 `Signal` / `Memo` / `OnCleanup` 保存状态，`*Node` 本身就是引用句柄（`Ref` 等价于保存 `*Node`）。
+2. **焦点与事件**：`.Focusable()` 让节点进入 Tab 链；`.OnKey`、`.OnPointerDown`、`.OnPointerMove`、`.OnPointerUp`、`.OnHover` 接收输入。
+3. **外观与状态样式**：`.BaseStyle(...)` 声明组件默认外观，随后用户 `.Style(...)` / 链式属性覆盖它；`.Style(ui.StyleWhen(cond, ...))` 声明悬停、按下、聚焦或业务条件触发的状态外观。
+4. **无障碍**：用 `.Role(...)`、`.AccessibilityLabel(...)`、`.AccessibilityValue(...)`、`.AccessibilityHint(...)` 声明语义，内置 Press、Increment/Decrement 与 SetValue 动作桥接回你的行为代码。
+
+典型声明顺序如下（完整示例见下文「完整示例：星级评分」）：
+
+```go
+ui.Column().Key("stars").Width(120).Height(28).Focusable().
+    OnKey(keyHandler).            // func(ui.KeyEvent) bool，返回 true 消费按键
+    OnPointerDown(downHandler).   // func(ui.PointerEvent) bool，返回 true 捕获指针
+    Role(ui.AXRoleSlider).
+    AccessibilityValue(axLabel).
+    BaseStyle(ui.Background(ui.ColorClear)). // 默认基础外观
+    Style(ui.StyleWhen(ui.Hovered(), ui.Background(hoverColor))) // 条件外观
+```
+
+其中 `keyHandler`、`downHandler`、`axLabel`、`hoverColor` 由调用方在自己的作用域中定义（分别对应 `ui.KeyHandler`、`ui.PointerHandler`、`string` 信号与 `ui.Color`）；`*Node` 返回值可以直接保存为变量作为引用句柄。
+
+## 焦点与身份（Ref）
+
+- **`Focusable(enable ...bool) *Node`**：显式把节点加入或移出 Tab 焦点链（不传参默认 `true`）。适用于 `Column`、`Row` 等普通容器或 Base 控件；`Focusable(false)` 也可禁止内置可聚焦节点参与 Tab。被禁用（含祖先禁用）或空 `Tabs`/`Select` 不会进入焦点链。
+- **`RequestFocus() *Node` / `Focus() *Node`**：请求焦点。内部检查引擎存活、节点未 `detached`（未被 `Show`/`Each` 摘除）、仍挂在当前引擎根树下且 `focusable()`；不满足条件时保持原焦点不变。
+- **`Blur() *Node` / `IsFocused() bool` / `FocusedSig() *Signal[bool]`**：移除本节点焦点、读取当前焦点布尔态、获取随焦点变化同步的信号。`FocusedSig` 可放进派生 `Memo` 或用 `.Style(ui.Focused()...)` 驱动样式（推荐直接用 `StyleWhen` 的 `Focused()` 条件）。
+
+## 键盘事件、指针事件与冒泡
+
+公开处理器类型：
+
+- `KeyHandler`：`func(KeyEvent) bool`（类型定义在代码块展示：`type KeyHandler func(KeyEvent) bool`）。
+- `PointerHandler`：`func(PointerEvent) bool`。
+- `HoverHandler`：`func(bool)` 的类型别名。
+
+`PointerEvent` 字段：`X, Y` 为视图坐标（pt，左上角原点，与 `Bounds()` 同坐标系）；`LocalX, LocalY` 为相对接收该回调节点的 `Bounds()` 左上角偏移；另有 `Button`、`ClickCount`、`Mods`。
+
+### 键盘规则
+
+- `OnKey` 从当前聚焦节点向上沿父链冒泡，任一处理器返回 `true` 即消费并立即停止（不再调用祖先 `OnKey`，也不执行内置控件动作或 Tab/Escape 默认逻辑）。返回 `false` 继续冒泡；全部返回 `false` 才进入内置控件键逻辑与 Tab 移焦 / Escape 默认处理。
+- 对非文本焦点控件，`HandleText` / `Tester.Type` 的可打印文本也通过 `KeyEvent.Text` 进入 `OnKey` 冒泡链。
+- Escape 会**始终释放自定义指针捕获并复位 `pressed`**（即使被 `OnKey` 消费）；若未被 `OnKey` 消费，才继续执行默认清除焦点等 Escape 逻辑（文本控件保持原有 Escape 行为）。
+
+### 指针按下、冒泡与捕获
+
+1. 按下位置先做滚动条区域与禁用节点检查（禁用节点仍吞掉按下，不聚焦、不触发祖先点击）。
+2. 从命中节点开始向上冒泡 `OnPointerDown`。返回 `true` 的节点成为**指针捕获节点**：事件停止冒泡，捕获节点 `pressed` 置为 true，不再执行内置按钮按下或默认 click 合成。
+3. 捕获期间（光标仍在窗口内），所有 `PointerMove` 与最终 `PointerUp` 都发给**捕获节点及其祖先链**（`LocalX/LocalY` 按各自接收节点换算，事件里的 `X/Y` 为实际光标坐标）。把光标拖出控件边界但仍在窗口内不会丢失捕获，适合滑块、拖拽条、星级评分等控件。捕获释放不会自动补发 `onClick`：自定义控件在 `OnPointerDown`/`OnPointerUp` 内自行实现点击或拖拽完成逻辑。
+4. 捕获在以下任一情况自动释放并复位 `pressed`：松开鼠标（默认派发完 `PointerUp` 后）、指针离开窗口（`Engine.HandleMouseLeave`）、窗口失去 key 焦点或视图 `resignFirstResponder`（`Engine.HandleFocusLoss`）、Escape（即使被 `OnKey` 消费）、节点或祖先 `Disable`、节点被 `Show`/`Each` 摘除（`Detach`）。
+5. 若 `OnPointerDown` 全部未消费（没有返回 true），按下进入原有默认控件逻辑（按钮按下、输入框光标、滑块拖动等）。此时若节点有 `OnPointerUp`（即使只绑了 `OnPointerUp`、没有 `OnClick`），释放时会先冒泡它（在节点内按下、在外部释放也会送达一次释放回调）：返回 `true` 可否决该次默认 `onClick`/切换，返回 `false` 则照常触发。`Engine.PointerCapture() *Node` 可查询当前自定义捕获节点。
+
+### 悬停规则
+
+`OnHover` 与悬停链一致：指针进入某节点或其任意后代时触发外层节点 `true`（进入回调按外→内顺序）；在同一容器内部子区域之间移动不会重复触发容器离开/进入；离开整个子树时按内层→外层顺序触发 `false`。内置 `Hover` 背景只画在指针直接命中的最内层可点击节点上，不会因为悬停在内层按钮上而把外层可点击卡片的背景染成 `Hover`；而 `Hovered()` 条件与悬停信号对祖先链为 true。离开窗口、节点禁用、分支摘除都会清理干净 hover 状态与回调。`StyleWhen(Hovered(), ...)` 让普通容器自动具备 hover 命中能力，无需额外挂 `OnHover`。
+
+## BaseStyle 与 StyleWhen 状态外观
+
+### BaseStyle 与用户 Style 的覆盖顺序
+
+`.BaseStyle(attrs...)` 按调用点应用默认属性；链上遵循 **先 `BaseStyle`，后 `.Style` / 链式属性** 的书写顺序。样式属性按既有 `styleOwners` 后声明胜出：后面的静态或响应式属性都能覆盖 `BaseStyle`（包括 `BaseStyle` 内响应式属性后续的更新）。
+
+### StyleWhen 与内置条件
+
+`ui.StyleWhen(cond, attrs...)` 把一组视觉样式作为条件层应用：`cond` 支持普通 `bool`、`func() bool`、`Condition`、`Signal[bool]` 或 `Memo[bool]`（`BoolValue` 现已包含 `Condition`）。`Condition` 类型为 `func(*Node) bool` 形式的函数类型，在绑定目标节点上下文中求值，因此可以用节点自身信号。
+
+内置条件函数：
+
+- `ui.Hovered()`：指针在该节点或其后代内。
+- `ui.Pressed()`：节点处于按下状态（内置可点击控件或自定义指针捕获期间）。在普通 `Column`/`Row` 上使用时建议配合 `OnPointerDown` 让按下被显式跟踪。
+- `ui.Focused()`：节点拥有键盘焦点。
+- 自定义业务条件：`ui.Condition(func(n *ui.Node) bool { return flag.Get() })`。
+
+失效粒度与覆盖规则：
+
+- **只改绘制**的条件属性（`Background`、`Foreground`、`BorderColor`、`BorderWidth`、`Radius` 等）切换只标 paint dirty，不重跑布局；改布局属性（`Width`/`Height`/`Min*`/`Max*`/`Padding*`/`Margin*`/`Gap`/`FontSize`/`FontWeight` 等）才标记重测量与布局。
+- **后声明的用户 `.Style` 始终优先**：`StyleWhen` 不会抢回在它之后声明的同名样式属性。若希望条件样式生效，把 `StyleWhen` 放在 `.Style` 之后；若希望用户定制能压过组件条件样式，组件作者把 `StyleWhen` 放在默认 `BaseStyle` 中、用户 `.Style` 写在后面。
+- **多层叠加只按声明顺序定优先级**：多层 `StyleWhen` 或与普通 `.Style` 混排时，优先级只由链上声明先后决定（与 `Style(a, b)` 后声明者胜一致：后声明的层在激活时优先于先声明的层和用户前置样式，但与信号谁先打开无关；若想某层永远优先，把它放在链上更靠后的位置）。任意顺序开关都能正确回到当前仍激活的最高优先层。悬停期间基础背景信号发生变化，条件结束后恢复的是最新基础色而不是旧快照。组件分支被 `Show`/`Each` 摘除或窗口关闭时，内部样式绑定随之释放，不泄漏订阅。
+
+显式声明了 `Background`（或 `StyleWhen` 正在生效的背景）的节点不会再被通用 `Hover`/`Pressed` 背景色无条件覆盖（未显式背景的普通按钮保留系统感 Hover/Pressed 反馈；`Select` 的内建悬停叠色同样让位给显式 Background）。
+
+## 无外观 / 最小行为 Base 控件
+
+Base 控件复用对应内置控件在 `Engine` 中的状态机（不复制文本编辑、开关或滑块逻辑），默认去掉主题装饰外观，让你用 `Children` 与样式完全自绘：
+
+| 构造器 | 行为复用 | 默认外观与子内容 |
+| --- | --- | --- |
+| `ButtonBase()` | 按钮聚焦、`OnClick`、聚焦时 Enter/空格激活、`AXButton` | 无背景、边框、圆角、内边距与强制焦点环；默认水平方向排列 `Children` 并按其自然尺寸加 Padding 测量。未设 Label 时默认可从子 `Text` 拼出无障碍标签。 |
+| `CheckboxBase(value)` | 点击/空格切换布尔信号、混合态清理、`AXCheckBox` | 无子节点时画最小 18×18 指示框；提供 `Children` 时只画你的子内容并按其自然尺寸测量。 |
+| `SwitchBase(value)` | 点击/空格切换布尔信号、显式 `AXSwitch` 角色 | 无子节点时画标准轨道与滑块；提供 `Children` 时只画你的子内容。 |
+| `SliderBase(value, min, max)` | 滑块值信号、`.Step`、点击/拖拽与方向键/Page/Home/End、AX 增减 | 默认水平；`.Vertical()` 切换为垂直（上 max 下 min）。无子节点时画轨道与旋钮；提供 `Children` 时只画你的子内容。 |
+| `TextFieldBase(value)` | 完整 TextInput 文本编辑、选区、撤销重做、IME 与文本/光标绘制 | 透明背景、零边框圆角、4 pt 最小内边距；用 `StyleWhen(Focused(), ...)` 加自定义聚焦边框。 |
+
+普通 `Button("...")` 现在也支持 `.Children(...)` 子内容的容器测量与放置（自然高仍保留 `ControlHeight` 下限；`ButtonBase` 不强制该下限）。
+
+## 自定义无障碍（AX）
+
+- **角色常量**：新增 `AXRoleSwitch`（`"AXSwitch"`）、`AXRoleGroup`（`"AXGroup"`）、`AXRoleTab`（`"AXTab"`）、`AXRoleLink`（`"AXLink"`），与既有 `AXRoleButton`、`AXRoleCheckBox`、`AXRoleTextField`、`AXRoleSlider` 等均为 `AXRole` 字符串。内置 `Switch` 的默认快照角色保持 `AXRoleCheckBox`；`SwitchBase` 显式使用 `AXRoleSwitch`。
+- **Role 优先级**：显式 `.Role(...)` 优先于内置或容器默认角色。指定叶角色（非 `AXGroup`/`AXTabGroup`）的节点在快照中是原子的，不会把装饰性子 `Text` 重复暴露成独立静态文本；`AXRoleGroup`/`AXRoleTabGroup` 仍继续遍历子节点。未显式设 Role 的普通容器：`OnClick != nil` 默认 `AXButton`，仅 `Focusable()` 默认 `AXGroup`。
+- **Value 与 Hint**：`.AccessibilityValue(v)` 接受字符串、`func() string`、`Signal[string]` 或 `Memo[string]`，覆盖默认 Value；`AccessibilityHint` 映射到原生 `accessibilityHelp`。
+- **动作路由**：`Engine.AccessibilityNodeAction(node, action, value...)` 按稳定 `*Node` 身份分发（不受后续快照下标重排影响），原生 `KiteAXElement` 的动作闭包也绑定到节点引用而非快照下标。节点被摘除、禁用、跨引擎或关闭后一律拒绝并返回 `false`。动作映射规则：
+  - `"press"`：内置按钮点击、开关切换、输入框聚焦；自定义节点优先调用 `OnClick`，没有 `OnClick` 时向其 `OnKey` 链派发 `Enter` 键。
+  - `"increment"` / `"decrement"`：内置 Slider/ColorPicker 按原有步进逻辑；自定义节点向 `OnKey` 链分别派发 `"Right"` / `"Left"` 键。
+  - `"setValue"`（携带 `value[0]`）：优先调用 `OnAXSetValue` 处理器并返回其 bool 结果；未设置处理器时，内置 `TextInput`/`TextArea` 写入绑定信号（单行输入去掉换行），设了 `AccessibilityValue(*Signal[string])` 的自定义节点自动回写该字符串信号。
+- 原生桥支持 `accessibilityPerformPress`、`accessibilityIncrement`/`Decrement` 与 `setAccessibilityValue:`，无障碍值通过 `accessibilityValue` 同步可读，提示映射 `accessibilityHelp`。动作闭包生命周期跟随无障碍元素本身的 `dealloc`，因此缓存数组刷新后，辅助技术持有的旧元素引用仍可安全触发动作或安全拒绝（节点已摘除时）。
+
+## 响应式选项与复合区域几何
+
+- **`Tabs` 与 `Select` options 响应式**：两者的 `options` 构造参数现在接受 `[]string`、`*Signal[[]string]`、`*Memo[[]string]`、`func() []string` 或 `nil`（其他类型在声明时 panic）。响应式切片源推荐使用 `ui.NewSignalFunc(initial, slices.Equal)` 构造 `*Signal[[]string]`。选项变化与手动调用 `n.SetOptions(...)` 走同一更新路径（Tabs 与 Select 通用）：重算自然宽度与滚动范围、从绑定的选中信号恢复选中下标（信号值不在新列表中时回退显示第 0 项但不改写信号）、未绑定时夹取当前下标、空列表置为 `-1`。
+- **子区域命中几何**：`n.PartRect(part)` 返回部件在视图坐标系中的矩形（与 `Bounds()` 同坐标系、同一布局来源），`n.ItemRect(i)` 返回 Tabs 第 `i` 项矩形。可用于自绘覆盖或命中换算；`Part` 常量：`PartTrack`、`PartThumb`、`PartFill`、`PartBox`、`PartLabel`、`PartArrow`。支持组合见下文 API 表或 `ui/parts.go` 的 GoDoc。
+
+## 完整示例：星级评分
+
+下面示例只使用公开 API：Tab 聚焦后用 Left/Right 调星，鼠标点击第几颗星就设为几星，拖动移出控件边界仍保持捕获，移出窗口、禁用或 `Show` 隐藏自动释放捕获；VoiceOver 可读到自定义角色、`Value` 与 `Hint`，并可用 AX 调节值或执行 Press。
+
+```go
+package rating
+
+import (
+	"fmt"
+
+	"github.com/amuluze/kite/ui"
+)
+
+func StarRating(value *ui.Signal[int]) *ui.Node {
+	label := ui.NewMemo(func() string {
+		return fmt.Sprintf("Rating: %d of 5", value.Get())
+	})
+	set := func(v int) {
+		if v < 0 {
+			v = 0
+		}
+		if v > 5 {
+			v = 5
+		}
+		value.Set(v)
+	}
+	pressed := false
+	var node *ui.Node
+
+	node = ui.Column().Width(120).Height(30).
+		Focusable().
+		OnKey(func(ev ui.KeyEvent) bool {
+			switch ev.Key {
+			case "Right", "Up":
+				set(value.Peek() + 1)
+				return true
+			case "Left", "Down":
+				set(value.Peek() - 1)
+				return true
+			case "Enter": // Also receives AX "press" when no OnClick is set.
+				set(value.Peek()%5 + 1)
+				return true
+			}
+			return false
+		}).
+		OnPointerDown(func(ev ui.PointerEvent) bool {
+			pressed = true
+			node.RequestFocus()
+			set(int(ev.LocalX/24) + 1)
+			return true
+		}).
+		OnPointerMove(func(ev ui.PointerEvent) bool {
+			if pressed {
+				set(int(ev.LocalX/24) + 1)
+				return true
+			}
+			return false
+		}).
+		OnPointerUp(func(ev ui.PointerEvent) bool {
+			pressed = false
+			return true
+		}).
+		Role(ui.AXRoleSlider).
+		AccessibilityLabel("Star rating").
+		AccessibilityValue(label).
+		AccessibilityHint("Use Left and Right arrows, or click a star").
+		BaseStyle(ui.Background(ui.ColorClear), ui.Radius(4)).
+		Style(
+			ui.StyleWhen(ui.Hovered(), ui.Background(ui.ThemeHover)),
+			ui.StyleWhen(ui.Focused(), ui.BorderWidth(2), ui.BorderColor(ui.ThemeFocus)),
+		).
+		Children(func() {
+			for i := 1; i <= 5; i++ {
+				star := i
+				txt := ui.NewMemo(func() string {
+					if star <= value.Get() {
+						return "★"
+					}
+					return "☆"
+				})
+				ui.Text(txt).Width(24).FontSize(18).TextAlign(ui.TextCenter)
+			}
+		})
+	return node
+}
+```
+
+说明：示例里 `AccessibilityValue(label)` 传的是 `*Memo[string]`（派生只读展示文本），因此无障碍调节走 `increment`/`decrement`（映射到 `OnKey` 的 `Right`/`Left` 修改 `value`）。如果传入的是 `*Signal[string]`，框架会在收到 AX `setValue` 时自动回写该信号，适合自定义文本类控件。
+
+## 从 v0.2.0 升级到 v0.3.0
+
+v0.3.0 向后兼容绝大多数调用（既有按钮/控件默认外观与样式签名保持不变），需要注意以下三处行为与类型变化：
+
+1. **`Tabs` / `Select` 构造 `options` 参数类型**：由 `[]string` 放宽为 `any`（支持响应式 `*Signal[[]string]` 等），`SetOptions` 也支持 `Select`。常规调用源码兼容；把 `ui.Tabs` 或 `ui.Select` 赋给显式函数类型变量时需写包装闭包。
+2. **显式 `Background` 优先于通用 hover 背景**：在 `Button`、带 `OnClick` 的节点或 `Select` 上显式设置了 `.Background(...)` 后，悬停/按下不会再被主题 `Hover`/`Pressed` 覆盖。若此前依赖“自定义底色 + 自动变灰悬停”效果，请显式补一层 `StyleWhen(Hovered(), Background(...))`。
+3. **自定义 `OnPointerDown` 消费语义**：在节点上挂 `OnPointerDown` 并返回 `true` 表示自定义控件接管本次按下（不再自动触发该节点的 `onClick` 或默认聚焦，捕获释放时不补发 `onClick`）；只想在按下时观察而不接管，返回 `false` 即可继续走原有控件行为。同理 `OnHover` 回调按祖先悬停链触发（外层容器也会收到进入/离开）。
+
+## 非目标与边界
+
+- 不包含终端/代码编辑器专用的自定义 IME `TextInputContext` 容器（文本输入需求请优先使用 `TextFieldBase` 或 `TextArea`）。
+- 不包含完整表单校验框架；校验提示可用普通 `Signal` + `Text` + `StyleWhen` 组合实现。
+- `StyleWhen` 用于视觉样式属性；`Disabled` 请直接用 `ui.Disabled(cond)` 属性以同时驱动禁用交互状态。
+
+## 相关链接
+
+- [事件与输入](/docs/input/)
+- [样式与主题](/docs/styling/)
+- [编程模型](/docs/programming-model/)
+- [API 参考](/api/)

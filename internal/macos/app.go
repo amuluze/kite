@@ -30,24 +30,29 @@ const (
 
 // Callbacks connect a native window to the UI engine.
 type Callbacks struct {
-	OnPaint             func(ctx uintptr, width, height, scale float64)
-	OnWake              func()
-	OnScroll            func(x, y, dx, dy float64)
-	OnWindowDragAt      func(x, y float64, event uintptr) bool
-	OnFilesDragMove     func(x, y float64) bool
-	OnFilesDragExit     func()
-	OnFilesDrop         func(x, y float64, paths []string) bool
-	OnMouseMove         func(x, y float64)
-	OnCursorKind        func(x, y float64) ui.CursorKind
-	OnMouseDown         func(x, y float64, clickCount int, mods ui.Modifiers)
-	OnRightMouseDown    func(x, y float64, event uintptr)
-	OnMouseUp           func(x, y float64)
-	OnMouseLeave        func()
-	OnMenuAction        func(action ui.MenuAction)
-	OnCanMenuAction     func(action ui.MenuAction) bool
-	OnKey               func(ev ui.KeyEvent)
-	OnAXSnapshot        func() []ui.AXNode
-	OnAXAction          func(index int, action string) bool
+	OnPaint          func(ctx uintptr, width, height, scale float64)
+	OnWake           func()
+	OnScroll         func(x, y, dx, dy float64)
+	OnWindowDragAt   func(x, y float64, event uintptr) bool
+	OnFilesDragMove  func(x, y float64) bool
+	OnFilesDragExit  func()
+	OnFilesDrop      func(x, y float64, paths []string) bool
+	OnMouseMove      func(x, y float64)
+	OnCursorKind     func(x, y float64) ui.CursorKind
+	OnMouseDown      func(x, y float64, clickCount int, mods ui.Modifiers)
+	OnRightMouseDown func(x, y float64, event uintptr)
+	OnMouseUp        func(x, y float64)
+	OnMouseLeave     func()
+	OnMenuAction     func(action ui.MenuAction)
+	OnCanMenuAction  func(action ui.MenuAction) bool
+	OnKey            func(ev ui.KeyEvent)
+	OnAXSnapshot     func() []ui.AXNode
+	OnAXAction       func(index int, action string) bool
+	// OnAXNodeAction dispatches AX actions by stable node ref instead of snapshot
+	// index; preferred over OnAXAction when non-nil. For "setValue", value holds text.
+	OnAXNodeAction func(node *ui.Node, action, value string) bool
+	// OnFocusLoss fires when the content view resigns first responder or window resigns key.
+	OnFocusLoss         func()
 	OnTextState         func() (text string, caret, anchor int, marked string, ok bool)
 	OnIMEText           func() (string, bool)
 	OnIMERanges         func() (marked, selected ui.TextRange, ok bool)
@@ -120,6 +125,11 @@ func registerNativeClasses() {
 				method("windowDidChangeBackingProperties:", func(self id, _ objc.SEL, notification id) {
 					if w := lookupWindowByNotification(notification); w != nil {
 						w.Invalidate()
+					}
+				}),
+				method("windowDidResignKey:", func(self id, _ objc.SEL, notification id) {
+					if w := lookupWindowByNotification(notification); w != nil && w.state != nil && w.state.callbacks.OnFocusLoss != nil {
+						w.state.callbacks.OnFocusLoss()
 					}
 				}),
 				method("windowShouldClose:", func(self id, _ objc.SEL, sender id) bool {

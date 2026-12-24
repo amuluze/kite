@@ -108,20 +108,37 @@ func (e *Engine) Close() {
 	if e.root != nil && e.root.owner != nil {
 		e.root.owner.dispose()
 	}
-	if e.hovered != nil {
-		e.hovered.hovered = false
+	for _, n := range e.hoverChain {
+		if n != nil {
+			n.hovered = false
+			if n.inter != nil {
+				n.inter.hoverInChain = false
+				if n.inter.hoverSig != nil {
+					n.inter.hoverSig.Set(false)
+				}
+			}
+		}
+	}
+	e.hoverChain = nil
+	e.hoverChainNext = nil
+	if e.pointerCapture != nil {
+		e.pointerCapture.setPressFlag(false)
+	}
+	e.pointerCapture = nil
+	if e.focused != nil {
+		e.focused.setFocusFlag(false)
 	}
 	if e.pressed != nil {
-		e.pressed.pressed = false
+		e.pressed.setPressFlag(false)
 	}
 	if e.dragSlider != nil {
-		e.dragSlider.pressed = false
+		e.dragSlider.setPressFlag(false)
 	}
 	if e.dragPicker != nil {
 		e.dragPicker.pickerPart = pickerPartNone
 	}
 	if e.dragSelect != nil {
-		e.dragSelect.pressed = false
+		e.dragSelect.setPressFlag(false)
 	}
 	e.hovered = nil
 	e.pressed = nil

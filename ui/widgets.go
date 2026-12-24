@@ -289,6 +289,7 @@ func Slider(value *Signal[float64], min, max float64) *Node {
 		min, max = max, min
 	}
 	n := newElement(kindSlider)
+	n.dir = Horizontal
 	n.slider = value
 	n.sliderMin, n.sliderMax = min, max
 	n.sliderValue = min

@@ -12,9 +12,8 @@ type SelectPopupHandler func(anchor Rect, current int, options []string) (index 
 // unmatched external string displays the first option without overwriting the
 // signal until the user chooses an option. Opening the popup delegates to the
 // platform handler installed by Engine.SetSelectPopupHandler.
-func Select(options []string, selected *Signal[string]) *Node {
+func Select(options any, selected *Signal[string]) *Node {
 	n := newElement(kindSelect)
-	n.options = append([]string(nil), options...)
 	n.st.PaddingLeft, n.st.PaddingRight = 10, 10
 	n.st.PaddingTop, n.st.PaddingBottom = 6, 6
 	th := n.resolvedTheme()
@@ -25,11 +24,12 @@ func Select(options []string, selected *Signal[string]) *Node {
 	n.st.BorderWidth = 1
 	n.st.BorderColor = th.Border
 
+	n.value = selected
+	applyOptionsInput(n, options)
 	n.selectedIndex = -1
 	if len(n.options) > 0 {
 		n.selectedIndex = 0
 	}
-	n.value = selected
 	if selected != nil {
 		n.selectedIndex = optionIndexForLabel(n.options, selected.Peek())
 		bindString(selected, func(label string) {
@@ -92,7 +92,7 @@ func (e *Engine) openSelectPopup(n *Node) {
 	}
 	e.clearTypeahead(n)
 	// Clear transient pressed/hover visual before modal menu runs.
-	n.pressed = false
+	n.setPressFlag(false)
 	n.paintChanged()
 	if e.selectPopup == nil {
 		return
@@ -111,8 +111,8 @@ func (e *Engine) paintSelect(n *Node, s *Scene) {
 	}
 	th := n.resolvedTheme()
 	disabled := n.effectiveDisabled()
-	// Hover/press tint overlays the Field background drawn by paintNode.
-	if !disabled && (n.pressed || n.hovered) {
+	// Hover/press tint overlays the default Field background (explicit Background wins).
+	if !disabled && (n.pressed || n.hovered) && !n.hasStyleProp(stylePropBackground) {
 		tint := th.Hover
 		if n.pressed {
 			tint = th.Pressed

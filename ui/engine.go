@@ -54,6 +54,9 @@ type Engine struct {
 	hovered         *Node
 	pressed         *Node
 	focused         *Node
+	pointerCapture  *Node
+	hoverChain      []*Node
+	hoverChainNext  []*Node
 	dragSlider      *Node
 	dragPicker      *Node
 	dragText        *Node
@@ -322,21 +325,59 @@ func scrollChainAt(n *Node, x, y float64) []*Node {
 	return out
 }
 
+// setHovered updates the hover chain from n (innermost target) up through its
+// ancestors: leaving nodes fire onHover(false) inner-first, entering nodes fire
+// outer-first. Moving between descendants of the same container does not
+// re-trigger the container's hover callback.
 func (e *Engine) setHovered(n *Node) {
-	if e.hovered == n {
+	old := e.hoverChain
+	next := e.hoverChainNext[:0]
+	for p := n; p != nil; p = p.parent {
+		if p.detached {
+			break
+		}
+		next = append(next, p)
+	}
+
+	// Keep the longest shared tail (root side) of the old and new chains.
+	shared := 0
+	maxShared := len(old)
+	if len(next) < maxShared {
+		maxShared = len(next)
+	}
+	for shared < maxShared && old[len(old)-1-shared] == next[len(next)-1-shared] {
+		shared++
+	}
+	changed := shared < len(old) || shared < len(next)
+	if !changed {
 		return
 	}
-	if e.hovered != nil {
-		e.hovered.hovered = false
-		if e.hovered.onHover != nil {
-			e.hovered.onHover(false)
+
+	// Update chain signals and direct hover flags before callbacks so reads
+	// are consistent. Only the innermost hit node gets direct n.hovered for paint.
+	for i := 0; i < len(old)-shared; i++ {
+		old[i].setHoverFlag(false)
+		old[i].hovered = false
+	}
+	for i := 0; i < len(next); i++ {
+		next[i].setHoverFlag(true)
+		next[i].hovered = i == 0
+	}
+	if len(next) == 0 {
+		e.hovered = nil
+	} else {
+		e.hovered = next[0]
+	}
+	e.hoverChain, e.hoverChainNext = next, old[:0]
+	// Leave callbacks inner-first, then enter callbacks outer-first.
+	for i := 0; i < len(old)-shared; i++ {
+		if old[i].onHover != nil {
+			old[i].onHover(false)
 		}
 	}
-	e.hovered = n
-	if n != nil {
-		n.hovered = true
-		if n.onHover != nil {
-			n.onHover(true)
+	for i := len(next) - 1 - shared; i >= 0; i-- {
+		if next[i].onHover != nil {
+			next[i].onHover(true)
 		}
 	}
 	e.invalidateNow()
@@ -349,6 +390,17 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 	}
 	DrainPosted()
 	e.ensureLayout()
+	if e.pointerCapture != nil {
+		capNode := e.pointerCapture
+		if capNode.detached || capNode.effectiveDisabled() || !nodeAttached(e.root, capNode) {
+			e.releasePointerCapture()
+		} else {
+			e.bubblePointerMove(capNode, x, y)
+			e.setHovered(e.hitTest(x, y))
+			e.invalidateNow()
+			return
+		}
+	}
 	if e.scrollDrag != nil {
 		if e.scrollDrag.detached || e.scrollDrag.effectiveDisabled() {
 			e.scrollDrag = nil
@@ -388,10 +440,10 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 	}
 	if e.dragSelect != nil {
 		if e.dragSelect.detached || e.dragSelect.effectiveDisabled() {
-			e.dragSelect.pressed = false
+			e.dragSelect.setPressFlag(false)
 			e.dragSelect = nil
 		} else {
-			e.dragSelect.pressed = e.dragSelect.abs.Contains(x, y)
+			e.dragSelect.setPressFlag(e.dragSelect.abs.Contains(x, y))
 			e.setHovered(e.hitTest(x, y))
 			e.invalidateNow()
 			return
@@ -407,7 +459,7 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 		}
 	}
 	if e.dragSlider != nil {
-		e.setSliderFromX(e.dragSlider, x)
+		e.setSliderFromPoint(e.dragSlider, x, y)
 		return
 	}
 	if e.dragText != nil {
@@ -420,7 +472,12 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 			return
 		}
 	}
-	e.setHovered(e.hitTest(x, y))
+	hitMove := e.hitTest(x, y)
+	movedCustom := e.bubblePointerMove(hitMove, x, y)
+	e.setHovered(hitMove)
+	if movedCustom {
+		e.invalidateNow()
+	}
 }
 
 // HandleMouseDown begins a single-click press, focus change or slider drag.
@@ -459,6 +516,15 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 		return
 	}
 	if hit.effectiveDisabled() {
+		return
+	}
+	e.releasePointerCapture()
+	if capNode := e.bubblePointerDown(hit, x, y, button, clickCount, mods); capNode != nil {
+		e.pointerCapture = capNode
+		capNode.setPressFlag(true)
+		e.pressed = nil
+		e.setHovered(hit)
+		e.invalidateNow()
 		return
 	}
 	switch hit.kind {
@@ -534,21 +600,25 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 			e.setFocused(nil)
 		} else {
 			e.setFocused(hit)
-			hit.pressed = true
+			hit.setPressFlag(true)
 			e.dragSelect = hit
 		}
 	case kindSlider:
 		e.setFocused(hit)
-		hit.pressed = true
+		hit.setPressFlag(true)
 		e.dragSlider = hit
-		e.setSliderFromX(hit, x)
+		e.setSliderFromPoint(hit, x, y)
 	case kindColorPicker:
 		e.pickerPointerDown(hit, x, y)
 	default:
-		e.setFocused(nil)
+		if hit.focusable() {
+			e.setFocused(hit)
+		} else {
+			e.setFocused(nil)
+		}
 	}
-	if hit.kind != kindSlider && hit.clickable() {
-		hit.pressed = true
+	if hit.kind != kindSlider && (hit.clickable() || (hit.inter != nil && hit.inter.onUp != nil)) {
+		hit.setPressFlag(true)
 		e.pressed = hit
 	}
 	e.setHovered(hit)
@@ -563,6 +633,16 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	DrainPosted()
 	e.ensureLayout()
 	if button != 0 {
+		return
+	}
+	if e.pointerCapture != nil {
+		capNode := e.pointerCapture
+		e.releasePointerCapture()
+		if !capNode.detached && !capNode.effectiveDisabled() {
+			e.bubblePointerUp(capNode, x, y, button, 1, 0)
+		}
+		e.setHovered(e.hitTest(x, y))
+		e.invalidateNow()
 		return
 	}
 	if e.roSelDrag != nil {
@@ -596,7 +676,7 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 		s := e.dragSelect
 		e.dragSelect = nil
 		inside := !s.detached && !s.effectiveDisabled() && s.abs.Contains(x, y)
-		s.pressed = false
+		s.setPressFlag(false)
 		if inside {
 			e.openSelectPopup(s)
 		}
@@ -615,8 +695,8 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	}
 	if e.dragSlider != nil {
 		s := e.dragSlider
-		e.setSliderFromX(s, x)
-		s.pressed = false
+		e.setSliderFromPoint(s, x, y)
+		s.setPressFlag(false)
 		e.dragSlider = nil
 		if s.onClick != nil && s.abs.Contains(x, y) {
 			s.onClick()
@@ -639,8 +719,9 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	}
 	e.pressed = nil
 	inside := p.abs.Contains(x, y)
-	p.pressed = false
-	if inside {
+	p.setPressFlag(false)
+	upConsumed := e.bubblePointerUp(p, x, y, button, 1, 0)
+	if inside && !upConsumed {
 		if p.kind == kindCheckbox || p.kind == kindSwitch {
 			e.toggleCheckbox(p)
 		}
@@ -857,19 +938,6 @@ func sliderArrowTarget(n *Node, dir, fallbackStep float64) float64 {
 	return n.sliderMin + idx*n.sliderStep
 }
 
-func (e *Engine) setSliderFromX(n *Node, x float64) {
-	cr := n.contentRect()
-	const thumb = 16.0
-	trackX := cr.X + thumb/2
-	trackW := cr.W - thumb
-	if trackW <= 0 {
-		return
-	}
-	frac := clamp((x-trackX)/trackW, 0, 1)
-	v := n.sliderMin + frac*(n.sliderMax-n.sliderMin)
-	e.setSliderValue(n, v)
-}
-
 // --- keyboard input ---
 
 func (e *Engine) clearMarked(n *Node) {
@@ -892,8 +960,11 @@ func (e *Engine) setFocused(n *Node) {
 	if e.focused == n {
 		return
 	}
+	if n != nil && (n.detached || n.effectiveDisabled()) {
+		n = nil
+	}
 	if e.focused != nil {
-		e.focused.focused = false
+		e.focused.setFocusFlag(false)
 		e.focused.linkFocusIdx = -1
 		e.focused.pickerPart = pickerPartNone
 		e.focused.selAnchor = e.focused.caret
@@ -905,7 +976,7 @@ func (e *Engine) setFocused(n *Node) {
 	}
 	e.focused = n
 	if n != nil {
-		n.focused = true
+		n.setFocusFlag(true)
 		if n.kind == kindRichText {
 			if idx, ok := n.activeLinkSpan(); ok {
 				n.linkFocusIdx = idx
@@ -988,11 +1059,11 @@ func (e *Engine) disabledChanged(n *Node) {
 		e.setHovered(nil)
 	}
 	if e.pressed != nil && nodeWithin(e.pressed, n) {
-		e.pressed.pressed = false
+		e.pressed.setPressFlag(false)
 		e.pressed = nil
 	}
 	if e.dragSlider != nil && nodeWithin(e.dragSlider, n) {
-		e.dragSlider.pressed = false
+		e.dragSlider.setPressFlag(false)
 		e.dragSlider = nil
 	}
 	if e.dragPicker != nil && nodeWithin(e.dragPicker, n) {
@@ -1006,12 +1077,15 @@ func (e *Engine) disabledChanged(n *Node) {
 		e.scrollDrag = nil
 	}
 	if e.dragSelect != nil && nodeWithin(e.dragSelect, n) {
-		e.dragSelect.pressed = false
+		e.dragSelect.setPressFlag(false)
 		e.dragSelect = nil
 	}
 	if e.dragTabClose != nil && nodeWithin(e.dragTabClose, n) {
 		e.dragTabClose.tabCloseDownIdx = -1
 		e.dragTabClose = nil
+	}
+	if e.pointerCapture != nil && nodeWithin(e.pointerCapture, n) {
+		e.releasePointerCapture()
 	}
 	if e.fileDropTarget != nil && nodeWithin(e.fileDropTarget, n) {
 		e.fileDropTarget = nil
@@ -1033,11 +1107,11 @@ func (e *Engine) dropDetached() {
 		e.setHovered(nil)
 	}
 	if e.pressed != nil && e.pressed.detached {
-		e.pressed.pressed = false
+		e.pressed.setPressFlag(false)
 		e.pressed = nil
 	}
 	if e.dragSlider != nil && e.dragSlider.detached {
-		e.dragSlider.pressed = false
+		e.dragSlider.setPressFlag(false)
 		e.dragSlider = nil
 	}
 	if e.dragPicker != nil && e.dragPicker.detached {
@@ -1066,6 +1140,9 @@ func (e *Engine) dropDetached() {
 	}
 	if e.fileDropTarget != nil && e.fileDropTarget.detached {
 		e.fileDropTarget = nil
+	}
+	if e.pointerCapture != nil && (e.pointerCapture.detached || !nodeAttached(e.root, e.pointerCapture)) {
+		e.releasePointerCapture()
 	}
 }
 
@@ -1184,6 +1261,17 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 	}
 	DrainPosted()
 	e.ensureLayout()
+	// Escape always releases custom pointer capture, even if an OnKey handler
+	// consumes the key to suppress default blur behavior.
+	if ev.Key == "Escape" {
+		e.releasePointerCapture()
+	}
+	if e.focused != nil && !e.focused.detached && !e.focused.effectiveDisabled() {
+		if e.bubbleKey(e.focused, ev) {
+			e.invalidateNow()
+			return
+		}
+	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
 		if n != nil && !n.effectiveDisabled() {
@@ -1684,6 +1772,7 @@ func (e *Engine) HandleMouseLeave() {
 	}
 	DrainPosted()
 	e.ensureLayout()
+	e.releasePointerCapture()
 	e.setHovered(nil)
 }
 

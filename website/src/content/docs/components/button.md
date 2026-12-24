@@ -64,7 +64,8 @@ ui.PrimaryButton(func() string {
 ## 键盘与状态
 
 - 指针在按钮内按下并释放才触发 OnClick；按下后把指针移出按钮再释放不会触发。
-- 悬停、按下颜色由主题 token 自动切换：Primary 使用 AccentHover / AccentPressed，普通按钮使用 Hover / Pressed。
+- 悬停、按下颜色由主题 token 自动切换（未显式设置 `Background` 时）：Primary 使用 AccentHover / AccentPressed，普通按钮使用 Hover / Pressed；显式 `.Background(...)` 不被通用 hover 色覆盖，自定义状态配色可用 `ui.StyleWhen(ui.Hovered(), ...)`。
+- 按钮支持 `.Children(...)` 自定义子内容（子节点在按钮内容区内按布局容器测量与放置，仍保留标准按钮 `ControlHeight` 自然高下限）。若要完全自定义按钮外观，使用 [自定义组件指南](/docs/custom-components/) 中的 `ButtonBase()`。
 - 按钮参与 Tab / Shift+Tab 焦点遍历；聚焦后按 Enter 或空格触发 OnClick；普通按钮绘制 `Focus` 焦点环，主按钮为在 Accent 背景上可见的 `OnAccent` 焦点环。
 - `.Disabled()` 静态禁用，或 `.Style(ui.Disabled(sig))` 响应式禁用；禁用时忽略指针与键盘输入、不参与焦点链，普通与主按钮均以 SurfaceAlt 背景与 Muted 文字绘制，并级联到后代。
 - 暂无 Loading 或图标 API（当前边界）。

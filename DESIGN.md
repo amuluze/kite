@@ -69,6 +69,7 @@
 - 间距节奏：`Metrics.SpaceXS`（4，紧凑尺度 token）、`Metrics.SpaceSM`（8，复选框与开关标签间距默认）、`Metrics.SpaceMD`（14，按钮水平内边距默认与区块间距档）、`Metrics.SpaceLG`（24，页面内边距 token）；控件组局部间距 10 仍可用显式 `.Gap(10)`。响应式间距走顶层 `ui.Padding*`/`ui.Gap`（`NumberValue`）。
 - 阴影层级：静态表面不设阴影或发光；层级只靠留白、`Divider` 与明度差表达。
 - 边框：默认 1 pt；输入框聚焦时边框变为 `Focus`，不叠加光晕。普通按钮聚焦绘制 2 pt 内缩 `Focus` 焦点环，主按钮使用 `OnAccent`；复选框与滑块聚焦绘制 2 pt 外环，焦点环不改变布局。
+- 自定义状态外观优先级：未显式声明 `Background` 的内置可点击控件沿用主题 `Hover`/`Pressed`（主按钮 `AccentHover`/`AccentPressed`）；一旦用户显式设置 `Background` 或使用 `StyleWhen` 覆盖背景，通用 hover 色不再无条件覆盖它。`Base` 无外观控件不画默认焦点环与底色，由组件/用户在 `BaseStyle` 与 `StyleWhen(Focused()/Hovered()/Pressed())` 中决定焦点可见性（仍须满足焦点可见与不只靠颜色区分的基线）。
 - 行高：单行与默认多行由 CoreText 的 ascent + descent 决定（`ceil`）；`Metrics.LineHeight`（默认 0）作为 `Wrap`/`TextArea` 最小行高 pt，自然高度、绘制、滚动、光标/选区与 IME 矩形共用同一行高。
 
 ## 语气与文案规则

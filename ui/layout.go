@@ -58,8 +58,12 @@ func (e *Engine) placeTree(n *Node, r Rect) {
 		e.syncTabsScroll(n)
 	}
 	switch n.kind {
-	case kindBox, kindRoot, kindScroll:
+	case kindBox, kindRoot, kindScroll, kindButton:
 		e.placeChildren(n, n.contentRect())
+	case kindCheckbox, kindSwitch, kindSlider:
+		if len(n.children) > 0 {
+			e.placeChildren(n, n.contentRect())
+		}
 	}
 }
 
@@ -188,16 +192,30 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			}
 		case kindButton:
 			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
-			w = m.Width
 			lh := math.Ceil(m.Ascent + m.Descent)
 			if lh <= 0 {
 				lh = n.st.FontSize
 			}
-			minInner := n.resolvedTheme().Metrics.ControlHeight - n.padY()
-			if minInner > lh {
-				lh = minInner
+			if len(n.children) > 0 {
+				cw, ch := e.measureContainer(n, maxW, maxH)
+				w = math.Max(0, cw-n.padX())
+				h = math.Max(0, ch-n.padY())
+				if n.text != "" {
+					if mw := m.Width; mw > w {
+						w = mw
+					}
+					if lh > h {
+						h = lh
+					}
+				}
+			} else {
+				w = m.Width
+				h = lh
 			}
-			h = lh
+			minInner := n.resolvedTheme().Metrics.ControlHeight - n.padY()
+			if !n.isBare() && minInner > h {
+				h = minInner
+			}
 		case kindRichText:
 			maxWrap := maxW
 			if n.st.Width.Mode == DimFixed {
@@ -242,6 +260,11 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			lineH, _ := e.multiLineHeight(n)
 			h = math.Max(60, float64(len(lines))*lineH)
 		case kindCheckbox:
+			if len(n.children) > 0 {
+				cw, ch := e.measureContainer(n, maxW, maxH)
+				w, h = math.Max(0, cw-n.padX()), math.Max(0, ch-n.padY())
+				break
+			}
 			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
 			line := math.Ceil(m.Ascent + m.Descent)
 			if line <= 0 {
@@ -256,8 +279,16 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			}
 			h = math.Max(box, line)
 		case kindSlider:
-			w = 180
-			h = 22
+			if len(n.children) > 0 {
+				cw, ch := e.measureContainer(n, maxW, maxH)
+				w, h = math.Max(0, cw-n.padX()), math.Max(0, ch-n.padY())
+				break
+			}
+			if n.dir == Vertical {
+				w, h = 22, 180
+			} else {
+				w, h = 180, 22
+			}
 		case kindColorPicker:
 			cw := maxW - n.padX()
 			if maxW <= 0 || math.IsInf(maxW, 0) || cw < 120 {
@@ -266,6 +297,11 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			w = cw
 			h = n.pickerNaturalContentHeight(cw)
 		case kindSwitch:
+			if len(n.children) > 0 {
+				cw, ch := e.measureContainer(n, maxW, maxH)
+				w, h = math.Max(0, cw-n.padX()), math.Max(0, ch-n.padY())
+				break
+			}
 			const trackW, trackH = 38.0, 22.0
 			gap := n.resolvedTheme().Metrics.SpaceSM
 			w = trackW

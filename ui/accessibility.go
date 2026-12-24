@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -20,6 +21,12 @@ const (
 	AXRoleStaticText  AXRole = "AXStaticText"
 	AXRoleProgress    AXRole = "AXProgressIndicator"
 	AXRoleColorWell   AXRole = "AXColorWell"
+
+	// Additional roles for custom components (v0.3.0).
+	AXRoleSwitch AXRole = "AXSwitch"
+	AXRoleGroup  AXRole = "AXGroup"
+	AXRoleTab    AXRole = "AXTab"
+	AXRoleLink   AXRole = "AXLink"
 )
 
 // AXNode describes one accessible widget for screen readers and other assistive
@@ -33,7 +40,17 @@ type AXNode struct {
 	Bounds       Rect
 	Enabled      bool
 	NumericValue bool
+	// Hint is optional assistive help text (mapped to native accessibilityHelp).
+	Hint string
+
+	target *Node
 }
+
+// Target returns the stable engine node identity that produced this snapshot
+// entry, suitable for node-ref actions via Engine.AccessibilityNodeAction even
+// after later snapshots reorder indices. It may point to a detached node if the
+// branch was removed since; actions on detached nodes are rejected.
+func (a AXNode) Target() *Node { return a.target }
 
 // AccessibilityLabel sets an explicit assistive-technology label on a node,
 // overriding its default label/value label. Pass an empty string to clear the
@@ -48,6 +65,86 @@ func (n *Node) AccessibilityLabel(label string) *Node {
 			n.engine.invalidateNow()
 		}
 	}
+	return n
+}
+
+// Role sets an explicit assistive-technology role on n, overriding built-in or
+// container default roles in AccessibilitySnapshot. An empty role clears the
+// override. Nodes with an explicit leaf role are atomic in the snapshot (their
+// decorative child Text nodes are not emitted as separate static-text items).
+func (n *Node) Role(role AXRole) *Node {
+	if n == nil {
+		return n
+	}
+	inter := n.ensureInter()
+	inter.axRole = role
+	inter.axRoleSet = role != ""
+	n.paintChanged()
+	return n
+}
+
+// AccessibilityValue sets an explicit AX value on n from a string, func() string,
+// *Signal[string] or *Memo[string] (panics on other types). When v is a
+// *Signal[string], AX SetValue actions ("setValue" on AccessibilityNodeAction or
+// native setAccessibilityValue:) also write back into that signal automatically
+// (unless OnAXSetValue is set).
+func (n *Node) AccessibilityValue(v any) *Node {
+	if n == nil {
+		return n
+	}
+	inter := n.ensureInter()
+	inter.axValueSet = true
+	switch x := v.(type) {
+	case *Signal[string]:
+		inter.axSetValue = func(s string) { x.Set(s) }
+		layer := x.Get
+		Bind(layer, func(s string) {
+			inter.axValue = s
+			n.paintChanged()
+		})
+	case *Memo[string]:
+		inter.axSetValue = nil
+		Bind(x.Get, func(s string) {
+			inter.axValue = s
+			n.paintChanged()
+		})
+	case func() string:
+		inter.axSetValue = nil
+		Bind(x, func(s string) {
+			inter.axValue = s
+			n.paintChanged()
+		})
+	case string:
+		inter.axSetValue = nil
+		inter.axValue = x
+		n.paintChanged()
+	default:
+		panic(fmt.Sprintf("ui: AccessibilityValue: unsupported value type %T", v))
+	}
+	return n
+}
+
+// AccessibilityHint sets optional assistive help text for n (bridged to native
+// accessibilityHelp). Empty string clears it.
+func (n *Node) AccessibilityHint(hint string) *Node {
+	if n == nil {
+		return n
+	}
+	inter := n.ensureInter()
+	inter.axHint = hint
+	n.paintChanged()
+	return n
+}
+
+// OnAXSetValue sets a custom handler for AX "setValue" actions on n. When set,
+// the handler is called first and its return value is returned; when nil, the
+// built-in text fields write their bound signal and nodes with
+// AccessibilityValue(*Signal[string]) write that signal.
+func (n *Node) OnAXSetValue(fn func(string) bool) *Node {
+	if n == nil {
+		return n
+	}
+	n.ensureInter().onSetValue = fn
 	return n
 }
 
@@ -68,6 +165,28 @@ func richPlainText(n *Node) string {
 	return b.String()
 }
 
+func childTextLabels(n *Node) string {
+	if n == nil {
+		return ""
+	}
+	var parts []string
+	for _, c := range n.children {
+		if c.detached {
+			continue
+		}
+		if c.kind == kindText || c.kind == kindWrap {
+			if s := strings.TrimSpace(c.text); s != "" {
+				parts = append(parts, s)
+			}
+		}
+	}
+	return strings.TrimSpace(strings.Join(parts, " "))
+}
+
+func axRoleIsContainer(role AXRole) bool {
+	return role == AXRoleGroup || role == AXRoleTabGroup
+}
+
 func (n *Node) selectedOptionLabel() string {
 	if n.selectedIndex >= 0 && n.selectedIndex < len(n.options) {
 		return n.options[n.selectedIndex]
@@ -83,8 +202,13 @@ func (n *Node) displayValueForSlider() string {
 // accessible nodes in the current laid-out, visible tree. Show-detached and
 // Scroll-clipped subtrees are excluded. Disabled controls are included with
 // Enabled=false so assistive technology can still announce them. Password
-// TextInput values are masked as bullets. The snapshot also stores internal
-// node targets consumed by AccessibilityAction(index, ...).
+// TextInput values are masked as bullets.
+//
+// Explicit Node.Role takes priority. Without an explicit role, ordinary Box
+// containers with OnClick default to AXButton and Focusable containers to
+// AXGroup. Each AXNode carries its stable Target() node ref for
+// AccessibilityNodeAction; AXNode.Target is also stored internally so index-based
+// AccessibilityAction keeps working for the latest snapshot.
 func (e *Engine) AccessibilitySnapshot() []AXNode {
 	if e == nil || e.closed.Load() {
 		return nil
@@ -92,16 +216,38 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 	e.ensureLayout()
 	out := make([]AXNode, 0, 16)
 	targets := make([]*Node, 0, 16)
-	traverseVisible(e.root, nil, func(n *Node) {
+	add := func(a AXNode, n *Node) {
+		if n != nil && n.inter != nil {
+			if n.inter.axHint != "" {
+				a.Hint = n.inter.axHint
+			}
+			if n.inter.axValueSet {
+				a.Value = n.inter.axValue
+			}
+		}
+		a.target = n
+		out = append(out, a)
+		targets = append(targets, n)
+	}
+
+	var walk func(n *Node, clip *Rect)
+	walk = func(n *Node, clip *Rect) {
+		if n == nil || n.detached {
+			return
+		}
+		if clip != nil && !rectsOverlap(*clip, n.abs) {
+			return
+		}
 		enabled := !n.effectiveDisabled()
 		b := n.Bounds()
-		appendNode := func(a AXNode) {
-			out = append(out, a)
-			targets = append(targets, n)
-		}
+		emitted := false
+		explicitLeaf := false
+		prevLen := len(out)
+
 		switch n.kind {
 		case kindButton:
-			appendNode(AXNode{Role: AXRoleButton, Label: firstNonEmpty(n.axLabel, n.text, "Button"), Enabled: enabled, Bounds: b})
+			add(AXNode{Role: AXRoleButton, Label: firstNonEmpty(n.axLabel, n.text, childTextLabels(n), "Button"), Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindCheckbox:
 			v := "0"
 			if n.checkedFlag {
@@ -110,32 +256,40 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 			if n.indeterminate {
 				v = "2"
 			}
-			appendNode(AXNode{Role: AXRoleCheckBox, Label: firstNonEmpty(n.axLabel, n.text, "Checkbox"), Value: v, NumericValue: true, Enabled: enabled, Bounds: b})
+			add(AXNode{Role: AXRoleCheckBox, Label: firstNonEmpty(n.axLabel, n.text, "Checkbox"), Value: v, NumericValue: true, Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindSwitch:
 			v := "0"
 			if n.checkedFlag {
 				v = "1"
 			}
-			appendNode(AXNode{Role: AXRoleCheckBox, Label: firstNonEmpty(n.axLabel, n.text, "Switch"), Value: v, NumericValue: true, Enabled: enabled, Bounds: b})
+			add(AXNode{Role: AXRoleCheckBox, Label: firstNonEmpty(n.axLabel, n.text, "Switch"), Value: v, NumericValue: true, Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindTextInput:
 			val := n.text
 			if n.password {
 				val = strings.Repeat("•", len([]rune(val)))
 			}
-			appendNode(AXNode{Role: AXRoleTextField, Label: firstNonEmpty(n.axLabel, n.placeholder, "Text input"), Value: val, Enabled: enabled, Bounds: b})
+			add(AXNode{Role: AXRoleTextField, Label: firstNonEmpty(n.axLabel, n.placeholder, "Text input"), Value: val, Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindTextArea:
-			appendNode(AXNode{Role: AXRoleTextArea, Label: firstNonEmpty(n.axLabel, n.placeholder, "Text area"), Value: n.text, Enabled: enabled, Bounds: b})
+			add(AXNode{Role: AXRoleTextArea, Label: firstNonEmpty(n.axLabel, n.placeholder, "Text area"), Value: n.text, Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindSlider:
-			appendNode(AXNode{Role: AXRoleSlider, Label: firstNonEmpty(n.axLabel, n.text, "Slider"), Value: n.displayValueForSlider(), NumericValue: true, Enabled: enabled, Bounds: b})
+			add(AXNode{Role: AXRoleSlider, Label: firstNonEmpty(n.axLabel, n.text, "Slider"), Value: n.displayValueForSlider(), NumericValue: true, Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindColorPicker:
-			appendNode(AXNode{Role: AXRoleColorWell, Label: firstNonEmpty(n.axLabel, "Color picker"), Value: colorHexString(n.currentPickerColor(), n.pickerAlpha), Enabled: enabled, Bounds: b})
+			add(AXNode{Role: AXRoleColorWell, Label: firstNonEmpty(n.axLabel, "Color picker"), Value: colorHexString(n.currentPickerColor(), n.pickerAlpha), Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindSelect:
-			appendNode(AXNode{Role: AXRolePopUpButton, Label: firstNonEmpty(n.axLabel, "Select"), Value: n.selectedOptionLabel(), Enabled: enabled, Bounds: b})
+			add(AXNode{Role: AXRolePopUpButton, Label: firstNonEmpty(n.axLabel, "Select"), Value: n.selectedOptionLabel(), Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindTabs:
-			out = append(out, AXNode{Role: AXRoleTabGroup, Label: firstNonEmpty(n.axLabel, "Tabs"), Value: n.selectedOptionLabel(), Enabled: enabled, Bounds: b})
-			targets = append(targets, n)
+			add(AXNode{Role: AXRoleTabGroup, Label: firstNonEmpty(n.axLabel, "Tabs"), Value: n.selectedOptionLabel(), Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindProgress:
-			appendNode(AXNode{Role: AXRoleProgress, Label: firstNonEmpty(n.axLabel, "Progress"), Value: strconv.FormatFloat(n.progressVal, 'g', -1, 64), NumericValue: true, Enabled: enabled, Bounds: b})
+			add(AXNode{Role: AXRoleProgress, Label: firstNonEmpty(n.axLabel, "Progress"), Value: strconv.FormatFloat(n.progressVal, 'g', -1, 64), NumericValue: true, Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindText, kindWrap, kindRichText:
 			lbl := n.axLabel
 			if lbl == "" {
@@ -146,77 +300,223 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 				}
 			}
 			if lbl != "" {
-				appendNode(AXNode{Role: AXRoleStaticText, Label: lbl, Enabled: enabled, Bounds: b})
+				add(AXNode{Role: AXRoleStaticText, Label: lbl, Enabled: enabled, Bounds: b}, n)
+				emitted = true
 			}
 		}
-	})
+
+		if n.inter != nil && n.inter.axRoleSet && n.inter.axRole != "" {
+			r := n.inter.axRole
+			if emitted && len(out) > prevLen {
+				// Override only the entry appended for this exact node.
+				out[prevLen].Role = r
+			} else if !emitted {
+				val, num := "", false
+				if n.inter.axValueSet {
+					val = n.inter.axValue
+				}
+				add(AXNode{Role: r, Label: firstNonEmpty(n.axLabel, n.text, childTextLabels(n)), Value: val, NumericValue: num, Enabled: enabled, Bounds: b}, n)
+			}
+			explicitLeaf = !axRoleIsContainer(r)
+		} else if !emitted && n.kind == kindBox {
+			if n.onClick != nil {
+				val := ""
+				if n.inter != nil && n.inter.axValueSet {
+					val = n.inter.axValue
+				}
+				add(AXNode{Role: AXRoleButton, Label: firstNonEmpty(n.axLabel, n.text, childTextLabels(n)), Value: val, Enabled: enabled, Bounds: b}, n)
+			} else if n.focusable() {
+				val := ""
+				if n.inter != nil && n.inter.axValueSet {
+					val = n.inter.axValue
+				}
+				add(AXNode{Role: AXRoleGroup, Label: n.axLabel, Value: val, Enabled: enabled, Bounds: b}, n)
+			}
+		}
+
+		next := clip
+		if n.kind == kindScroll {
+			cr := n.contentRect()
+			if clip != nil {
+				inter := Rect{
+					X: max(clip.X, cr.X),
+					Y: max(clip.Y, cr.Y),
+					W: min(clip.X+clip.W, cr.X+cr.W) - max(clip.X, cr.X),
+					H: min(clip.Y+clip.H, cr.Y+cr.H) - max(clip.Y, cr.Y),
+				}
+				if inter.W <= 0 || inter.H <= 0 {
+					return
+				}
+				next = &inter
+			} else {
+				next = &cr
+			}
+		}
+		if explicitLeaf {
+			return
+		}
+		for _, c := range n.children {
+			walk(c, next)
+		}
+	}
+	walk(e.root, nil)
 	e.axTargets = targets
 	return out
 }
 
-// AccessibilityAction performs an assistive-technology action on the element at
-// index of the last AccessibilitySnapshot:
-//   - "press": activates Button (via normal press/release click path), toggles
-//     Checkbox/Switch, focuses TextInput/TextArea/Select (Select focuses without
-//     opening a modal menu in programmatic calls). Returns true when handled.
-//   - "increment" / "decrement": adjusts a Slider by one step (honoring .Step).
+// AccessibilityNodeAction performs an assistive-technology action on a specific
+// node ref obtained from AXNode.Target() (or directly from a Node handle).
+// Unlike index-based actions it is immune to snapshot index reordering.
+// Supported actions:
+//   - "press": built-in activation (button click, Checkbox/Switch toggle, focus
+//     TextInput/TextArea/Select/ColorPicker); for custom nodes calls OnClick when
+//     set, otherwise delivers Enter through the node's OnKey bubble chain.
+//   - "increment" / "decrement": adjusts Slider/ColorPicker (honoring Step) or
+//     delivers "Right" / "Left" through the custom node's OnKey chain.
+//   - "setValue" with value[0]: calls OnAXSetValue when set, else updates built-in
+//     text fields or the AccessibilityValue(*Signal[string]) signal.
 //
-// Disabled, detached, or closed-engine elements reject all actions.
-func (e *Engine) AccessibilityAction(index int, action string) bool {
-	if e == nil || e.closed.Load() || index < 0 || index >= len(e.axTargets) {
-		return false
-	}
-	n := e.axTargets[index]
-	if n == nil || n.detached || n.effectiveDisabled() {
+// Disabled, detached, foreign-engine, unmounted or closed-engine targets reject
+// all actions and return false.
+func (e *Engine) AccessibilityNodeAction(target *Node, action string, value ...string) bool {
+	if e == nil || e.closed.Load() || target == nil || target.engine != e ||
+		target.detached || target.effectiveDisabled() || !nodeAttached(e.root, target) {
 		return false
 	}
 	switch action {
 	case "press":
-		switch n.kind {
+		switch target.kind {
 		case kindButton:
-			r := n.contentRect()
+			r := target.contentRect()
 			cx, cy := r.X+r.W/2, r.Y+r.H/2
 			e.HandleMouseDown(cx, cy, 0)
 			e.HandleMouseUp(cx, cy, 0)
 			return true
 		case kindCheckbox, kindSwitch:
-			e.setFocused(n)
-			e.toggleCheckbox(n)
+			e.setFocused(target)
+			e.toggleCheckbox(target)
 			return true
 		case kindTextInput, kindTextArea, kindSelect, kindColorPicker:
-			e.setFocused(n)
+			e.setFocused(target)
+			e.invalidateNow()
+			return true
+		}
+		if target.onClick != nil {
+			target.onClick()
+			e.invalidateNow()
+			return true
+		}
+		if target.keyHandler() != nil || hasAncestorKeyHandler(target) {
+			if target.focusable() {
+				e.setFocused(target)
+			}
+			handled := e.bubbleKey(target, KeyEvent{Key: "Enter"})
+			e.invalidateNow()
+			return handled
+		}
+		if target.focusable() {
+			e.setFocused(target)
 			e.invalidateNow()
 			return true
 		}
 		return false
+
 	case "increment", "decrement":
-		if n.kind == kindColorPicker {
+		if target.kind == kindColorPicker {
 			dir := 2.0
 			if action == "decrement" {
 				dir = -2
 			}
-			e.applyPickerHSVA(n, n.pickerH+dir, n.pickerS, n.pickerV, n.pickerA)
+			e.applyPickerHSVA(target, target.pickerH+dir, target.pickerS, target.pickerV, target.pickerA)
 			return true
 		}
-		if n.kind != kindSlider {
+		if target.kind == kindSlider {
+			dir := 1.0
+			if action == "decrement" {
+				dir = -1
+			}
+			step := target.sliderStep
+			if step <= 0 {
+				step = (target.sliderMax - target.sliderMin) / 100
+			}
+			if step <= 0 {
+				return false
+			}
+			e.setSliderValue(target, target.sliderValue+dir*step)
+			return true
+		}
+		if target.keyHandler() != nil || hasAncestorKeyHandler(target) {
+			key := "Right"
+			if action == "decrement" {
+				key = "Left"
+			}
+			handled := e.bubbleKey(target, KeyEvent{Key: key})
+			if handled {
+				e.invalidateNow()
+			}
+			return handled
+		}
+		return false
+
+	case "setValue":
+		if len(value) == 0 {
 			return false
 		}
-		dir := 1.0
-		if action == "decrement" {
-			dir = -1
+		v := value[0]
+		if target.inter != nil && target.inter.onSetValue != nil {
+			ok := target.inter.onSetValue(v)
+			if ok {
+				e.invalidateNow()
+			}
+			return ok
 		}
-		step := n.sliderStep
-		if step <= 0 {
-			step = (n.sliderMax - n.sliderMin) / 100
+		if target.kind == kindTextInput || target.kind == kindTextArea {
+			if target.kind == kindTextInput {
+				v = strings.ReplaceAll(strings.ReplaceAll(v, "\r\n", " "), "\n", " ")
+				v = strings.ReplaceAll(v, "\r", " ")
+			}
+			e.setTextValue(target, v)
+			target.caret = len([]rune(target.text))
+			target.selAnchor = target.caret
+			target.markNodeChanged()
+			e.invalidateNow()
+			return true
 		}
-		if step <= 0 {
-			return false
+		if target.inter != nil && target.inter.axSetValue != nil {
+			target.inter.axSetValue(v)
+			e.invalidateNow()
+			return true
 		}
-		e.setSliderValue(n, n.sliderValue+dir*step)
-		return true
-	default:
 		return false
 	}
+	return false
+}
+
+func hasAncestorKeyHandler(n *Node) bool {
+	for p := n; p != nil; p = p.parent {
+		if p.keyHandler() != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (n *Node) markNodeChanged() {
+	if n.kind == kindTextInput {
+		n.engine.markNodeLayout(n, false)
+	} else {
+		n.engine.markNodeLayout(n, true)
+	}
+}
+
+// AccessibilityAction performs an assistive-technology action on the element at
+// index of the last AccessibilitySnapshot. It delegates to
+// AccessibilityNodeAction using the stored node target.
+func (e *Engine) AccessibilityAction(index int, action string) bool {
+	if e == nil || e.closed.Load() || index < 0 || index >= len(e.axTargets) {
+		return false
+	}
+	return e.AccessibilityNodeAction(e.axTargets[index], action)
 }
 
 // AccessibilityPerformPress is shorthand for AccessibilityAction(index, "press").

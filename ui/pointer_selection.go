@@ -7,7 +7,7 @@ func pointerBlockingNode(n *Node) bool {
 	if n == nil {
 		return false
 	}
-	if n.onClick != nil {
+	if n.onClick != nil || n.customInteractive() || n.focusable() {
 		return true
 	}
 	switch n.kind {

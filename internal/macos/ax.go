@@ -13,9 +13,12 @@ import (
 )
 
 type axActions struct {
-	press func() bool
-	inc   func() bool
-	dec   func() bool
+	press    func() bool
+	inc      func() bool
+	dec      func() bool
+	setValue func(string) bool
+	// value holds a retained ObjC id (NSString or NSNumber) for accessibilityValue.
+	value id
 }
 
 var (
@@ -34,6 +37,21 @@ func registerAXClasses() {
 			}),
 			method("accessibilityDecrement", func(self id, _ objc.SEL) {
 				axRun(self, 2)
+			}),
+			method("accessibilityValue", func(self id, _ objc.SEL) id {
+				return axCurrentValue(self)
+			}),
+			method("setAccessibilityValue:", func(self id, _ objc.SEL, val id) {
+				axSetValue(self, val)
+			}),
+			method("dealloc", func(self id, cmd objc.SEL) {
+				// Action closures survive AX array cache rebuilds so assistive clients
+				// holding a cached element ref can still invoke actions; they are
+				// released here when the element itself is deallocated.
+				if v, ok := axActionStore.LoadAndDelete(uintptr(self)); ok {
+					release(v.(*axActions).value)
+				}
+				self.SendSuper(cmd)
 			}),
 		})
 	})
@@ -58,6 +76,37 @@ func axRun(self id, op int) bool {
 		}
 	}
 	return false
+}
+
+func axCurrentValue(self id) id {
+	if v, ok := axActionStore.Load(uintptr(self)); ok {
+		return v.(*axActions).value
+	}
+	return 0
+}
+
+// axSetValue handles native setAccessibilityValue: from AppKit AX clients. On a
+// handled setValue callback, the element's accessible value is updated in place
+// (retaining the new value before releasing the old one) so synchronous reads
+// and subsequent AX queries see the new value.
+func axSetValue(self id, val id) {
+	v, ok := axActionStore.Load(uintptr(self))
+	if !ok {
+		return
+	}
+	a := v.(*axActions)
+	if a.setValue == nil {
+		return
+	}
+	s := ""
+	if val != 0 {
+		s = goString(send(val, "description"))
+	}
+	if a.setValue(s) {
+		old := a.value
+		a.value = retain(val)
+		release(old)
+	}
 }
 
 func autoreleaseString(s string) id {
@@ -96,6 +145,7 @@ func viewAXChildren(view id) id {
 
 	snapFn := st.callbacks.OnAXSnapshot
 	actFn := st.callbacks.OnAXAction
+	nodeActFn := st.callbacks.OnAXNodeAction
 	nodes := []ui.AXNode(nil)
 	if snapFn != nil {
 		nodes = snapFn()
@@ -124,34 +174,58 @@ func viewAXChildren(view id) id {
 			send(el, "setAccessibilityParent:", uintptr(view))
 			release(roleS)
 			release(labelS)
+			// Retain initial value into axActions without calling our overridden
+			// setAccessibilityValue: (initial snapshot must not write back to app signals).
+			var initialVal id
 			if a.Value != "" {
 				if a.NumericValue {
 					if num, err := strconv.ParseFloat(a.Value, 64); err == nil {
-						numObj := numFn(class("NSNumber"), sel("numberWithDouble:"), num)
-						send(el, "setAccessibilityValue:", uintptr(numObj))
+						initialVal = numFn(class("NSNumber"), sel("numberWithDouble:"), num)
+						retain(initialVal)
 					}
 				} else {
-					valS := nsString(a.Value)
-					send(el, "setAccessibilityValue:", uintptr(valS))
-					release(valS)
+					// nsString returns an owned (+1) reference already; axActions
+					// takes ownership of that single reference and dealloc releases it.
+					initialVal = nsString(a.Value)
 				}
 			}
 			send(el, "setAccessibilityEnabled:", boolArg(a.Enabled))
+			if a.Hint != "" {
+				hintS := nsString(a.Hint)
+				send(el, "setAccessibilityHelp:", uintptr(hintS))
+				release(hintS)
+			}
 			idS := nsString("kite-ax-" + strconv.Itoa(i))
 			send(el, "setAccessibilityIdentifier:", uintptr(idS))
 			release(idS)
 
+			// Bind actions to the stable node reference and node-identity callback
+			// rather than snapshot index i (which can be stale relative to later
+			// snapshots or tree reorders). Legacy index callbacks only serve tests
+			// or embedders that do not install OnAXNodeAction.
 			actFnLocal := actFn
+			nodeActFnLocal := nodeActFn
+			nodeRef := a.Target()
 			idx := i
+			callAction := func(action, val string) bool {
+				if nodeActFnLocal != nil {
+					return nodeActFnLocal(nodeRef, action, val)
+				}
+				return actFnLocal != nil && actFnLocal(idx, action)
+			}
 			axActionStore.Store(uintptr(el), &axActions{
+				value: initialVal,
 				press: func() bool {
-					return actFnLocal != nil && actFnLocal(idx, "press")
+					return callAction("press", "")
 				},
 				inc: func() bool {
-					return actFnLocal != nil && actFnLocal(idx, "increment")
+					return callAction("increment", "")
 				},
 				dec: func() bool {
-					return actFnLocal != nil && actFnLocal(idx, "decrement")
+					return callAction("decrement", "")
+				},
+				setValue: func(s string) bool {
+					return callAction("setValue", s)
 				},
 			})
 			send(arr, "addObject:", uintptr(el))
@@ -174,7 +248,6 @@ func cleanupViewAX(st *viewState) {
 	}
 	for _, el := range st.axElems {
 		if el != 0 {
-			axActionStore.Delete(uintptr(el))
 			release(el)
 		}
 	}

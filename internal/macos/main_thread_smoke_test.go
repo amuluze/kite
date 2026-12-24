@@ -567,6 +567,11 @@ func runWindowLifecycleMainThreadSmoke() error {
 	cleanupViewAX(w.state)
 	w.state.callbacks = savedAXCB
 
+	// 4g. Custom AX roles/help/SetValue/node-ref cached actions and native focus-loss release.
+	if err := runCustomAXBridgeSmoke(a, w); err != nil {
+		return fmt.Errorf("custom AX bridge smoke failed: %w", err)
+	}
+
 	// 5. Window close lifecycle, registry cleanup, and OnClosed/OnClose once semantics.
 	w.Close()
 	if !w.closed.Load() || onCloseCalls != 1 {

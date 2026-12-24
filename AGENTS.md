@@ -113,4 +113,4 @@ npm run doc:check    # 门禁自测 + 源级对账 + 类型检查 + 构建 + 站
 
 ## 发布与版本
 
-当前版本为 `v0.2.0`（首发公开 tag 为 `v0.1.0`），采用 Apache License 2.0（见 `LICENSE`）。分发形式为源码与 Go module（GitHub Release 附源码归档与发行说明），在 pre-1.0 版本不分发未公证 `.app`。内置 `kite build` 已支持 `.app` 打包、`universal2` 合并与 ad-hoc/指定 identity 的 codesign 签名校验；Developer ID 公证、DMG、签名 Release 流水线与自动更新尚未集成。后续 P1–P3 版本迭代方案见 `.plans/roadmap-v0-2-v1.md`。
+当前版本为 `v0.3.0`（首发公开 tag 为 `v0.1.0`），采用 Apache License 2.0（见 `LICENSE`）。分发形式为源码与 Go module（GitHub Release 附源码归档与发行说明），在 pre-1.0 版本不分发未公证 `.app`。内置 `kite build` 已支持 `.app` 打包、`universal2` 合并与 ad-hoc/指定 identity 的 codesign 签名校验；Developer ID 公证、DMG、签名 Release 流水线与自动更新尚未集成。后续 P1–P3 版本迭代方案见 `.plans/roadmap-v0-2-v1.md`。

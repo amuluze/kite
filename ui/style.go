@@ -115,6 +115,11 @@ const (
 	stylePropMarginLeft
 	stylePropGap
 	stylePropRadius
+	stylePropBorderWidth
+	stylePropFontWeight
+	stylePropTextAlign
+	stylePropAlign
+	stylePropJustify
 )
 
 // LengthValue is what Width and Height accept: a Dim, a point number (int or
@@ -132,7 +137,7 @@ type LengthValue interface {
 func Disabled[V BoolValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
 		layer := n.bindStyleProp(stylePropDisabled)
-		bindBool(v, func(b bool) {
+		Bind(readBoolValue(n, v), func(b bool) {
 			if !n.ownsStyleProp(stylePropDisabled, layer) {
 				return
 			}
@@ -179,9 +184,11 @@ func (n *Node) applyAttrs(attrs ...Attr) {
 // earlier bindings for that property.
 func (n *Node) claimStyleProp(p styleProp) uint32 {
 	n.styleSeq++
-	if n.styleOwners != nil {
-		n.styleOwners[p] = n.styleSeq
+	if n.styleOwners == nil {
+		n.styleOwners = make(map[styleProp]uint32)
 	}
+	n.styleOwners[p] = n.styleSeq
+	n.notePlainStyleClaim(p, n.styleSeq)
 	return n.styleSeq
 }
 
@@ -193,6 +200,7 @@ func (n *Node) bindStyleProp(p styleProp) uint32 {
 		n.styleOwners = make(map[styleProp]uint32)
 	}
 	n.styleOwners[p] = n.styleSeq
+	n.notePlainStyleClaim(p, n.styleSeq)
 	return n.styleSeq
 }
 
@@ -272,36 +280,35 @@ func Height[V LengthValue](v V) Attr {
 	return lengthAttr(stylePropHeight, "Height", v)
 }
 
+func writeDimField(st *styleState, prop styleProp, d Dim) {
+	switch prop {
+	case stylePropWidth:
+		st.Width = d
+	case stylePropHeight:
+		st.Height = d
+	case stylePropMinWidth:
+		st.MinWidth = d
+	case stylePropMaxWidth:
+		st.MaxWidth = d
+	case stylePropMinHeight:
+		st.MinHeight = d
+	case stylePropMaxHeight:
+		st.MaxHeight = d
+	}
+}
+
 func lengthAttr(prop styleProp, name string, v any) Attr {
 	isConstraint := prop == stylePropMinWidth || prop == stylePropMaxWidth || prop == stylePropMinHeight || prop == stylePropMaxHeight
-	setDim := func(n *Node, d Dim) {
-		if isConstraint && d.Mode == DimFill {
-			panic(fmt.Sprintf("ui: %s: \"fill\" is not a constraint (use Px, Percent, or Dim{} to clear)", name))
-		}
-		switch prop {
-		case stylePropWidth:
-			n.st.Width = d
-		case stylePropHeight:
-			n.st.Height = d
-		case stylePropMinWidth:
-			n.st.MinWidth = d
-		case stylePropMaxWidth:
-			n.st.MaxWidth = d
-		case stylePropMinHeight:
-			n.st.MinHeight = d
-		case stylePropMaxHeight:
-			n.st.MaxHeight = d
-		}
-		n.styleChanged()
-	}
 	if isStaticLength(v) {
 		d := staticDim(v, name)
 		return Attr{apply: func(n *Node) {
 			if isConstraint && d.Mode == DimFill {
 				panic(fmt.Sprintf("ui: %s: \"fill\" is not a constraint (use Px, Percent, or Dim{} to clear)", name))
 			}
-			n.claimStyleProp(prop)
-			setDim(n, d)
+			layer := n.bindStyleProp(prop)
+			if n.writeStyledProp(prop, layer, func(st *styleState) { writeDimField(st, prop, d) }) {
+				n.styleChanged()
+			}
 		}}
 	}
 	var bindFn func(func(Dim))
@@ -330,8 +337,11 @@ func lengthAttr(prop styleProp, name string, v any) Attr {
 	return Attr{apply: func(n *Node) {
 		layer := n.bindStyleProp(prop)
 		bindFn(func(d Dim) {
-			if n.ownsStyleProp(prop, layer) {
-				setDim(n, d)
+			if isConstraint && d.Mode == DimFill {
+				panic(fmt.Sprintf("ui: %s: \"fill\" is not a constraint (use Px, Percent, or Dim{} to clear)", name))
+			}
+			if n.writeStyledProp(prop, layer, func(st *styleState) { writeDimField(st, prop, d) }) {
+				n.styleChanged()
 			}
 		})
 	}}
@@ -406,12 +416,11 @@ func FillHeight() Attr {
 	}}
 }
 
-func edgeNumberApply[V NumberValue](prop styleProp, v V, set func(n *Node, x float64)) func(*Node) {
+func edgeNumberApply[V NumberValue](prop styleProp, v V, set func(s *styleState, x float64)) func(*Node) {
 	return func(n *Node) {
 		layer := n.bindStyleProp(prop)
 		bindNumber(v, func(x float64) {
-			if n.ownsStyleProp(prop, layer) {
-				set(n, x)
+			if n.writeStyledProp(prop, layer, func(st *styleState) { set(st, x) }) {
 				n.styleChanged()
 			}
 		})
@@ -428,24 +437,12 @@ func Padding[V NumberValue](v V) Attr {
 			layers[i] = n.bindStyleProp(p)
 		}
 		bindNumber(v, func(x float64) {
-			changed := false
-			if n.ownsStyleProp(props[0], layers[0]) {
-				n.st.PaddingTop = x
-				changed = true
-			}
-			if n.ownsStyleProp(props[1], layers[1]) {
-				n.st.PaddingRight = x
-				changed = true
-			}
-			if n.ownsStyleProp(props[2], layers[2]) {
-				n.st.PaddingBottom = x
-				changed = true
-			}
-			if n.ownsStyleProp(props[3], layers[3]) {
-				n.st.PaddingLeft = x
-				changed = true
-			}
-			if changed {
+			live := false
+			live = n.writeStyledProp(props[0], layers[0], func(st *styleState) { st.PaddingTop = x }) || live
+			live = n.writeStyledProp(props[1], layers[1], func(st *styleState) { st.PaddingRight = x }) || live
+			live = n.writeStyledProp(props[2], layers[2], func(st *styleState) { st.PaddingBottom = x }) || live
+			live = n.writeStyledProp(props[3], layers[3], func(st *styleState) { st.PaddingLeft = x }) || live
+			if live {
 				n.styleChanged()
 			}
 		})
@@ -455,26 +452,26 @@ func Padding[V NumberValue](v V) Attr {
 // PaddingXY sets horizontal and vertical padding with NumberValue inputs.
 func PaddingXY[X NumberValue, Y NumberValue](x X, y Y) Attr {
 	return Attr{apply: func(n *Node) {
-		edgeNumberApply[X](stylePropPaddingLeft, x, func(n *Node, v float64) { n.st.PaddingLeft = v })(n)
-		edgeNumberApply[X](stylePropPaddingRight, x, func(n *Node, v float64) { n.st.PaddingRight = v })(n)
-		edgeNumberApply[Y](stylePropPaddingTop, y, func(n *Node, v float64) { n.st.PaddingTop = v })(n)
-		edgeNumberApply[Y](stylePropPaddingBottom, y, func(n *Node, v float64) { n.st.PaddingBottom = v })(n)
+		edgeNumberApply[X](stylePropPaddingLeft, x, func(s *styleState, v float64) { s.PaddingLeft = v })(n)
+		edgeNumberApply[X](stylePropPaddingRight, x, func(s *styleState, v float64) { s.PaddingRight = v })(n)
+		edgeNumberApply[Y](stylePropPaddingTop, y, func(s *styleState, v float64) { s.PaddingTop = v })(n)
+		edgeNumberApply[Y](stylePropPaddingBottom, y, func(s *styleState, v float64) { s.PaddingBottom = v })(n)
 	}}
 }
 
 // PaddingLTRB sets left, top, right and bottom padding with NumberValue inputs.
 func PaddingLTRB[L NumberValue, T NumberValue, R NumberValue, B NumberValue](l L, t T, r R, b B) Attr {
 	return Attr{apply: func(n *Node) {
-		edgeNumberApply[L](stylePropPaddingLeft, l, func(n *Node, v float64) { n.st.PaddingLeft = v })(n)
-		edgeNumberApply[T](stylePropPaddingTop, t, func(n *Node, v float64) { n.st.PaddingTop = v })(n)
-		edgeNumberApply[R](stylePropPaddingRight, r, func(n *Node, v float64) { n.st.PaddingRight = v })(n)
-		edgeNumberApply[B](stylePropPaddingBottom, b, func(n *Node, v float64) { n.st.PaddingBottom = v })(n)
+		edgeNumberApply[L](stylePropPaddingLeft, l, func(s *styleState, v float64) { s.PaddingLeft = v })(n)
+		edgeNumberApply[T](stylePropPaddingTop, t, func(s *styleState, v float64) { s.PaddingTop = v })(n)
+		edgeNumberApply[R](stylePropPaddingRight, r, func(s *styleState, v float64) { s.PaddingRight = v })(n)
+		edgeNumberApply[B](stylePropPaddingBottom, b, func(s *styleState, v float64) { s.PaddingBottom = v })(n)
 	}}
 }
 
 // Gap sets spacing between children; accepts NumberValue for reactive spacing.
 func Gap[V NumberValue](v V) Attr {
-	return Attr{apply: edgeNumberApply(stylePropGap, v, func(n *Node, x float64) { n.st.Gap = x })}
+	return Attr{apply: edgeNumberApply(stylePropGap, v, func(s *styleState, x float64) { s.Gap = x })}
 }
 
 // Margin sets all four outer margins; accepts NumberValue (reactive-capable).
@@ -486,24 +483,12 @@ func Margin[V NumberValue](v V) Attr {
 			layers[i] = n.bindStyleProp(p)
 		}
 		bindNumber(v, func(x float64) {
-			changed := false
-			if n.ownsStyleProp(props[0], layers[0]) {
-				n.st.MarginTop = x
-				changed = true
-			}
-			if n.ownsStyleProp(props[1], layers[1]) {
-				n.st.MarginRight = x
-				changed = true
-			}
-			if n.ownsStyleProp(props[2], layers[2]) {
-				n.st.MarginBottom = x
-				changed = true
-			}
-			if n.ownsStyleProp(props[3], layers[3]) {
-				n.st.MarginLeft = x
-				changed = true
-			}
-			if changed {
+			live := false
+			live = n.writeStyledProp(props[0], layers[0], func(st *styleState) { st.MarginTop = x }) || live
+			live = n.writeStyledProp(props[1], layers[1], func(st *styleState) { st.MarginRight = x }) || live
+			live = n.writeStyledProp(props[2], layers[2], func(st *styleState) { st.MarginBottom = x }) || live
+			live = n.writeStyledProp(props[3], layers[3], func(st *styleState) { st.MarginLeft = x }) || live
+			if live {
 				n.styleChanged()
 			}
 		})
@@ -513,20 +498,20 @@ func Margin[V NumberValue](v V) Attr {
 // MarginXY sets horizontal and vertical outer margins.
 func MarginXY[X NumberValue, Y NumberValue](x X, y Y) Attr {
 	return Attr{apply: func(n *Node) {
-		edgeNumberApply[X](stylePropMarginLeft, x, func(n *Node, v float64) { n.st.MarginLeft = v })(n)
-		edgeNumberApply[X](stylePropMarginRight, x, func(n *Node, v float64) { n.st.MarginRight = v })(n)
-		edgeNumberApply[Y](stylePropMarginTop, y, func(n *Node, v float64) { n.st.MarginTop = v })(n)
-		edgeNumberApply[Y](stylePropMarginBottom, y, func(n *Node, v float64) { n.st.MarginBottom = v })(n)
+		edgeNumberApply[X](stylePropMarginLeft, x, func(s *styleState, v float64) { s.MarginLeft = v })(n)
+		edgeNumberApply[X](stylePropMarginRight, x, func(s *styleState, v float64) { s.MarginRight = v })(n)
+		edgeNumberApply[Y](stylePropMarginTop, y, func(s *styleState, v float64) { s.MarginTop = v })(n)
+		edgeNumberApply[Y](stylePropMarginBottom, y, func(s *styleState, v float64) { s.MarginBottom = v })(n)
 	}}
 }
 
 // MarginLTRB sets left, top, right and bottom outer margins.
 func MarginLTRB[L NumberValue, T NumberValue, R NumberValue, B NumberValue](l L, t T, r R, b B) Attr {
 	return Attr{apply: func(n *Node) {
-		edgeNumberApply[L](stylePropMarginLeft, l, func(n *Node, v float64) { n.st.MarginLeft = v })(n)
-		edgeNumberApply[T](stylePropMarginTop, t, func(n *Node, v float64) { n.st.MarginTop = v })(n)
-		edgeNumberApply[R](stylePropMarginRight, r, func(n *Node, v float64) { n.st.MarginRight = v })(n)
-		edgeNumberApply[B](stylePropMarginBottom, b, func(n *Node, v float64) { n.st.MarginBottom = v })(n)
+		edgeNumberApply[L](stylePropMarginLeft, l, func(s *styleState, v float64) { s.MarginLeft = v })(n)
+		edgeNumberApply[T](stylePropMarginTop, t, func(s *styleState, v float64) { s.MarginTop = v })(n)
+		edgeNumberApply[R](stylePropMarginRight, r, func(s *styleState, v float64) { s.MarginRight = v })(n)
+		edgeNumberApply[B](stylePropMarginBottom, b, func(s *styleState, v float64) { s.MarginBottom = v })(n)
 	}}
 }
 
@@ -605,16 +590,20 @@ func Basis(v Dim) Attr {
 // Align sets cross-axis alignment of children.
 func Align(a AlignMode) Attr {
 	return Attr{apply: func(n *Node) {
-		n.st.Align = a
-		n.styleChanged()
+		layer := n.bindStyleProp(stylePropAlign)
+		if n.writeStyledProp(stylePropAlign, layer, func(st *styleState) { st.Align = a }) {
+			n.styleChanged()
+		}
 	}}
 }
 
 // Justify sets main-axis alignment of children.
 func Justify(j JustifyMode) Attr {
 	return Attr{apply: func(n *Node) {
-		n.st.Justify = j
-		n.styleChanged()
+		layer := n.bindStyleProp(stylePropJustify)
+		if n.writeStyledProp(stylePropJustify, layer, func(st *styleState) { st.Justify = j }) {
+			n.styleChanged()
+		}
 	}}
 }
 
@@ -666,10 +655,13 @@ func Background[V ColorValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
 		layer := n.bindStyleProp(stylePropBackground)
 		bindColor(v, func(c Color) {
-			if !n.ownsStyleProp(stylePropBackground, layer) {
-				return
+			if n.inter != nil && len(n.inter.styleLayers) > 0 {
+				n.inter.baseBg = colorSetting{set: true}
 			}
-			n.setBackgroundColor(c)
+			if n.writeStyledProp(stylePropBackground, layer, func(st *styleState) { st.Background = c }) {
+				n.background = colorSetting{set: true}
+				n.paintChanged()
+			}
 		})
 	}}
 }
@@ -685,10 +677,13 @@ func Foreground[V ColorValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
 		layer := n.bindStyleProp(stylePropForeground)
 		bindColor(v, func(c Color) {
-			if !n.ownsStyleProp(stylePropForeground, layer) {
-				return
+			if n.inter != nil && len(n.inter.styleLayers) > 0 {
+				n.inter.baseFg = colorSetting{set: true}
 			}
-			n.setForegroundColor(c)
+			if n.writeStyledProp(stylePropForeground, layer, func(st *styleState) { st.Foreground = c }) {
+				n.foreground = colorSetting{set: true}
+				n.paintChanged()
+			}
 		})
 	}}
 }
@@ -697,21 +692,28 @@ func Foreground[V ColorValue](v V) Attr {
 func Border[V ColorValue](width float64, color V) Attr {
 	if token, ok := any(color).(ThemeColor); ok {
 		return Attr{apply: func(n *Node) {
-			n.st.BorderWidth = width
+			wLayer := n.bindStyleProp(stylePropBorderWidth)
+			n.writeStyledProp(stylePropBorderWidth, wLayer, func(st *styleState) { st.BorderWidth = width })
 			n.bindStyleProp(stylePropBorderColor)
 			n.setBorderColorToken(token)
 		}}
 	}
 	return Attr{apply: func(n *Node) {
-		n.st.BorderWidth = width
+		wLayer := n.bindStyleProp(stylePropBorderWidth)
+		n.writeStyledProp(stylePropBorderWidth, wLayer, func(st *styleState) { st.BorderWidth = width })
 		layer := n.bindStyleProp(stylePropBorderColor)
 		bindColor(color, func(c Color) {
-			if !n.ownsStyleProp(stylePropBorderColor, layer) {
-				return
+			if n.inter != nil && len(n.inter.styleLayers) > 0 {
+				n.inter.baseBorder = colorSetting{set: true}
 			}
-			n.setBorderColorValue(c)
+			if n.writeStyledProp(stylePropBorderColor, layer, func(st *styleState) { st.BorderColor = c }) {
+				n.borderColor = colorSetting{set: true}
+				n.paintChanged()
+			}
 		})
-		n.paintChanged()
+		if n.styleOwners[stylePropBorderWidth] == wLayer {
+			n.paintChanged()
+		}
 	}}
 }
 
@@ -726,28 +728,34 @@ func BorderColor[V ColorValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
 		layer := n.bindStyleProp(stylePropBorderColor)
 		bindColor(v, func(c Color) {
-			if !n.ownsStyleProp(stylePropBorderColor, layer) {
-				return
+			if n.inter != nil && len(n.inter.styleLayers) > 0 {
+				n.inter.baseBorder = colorSetting{set: true}
 			}
-			n.setBorderColorValue(c)
+			if n.writeStyledProp(stylePropBorderColor, layer, func(st *styleState) { st.BorderColor = c }) {
+				n.borderColor = colorSetting{set: true}
+				n.paintChanged()
+			}
 		})
 	}}
 }
 
-// BorderWidth sets the border width.
+// BorderWidth sets the border width in points.
 func BorderWidth(w float64) Attr {
 	return Attr{apply: func(n *Node) {
-		n.st.BorderWidth = w
-		n.paintChanged()
+		layer := n.bindStyleProp(stylePropBorderWidth)
+		if n.writeStyledProp(stylePropBorderWidth, layer, func(st *styleState) { st.BorderWidth = w }) {
+			n.paintChanged()
+		}
 	}}
 }
 
 // Radius sets the corner radius and overrides Theme.Metrics default radii.
 func Radius(v float64) Attr {
 	return Attr{apply: func(n *Node) {
-		n.bindStyleProp(stylePropRadius)
-		n.st.Radius = v
-		n.paintChanged()
+		layer := n.bindStyleProp(stylePropRadius)
+		if n.writeStyledProp(stylePropRadius, layer, func(st *styleState) { st.Radius = v }) {
+			n.paintChanged()
+		}
 	}}
 }
 
@@ -756,11 +764,9 @@ func FontSize[V NumberValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
 		layer := n.bindStyleProp(stylePropFontSize)
 		bindNumber(v, func(x float64) {
-			if !n.ownsStyleProp(stylePropFontSize, layer) {
-				return
+			if n.writeStyledProp(stylePropFontSize, layer, func(st *styleState) { st.FontSize = x }) {
+				n.styleChanged()
 			}
-			n.st.FontSize = x
-			n.styleChanged()
 		})
 	}}
 }
@@ -768,16 +774,20 @@ func FontSize[V NumberValue](v V) Attr {
 // FontWeight sets the text weight.
 func FontWeightOf(w FontWeight) Attr {
 	return Attr{apply: func(n *Node) {
-		n.st.FontWeight = w
-		n.styleChanged()
+		layer := n.bindStyleProp(stylePropFontWeight)
+		if n.writeStyledProp(stylePropFontWeight, layer, func(st *styleState) { st.FontWeight = w }) {
+			n.styleChanged()
+		}
 	}}
 }
 
 // TextAlignment sets horizontal alignment of text inside its box.
 func TextAlignment(a TextAlign) Attr {
 	return Attr{apply: func(n *Node) {
-		n.st.TextAlign = a
-		n.paintChanged()
+		layer := n.bindStyleProp(stylePropTextAlign)
+		if n.writeStyledProp(stylePropTextAlign, layer, func(st *styleState) { st.TextAlign = a }) {
+			n.paintChanged()
+		}
 	}}
 }
 

@@ -7,21 +7,19 @@ const (
 	tabItemPadX = 12.0
 )
 
-// Tabs returns a horizontal single-selection tab strip. options are labels
-// and selection keys; selected binds the currently selected label. An empty
-// or non-matching signal value displays the first option without writing the
-// signal until the user selects a tab (or calls keyboard navigation).
-func Tabs(options []string, selected *Signal[string]) *Node {
+// Tabs returns a horizontal single-selection tab strip. options accepts a
+// []string, *Signal[[]string], *Memo[[]string], func() []string or nil (other types
+// panic); options are labels and selection keys, selected binds the selected
+// label. An empty or non-matching signal value displays the first option without
+// writing the signal. Call SetOptions to update options imperatively.
+func Tabs(options any, selected *Signal[string]) *Node {
 	n := newElement(kindTabs)
-	n.options = append([]string(nil), options...)
 	n.tabCloseDownIdx = -1
 	n.st.FontSize = n.resolvedTheme().Metrics.FontSizeBody
 	n.st.Foreground = n.resolvedTheme().Text
-	n.selectedIndex = -1
-	if len(n.options) > 0 {
-		n.selectedIndex = 0
-	}
 	n.value = selected
+	n.selectedIndex = -1
+	applyOptionsInput(n, options)
 	if selected != nil {
 		n.selectedIndex = tabIndexForLabel(n.options, selected.Peek())
 		n.tabsReveal = n.selectedIndex
@@ -72,36 +70,6 @@ func (n *Node) Closable(onClose func(label string, index int)) *Node {
 		}
 	}
 	if n.engine != nil {
-		n.engine.layoutNodeChanged(n, true)
-	}
-	return n
-}
-
-// SetOptions replaces a Tabs node's option labels (copied from options) and
-// re-syncs selectedIndex from the bound selected signal (or clamps the current
-// index when unbound). An unmatched selected signal still falls back to index 0
-// display without rewriting the signal, matching initial construction.
-func (n *Node) SetOptions(options []string) *Node {
-	if n == nil || n.kind != kindTabs {
-		return n
-	}
-	n.options = append([]string(nil), options...)
-	switch {
-	case len(n.options) == 0:
-		n.selectedIndex = -1
-	case n.value != nil:
-		n.selectedIndex = tabIndexForLabel(n.options, n.value.Peek())
-	default:
-		if n.selectedIndex < 0 {
-			n.selectedIndex = 0
-		} else if n.selectedIndex >= len(n.options) {
-			n.selectedIndex = len(n.options) - 1
-		}
-	}
-	n.tabCloseDownIdx = -1
-	if n.engine != nil {
-		n.tabsReveal = n.selectedIndex
-		n.tabsRevealSet = true
 		n.engine.layoutNodeChanged(n, true)
 	}
 	return n

@@ -3,6 +3,9 @@ package ui
 import "math"
 
 func (e *Engine) paintSwitch(n *Node, s *Scene) {
+	if n.isBare() && len(n.children) > 0 {
+		return
+	}
 	cr := n.contentRect()
 	const trackW, trackH, thumbSize = 38.0, 22.0, 18.0
 	tx := cr.X
