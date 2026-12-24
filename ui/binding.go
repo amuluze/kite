@@ -8,7 +8,7 @@ type StringValue interface {
 }
 
 type BoolValue interface {
-	bool | func() bool | *Signal[bool] | *Memo[bool]
+	bool | func() bool | Condition | *Signal[bool] | *Memo[bool]
 }
 
 type NumberValue interface {

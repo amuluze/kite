@@ -34,6 +34,10 @@ ui.Engine.Scene → macos.PaintScene (CoreGraphics / CoreText)
 
 鼠标坐标以点为单位，原点在内容区左上角。引擎在 AppKit 未翻转视图中把左下角坐标转换为左上角坐标；窗口缩放由 `windowDidResize:` 触发重绘，`Scene` 收到新尺寸后重新布局。
 
+## 自定义控件事件、焦点与捕获
+
+自定义控件可通过 `.Focusable()`、`.OnKey`、`.OnPointerDown` / `OnPointerMove` / `OnPointerUp`（含指针捕获与跨祖先冒泡）、`.OnHover` 与 `StyleWhen` 组合实现；释放捕获覆盖离开窗口、窗口失焦、Escape、禁用与分支摘除。完整规则与星级评分示例见 [自定义组件](/docs/custom-components/)。
+
 ## 文本输入
 
 `TextInput(value)` 绑定 `*Signal[string]`，点击后获得焦点并显示插入光标：
@@ -113,7 +117,7 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 - 数值在写入前 clamp 到 `[min, max]`；外部 `volume.Set(200)` 后显示被 clamp 到 100。
 - `Tab` / `Shift+Tab` 可聚焦滑块，聚焦时在滑块外绘制 2 pt `Focus` 焦点环。
 - `Left` / `Down` 减少 1% 量程，`Right` / `Up` 增加 1% 量程，`PageDown` / `PageUp` 减少/增加 10% 量程，`Home` / `End` 跳到最小/最大值；按住方向键可连续调整。
-- 轨道左右各留 8 pt 给 16 pt 直径的滑块；当前仅支持水平方向，没有步进配置或刻度。
+- 轨道左右各留 8 pt 给 16 pt 直径的滑块；默认水平，链式 `.Vertical()` 切垂直（上 max 下 min），支持 `.Step` 步进配置，没有刻度（Marks）。
 
 ## 复选框
 
