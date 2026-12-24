@@ -227,6 +227,73 @@ func TestAsyncRefreshFromBackgroundGoroutineAutoPosts(t *testing.T) {
 	pumpUntil(t, tt, func() bool { return a.Peek() == "v2" })
 }
 
+func TestErroredRetryAgainWhilePendingCancelsStaleFetch(t *testing.T) {
+	var calls atomic.Int32
+	started2 := make(chan struct{})
+	gate2 := make(chan struct{})
+
+	tt := NewTester(func() {
+		Column().Children(func() {
+			Errored(func(err error, reset func()) {
+				Text("E:" + err.Error())
+				Button("Retry").OnClick(reset).Key("retryBtn")
+			}, func() {
+				a := NewAsync(func() int { return 1 }, func(ctx context.Context, k int) (string, error) {
+					n := calls.Add(1)
+					switch n {
+					case 1:
+						return "", errors.New("first fail")
+					case 2:
+						// Old slow attempt: deliberately ignore ctx cancellation and
+						// return stale content when the test releases gate2.
+						close(started2)
+						<-gate2
+						return "stale-two", nil
+					default:
+						return "fresh-three", nil
+					}
+				})
+				Text(a.Get)
+			})
+		})
+	}, 320, 140)
+	defer tt.Engine().Close()
+	pumpUntil(t, tt, func() bool { return tt.HasText("E:first fail") })
+
+	// Retry 1: starts slow attempt #2 which ignores cancellation.
+	if !tt.ClickKey("retryBtn") {
+		t.Fatal("first Retry click did not hit button")
+	}
+	select {
+	case <-started2:
+	case <-time.After(2 * time.Second):
+		t.Fatal("fetch attempt 2 did not start")
+	}
+	tt.Pump()
+
+	// Retry 2 while retry 1 is still in flight (b.failedAsync already consumed
+	// by retry 1, b.retrySources holds the live source). Must trigger a new
+	// refresh (attempt 3) instead of clearing b.retrySources and dropping retry.
+	tt.Pump()
+	if !tt.ClickKey("retryBtn") {
+		t.Fatal("second Retry click during pending retry did not hit button")
+	}
+	close(gate2) // release stale attempt #2; its result must be discarded by generation
+
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) && !tt.HasText("fresh-three") {
+		tt.Pump()
+		time.Sleep(time.Millisecond)
+	}
+	tt.Pump()
+	if !tt.HasText("fresh-three") || tt.HasText("stale-two") || tt.HasText("E:first fail") {
+		t.Fatalf("double reset while pending did not settle on fresh attempt: texts=%v calls=%d", tt.Texts(), calls.Load())
+	}
+	if calls.Load() != 3 {
+		t.Fatalf("expected exactly 3 fetch attempts (initial, retry1, retry2), got %d", calls.Load())
+	}
+}
+
 func TestLoadingOuterErroredInnerEndToEnd(t *testing.T) {
 	fail := &atomic.Bool{}
 	fail.Store(true)
