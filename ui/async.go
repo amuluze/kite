@@ -575,10 +575,28 @@ func (b *boundaryState) resetBoundary() {
 	if b == nil || b.disposed {
 		return
 	}
-	// Snapshot failed async sources for status-tracked retry.
-	srcs := make([]asyncSourceRef, 0, len(b.failedAsync))
+	// Snapshot failed async sources for status-tracked retry, keeping any
+	// sources still tracked from an in-flight retry so a second reset while
+	// retrying does not drop them (which would clear retrying early and skip
+	// refreshing the in-flight source). Re-requesting refresh cancels the prior
+	// attempt via its context and bumps generation so its late result is dropped.
+	srcs := make([]asyncSourceRef, 0, len(b.retrySources)+len(b.failedAsync))
+	if b.retrying {
+		for _, src := range b.retrySources {
+			srcs = append(srcs, src)
+		}
+	}
 	for src := range b.failedAsync {
-		srcs = append(srcs, src)
+		dup := false
+		for _, existing := range srcs {
+			if existing == src {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			srcs = append(srcs, src)
+		}
 	}
 	b.retrySources = srcs
 	b.failedAsync = nil
@@ -634,6 +652,7 @@ func (b *boundaryState) applyVisibility() {
 		}
 		if !anyPending {
 			b.retrying = false
+			b.retrySources = nil
 			if firstErr != nil {
 				b.holdError = true
 				if b.lastErr == nil || b.lastErr.Error() != firstErr.Error() {
