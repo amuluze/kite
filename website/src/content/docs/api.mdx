@@ -57,16 +57,23 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | Color | `func RGB(r, g, b uint8) Color · RGBA(r, g, b, a uint8) · Hex("#RRGGBB[AA]")` | sRGB 颜色构造；Color.WithAlpha(a) 返回替换透明度后的颜色。 |
-| Theme | `type Theme struct { Background, Surface, SurfaceAlt, Text, Muted, OnAccent, Accent, AccentHover, AccentPressed, Border, Hover, Pressed, Field, Track, Focus, CheckMark, Error Color }` | 语义颜色 token；包变量 DefaultTheme / DarkTheme 提供明暗两套。 |
-| SetTheme | `func SetTheme(t Theme)` | 替换全局 DefaultTheme 并重绘尚未通过 Engine.SetTheme 固定主题的存活引擎；不会覆盖显式固定主题的引擎或修改窗口 ThemeMode。 |
+| Theme | `type Theme struct { Background, Surface, SurfaceAlt, Text, Muted, OnAccent, Accent, AccentHover, AccentPressed, Border, Hover, Pressed, Field, Track, Focus, CheckMark, Error Color; Metrics ThemeMetrics }` | 语义颜色 token 与尺寸 Metrics；包变量 DefaultTheme / DarkTheme 提供明暗两套。 |
+| ThemeMetrics | `type ThemeMetrics struct { FontSizeBody float64; FontSizeCaption float64; FontSizeTitle float64; RadiusSmall float64; RadiusControl float64; RadiusLarge float64; SpaceXS float64; SpaceSM float64; SpaceMD float64; SpaceLG float64; ControlHeight float64; RowHeight float64; LineHeight float64 }` | 默认字号（Body 14 / Caption 12 / Title 26）、圆角（4 / 6 / 10）、间距（4 / 8 / 14 / 24）、控件最小高（28）、行高（Tabs 30）与最小文本行高（LineHeight 默认 0=按字体度量自动）token。`FontSize*`、`ControlHeight`、`RowHeight` ≤ 0 时回默认，其余非负/0 规则与消费点见 [样式与主题](/docs/styling/)。 |
+| SetTheme | `func SetTheme(t Theme)` | 替换全局 DefaultTheme 并更新尚未通过 Engine.SetTheme 固定主题的存活引擎；仅颜色变化只重绘，Metrics 变化同时重测量与重排；不会覆盖显式固定主题的引擎、显式 FontSize/Radius 或修改窗口 ThemeMode。 |
 | ThemeColor | `type ThemeColor uint8 · ThemeBackground … ThemeError` | 语义颜色令牌，可在 Background / Foreground / BorderColor / Border 中使用；按当前引擎主题解析并随主题切换自动重算，显式 Color 保持不变。 |
 | Style | `func Style(attrs ...Attr) []Attr` | 组合样式属性用于复用：`page := ui.Style(ui.Padding(24), ui.Gap(12))`，用 `ui.Column().Style(page...)` 展开应用。 |
-| 尺寸属性 | `func Width[V LengthValue](v V) Attr · func Height[V LengthValue](v V) Attr · func (n *Node) Width(v any) *Node · func (n *Node) Height(v any) *Node` | 顶层 Width/Height 与链式 .Width/.Height 接受 Dim、int、float64、字符串 "fill"（仅此字符串）及产生 Dim/float64/int 的函数、Signal、Memo（顶层由 LengthValue 泛型约束编译期检查）；后声明的静态 Width/Height 或 Fill/FillWidth/FillHeight 都会接管对应属性所有权并屏蔽更早绑定。链式遇到其他类型或不支持字符串在构造时 panic。Fill 系列设置 DimFill。 |
-| 盒模型属性 | `Padding(v) · PaddingXY(x, y) · PaddingLTRB(l, t, r, b) · Gap(v) · Radius(v) · Border(w, c) · BorderColor(c) · BorderWidth(w)` | 内边距、间距、圆角与边框。 |
-| 对齐属性 | `Align(a AlignMode) · Justify(j JustifyMode)` | 交叉轴对齐 AlignStart / AlignCenter / AlignEnd / AlignStretch；主轴分布 JustifyStart / JustifyCenter / JustifyEnd / JustifySpaceBetween。 |
+| 尺寸属性 | `func Width[V LengthValue](v V) Attr · func Height[V LengthValue](v V) Attr · func (n *Node) Width(v any) *Node · Height(v any) *Node` | 顶层 Width/Height 与链式 .Width/.Height 接受 Dim（含 `Percent`）、int、float64、字符串 "fill"（仅此字符串，写 "50%" 会 panic，百分比用 `Percent(50)`）及产生 Dim/float64/int 的函数、Signal、Memo；后声明的静态尺寸或 Fill/FillWidth/FillHeight 接管属性所有权。Fill 系列设置 DimFill。 |
+| Min/Max 约束 | `func MinWidth[V LengthValue](v V) Attr · func MaxWidth[V LengthValue](v V) Attr · func MinHeight[V LengthValue](v V) Attr · func MaxHeight[V LengthValue](v V) Attr` | 外框最小/最大尺寸约束：`Px`、数字、`Percent`（可用主轴/交叉尺寸百分比）或响应式源；`Dim{}` 清除，`"fill"`/`DimFill` panic，`Min > Max` 时 Min 优先，全部接入 `styleOwners` 顺序所有权。 |
+| Min/Max 链式 | `func (n *Node) MinWidth(v any) *Node · MaxWidth(v any) *Node · MinHeight(v any) *Node · MaxHeight(v any) *Node` | 链式等价形式（参数 `any`，不支持类型 panic）。 |
+| 盒模型属性 | `func Padding[V NumberValue](v V) Attr · func PaddingXY[X NumberValue, Y NumberValue](x X, y Y) Attr · func PaddingLTRB[L NumberValue, T NumberValue, R NumberValue, B NumberValue](l L, t T, r R, b B) Attr · func Gap[V NumberValue](v V) Attr · func Radius(v float64) Attr` | 顶层 `Padding*`/`Gap` 接受 `NumberValue` 支持响应式内边距与间距（按边/按 Gap 登记 `styleOwners`，后声明覆盖旧绑定对应部分）；链式 `.Pad/.PadXY/.Gap` 保持 float64。`Radius` 标记显式覆盖，SetTheme 不覆盖；`Border/ BorderColor/ BorderWidth` 不变。 |
+| Margin | `func Margin[V NumberValue](v V) Attr · func MarginXY[X NumberValue, Y NumberValue](x X, y Y) Attr · func MarginLTRB[L NumberValue, T NumberValue, R NumberValue, B NumberValue](l L, t T, r R, b B) Attr` | 外框（`Bounds()`）之外的 Margin：计入父自然尺寸、Flex/Flow 外占位、滚动内容尺寸与 Stack 偏移，相邻正 Margin 不重叠；顶层接受 `NumberValue` 响应式。 |
+| Margin 链式 | `func (n *Node) Margin(v float64) *Node · MarginXY(x, y float64) *Node · MarginLTRB(l, t, r, b float64) *Node` | 链式 Margin（`float64` 参数）。 |
+| Flex 属性 | `func Grow(weight ...float64) Attr · func Shrink(weight ...float64) Attr · func NoShrink(on ...bool) Attr · func Basis(v Dim) Attr` | 线性 Flex：`Grow()` 默认权重 1，`Shrink()` 默认 1，`NoShrink()`=`Shrink(0)`，`NoShrink(false)` 恢复默认（DimFixed 0、其它 1）；`DimFixed` 未显式 Shrink 时默认不收缩，Fill/Spacer 隐式 Grow=1。Shrink 按 `权重×base` 分配并对 Min/Max 冻结重分配。 |
+| Flex 链式 | `func (n *Node) Grow(weight ...float64) *Node · Shrink(weight ...float64) *Node · NoShrink(on ...bool) *Node · Basis(v Dim) *Node` | 链式 Flex 设置。 |
+| 对齐属性 | `func Align(a AlignMode) Attr · func Justify(j JustifyMode) Attr · func AlignSelf(a AlignMode) Attr · func (n *Node) AlignSelf(a AlignMode) *Node` | 交叉轴对齐 AlignStart / AlignCenter / AlignEnd / AlignStretch（`AlignSelf` 覆盖单个项）；主轴分布 JustifyStart / JustifyCenter / JustifyEnd / JustifySpaceBetween / `JustifyAround`(4) / `JustifyEvenly`(5)。 |
 | 颜色与文本属性 | `Background(v) · Foreground(v) · FontSize(v) · FontWeightOf(w) · TextAlignment(a)` | 支持响应式值（ColorValue / NumberValue）；FontWeight 常量：WeightRegular、WeightMedium、WeightSemibold、WeightBold；TextAlign 常量：TextStart、TextCenter、TextEnd。 |
 | Disabled | `Disabled[V BoolValue](v V) Attr` | 响应式禁用属性：接受 bool、信号、memo 或函数，禁用节点及其后代并忽略指针/键盘，绘制为灰化样式。 |
-| Dim | `type Dim struct { Mode DimMode; Value float64 } · Px(v) · FillDim` | DimMode：DimAuto、DimFixed、DimFill；Px(v) 构造固定尺寸，FillDim 表示填充。 |
+| Dim | `type Dim struct { Mode DimMode; Value float64 }` · `func Percent(p float64) Dim` | DimMode：DimAuto(0)、DimFixed(1)、DimFill(2)、DimPercent(3)。`Px(v)` 固定尺寸，`FillDim` 填充；`Percent(p)` 取百分数（`Percent(50)`=50%），在有界主轴/交叉轴按父内容区解析，在 Scroll/HorizontalScroll 主轴无界轴退化为自然尺寸。 |
 
 ## 组件入口
 
@@ -75,7 +82,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | [Column](/components/column/) | `func Column() *Node` | 纵向容器。 |
-| [Row](/components/row/) | `func Row() *Node` | 横向容器。 |
+| [Row](/components/row/) | `func Row() *Node` | 横向容器（不隐式换行）。 |
+| [Flow](/components/flow/) | `func Flow() *Node` · `func (n *Node) Flow(on ...bool) *Node` | 横向换行容器（Row/Box 容器可 `.Flow(on)` 开关）：子项按“宽+Margin”外宽与 `Gap` 折行，自然高度包含所有行；行内按 `Align`/`AlignSelf` 对齐，`JustifyStart/Center/End` 决定行水平起点，行内不做 Grow 分配。 |
 | [Stack](/components/stack/) | `func Stack() *Node` | 覆盖容器：子元素按 Align/Justify 定位，`.Fill()` 可铺满区域。 |
 | [Center](/components/center/) | `func Center() *Node · (n *Node) Center() *Node` | 双轴居中容器 / 链式居中设置。 |
 | [Text](/components/text/) | `func Text[V StringValue](v V) *Node` | 单行文本；绑定字符串、Signal、Memo 或函数。 |
@@ -131,7 +139,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | Text/Wrap/RichText 行数限制与 `…` 省略（Text 固定 1 行）；第二个参数传 false 改为硬裁剪，`lines <= 0` 清除限制。 |
 | Tabs.SetOptions / Tabs.Closable | `func (n *Node) SetOptions(options []string) *Node · Closable(onClose func(label string, index int)) *Node` | 动态替换 Tabs 选项（拷贝）；开启或关闭标签右侧 `×` 关闭按钮（`onClose == nil` 关闭），按钮点击与聚焦时 `Backspace`/`Delete` 调用回调且不改变选中信号，由调用方更新列表后调用 `SetOptions`。 |
 | SetSpans | `func (n *Node) SetSpans(spans ...Span) *Node` | 替换 RichText 的片段列表并触发重测重排（拷贝入参）；非 RichText 忽略。 |
-| 链式样式 | `Width · Height · Fill · FillWidth · FillHeight · Pad · PadXY · Gap · Align · Justify · Radius · Border · Background · Foreground · FontSize · Bold · TextAlign` | 与样式属性同名的便捷方法；颜色与字号方法接受具体值、函数、信号或 memo。 |
+| 链式样式 | `Width · Height · MinWidth · MaxWidth · MinHeight · MaxHeight · Fill · FillWidth · FillHeight · Pad · PadXY · Gap · Margin · MarginXY · MarginLTRB · Align · AlignSelf · Justify · Grow · Shrink · NoShrink · Basis · Flow · Radius · Border · Background · Foreground · FontSize · Bold · TextAlign` | 与样式属性对应的便捷方法；颜色与字号方法接受具体值、函数、信号或 memo；链式 Pad/Gap/Margin 保持 float64。 |
 
 ## 无窗口测试
 
@@ -154,7 +162,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | NewEngine | `func NewEngine(view func(), width, height int) *Engine` | 创建平台无关引擎；view 在首次 Build/Scene 时运行一次。 |
-| Engine 配置 | `SetTextMeasurer(m TextMeasurer) · SetInvalidator(fn func()) · SetTheme(t Theme) · Build() · Root() *Node` | 安装文本度量与重绘唤醒回调；Engine.SetTheme 重绘并固定该引擎主题（后续全局 SetTheme 不覆盖它，且不再因主题颜色变化触发 layoutDirty）；Root 返回合成根节点。 |
+| Engine 配置 | `SetTextMeasurer(m TextMeasurer) · SetInvalidator(fn func()) · SetTheme(t Theme) · Build() · Root() *Node` | 安装文本度量与重绘唤醒回调；Engine.SetTheme 固定该引擎主题（后续全局 SetTheme 不覆盖它）：颜色变化只重绘，Metrics 变化触发重测量/重排并保留显式 FontSize/Radius；Root 返回合成根节点。 |
 | Engine.HandleFilesDragMove / HandleFilesDragExit / HandleDropFiles | `HandleFilesDragMove(x, y float64) bool · HandleFilesDragExit() · HandleDropFiles(x, y float64, paths []string) bool` | 模拟或驱动文件拖入移动（更新高亮并返回是否命中放置目标）、移出清除高亮以及放置派发（空路径或无目标返回 false，回调收路径拷贝且防重入）；macOS 原生由 `draggingEntered:`/`Updated`/`Exited`/`performDragOperation:` 自动调用。 |
 | Engine.WindowDragAt | `func (e *Engine) WindowDragAt(x, y float64) bool` | 判断视图点 `(x, y)` 是否落在可拖拽窗口区域上（排除区域内部更上层的交互控件、禁用区域与 Scroll 裁剪外区域）；macOS 原生 `mouseDown:` 先查询它再决定是否进入窗口拖动，命中拖拽时不再触发普通节点点击、按下或焦点转移。 |
 | Engine.CursorKindAt | `func (e *Engine) CursorKindAt(x, y float64) CursorKind` | 返回给定视图点应显示的光标形状：`CursorArrow`（默认/按钮/禁用输入框）、`CursorIBeam`（启用的文本输入框/编辑拖动中或 `Selectable()` 静态文本上）、`CursorPointingHand`（RichText 可点击链接上）；macOS 后端在鼠标移动/拖动/离开时自动应用对应 NSCursor。 |

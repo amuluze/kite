@@ -199,11 +199,7 @@ func (e *Engine) paintWrap(n *Node, s *Scene) {
 	if n.maxLines > 0 {
 		s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 	}
-	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-	lineH := math.Ceil(m.Ascent + m.Descent)
-	if lineH <= 0 {
-		lineH = n.st.FontSize
-	}
+	lineH, m := e.multiLineHeight(n)
 	for i, line := range lines {
 		if line == "" {
 			continue
@@ -346,11 +342,7 @@ func (e *Engine) paintTextArea(n *Node, s *Scene) {
 		fg = th.Muted
 	}
 	focused := n.focused && !disabled
-	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-	lineH := math.Ceil(m.Ascent + m.Descent)
-	if lineH <= 0 {
-		lineH = n.st.FontSize
-	}
+	lineH, m := e.multiLineHeight(n)
 	display := n.text
 	compStart, compEnd := -1, -1
 	if focused && n.marked != "" {
@@ -487,17 +479,22 @@ func (e *Engine) paintCheckbox(n *Node, s *Scene) {
 	boxRect := Rect{X: bx, Y: by, W: box, H: box}
 	th := n.resolvedTheme()
 	disabled := n.effectiveDisabled()
+	boxRadius := th.Metrics.RadiusSmall
+	if n.hasStyleProp(stylePropRadius) {
+		boxRadius = n.st.Radius
+	}
+	gap := th.Metrics.SpaceSM
 	accent, checkmark, field, border := th.Accent, th.CheckMark, th.Field, th.Border
 	if disabled {
 		accent, checkmark = th.Track, th.Muted
 	}
 	if n.indeterminate {
 		s.Ops = append(s.Ops,
-			Op{Kind: OpRect, Rect: boxRect, Radius: 4, Color: accent},
+			Op{Kind: OpRect, Rect: boxRect, Radius: boxRadius, Color: accent},
 			Op{Kind: OpLine, X: bx + 4, Y: by + 9, X2: bx + 14, Y2: by + 9, Width: 2, Color: checkmark},
 		)
 	} else if n.checkedFlag {
-		s.Ops = append(s.Ops, Op{Kind: OpRect, Rect: boxRect, Radius: 4, Color: accent})
+		s.Ops = append(s.Ops, Op{Kind: OpRect, Rect: boxRect, Radius: boxRadius, Color: accent})
 		// checkmark
 		s.Ops = append(s.Ops,
 			Op{Kind: OpLine, X: bx + 4, Y: by + 9.5, X2: bx + 8, Y2: by + 13.5, Width: 2, Color: checkmark},
@@ -505,21 +502,21 @@ func (e *Engine) paintCheckbox(n *Node, s *Scene) {
 		)
 	} else {
 		s.Ops = append(s.Ops,
-			Op{Kind: OpRect, Rect: boxRect, Radius: 4, Color: field},
-			Op{Kind: OpStrokeRect, Rect: boxRect.Inset(0.5), Radius: 3.5, Width: 1, Color: border},
+			Op{Kind: OpRect, Rect: boxRect, Radius: boxRadius, Color: field},
+			Op{Kind: OpStrokeRect, Rect: boxRect.Inset(0.5), Radius: math.Max(0, boxRadius-0.5), Width: 1, Color: border},
 		)
 	}
 	if n.focused && !disabled {
 		s.Ops = append(s.Ops, Op{
 			Kind:   OpStrokeRect,
 			Rect:   Rect{X: bx - 2.5, Y: by - 2.5, W: box + 5, H: box + 5},
-			Radius: 6.5,
+			Radius: boxRadius + 2.5,
 			Color:  th.Focus,
 			Width:  2,
 		})
 	}
 	if n.text != "" {
-		label := Rect{X: bx + box + 8, Y: cr.Y, W: cr.W - box - 8, H: cr.H}
+		label := Rect{X: bx + box + gap, Y: cr.Y, W: cr.W - box - gap, H: cr.H}
 		color := n.st.Foreground
 		if disabled {
 			color = th.Muted

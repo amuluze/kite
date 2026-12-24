@@ -58,8 +58,9 @@ func (e *Engine) paintSwitch(n *Node, s *Scene) {
 			Kind: OpStrokeRect, Rect: Rect{X: tx - 3, Y: ty - 3, W: trackW + 6, H: trackH + 6}, Radius: 14, Width: 2, Color: th.Focus,
 		})
 	}
-	if n.text != "" && cr.W > trackW+8 {
-		labelRect := Rect{X: tx + trackW + 8, Y: cr.Y, W: cr.W - trackW - 8, H: cr.H}
+	gap := th.Metrics.SpaceSM
+	if n.text != "" && cr.W > trackW+gap {
+		labelRect := Rect{X: tx + trackW + gap, Y: cr.Y, W: cr.W - trackW - gap, H: cr.H}
 		fg := n.st.Foreground
 		if disabled {
 			fg = th.Muted

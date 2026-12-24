@@ -219,11 +219,7 @@ func (e *Engine) textIndexAtPoint(n *Node, x, y float64) int {
 		return e.textIndexAtX([]rune(display), x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight)
 	}
 	lines := splitTextLines(n.text)
-	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-	lineH := math.Ceil(m.Ascent + m.Descent)
-	if lineH <= 0 {
-		lineH = n.st.FontSize
-	}
+	lineH, _ := e.multiLineHeight(n)
 	lineIdx := 0
 	if lineH > 0 {
 		lineIdx = int(math.Floor((y - cr.Y + n.scrollY) / lineH))
@@ -347,11 +343,7 @@ func (e *Engine) syncTextAreaScroll(n *Node, revealCaret bool) {
 		caret = len(runes)
 	}
 	lines := splitTextLines(display)
-	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-	lineH := math.Ceil(m.Ascent + m.Descent)
-	if lineH <= 0 {
-		lineH = n.st.FontSize
-	}
+	lineH, _ := e.multiLineHeight(n)
 	contentW := 0.0
 	for _, line := range lines {
 		if lw := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width; lw > contentW {

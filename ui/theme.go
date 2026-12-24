@@ -5,9 +5,97 @@ import (
 	"weak"
 )
 
-// Theme holds the semantic color tokens components use when their style leaves
-// a property unset. DefaultTheme and DarkTheme provide the built-in pair;
-// SetTheme swaps them at runtime, while Engine.SetTheme targets one engine.
+// ThemeMetrics holds the semantic typography, radius, spacing and control size
+// tokens. FontSizeBody, FontSizeCaption, FontSizeTitle, ControlHeight and
+// RowHeight fall back to their built-in positive defaults when <= 0; radii and
+// spacing accept 0. LineHeight is the minimum line box height in points for Wrap
+// and TextArea (0 means automatic ceil(ascent+descent)).
+type ThemeMetrics struct {
+	FontSizeBody    float64
+	FontSizeCaption float64
+	FontSizeTitle   float64
+
+	RadiusSmall   float64
+	RadiusControl float64
+	RadiusLarge   float64
+
+	SpaceXS float64
+	SpaceSM float64
+	SpaceMD float64
+	SpaceLG float64
+
+	ControlHeight float64
+	RowHeight     float64
+	LineHeight    float64
+}
+
+const (
+	defaultFontSizeBody    = 14.0
+	defaultFontSizeCaption = 12.0
+	defaultFontSizeTitle   = 26.0
+	defaultRadiusSmall     = 4.0
+	defaultRadiusControl   = 6.0
+	defaultRadiusLarge     = 10.0
+	defaultSpaceXS         = 4.0
+	defaultSpaceSM         = 8.0
+	defaultSpaceMD         = 14.0
+	defaultSpaceLG         = 24.0
+	defaultControlHeight   = 28.0
+	defaultRowHeight       = 30.0
+)
+
+func defaultThemeMetrics() ThemeMetrics {
+	return ThemeMetrics{
+		FontSizeBody:    defaultFontSizeBody,
+		FontSizeCaption: defaultFontSizeCaption,
+		FontSizeTitle:   defaultFontSizeTitle,
+		RadiusSmall:     defaultRadiusSmall,
+		RadiusControl:   defaultRadiusControl,
+		RadiusLarge:     defaultRadiusLarge,
+		SpaceXS:         defaultSpaceXS,
+		SpaceSM:         defaultSpaceSM,
+		SpaceMD:         defaultSpaceMD,
+		SpaceLG:         defaultSpaceLG,
+		ControlHeight:   defaultControlHeight,
+		RowHeight:       defaultRowHeight,
+	}
+}
+
+func positiveMetric(v, fallback float64) float64 {
+	if v <= 0 || v != v {
+		return fallback
+	}
+	return v
+}
+
+func nonNegativeMetric(v float64) float64 {
+	if v < 0 || v != v {
+		return 0
+	}
+	return v
+}
+
+func normalizeMetrics(m ThemeMetrics) ThemeMetrics {
+	m.FontSizeBody = positiveMetric(m.FontSizeBody, defaultFontSizeBody)
+	m.FontSizeCaption = positiveMetric(m.FontSizeCaption, defaultFontSizeCaption)
+	m.FontSizeTitle = positiveMetric(m.FontSizeTitle, defaultFontSizeTitle)
+	m.ControlHeight = positiveMetric(m.ControlHeight, defaultControlHeight)
+	m.RowHeight = positiveMetric(m.RowHeight, defaultRowHeight)
+	m.RadiusSmall = nonNegativeMetric(m.RadiusSmall)
+	m.RadiusControl = nonNegativeMetric(m.RadiusControl)
+	m.RadiusLarge = nonNegativeMetric(m.RadiusLarge)
+	m.SpaceXS = nonNegativeMetric(m.SpaceXS)
+	m.SpaceSM = nonNegativeMetric(m.SpaceSM)
+	m.SpaceMD = nonNegativeMetric(m.SpaceMD)
+	m.SpaceLG = nonNegativeMetric(m.SpaceLG)
+	m.LineHeight = nonNegativeMetric(m.LineHeight)
+	return m
+}
+
+// Theme holds the semantic color tokens and metrics components use when their
+// style leaves a property unset. DefaultTheme and DarkTheme provide the
+// built-in pair; SetTheme swaps them at runtime, while Engine.SetTheme targets
+// one engine.
 type Theme struct {
 	Background Color
 	Surface    Color
@@ -29,6 +117,8 @@ type Theme struct {
 	Focus     Color
 	CheckMark Color
 	Error     Color
+
+	Metrics ThemeMetrics
 }
 
 // DefaultTheme is a light system-like theme.
@@ -50,6 +140,7 @@ var DefaultTheme = Theme{
 	Focus:         Hex("#007aff"),
 	CheckMark:     Hex("#ffffff"),
 	Error:         Hex("#d70015"),
+	Metrics:       defaultThemeMetrics(),
 }
 
 // DarkTheme is a dark system-like theme.
@@ -71,6 +162,7 @@ var DarkTheme = Theme{
 	Focus:         Hex("#0a84ff"),
 	CheckMark:     Hex("#ffffff"),
 	Error:         Hex("#ff453a"),
+	Metrics:       defaultThemeMetrics(),
 }
 
 // ThemeColor names a semantic color token that resolves against the active
@@ -140,10 +232,12 @@ func (th *Theme) color(t ThemeColor) Color {
 	return Color{}
 }
 
-// SetTheme replaces the process default theme for new elements and repaints
+// SetTheme replaces the process default theme for new elements and updates
 // existing live engines that have not pinned a theme via Engine.SetTheme.
+// Color-only changes repaint without relayout; Metrics changes also re-layout.
 // Engines explicitly themed with Engine.SetTheme keep their pinned theme.
 func SetTheme(t Theme) {
+	t.Metrics = normalizeMetrics(t.Metrics)
 	DefaultTheme = t
 	broadcastThemeSnapshot(snapshotTheme(t))
 }
@@ -157,11 +251,13 @@ var (
 )
 
 func newThemeSnapshot(t Theme) *Theme {
+	t.Metrics = normalizeMetrics(t.Metrics)
 	cp := t
 	return &cp
 }
 
 func snapshotTheme(t Theme) *Theme {
+	t.Metrics = normalizeMetrics(t.Metrics)
 	themeSnapshotBase = t
 	themeSnapshotCur = newThemeSnapshot(t)
 	return themeSnapshotCur
@@ -254,11 +350,43 @@ func defaultThemeBorderColor(n *Node, th *Theme) Color {
 	return ColorClear
 }
 
+func defaultThemeFontSize(th *Theme) float64 {
+	if th != nil && th.Metrics.FontSizeBody > 0 {
+		return th.Metrics.FontSizeBody
+	}
+	return defaultFontSizeBody
+}
+
+func defaultThemeRadius(kind Kind, th *Theme) float64 {
+	if th == nil {
+		th = activeThemeSnapshot()
+	}
+	switch kind {
+	case kindButton, kindTextInput, kindTextArea, kindSelect:
+		return th.Metrics.RadiusControl
+	}
+	return 0
+}
+
 func (n *Node) applyTheme(th *Theme) {
 	if n == nil || th == nil {
 		return
 	}
 	n.theme = th
+	if !n.hasStyleProp(stylePropFontSize) {
+		n.st.FontSize = defaultThemeFontSize(th)
+	}
+	if !n.hasStyleProp(stylePropRadius) {
+		n.st.Radius = defaultThemeRadius(n.kind, th)
+	}
+	if n.kind == kindButton {
+		if !n.hasStyleProp(stylePropPaddingLeft) {
+			n.st.PaddingLeft = th.Metrics.SpaceMD
+		}
+		if !n.hasStyleProp(stylePropPaddingRight) {
+			n.st.PaddingRight = th.Metrics.SpaceMD
+		}
+	}
 	if n.background.set {
 		if n.background.isToken {
 			n.st.Background = th.color(n.background.token)

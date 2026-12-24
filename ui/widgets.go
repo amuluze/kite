@@ -13,10 +13,23 @@ func Column() *Node {
 	return n
 }
 
-// Row returns a horizontal container.
+// Row returns a horizontal container. Children never wrap implicitly; use Flow
+// for a horizontal wrapping container.
 func Row() *Node {
 	n := newElement(kindBox)
 	n.dir = Horizontal
+	return n
+}
+
+// Flow returns a horizontal wrapping container. Items flow left to right and
+// wrap to a new line when the next item's outer width (including margins) plus
+// Gap would exceed the content width. Gap applies both between items on a line
+// and between lines. Inside a line, Align (or per-item AlignSelf) aligns items
+// vertically; JustifyStart/Center/End position the line horizontally.
+func Flow() *Node {
+	n := newElement(kindBox)
+	n.dir = Horizontal
+	n.st.flowWrap = true
 	return n
 }
 
@@ -136,13 +149,13 @@ func PrimaryButton[V StringValue](label V) *Node {
 func newButton[V StringValue](label V, primary bool) *Node {
 	n := newElement(kindButton)
 	n.primary = primary
-	n.st.PaddingLeft, n.st.PaddingRight = 14, 14
+	th := n.resolvedTheme()
+	n.st.PaddingLeft, n.st.PaddingRight = th.Metrics.SpaceMD, th.Metrics.SpaceMD
 	n.st.PaddingTop, n.st.PaddingBottom = 7, 7
-	n.st.Radius = 7
-	n.st.FontSize = 14
+	n.st.Radius = th.Metrics.RadiusControl
+	n.st.FontSize = th.Metrics.FontSizeBody
 	n.st.FontWeight = WeightMedium
 	n.st.TextAlign = TextCenter
-	th := n.resolvedTheme()
 	if primary {
 		n.st.Background = th.Accent
 		n.st.Foreground = th.OnAccent
@@ -159,15 +172,15 @@ func newButton[V StringValue](label V, primary bool) *Node {
 func TextInput(value *Signal[string]) *Node {
 	n := newElement(kindTextInput)
 	n.value = value
+	th := n.resolvedTheme()
 	n.st.PaddingLeft, n.st.PaddingRight = 9, 9
 	n.st.PaddingTop, n.st.PaddingBottom = 7, 7
-	n.st.Radius = 6
-	th := n.resolvedTheme()
+	n.st.Radius = th.Metrics.RadiusControl
 	n.st.Background = th.Field
 	n.st.Foreground = th.Text
 	n.st.BorderWidth = 1
 	n.st.BorderColor = th.Border
-	n.st.FontSize = 14
+	n.st.FontSize = th.Metrics.FontSizeBody
 	if value != nil {
 		bindString(value, n.setText)
 	}
@@ -217,15 +230,15 @@ func (n *Node) Password(mask ...bool) *Node {
 func TextArea(value *Signal[string]) *Node {
 	n := newElement(kindTextArea)
 	n.value = value
+	th := n.resolvedTheme()
 	n.st.PaddingLeft, n.st.PaddingRight = 9, 9
 	n.st.PaddingTop, n.st.PaddingBottom = 7, 7
-	n.st.Radius = 6
-	th := n.resolvedTheme()
+	n.st.Radius = th.Metrics.RadiusControl
 	n.st.Background = th.Field
 	n.st.Foreground = th.Text
 	n.st.BorderWidth = 1
 	n.st.BorderColor = th.Border
-	n.st.FontSize = 14
+	n.st.FontSize = th.Metrics.FontSizeBody
 	if value != nil {
 		bindString(value, n.setText)
 	}
@@ -237,7 +250,7 @@ func Checkbox[V StringValue](value *Signal[bool], label V) *Node {
 	n := newElement(kindCheckbox)
 	n.checked = value
 	n.st.Foreground = n.resolvedTheme().Text
-	n.st.FontSize = 14
+	n.st.FontSize = n.resolvedTheme().Metrics.FontSizeBody
 	if value != nil {
 		bindBool(value, func(b bool) {
 			n.checkedFlag = b
@@ -313,7 +326,7 @@ func Switch(value *Signal[bool], label ...string) *Node {
 	if len(label) > 0 {
 		n.text = label[0]
 	}
-	n.st.FontSize = 14
+	n.st.FontSize = n.resolvedTheme().Metrics.FontSizeBody
 	n.st.Foreground = n.resolvedTheme().Text
 	if value != nil {
 		n.checkedFlag = value.Peek()

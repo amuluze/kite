@@ -3,9 +3,8 @@ package ui
 import "math"
 
 const (
-	tabStripHeight = 30.0
-	tabMinItemW    = 64.0
-	tabItemPadX    = 12.0
+	tabMinItemW = 64.0
+	tabItemPadX = 12.0
 )
 
 // Tabs returns a horizontal single-selection tab strip. options are labels
@@ -16,7 +15,7 @@ func Tabs(options []string, selected *Signal[string]) *Node {
 	n := newElement(kindTabs)
 	n.options = append([]string(nil), options...)
 	n.tabCloseDownIdx = -1
-	n.st.FontSize = 14
+	n.st.FontSize = n.resolvedTheme().Metrics.FontSizeBody
 	n.st.Foreground = n.resolvedTheme().Text
 	n.selectedIndex = -1
 	if len(n.options) > 0 {
