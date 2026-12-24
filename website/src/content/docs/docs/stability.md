@@ -85,11 +85,11 @@ description: v1.0.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 7. 发布后使用旧正式签名包在干净测试账户内从固定 appcast URL 更新到 `v1.0.0`（或预发布 `v1.0.0-rc.2`），并人为注入损坏包（错误签名、错 size、启动即崩溃包）验证拒绝与自动回滚，确认 `codesign TeamIdentifier` 前后一致。
 8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。
 
-## v1.0.0 发布前状态
+## v1.0.0 发布状态与豁免
 
 - **已完成本地收口**：版本/示例/文档更新为 `v1.0.0`；迁移表追加 `v1.0.0` 行（相对 `v1.0.0-rc.1` 无导出签名变化）；`v1.0.0` API 冻结承诺与 1.0 后 semver 规则转正；证据矩阵与阻塞条件刷新。
 - **已签字豁免（2026-12-24，项目负责人）**：正式 Developer ID 公证签名产物与 Gatekeeper/干净 macOS 12/最新 macOS/Rosetta 2 实机（缺 App Store Connect 公证凭据与 `release` Environment secrets）、人工 IME/VoiceOver/多屏/2 小时 soak 矩阵、`rc.1 → v1.0.0` 正式签名更新与故障包注入演练；豁免不改变四态，已逐条写入 `v1.0.0` Release Notes，后续具备凭据/环境时补测。
-- **发布执行**：提交 PR/合并/打 `v1.0.0` tag/发布源码正式 Release。任一必需项为 `失败` 时禁止发布 `v1.0.0`。
+- **发布结果（2026-12-24）**：PR #12（分支 `feat/v1.0.0-final`，提交 `d853746626d4ae9d3bd1b88801b784bd47b7fc34`）CI run [`51611672452`](https://github.com/amuluze/kite/actions/runs/51611672452) `go`（job `159525224820`）/`docs`（job `159525225371`）双绿后 squash 合并为 `794845cbddff7ac8567714dcf469e4ca47b76d53`；该合并提交的 `main` CI run [`51613262928`](https://github.com/amuluze/kite/actions/runs/51613262928) `docs`（job `159530560180`）/`go`（job `159530560612`）双绿后发布 annotated tag `v1.0.0`（tag object `37007956e1e43ad533e67a320b931d79e69b18a7`，API peel 至合并提交）与公开源码正式 Release [Kite v1.0.0](https://github.com/amuluze/kite/releases/tag/v1.0.0)（ID `496287886`，`prerelease=false`、`draft=false`、`assets=0`，`/releases/latest` 指向 `v1.0.0`，源码归档 `HTTP 200`）；tag 触发的 Release workflow run [`51614823227`](https://github.com/amuluze/kite/actions/runs/51614823227) 在 `preflight` 按设计以「Release v1.0.0 already exists; refusing to overwrite published release assets」拒绝改写已存在的 Release（`dry-run`/`build-signed` 均 `skipped`，未触碰 secrets、未上传资产）。任一必需项为 `失败` 时禁止发布 `v1.0.0`。
 
 ## 用户豁免与当前边界声明位置
 
