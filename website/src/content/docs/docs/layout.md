@@ -1,6 +1,6 @@
 ---
 title: 布局
-description: 列、行、换行与叠层容器，尺寸、百分比、内外边距、Flex 与对齐规则。
+description: 列、行、网格、换行与叠层容器，尺寸、百分比、内外边距、Flex 与对齐规则。
 ---
 
 Kite 的布局是声明式的：控件只描述自身尺寸、内外边距、弹性权重与对齐方式，引擎按树结构计算最终位置。布局逻辑全部在平台无关的 `ui` 包中，macOS 后端只负责度量文字与绘制场景。
@@ -23,6 +23,7 @@ ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 - `ui.Column()`：纵向容器，主轴为高度，交叉轴为宽度。
 - `ui.Row()`：横向不换行容器，主轴为宽度，交叉轴为高度；需要横向自动换行时用 `ui.Flow()`。
 - `ui.Flow()`：横向换行容器（`.Gap` 同时作为列间距与行间距），适合标签流、色板与自适应按钮组；组件页见 [Flow](/components/flow/)，布局细则见下文「Flow 横向换行」。
+- `ui.Grid(columns)`：固定列数等宽网格容器，子项按行优先填入等宽列并自动成行，行高取该行最高子项；`Gap` 同时作为列间距与行间距，详见下文「Grid 等宽网格」与组件页 [Grid](/components/grid/)。
 - `ui.Stack()`：叠层容器，子元素按 `Align` / `Justify` 定位，调用 `.Fill()` 可铺满同一区域，后声明的在上层。
 - `.Children(fn)` 将 `fn` 内创建的控件按顺序追加到当前容器；可以嵌套，也可以直接连续调用。
 - 顶层没有显式父容器时，控件会追加到窗口的合成根节点；根节点是纵向排列并横向拉伸的容器。
@@ -113,6 +114,22 @@ ui.Row().Align(ui.AlignCenter).Children(func() {
 4. **横向自动最小宽（`min-width:auto`）**：在水平 `Row` 收缩阶段，若未声明显式 `MinWidth`（显式 `MinWidth` 覆盖自动下限，因此 `MinWidth(0)` 允许压缩到内容宽以下）：`Button` 与单行 `Text` 取内容文字宽+水平内边距、`Wrap` 取最长单词宽（CJK 逐字断点）+水平内边距、`Scroll` 取 **0**、其它节点取 0。纵向 `Column` 主轴只应用显式 `MinHeight`（默认 0）。
 
 `Spacer()` 无自然尺寸且隐式 `Grow=1`，与 `.Fill()` 兄弟共享主轴剩余空间；多个弹性子项的无 `Basis` `Fill` 仍等分剩余空间，显式 `.Grow(1)` / `.Grow(2)` 权重 1:2 分配。
+
+## Grid 等宽网格
+
+```go
+ui.Grid(2).Width(320).Gap(12).Align(ui.AlignStretch).Children(func() {
+	ui.Text("Name")
+	ui.TextInput(ui.NewSignal(""))
+	ui.Text("Email")
+	ui.TextInput(ui.NewSignal(""))
+})
+```
+
+- `Grid(columns)` 要求 `columns >= 1`（否则构造期 panic）；受限宽度下按内容区可用宽度扣除 `Gap × (columns-1)` 后等分列宽，横向 `Scroll` 等无界主轴按最宽子项自然外宽定列宽。
+- 子项按 row-major 顺序填入；每行高度取该行子项外框高度（含上下 Margin）最大值，末尾不完整行只由已有子项决定。`Show`/`Each` 为布局透明片段，分支变化会重排后续子项。
+- `Align`/`AlignSelf` 控制子项在单元格内的水平对齐（`AlignStretch` 拉伸 `Width` 为 `Auto` 的子项）；`Height` 的 `Fill`/`Percent` 相对行内可用高度解析；网格有额外高度时 `Justify*` 分配行间距。`Gap` 同时用于列与行，`Padding` 作用在网格外沿，子项 `Margin` 在单元格内占用空间。
+- 非目标：跨列/跨行、按列单独设宽与响应式列数；网格不虚拟化，大量行使用 `Scroll`/`List`。完整规则与示例见 [Grid 组件页](/components/grid/)。
 
 ## Flow 横向换行
 

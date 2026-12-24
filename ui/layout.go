@@ -506,6 +506,10 @@ func (e *Engine) measureContainer(n *Node, maxW, maxH float64) (w, h float64) {
 	if len(children) == 0 {
 		return n.padX(), n.padY()
 	}
+	if n.gridCols > 0 && n.kind != kindScroll {
+		gw, gh := e.measureGrid(n, children, cw, ch)
+		return gw + n.padX(), gh + n.padY()
+	}
 	if n.st.flowWrap && n.kind != kindScroll {
 		lines, maxLineW, totalH := e.computeFlowLines(n, children, cw, ch, n.flowLines)
 		n.flowLines = lines
@@ -810,6 +814,10 @@ func (e *Engine) placeChildren(parent *Node, cr Rect) {
 		e.placeScrollChildren(parent, cr)
 		return
 	}
+	if parent.gridCols > 0 {
+		e.placeGridChildren(parent, cr, children)
+		return
+	}
 	if parent.st.flowWrap {
 		e.placeFlowChildren(parent, cr, children)
 		return
@@ -950,6 +958,109 @@ func (e *Engine) placeLinearFlex(parent *Node, cr Rect, children []*Node, horizo
 			e.placeTree(c, Rect{X: crossX, Y: cursor + it.mBefore, W: crossW, H: it.main})
 		}
 		cursor += it.main + it.mTotal + stepGap
+	}
+}
+
+func gridColumnWidth(parent *Node, availW float64) float64 {
+	cols := parent.gridCols
+	if cols < 1 {
+		cols = 1
+	}
+	gapX := parent.st.Gap * float64(cols-1)
+	return math.Max(0, (availW-gapX)/float64(cols))
+}
+
+func (e *Engine) gridRowHeight(children []*Node, start, end int, colW, availH float64) float64 {
+	rowH := 0.0
+	for i := start; i < end; i++ {
+		c := children[i]
+		innerW := math.Max(0, colW-c.marginX())
+		nat := e.measure(c, innerW, availH)
+		if oh := nat.H + c.marginY(); oh > rowH {
+			rowH = oh
+		}
+	}
+	return rowH
+}
+
+// measureGrid computes Grid's content size. In bounded width every column gets
+// an equal share of the available width (so a Grid fills its containing
+// column); on an unbounded axis the equal column width is the widest natural
+// child outer width. Rows are implicit and sized by their tallest cell.
+func (e *Engine) measureGrid(n *Node, children []*Node, availW, availH float64) (w, h float64) {
+	cols := n.gridCols
+	if cols < 1 {
+		cols = 1
+	}
+	gapX := n.st.Gap * float64(cols-1)
+	colW := gridColumnWidth(n, availW)
+	if availW >= unconstrainedMain/2 || math.IsInf(availW, 0) || math.IsNaN(availW) {
+		colW = 0
+		for _, c := range children {
+			nat := e.measure(c, unconstrainedMain, availH)
+			if ow := nat.W + c.marginX(); ow > colW {
+				colW = ow
+			}
+		}
+	}
+	rowCount := (len(children) + cols - 1) / cols
+	totalH := 0.0
+	for r := range rowCount {
+		start := r * cols
+		end := min(len(children), start+cols)
+		rowH := e.gridRowHeight(children, start, end, colW, availH)
+		if r > 0 {
+			totalH += n.st.Gap
+		}
+		totalH += rowH
+	}
+	return float64(cols)*colW + gapX, totalH
+}
+
+// placeGridChildren positions Grid children in row-major equal-width cells.
+// Row heights come from the tallest cell; Justify distributes rows vertically
+// in any extra grid height, and Align/AlignSelf align the child horizontally
+// inside its cell (Fill/Percent heights resolve against the row's inner height).
+func (e *Engine) placeGridChildren(parent *Node, cr Rect, children []*Node) {
+	cols := parent.gridCols
+	if cols < 1 {
+		cols = 1
+	}
+	gap := parent.st.Gap
+	colW := gridColumnWidth(parent, cr.W)
+	rowCount := (len(children) + cols - 1) / cols
+	totalH := 0.0
+	for r := range rowCount {
+		start := r * cols
+		end := min(len(children), start+cols)
+		rowH := e.gridRowHeight(children, start, end, colW, cr.H)
+		if r > 0 {
+			totalH += gap
+		}
+		totalH += rowH
+	}
+	lead, stepGap := justifyMain(parent.st.Justify, rowCount, gap, cr.H-totalH)
+	rowY := cr.Y + lead
+	for r := range rowCount {
+		start := r * cols
+		end := min(len(children), start+cols)
+		rowH := e.gridRowHeight(children, start, end, colW, cr.H)
+		for i := start; i < end; i++ {
+			c := children[i]
+			col := i - start
+			innerW := math.Max(0, colW-c.marginX())
+			innerH := math.Max(0, rowH-c.marginY())
+			nat := e.measure(c, innerW, cr.H)
+			align := itemAlign(c, parent)
+			cw := resolveCrossW(c, nat.W, innerW, align)
+			cw = applyConstraint(c.st.MinWidth, c.st.MaxWidth, cw, innerW)
+			ch := resolveCrossH(c, nat.H, innerH, AlignStart)
+			ch = applyConstraint(c.st.MinHeight, c.st.MaxHeight, ch, innerH)
+			x := cr.X + float64(col)*(colW+gap) + c.st.MarginLeft + crossOffset(align, innerW-cw)
+			y := rowY + c.st.MarginTop
+			e.placeTree(c, Rect{X: x, Y: y, W: cw, H: ch})
+		}
+		rowY += rowH + stepGap
 	}
 }
 

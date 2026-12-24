@@ -491,6 +491,35 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("followSystem appearance should reset NSWindow.appearance to nil, got %x", send(w.ns, "appearance"))
 	}
 
+	// 4c2. Window title/background and app-level policy/environment helpers.
+	w.SetTitle("Kite Smoke Renamed")
+	if got := goString(send(w.ns, "title")); got != "Kite Smoke Renamed" {
+		return fmt.Errorf("SetTitle did not update NSWindow title: got %q", got)
+	}
+	w.SetBackground(ui.RGBA(18, 24, 30, 255))
+	if w.Closed() {
+		return fmt.Errorf("window closed unexpectedly after SetTitle/SetBackground")
+	}
+	_ = w.IsDark()
+	_ = a.IsDark()
+	_ = ReduceMotionEnabled()
+	a.SetTerminateAfterLastWindowClosed(false)
+	if a.TerminateAfterLastWindowClosed() {
+		return fmt.Errorf("SetTerminateAfterLastWindowClosed(false) was not reflected by getter")
+	}
+	a.SetTerminateAfterLastWindowClosed(true)
+	if !a.TerminateAfterLastWindowClosed() {
+		return fmt.Errorf("SetTerminateAfterLastWindowClosed(true) was not reflected by getter")
+	}
+	a.SetDisableAutomaticWindowTabbing(true)
+	if sendBool(class("NSWindow"), "allowsAutomaticWindowTabbing") {
+		return fmt.Errorf("SetDisableAutomaticWindowTabbing(true) did not disable global automatic tabbing")
+	}
+	a.SetDisableAutomaticWindowTabbing(false)
+	if !sendBool(class("NSWindow"), "allowsAutomaticWindowTabbing") {
+		return fmt.Errorf("SetDisableAutomaticWindowTabbing(false) did not restore global automatic tabbing")
+	}
+
 	// 4d. Native title bar style toggling on hidden NSWindow.
 	w.SetTitleBarStyle(true)
 	if sendInt(w.ns, "styleMask")&int(nsWindowStyleFullSizeContent) == 0 {

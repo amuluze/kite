@@ -14,6 +14,7 @@ type Node struct {
 
 	// Box direction (kindBox) and interaction state.
 	dir            Direction
+	gridCols       int
 	primary        bool
 	hovered        bool
 	pressed        bool

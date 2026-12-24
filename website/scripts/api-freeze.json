@@ -1,0 +1,3242 @@
+{
+  "schema": 1,
+  "note": "Kite v1.x public API freeze baseline (non-Experimental only). Record intentional minor additions here; removals or signature changes are breaking.",
+  "symbols": [
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.Bounds",
+      "signature": "Bounds Rect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.Enabled",
+      "signature": "Enabled bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.Hint",
+      "signature": "Hint string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.Label",
+      "signature": "Label string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.NumericValue",
+      "signature": "NumericValue bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.PosInSet",
+      "signature": "PosInSet int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.Role",
+      "signature": "Role AXRole"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.Selected",
+      "signature": "Selected bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.SetSize",
+      "signature": "SetSize int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AXNode.Value",
+      "signature": "Value string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AffineTransform.A",
+      "signature": "A float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AffineTransform.B",
+      "signature": "B float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AffineTransform.C",
+      "signature": "C float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AffineTransform.D",
+      "signature": "D float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AffineTransform.Tx",
+      "signature": "Tx float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|AffineTransform.Ty",
+      "signature": "Ty float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Color.A",
+      "signature": "A float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Color.B",
+      "signature": "B float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Color.G",
+      "signature": "G float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Color.R",
+      "signature": "R float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Diagnostics.ActiveTransitions",
+      "signature": "ActiveTransitions int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Diagnostics.Cleanups",
+      "signature": "Cleanups int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Diagnostics.Computations",
+      "signature": "Computations int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Diagnostics.MountedNodes",
+      "signature": "MountedNodes int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Diagnostics.Owners",
+      "signature": "Owners int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Dim.Mode",
+      "signature": "Mode DimMode"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Dim.Value",
+      "signature": "Value float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|GradientStop.Color",
+      "signature": "Color Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|GradientStop.Position",
+      "signature": "Position float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ImageOp.Fit",
+      "signature": "Fit ImageFit"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ImageOp.Img",
+      "signature": "Img *Image"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ImageOp.Smoothing",
+      "signature": "Smoothing ImageSmoothing"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|KeyEvent.Key",
+      "signature": "Key string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|KeyEvent.Mods",
+      "signature": "Mods Modifiers"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|KeyEvent.Repeat",
+      "signature": "Repeat bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|KeyEvent.Text",
+      "signature": "Text string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|LinearGradient.EndX",
+      "signature": "EndX float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|LinearGradient.EndY",
+      "signature": "EndY float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|LinearGradient.StartX",
+      "signature": "StartX float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|LinearGradient.StartY",
+      "signature": "StartY float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|LinearGradient.Stops",
+      "signature": "Stops[]GradientStop"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Action",
+      "signature": "Action MenuAction"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Checked",
+      "signature": "Checked bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Disabled",
+      "signature": "Disabled bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Items",
+      "signature": "Items[]MenuItem"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Key",
+      "signature": "Key string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Modifiers",
+      "signature": "Modifiers Modifiers"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.OnClick",
+      "signature": "OnClick func()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Selector",
+      "signature": "Selector string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Separator",
+      "signature": "Separator bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Shortcut",
+      "signature": "Shortcut string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|MenuItem.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Color",
+      "signature": "Color Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.FontSize",
+      "signature": "FontSize float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.FontWeight",
+      "signature": "FontWeight FontWeight"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Kind",
+      "signature": "Kind OpKind"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.LetterSpacing",
+      "signature": "LetterSpacing float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Radius",
+      "signature": "Radius float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Rect",
+      "signature": "Rect Rect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Ref",
+      "signature": "Ref int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Text",
+      "signature": "Text string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Value",
+      "signature": "Value float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Width",
+      "signature": "Width float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.X",
+      "signature": "X float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.X2",
+      "signature": "X2 float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Y",
+      "signature": "Y float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Op.Y2",
+      "signature": "Y2 float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathCommand.Kind",
+      "signature": "Kind PathCommandKind"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathCommand.X0",
+      "signature": "X0 float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathCommand.X1",
+      "signature": "X1 float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathCommand.X2",
+      "signature": "X2 float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathCommand.Y0",
+      "signature": "Y0 float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathCommand.Y1",
+      "signature": "Y1 float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathCommand.Y2",
+      "signature": "Y2 float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathStyle.Dash",
+      "signature": "Dash[]float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathStyle.DashPhase",
+      "signature": "DashPhase float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathStyle.FillColor",
+      "signature": "FillColor Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathStyle.FillRule",
+      "signature": "FillRule FillRule"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathStyle.LineCap",
+      "signature": "LineCap LineCap"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathStyle.LineJoin",
+      "signature": "LineJoin LineJoin"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathStyle.StrokeColor",
+      "signature": "StrokeColor Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PathStyle.StrokeWidth",
+      "signature": "StrokeWidth float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PointerEvent.Button",
+      "signature": "Button int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PointerEvent.ClickCount",
+      "signature": "ClickCount int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PointerEvent.LocalX",
+      "signature": "LocalX float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PointerEvent.LocalY",
+      "signature": "LocalY float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PointerEvent.Mods",
+      "signature": "Mods Modifiers"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PointerEvent.X",
+      "signature": "X float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PointerEvent.Y",
+      "signature": "Y float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Rect.H",
+      "signature": "H float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Rect.W",
+      "signature": "W float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Rect.X",
+      "signature": "X float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Rect.Y",
+      "signature": "Y float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Scene.Gradients",
+      "signature": "Gradients[]LinearGradient"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Scene.Height",
+      "signature": "Height float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Scene.Images",
+      "signature": "Images[]ImageOp"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Scene.Ops",
+      "signature": "Ops[]Op"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Scene.PathStyles",
+      "signature": "PathStyles[]PathStyle"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Scene.Paths",
+      "signature": "Paths[]Path"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Scene.Shadows",
+      "signature": "Shadows[]Shadow"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Scene.Transforms",
+      "signature": "Transforms[]AffineTransform"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Scene.Width",
+      "signature": "Width float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Shadow.Blur",
+      "signature": "Blur float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Shadow.Color",
+      "signature": "Color Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Shadow.OffsetX",
+      "signature": "OffsetX float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Shadow.OffsetY",
+      "signature": "OffsetY float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Shadow.Spread",
+      "signature": "Spread float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Size.H",
+      "signature": "H float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Size.W",
+      "signature": "W float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Span.Color",
+      "signature": "Color any"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Span.FontSize",
+      "signature": "FontSize float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Span.FontWeight",
+      "signature": "FontWeight FontWeight"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Span.OnClick",
+      "signature": "OnClick func()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Span.Strikethrough",
+      "signature": "Strikethrough bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Span.Text",
+      "signature": "Text string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Span.URL",
+      "signature": "URL string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Span.Underline",
+      "signature": "Underline bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TextMetrics.Ascent",
+      "signature": "Ascent float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TextMetrics.Descent",
+      "signature": "Descent float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TextMetrics.Width",
+      "signature": "Width float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TextRange.Length",
+      "signature": "Length int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TextRange.Location",
+      "signature": "Location int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Accent",
+      "signature": "Accent Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.AccentHover",
+      "signature": "AccentHover Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.AccentPressed",
+      "signature": "AccentPressed Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Background",
+      "signature": "Background Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Border",
+      "signature": "Border Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.CheckMark",
+      "signature": "CheckMark Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Error",
+      "signature": "Error Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Field",
+      "signature": "Field Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Focus",
+      "signature": "Focus Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Hover",
+      "signature": "Hover Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Metrics",
+      "signature": "Metrics ThemeMetrics"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Muted",
+      "signature": "Muted Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.OnAccent",
+      "signature": "OnAccent Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Pressed",
+      "signature": "Pressed Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Surface",
+      "signature": "Surface Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.SurfaceAlt",
+      "signature": "SurfaceAlt Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Text",
+      "signature": "Text Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Theme.Track",
+      "signature": "Track Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.ControlHeight",
+      "signature": "ControlHeight float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.FontSizeBody",
+      "signature": "FontSizeBody float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.FontSizeCaption",
+      "signature": "FontSizeCaption float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.FontSizeTitle",
+      "signature": "FontSizeTitle float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.LineHeight",
+      "signature": "LineHeight float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.RadiusControl",
+      "signature": "RadiusControl float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.RadiusLarge",
+      "signature": "RadiusLarge float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.RadiusSmall",
+      "signature": "RadiusSmall float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.RowHeight",
+      "signature": "RowHeight float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.SpaceLG",
+      "signature": "SpaceLG float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.SpaceMD",
+      "signature": "SpaceMD float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.SpaceSM",
+      "signature": "SpaceSM float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ThemeMetrics.SpaceXS",
+      "signature": "SpaceXS float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Align",
+      "signature": "func Align(a AlignMode)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|AlignSelf",
+      "signature": "func AlignSelf(a AlignMode)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Background",
+      "signature": "func Background[V ColorValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Basis",
+      "signature": "func Basis(v Dim)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Batch",
+      "signature": "func Batch(fn func())"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Bind",
+      "signature": "func Bind[T comparable](read func()T,write func(T))*Effect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Border",
+      "signature": "func Border[V ColorValue](width float64,color V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|BorderColor",
+      "signature": "func BorderColor[V ColorValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|BorderWidth",
+      "signature": "func BorderWidth(w float64)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Button",
+      "signature": "func Button[V StringValue](label V)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|ButtonBase",
+      "signature": "func ButtonBase()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Center",
+      "signature": "func Center()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Checkbox",
+      "signature": "func Checkbox[V StringValue](value *Signal[bool],label V)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|CheckboxBase",
+      "signature": "func CheckboxBase(value *Signal[bool])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|ColorPicker",
+      "signature": "func ColorPicker(value *Signal[Color])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Column",
+      "signature": "func Column()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|CurrentContext",
+      "signature": "func CurrentContext()*Context"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Disabled",
+      "signature": "func Disabled[V BoolValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Divider",
+      "signature": "func Divider()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|DrainPosted",
+      "signature": "func DrainPosted()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Dynamic",
+      "signature": "func Dynamic(fn func())*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|DynamicOn",
+      "signature": "func DynamicOn[K comparable](key func()K,fn func(K))*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|DynamicOnFunc",
+      "signature": "func DynamicOnFunc[K any](key func()K,equal func(a,b K)bool,fn func(K))*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Each",
+      "signature": "func Each[T comparable,K comparable,V ListValue[T]](items V,key func(T)K,row func(T))*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Errored",
+      "signature": "func Errored(fallback func(err error,reset func()),body func())*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Field",
+      "signature": "func Field[T any,E any](s *Store[T],path func(T)E,eq ...func(a,b E)bool)*Memo[E]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Fill",
+      "signature": "func Fill()Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|FillHeight",
+      "signature": "func FillHeight()Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|FillWidth",
+      "signature": "func FillWidth()Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Flow",
+      "signature": "func Flow()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Focused",
+      "signature": "func Focused()Condition"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|FontSize",
+      "signature": "func FontSize[V NumberValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|FontWeightOf",
+      "signature": "func FontWeightOf(w FontWeight)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Foreground",
+      "signature": "func Foreground[V ColorValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Gap",
+      "signature": "func Gap[V NumberValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|GraphemeCount",
+      "signature": "func GraphemeCount(text string)int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|GraphemeIndexAtRuneIndex",
+      "signature": "func GraphemeIndexAtRuneIndex(text string,runeIndex int)int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Grid",
+      "signature": "func Grid(columns int)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Grow",
+      "signature": "func Grow(weight ...float64)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Height",
+      "signature": "func Height[V LengthValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Hex",
+      "signature": "func Hex(s string)Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|HorizontalScroll",
+      "signature": "func HorizontalScroll()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Hovered",
+      "signature": "func Hovered()Condition"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Icon",
+      "signature": "func Icon(src any,size ...float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|IdentityTransform",
+      "signature": "func IdentityTransform()AffineTransform"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|ImageView",
+      "signature": "func ImageView(img *Image)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Indeterminate",
+      "signature": "func Indeterminate[V BoolValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Justify",
+      "signature": "func Justify(j JustifyMode)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|LinkSpan",
+      "signature": "func LinkSpan(text string,onClick func())Span"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|List",
+      "signature": "func List[T any,K comparable,V ListValue[T]](items V,key func(T)K,row func(ListRow[T]))*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|ListValueFunc",
+      "signature": "func ListValueFunc[T any](v[]T,equal ...func(a,b T)bool)*Signal[[]T]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|LoadImage",
+      "signature": "func LoadImage(r io.Reader)(*Image,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Loading",
+      "signature": "func Loading(fallback func(),body func())*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Margin",
+      "signature": "func Margin[V NumberValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|MarginLTRB",
+      "signature": "func MarginLTRB[L NumberValue,T NumberValue,R NumberValue,B NumberValue](l L,t T,r R,b B)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|MarginXY",
+      "signature": "func MarginXY[X NumberValue,Y NumberValue](x X,y Y)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|MaxHeight",
+      "signature": "func MaxHeight[V LengthValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|MaxWidth",
+      "signature": "func MaxWidth[V LengthValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|MinHeight",
+      "signature": "func MinHeight[V LengthValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|MinWidth",
+      "signature": "func MinWidth[V LengthValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewAsync",
+      "signature": "func NewAsync[K comparable,T any](source func()K,fetch func(context.Context,K)(T,error))*Async[T]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewEffect",
+      "signature": "func NewEffect(fn func())*Effect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewEngine",
+      "signature": "func NewEngine(view func(),width,height int)*Engine"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewImage",
+      "signature": "func NewImage(width,height int,rgba[]byte)(*Image,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewMemo",
+      "signature": "func NewMemo[T comparable](fn func()T)*Memo[T]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewMemoFunc",
+      "signature": "func NewMemoFunc[T any](fn func()T,equal func(a,b T)bool)*Memo[T]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewSelector",
+      "signature": "func NewSelector[K comparable](source func()K)*Selector[K]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewSet",
+      "signature": "func NewSet[K comparable](keys ...K)*Set[K]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewSignal",
+      "signature": "func NewSignal[T comparable](v T)*Signal[T]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewSignalFunc",
+      "signature": "func NewSignalFunc[T any](v T,equal func(a,b T)bool)*Signal[T]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewStore",
+      "signature": "func NewStore[T any](v T)*Store[T]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NewTester",
+      "signature": "func NewTester(view func(),width,height int)*Tester"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|NoShrink",
+      "signature": "func NoShrink(on ...bool)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|OnCleanup",
+      "signature": "func OnCleanup(fn func())"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Padding",
+      "signature": "func Padding[V NumberValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|PaddingLTRB",
+      "signature": "func PaddingLTRB[L NumberValue,T NumberValue,R NumberValue,B NumberValue](l L,t T,r R,b B)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|PaddingXY",
+      "signature": "func PaddingXY[X NumberValue,Y NumberValue](x X,y Y)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Percent",
+      "signature": "func Percent(p float64)Dim"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Post",
+      "signature": "func Post(fn func())bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Pressed",
+      "signature": "func Pressed()Condition"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|PrimaryButton",
+      "signature": "func PrimaryButton[V StringValue](label V)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Progress",
+      "signature": "func Progress[V NumberValue](value V,min,max float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Px",
+      "signature": "func Px(v float64)Dim"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|RGB",
+      "signature": "func RGB(r,g,b uint8)Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|RGBA",
+      "signature": "func RGBA(r,g,b,a uint8)Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Radius",
+      "signature": "func Radius(v float64)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Reconcile",
+      "signature": "func Reconcile[T any,K comparable](prev,next[]T,key func(T)K,equal ...func(a,b T)bool)[]T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|RichText",
+      "signature": "func RichText(spans ...Span)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Rotate",
+      "signature": "func Rotate(radians float64)AffineTransform"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|RotateAround",
+      "signature": "func RotateAround(radians,cx,cy float64)AffineTransform"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Row",
+      "signature": "func Row()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|RuneIndexAtGraphemeIndex",
+      "signature": "func RuneIndexAtGraphemeIndex(text string,graphemeIndex int)int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|RuneIndexFromUTF16Index",
+      "signature": "func RuneIndexFromUTF16Index(text string,utf16Index int)int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Scale",
+      "signature": "func Scale(sx,sy float64)AffineTransform"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|ScaleAround",
+      "signature": "func ScaleAround(sx,sy,cx,cy float64)AffineTransform"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Scroll",
+      "signature": "func Scroll()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Select",
+      "signature": "func Select(options any,selected *Signal[string])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|SetTheme",
+      "signature": "func SetTheme(t Theme)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Show",
+      "signature": "func Show[V BoolValue](cond V,then func(),otherwise ...func())*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Shrink",
+      "signature": "func Shrink(weight ...float64)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Slider",
+      "signature": "func Slider(value *Signal[float64],min,max float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|SliderBase",
+      "signature": "func SliderBase(value *Signal[float64],min,max float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Spacer",
+      "signature": "func Spacer()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Stack",
+      "signature": "func Stack()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Style",
+      "signature": "func Style(attrs ...Attr)[]Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|StyleWhen",
+      "signature": "func StyleWhen[V BoolValue](cond V,attrs ...Attr)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Switch",
+      "signature": "func Switch(value *Signal[bool],label ...string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|SwitchBase",
+      "signature": "func SwitchBase(value *Signal[bool])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Tabs",
+      "signature": "func Tabs(options any,selected *Signal[string])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Text",
+      "signature": "func Text[V StringValue](v V)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|TextAlignment",
+      "signature": "func TextAlignment(a TextAlign)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|TextArea",
+      "signature": "func TextArea(value *Signal[string])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|TextField",
+      "signature": "func TextField(value *Signal[string])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|TextFieldBase",
+      "signature": "func TextFieldBase(value *Signal[string])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|TextInput",
+      "signature": "func TextInput(value *Signal[string])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Textf",
+      "signature": "func Textf(format string,args ...any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Translate",
+      "signature": "func Translate(dx,dy float64)AffineTransform"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|URLLinkSpan",
+      "signature": "func URLLinkSpan(text,url string)Span"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|UTF16IndexFromRuneIndex",
+      "signature": "func UTF16IndexFromRuneIndex(text string,runeIndex int)int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Watch",
+      "signature": "func Watch[T comparable](read func()T,apply func(v,prev T))*Effect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|WatchOn",
+      "signature": "func WatchOn[T comparable](init bool,read func()T,apply func(v,prev T))*Effect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Width",
+      "signature": "func Width[V LengthValue](v V)Attr"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Wrap",
+      "signature": "func Wrap[V StringValue](v V)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Async[T].Err",
+      "signature": "func Err()error"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Async[T].Get",
+      "signature": "func Get()T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Async[T].IsPending",
+      "signature": "func IsPending()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Async[T].Peek",
+      "signature": "func Peek()T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Async[T].Refresh",
+      "signature": "func Refresh()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.Bounds",
+      "signature": "func Bounds()Rect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.DrawImage",
+      "signature": "func DrawImage(img *Image,dst Rect,fit ImageFit,radius ...float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.DrawImageSmoothing",
+      "signature": "func DrawImageSmoothing(img *Image,dst Rect,fit ImageFit,smoothing ImageSmoothing,radius ...float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.DrawPath",
+      "signature": "func DrawPath(p Path,style PathStyle)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.DrawShadow",
+      "signature": "func DrawShadow(r Rect,sh Shadow,radius ...float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.FillGradient",
+      "signature": "func FillGradient(r Rect,g LinearGradient,radius ...float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.FillPath",
+      "signature": "func FillPath(p Path,color Color,rule ...FillRule)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.FillRect",
+      "signature": "func FillRect(r Rect,color Color,radius ...float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.PopOpacity",
+      "signature": "func PopOpacity()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.PopTransform",
+      "signature": "func PopTransform()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.PushOpacity",
+      "signature": "func PushOpacity(alpha float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.PushTransform",
+      "signature": "func PushTransform(t AffineTransform)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.StrokePath",
+      "signature": "func StrokePath(p Path,width float64,color Color)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.StrokeRect",
+      "signature": "func StrokeRect(r Rect,color Color,width float64,radius ...float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.Theme",
+      "signature": "func Theme()*Theme"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Context.Cleanup",
+      "signature": "func Cleanup(fn func())"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Context.Engine",
+      "signature": "func Engine()*Engine"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Context.Post",
+      "signature": "func Post(fn func())bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Effect.Stop",
+      "signature": "func Stop()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.AccessibilityAction",
+      "signature": "func AccessibilityAction(index int,action string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.AccessibilityNodeAction",
+      "signature": "func AccessibilityNodeAction(target *Node,action string,value ...string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.AccessibilityPerformPress",
+      "signature": "func AccessibilityPerformPress(index int)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.AccessibilitySnapshot",
+      "signature": "func AccessibilitySnapshot()[]AXNode"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.ActiveTransitionCount",
+      "signature": "func ActiveTransitionCount()int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Build",
+      "signature": "func Build()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.CanPerformMenuAction",
+      "signature": "func CanPerformMenuAction(action MenuAction)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.CancelActiveGestures",
+      "signature": "func CancelActiveGestures()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.CharacterIndexForPoint",
+      "signature": "func CharacterIndexForPoint(x,y float64)uint"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Close",
+      "signature": "func Close()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.CommitText",
+      "signature": "func CommitText(text string)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.CommitTextRange",
+      "signature": "func CommitTextRange(text string,replacement TextRange)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.ContextMenuAt",
+      "signature": "func ContextMenuAt(x,y float64)[]MenuItem"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.CursorKindAt",
+      "signature": "func CursorKindAt(x,y float64)CursorKind"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Diagnostics",
+      "signature": "func Diagnostics()Diagnostics"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.DrainPosted",
+      "signature": "func DrainPosted()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Focused",
+      "signature": "func Focused()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.FocusedCaretRect",
+      "signature": "func FocusedCaretRect()(Rect,bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.FocusedIMERanges",
+      "signature": "func FocusedIMERanges()(marked,selected TextRange,ok bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.FocusedIMEText",
+      "signature": "func FocusedIMEText()(string,bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.FocusedTextState",
+      "signature": "func FocusedTextState()(text string,caret,anchor int,marked string,ok bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleDropFiles",
+      "signature": "func HandleDropFiles(x,y float64,paths[]string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleFilesDragExit",
+      "signature": "func HandleFilesDragExit()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleFilesDragMove",
+      "signature": "func HandleFilesDragMove(x,y float64)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleFocusLoss",
+      "signature": "func HandleFocusLoss()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleKey",
+      "signature": "func HandleKey(ev KeyEvent)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleModifiers",
+      "signature": "func HandleModifiers(mods Modifiers)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleMouseDown",
+      "signature": "func HandleMouseDown(x,y float64,button int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleMouseDownCount",
+      "signature": "func HandleMouseDownCount(x,y float64,button,clickCount int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleMouseDownWithMods",
+      "signature": "func HandleMouseDownWithMods(x,y float64,button,clickCount int,mods Modifiers)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleMouseLeave",
+      "signature": "func HandleMouseLeave()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleMouseMove",
+      "signature": "func HandleMouseMove(x,y float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleMouseUp",
+      "signature": "func HandleMouseUp(x,y float64,button int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleScroll",
+      "signature": "func HandleScroll(x,y,dy float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleScrollDelta",
+      "signature": "func HandleScrollDelta(x,y,dx,dy float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleScrollDeltaPhase",
+      "signature": "func HandleScrollDeltaPhase(x,y,dx,dy float64,momentumPhase uint)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.HandleText",
+      "signature": "func HandleText(text string)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Height",
+      "signature": "func Height()float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.LastScene",
+      "signature": "func LastScene()Scene"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.PerformMenuAction",
+      "signature": "func PerformMenuAction(action MenuAction)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.PointerCapture",
+      "signature": "func PointerCapture()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Post",
+      "signature": "func Post(fn func())bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.ReduceMotion",
+      "signature": "func ReduceMotion()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Repaint",
+      "signature": "func Repaint()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Resize",
+      "signature": "func Resize(width,height float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Root",
+      "signature": "func Root()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Scene",
+      "signature": "func Scene(width,height,scale float64)Scene"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetClipboard",
+      "signature": "func SetClipboard(c Clipboard)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetInvalidator",
+      "signature": "func SetInvalidator(fn func())"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetMarkedText",
+      "signature": "func SetMarkedText(text string)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetMarkedTextRange",
+      "signature": "func SetMarkedTextRange(text string,selected,replacement TextRange)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetReduceMotion",
+      "signature": "func SetReduceMotion(enabled bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetSelectPopupHandler",
+      "signature": "func SetSelectPopupHandler(fn SelectPopupHandler)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetTextMeasurer",
+      "signature": "func SetTextMeasurer(m TextMeasurer)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetTheme",
+      "signature": "func SetTheme(t Theme)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetURLOpener",
+      "signature": "func SetURLOpener(fn func(string))"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.UnmarkText",
+      "signature": "func UnmarkText()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.Width",
+      "signature": "func Width()float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.WindowDragAt",
+      "signature": "func WindowDragAt(x,y float64)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Image.DrawRect",
+      "signature": "func DrawRect(dst Rect,fit ImageFit)Rect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Image.Height",
+      "signature": "func Height()int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Image.PremultipliedRGBA",
+      "signature": "func PremultipliedRGBA()[]byte"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Image.Width",
+      "signature": "func Width()int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Memo[T].Any",
+      "signature": "func Any()any"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Memo[T].Format",
+      "signature": "func Format(f fmt.State,verb rune)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Memo[T].Get",
+      "signature": "func Get()T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Memo[T].Peek",
+      "signature": "func Peek()T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.AccessibilityHint",
+      "signature": "func AccessibilityHint(hint string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.AccessibilityLabel",
+      "signature": "func AccessibilityLabel(label string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.AccessibilityValue",
+      "signature": "func AccessibilityValue(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Align",
+      "signature": "func Align(a AlignMode)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.AlignSelf",
+      "signature": "func AlignSelf(a AlignMode)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Alpha",
+      "signature": "func Alpha(on ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Background",
+      "signature": "func Background(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.BaseStyle",
+      "signature": "func BaseStyle(attrs ...Attr)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Basis",
+      "signature": "func Basis(v Dim)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Blur",
+      "signature": "func Blur()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Bold",
+      "signature": "func Bold()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Border",
+      "signature": "func Border(w float64,v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Bounds",
+      "signature": "func Bounds()Rect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Center",
+      "signature": "func Center()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Children",
+      "signature": "func Children(fn func())*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Closable",
+      "signature": "func Closable(onClose func(label string,index int))*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ContextMenu",
+      "signature": "func ContextMenu(items ...MenuItem)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Disabled",
+      "signature": "func Disabled(disabled ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Draw",
+      "signature": "func Draw(fn func(*Canvas,Rect))*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.DrawOver",
+      "signature": "func DrawOver(fn func(*Canvas,Rect))*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Ellipsis",
+      "signature": "func Ellipsis(symbol string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.EnsureVisible",
+      "signature": "func EnsureVisible(index int)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Fill",
+      "signature": "func Fill()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.FillHeight",
+      "signature": "func FillHeight()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.FillWidth",
+      "signature": "func FillWidth()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Fit",
+      "signature": "func Fit(fit ImageFit)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Flow",
+      "signature": "func Flow(on ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Focus",
+      "signature": "func Focus()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Focusable",
+      "signature": "func Focusable(enable ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.FocusedSig",
+      "signature": "func FocusedSig()*Signal[bool]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.FontSize",
+      "signature": "func FontSize(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Foreground",
+      "signature": "func Foreground(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Gap",
+      "signature": "func Gap(v float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Grow",
+      "signature": "func Grow(weight ...float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Height",
+      "signature": "func Height(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Horizontal",
+      "signature": "func Horizontal(on ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Indeterminate",
+      "signature": "func Indeterminate(v ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.IsFocused",
+      "signature": "func IsFocused()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ItemRect",
+      "signature": "func ItemRect(i int)(Rect,bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Justify",
+      "signature": "func Justify(j JustifyMode)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Key",
+      "signature": "func Key(k string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.LetterSpacing",
+      "signature": "func LetterSpacing(pt float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.LineHeight",
+      "signature": "func LineHeight(h float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Margin",
+      "signature": "func Margin(v float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.MarginLTRB",
+      "signature": "func MarginLTRB(l,t,r,b float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.MarginXY",
+      "signature": "func MarginXY(x,y float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.MaxHeight",
+      "signature": "func MaxHeight(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.MaxLines",
+      "signature": "func MaxLines(lines int,ellipsis ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.MaxWidth",
+      "signature": "func MaxWidth(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.MinHeight",
+      "signature": "func MinHeight(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.MinWidth",
+      "signature": "func MinWidth(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.MultiSelect",
+      "signature": "func MultiSelect(on ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.NoShrink",
+      "signature": "func NoShrink(on ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.NoWrap",
+      "signature": "func NoWrap()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.OnAXSetValue",
+      "signature": "func OnAXSetValue(fn func(string)bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.OnClick",
+      "signature": "func OnClick(fn func())*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.OnDropFiles",
+      "signature": "func OnDropFiles(fn func(paths[]string))*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.OnHover",
+      "signature": "func OnHover(fn HoverHandler)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.OnKey",
+      "signature": "func OnKey(fn KeyHandler)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.OnPointerDown",
+      "signature": "func OnPointerDown(fn PointerHandler)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.OnPointerMove",
+      "signature": "func OnPointerMove(fn PointerHandler)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.OnPointerUp",
+      "signature": "func OnPointerUp(fn PointerHandler)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.OnSubmit",
+      "signature": "func OnSubmit(fn func())*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Opacity",
+      "signature": "func Opacity(v float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Overscan",
+      "signature": "func Overscan(count int)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Pad",
+      "signature": "func Pad(v float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.PadXY",
+      "signature": "func PadXY(x,y float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.PartRect",
+      "signature": "func PartRect(p Part)(Rect,bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Password",
+      "signature": "func Password(mask ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Placeholder",
+      "signature": "func Placeholder(text string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Radius",
+      "signature": "func Radius(v float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Repaint",
+      "signature": "func Repaint()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.RequestFocus",
+      "signature": "func RequestFocus()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Role",
+      "signature": "func Role(role AXRole)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.RowHeight",
+      "signature": "func RowHeight(h float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ScrollOffset",
+      "signature": "func ScrollOffset()float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ScrollTo",
+      "signature": "func ScrollTo(offset float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ScrollToBottom",
+      "signature": "func ScrollToBottom()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ScrollToIndex",
+      "signature": "func ScrollToIndex(index int)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ScrollToX",
+      "signature": "func ScrollToX(offset float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ScrollXOffset",
+      "signature": "func ScrollXOffset()float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Selectable",
+      "signature": "func Selectable(on ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.SelectedIndices",
+      "signature": "func SelectedIndices()[]int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Selection",
+      "signature": "func Selection(sig *Signal[int])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.SetOptions",
+      "signature": "func SetOptions(options[]string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.SetSpans",
+      "signature": "func SetSpans(spans ...Span)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Shrink",
+      "signature": "func Shrink(weight ...float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Smoothing",
+      "signature": "func Smoothing(s ImageSmoothing)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Step",
+      "signature": "func Step(step float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Style",
+      "signature": "func Style(attrs ...Attr)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Swatches",
+      "signature": "func Swatches(colors ...Color)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.TextAlign",
+      "signature": "func TextAlign(a TextAlign)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Transform",
+      "signature": "func Transform(t AffineTransform)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Transition",
+      "signature": "func Transition(duration time.Duration,props ...TransitionProp)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Vertical",
+      "signature": "func Vertical(on ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Width",
+      "signature": "func Width(v any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.WindowDrag",
+      "signature": "func WindowDrag(enable ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.WrapLines",
+      "signature": "func WrapLines(enable ...bool)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Selector[K].Is",
+      "signature": "func Is(k K)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Selector[K].Peek",
+      "signature": "func Peek(k K)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Selector[K].Stop",
+      "signature": "func Stop()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Set[K].Add",
+      "signature": "func Add(keys ...K)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Set[K].Clear",
+      "signature": "func Clear()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Set[K].Delete",
+      "signature": "func Delete(keys ...K)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Set[K].Has",
+      "signature": "func Has(k K)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Set[K].Keys",
+      "signature": "func Keys()[]K"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Set[K].Len",
+      "signature": "func Len()int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Set[K].PeekHas",
+      "signature": "func PeekHas(k K)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Set[K].Replace",
+      "signature": "func Replace(keys ...K)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Set[K].Toggle",
+      "signature": "func Toggle(k K)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Signal[T].Any",
+      "signature": "func Any()any"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Signal[T].Format",
+      "signature": "func Format(f fmt.State,verb rune)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Signal[T].Get",
+      "signature": "func Get()T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Signal[T].Notify",
+      "signature": "func Notify()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Signal[T].Peek",
+      "signature": "func Peek()T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Signal[T].Set",
+      "signature": "func Set(v T)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Signal[T].Update",
+      "signature": "func Update(fn func(T)T)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Store[T].Get",
+      "signature": "func Get()T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Store[T].Peek",
+      "signature": "func Peek()T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Store[T].Set",
+      "signature": "func Set(v T)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Store[T].Update",
+      "signature": "func Update(fn func(*T))"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Advance",
+      "signature": "func Advance(d time.Duration)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.AssertTexts",
+      "signature": "func AssertTexts(want ...string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Click",
+      "signature": "func Click(x,y float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.ClickCount",
+      "signature": "func ClickCount(x,y float64,count int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.ClickKey",
+      "signature": "func ClickKey(key string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.ClickText",
+      "signature": "func ClickText(text string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.ClickWithMods",
+      "signature": "func ClickWithMods(x,y float64,mods Modifiers)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.ClockNow",
+      "signature": "func ClockNow()time.Time"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Drag",
+      "signature": "func Drag(x1,y1,x2,y2 float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Engine",
+      "signature": "func Engine()*Engine"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.FindKey",
+      "signature": "func FindKey(k string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.FindText",
+      "signature": "func FindText(text string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.FocusedKey",
+      "signature": "func FocusedKey()string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.HasText",
+      "signature": "func HasText(s string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.HasTextContaining",
+      "signature": "func HasTextContaining(s string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.HoldModifiers",
+      "signature": "func HoldModifiers(mods Modifiers)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Move",
+      "signature": "func Move(x,y float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Press",
+      "signature": "func Press(key string)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.PressWithMods",
+      "signature": "func PressWithMods(key string,mods Modifiers)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Pump",
+      "signature": "func Pump()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.ReleaseModifiers",
+      "signature": "func ReleaseModifiers(mods ...Modifiers)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Resize",
+      "signature": "func Resize(width,height int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Scene",
+      "signature": "func Scene()Scene"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Scroll",
+      "signature": "func Scroll(dy float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.ScrollDeltaKey",
+      "signature": "func ScrollDeltaKey(key string,dx,dy float64)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.ScrollKey",
+      "signature": "func ScrollKey(key string,dy float64)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.SetClock",
+      "signature": "func SetClock(tm time.Time)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Texts",
+      "signature": "func Texts()[]string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Type",
+      "signature": "func Type(text string)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.WaitFor",
+      "signature": "func WaitFor(cond func()bool,step time.Duration,timeout ...time.Duration)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|AXNode.Target",
+      "signature": "func Target()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|AffineTransform.Apply",
+      "signature": "func Apply(x,y float64)(float64,float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|AffineTransform.ApplyRect",
+      "signature": "func ApplyRect(r Rect)Rect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|AffineTransform.Inverse",
+      "signature": "func Inverse()(AffineTransform,bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|AffineTransform.IsIdentity",
+      "signature": "func IsIdentity()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|AffineTransform.Mul",
+      "signature": "func Mul(u AffineTransform)AffineTransform"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Color.WithAlpha",
+      "signature": "func WithAlpha(a float64)Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|LinearGradient.EffectiveStops",
+      "signature": "func EffectiveStops()[]GradientStop"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|ListRow[T].Index",
+      "signature": "func Index()int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|ListRow[T].Item",
+      "signature": "func Item()T"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|ListRow[T].ItemSignal",
+      "signature": "func ItemSignal()*Signal[T]"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.Arc",
+      "signature": "func Arc(cx,cy,r,startRad,endRad float64)Path"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.Bounds",
+      "signature": "func Bounds()Rect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.Circle",
+      "signature": "func Circle(cx,cy,r float64)Path"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.Close",
+      "signature": "func Close()Path"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.Commands",
+      "signature": "func Commands()[]PathCommand"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.Contains",
+      "signature": "func Contains(x,y float64,rule ...FillRule)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.CubicTo",
+      "signature": "func CubicTo(c1x,c1y,c2x,c2y,x,y float64)Path"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.Empty",
+      "signature": "func Empty()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.Hash",
+      "signature": "func Hash()uint64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.LineTo",
+      "signature": "func LineTo(x,y float64)Path"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.MoveTo",
+      "signature": "func MoveTo(x,y float64)Path"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.QuadTo",
+      "signature": "func QuadTo(cx,cy,x,y float64)Path"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Path.Rect",
+      "signature": "func Rect(r Rect)Path"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Rect.Contains",
+      "signature": "func Contains(x,y float64)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|Rect.Inset",
+      "signature": "func Inset(v float64)Rect"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|AXNode",
+      "signature": "type AXNode struct { Role AXRole;Label string;Value string;Bounds Rect;Enabled bool;NumericValue bool;Hint string;Selected bool;PosInSet int;SetSize int }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|AXRole",
+      "signature": "type AXRole string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|AffineTransform",
+      "signature": "type AffineTransform struct { A float64;B float64;C float64;D float64;Tx float64;Ty float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|AlignMode",
+      "signature": "type AlignMode uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Async",
+      "signature": "type Async[T any]struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Attr",
+      "signature": "type Attr struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|BoolValue",
+      "signature": "type BoolValue interface{bool | func()bool | Condition | *Signal[bool]| *Memo[bool]}"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Canvas",
+      "signature": "type Canvas struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Clipboard",
+      "signature": "type Clipboard interface{ReadText()string WriteText(text string)}"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Color",
+      "signature": "type Color struct { R float64;G float64;B float64;A float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ColorValue",
+      "signature": "type ColorValue interface{Color | ThemeColor | func()Color | *Signal[Color]| *Memo[Color]}"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Condition",
+      "signature": "type Condition func(*Node)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Context",
+      "signature": "type Context struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|CursorKind",
+      "signature": "type CursorKind uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Diagnostics",
+      "signature": "type Diagnostics struct { Owners int;Computations int;Cleanups int;MountedNodes int;ActiveTransitions int }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Dim",
+      "signature": "type Dim struct { Mode DimMode;Value float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|DimMode",
+      "signature": "type DimMode uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Direction",
+      "signature": "type Direction uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Effect",
+      "signature": "type Effect struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Element",
+      "signature": "type Element = *Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Engine",
+      "signature": "type Engine struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|FillRule",
+      "signature": "type FillRule uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|FontWeight",
+      "signature": "type FontWeight uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|GradientStop",
+      "signature": "type GradientStop struct { Color Color;Position float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|HoverHandler",
+      "signature": "type HoverHandler = func(bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Image",
+      "signature": "type Image struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ImageFit",
+      "signature": "type ImageFit uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ImageOp",
+      "signature": "type ImageOp struct { Img *Image;Fit ImageFit;Smoothing ImageSmoothing }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ImageSmoothing",
+      "signature": "type ImageSmoothing uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|JustifyMode",
+      "signature": "type JustifyMode uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|KeyEvent",
+      "signature": "type KeyEvent struct { Key string;Text string;Mods Modifiers;Repeat bool }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|KeyHandler",
+      "signature": "type KeyHandler func(KeyEvent)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Kind",
+      "signature": "type Kind uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|LengthValue",
+      "signature": "type LengthValue interface{Dim | int | float64 | string | func()Dim | func()float64 | func()int | *Signal[Dim]| *Signal[float64]| *Signal[int]| *Memo[Dim]| *Memo[float64]| *Memo[int]}"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|LineCap",
+      "signature": "type LineCap uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|LineJoin",
+      "signature": "type LineJoin uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|LinearGradient",
+      "signature": "type LinearGradient struct { StartX float64;StartY float64;EndX float64;EndY float64;Stops []GradientStop }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ListRow",
+      "signature": "type ListRow[T any]struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ListValue",
+      "signature": "type ListValue interface{[]T | func()[]T | *Signal[[]T]| *Memo[[]T]}"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Memo",
+      "signature": "type Memo[T any]struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|MenuAction",
+      "signature": "type MenuAction uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|MenuItem",
+      "signature": "type MenuItem struct { Title string;Shortcut string;Modifiers Modifiers;Action MenuAction;Checked bool;Disabled bool;Separator bool;Items []MenuItem;OnClick func();Key string;Selector string }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Modifiers",
+      "signature": "type Modifiers uint"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Node",
+      "signature": "type Node struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|NumberValue",
+      "signature": "type NumberValue interface{int | float64 | func()float64 | func()int | *Signal[float64]| *Signal[int]| *Memo[float64]| *Memo[int]}"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Op",
+      "signature": "type Op struct { Kind OpKind;Rect Rect;Radius float64;Color Color;Width float64;X float64;Y float64;X2 float64;Y2 float64;Text string;FontSize float64;FontWeight FontWeight;Ref int;Value float64;LetterSpacing float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|OpKind",
+      "signature": "type OpKind uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Part",
+      "signature": "type Part string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Path",
+      "signature": "type Path struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|PathCommand",
+      "signature": "type PathCommand struct { Kind PathCommandKind;X0 float64;Y0 float64;X1 float64;Y1 float64;X2 float64;Y2 float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|PathCommandKind",
+      "signature": "type PathCommandKind uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|PathStyle",
+      "signature": "type PathStyle struct { FillColor Color;FillRule FillRule;StrokeColor Color;StrokeWidth float64;LineCap LineCap;LineJoin LineJoin;Dash []float64;DashPhase float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|PointerEvent",
+      "signature": "type PointerEvent struct { X float64;Y float64;LocalX float64;LocalY float64;Button int;ClickCount int;Mods Modifiers }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|PointerHandler",
+      "signature": "type PointerHandler func(PointerEvent)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Rect",
+      "signature": "type Rect struct { X float64;Y float64;W float64;H float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Scene",
+      "signature": "type Scene struct { Width float64;Height float64;Ops []Op;Paths []Path;PathStyles []PathStyle;Images []ImageOp;Gradients []LinearGradient;Shadows []Shadow;Transforms []AffineTransform }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|SelectPopupHandler",
+      "signature": "type SelectPopupHandler func(anchor Rect,current int,options[]string)(index int,ok bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Selector",
+      "signature": "type Selector[K comparable]struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Set",
+      "signature": "type Set[K comparable]struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Shadow",
+      "signature": "type Shadow struct { Color Color;Blur float64;OffsetX float64;OffsetY float64;Spread float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Signal",
+      "signature": "type Signal[T any]struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Size",
+      "signature": "type Size struct { W float64;H float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Span",
+      "signature": "type Span struct { Text string;FontSize float64;FontWeight FontWeight;Color any;OnClick func();URL string;Underline bool;Strikethrough bool }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Store",
+      "signature": "type Store[T any]struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|StringValue",
+      "signature": "type StringValue interface{string | func()string | *Signal[string]| *Memo[string]}"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Tester",
+      "signature": "type Tester struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|TextAlign",
+      "signature": "type TextAlign uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|TextMeasurer",
+      "signature": "type TextMeasurer interface{Measure(text string,size float64,weight FontWeight)TextMetrics}"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|TextMetrics",
+      "signature": "type TextMetrics struct { Width float64;Ascent float64;Descent float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|TextRange",
+      "signature": "type TextRange struct { Location int;Length int }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Theme",
+      "signature": "type Theme struct { Background Color;Surface Color;SurfaceAlt Color;Text Color;Muted Color;OnAccent Color;Accent Color;AccentHover Color;AccentPressed Color;Border Color;Hover Color;Pressed Color;Field Color;Track Color;Focus Color;CheckMark Color;Error Color;Metrics ThemeMetrics }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ThemeColor",
+      "signature": "type ThemeColor uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ThemeMetrics",
+      "signature": "type ThemeMetrics struct { FontSizeBody float64;FontSizeCaption float64;FontSizeTitle float64;RadiusSmall float64;RadiusControl float64;RadiusLarge float64;SpaceXS float64;SpaceSM float64;SpaceMD float64;SpaceLG float64;ControlHeight float64;RowHeight float64;LineHeight float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|TransitionProp",
+      "signature": "type TransitionProp uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Artifact.Arch",
+      "signature": "Arch string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Artifact.OS",
+      "signature": "OS string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Artifact.SHA256",
+      "signature": "SHA256 string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Artifact.Size",
+      "signature": "Size int64"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Artifact.URL",
+      "signature": "URL string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Config.AppcastURL",
+      "signature": "AppcastURL string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Config.BundleID",
+      "signature": "BundleID string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Config.CacheDir",
+      "signature": "CacheDir string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Config.CurrentVersion",
+      "signature": "CurrentVersion string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Config.KeyID",
+      "signature": "KeyID string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Config.MaxArtifactBytes",
+      "signature": "MaxArtifactBytes int64"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Config.PublicKey",
+      "signature": "PublicKey ed25519.PublicKey"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Config.RequestTimeout",
+      "signature": "RequestTimeout time.Duration"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Manifest.Artifacts",
+      "signature": "Artifacts[]Artifact"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Manifest.KeyID",
+      "signature": "KeyID string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Manifest.Mandatory",
+      "signature": "Mandatory bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Manifest.MinOS",
+      "signature": "MinOS string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Manifest.NotesURL",
+      "signature": "NotesURL string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Manifest.PublishedAt",
+      "signature": "PublishedAt string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Manifest.Signature",
+      "signature": "Signature string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|Manifest.Version",
+      "signature": "Version string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdaterModel.ErrorMessage",
+      "signature": "ErrorMessage *ui.Signal[string]"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdaterModel.Progress",
+      "signature": "Progress *ui.Signal[float64]"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdaterModel.State",
+      "signature": "State *ui.Signal[State]"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdaterModel.Version",
+      "signature": "Version *ui.Signal[string]"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|func|CanonicalBytes",
+      "signature": "func CanonicalBytes(m Manifest)([]byte,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|func|New",
+      "signature": "func New(cfg Config)(*Updater,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|func|NewUpdaterModel",
+      "signature": "func NewUpdaterModel(u *Updater)(*UpdaterModel,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|func|SignManifest",
+      "signature": "func SignManifest(priv ed25519.PrivateKey,m Manifest)(string,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|func|VerifyManifest",
+      "signature": "func VerifyManifest(pub ed25519.PublicKey,m Manifest)error"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|method|*Updater.Check",
+      "signature": "func Check(ctx context.Context)(Release,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|method|*Updater.Download",
+      "signature": "func Download(ctx context.Context,release Release,progress func(float64))error"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|method|*Updater.DownloadedRelease",
+      "signature": "func DownloadedRelease()(Release,string,bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|method|*Updater.InstallAndRelaunch",
+      "signature": "func InstallAndRelaunch()error"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|method|*UpdaterModel.Cancel",
+      "signature": "func Cancel()"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|method|*UpdaterModel.CurrentRelease",
+      "signature": "func CurrentRelease()(Release,bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|method|*UpdaterModel.StartCheck",
+      "signature": "func StartCheck(parent context.Context)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|method|*UpdaterModel.StartDownload",
+      "signature": "func StartDownload(parent context.Context)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|method|State.String",
+      "signature": "func String()string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|type|Artifact",
+      "signature": "type Artifact struct { OS string;Arch string;URL string;Size int64;SHA256 string }"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|type|Config",
+      "signature": "type Config struct { PublicKey ed25519.PublicKey;AppcastURL string;CurrentVersion string;KeyID string;MaxArtifactBytes int64;RequestTimeout time.Duration;CacheDir string;BundleID string }"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|type|Manifest",
+      "signature": "type Manifest struct { Version string;MinOS string;NotesURL string;Mandatory bool;PublishedAt string;Artifacts []Artifact;KeyID string;Signature string }"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|type|Release",
+      "signature": "type Release = Manifest"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|type|State",
+      "signature": "type State string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|type|Updater",
+      "signature": "type Updater struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|type|UpdaterModel",
+      "signature": "type UpdaterModel struct { State *ui.Signal[State];Progress *ui.Signal[float64];Version *ui.Signal[string];ErrorMessage *ui.Signal[string] }"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|AlertOptions.Buttons",
+      "signature": "Buttons[]string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|AlertOptions.Message",
+      "signature": "Message string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|AlertOptions.Style",
+      "signature": "Style AlertStyle"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|AlertOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.Background",
+      "signature": "Background ui.Color"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.Center",
+      "signature": "Center bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.DefaultMenu",
+      "signature": "DefaultMenu *bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.DisableAutomaticWindowTabbing",
+      "signature": "DisableAutomaticWindowTabbing *bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.Floating",
+      "signature": "Floating bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.Height",
+      "signature": "Height int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.MinHeight",
+      "signature": "MinHeight int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.MinWidth",
+      "signature": "MinWidth int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.OnClosed",
+      "signature": "OnClosed func()"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.OnLastWindowClosed",
+      "signature": "OnLastWindowClosed func()"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.OnMagnify",
+      "signature": "OnMagnify func(x,y,magnification float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.OnReopen",
+      "signature": "OnReopen func()"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.OnShouldClose",
+      "signature": "OnShouldClose func()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.OnSwipe",
+      "signature": "OnSwipe func(dir SwipeDirection)"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.Position",
+      "signature": "Position *Point"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.Resizable",
+      "signature": "Resizable bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.TerminateAfterLastWindowClosed",
+      "signature": "TerminateAfterLastWindowClosed *bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.ThemeMode",
+      "signature": "ThemeMode ThemeMode"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.TitleBarStyle",
+      "signature": "TitleBarStyle TitleBarStyle"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Config.Width",
+      "signature": "Width int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileDialogOptions.AllowDirectories",
+      "signature": "AllowDirectories bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileDialogOptions.AllowMultiple",
+      "signature": "AllowMultiple bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileDialogOptions.CanCreateDirectories",
+      "signature": "CanCreateDirectories bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileDialogOptions.Directory",
+      "signature": "Directory string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileDialogOptions.Extensions",
+      "signature": "Extensions[]string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileDialogOptions.FileName",
+      "signature": "FileName string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileDialogOptions.Message",
+      "signature": "Message string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileDialogOptions.Prompt",
+      "signature": "Prompt string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileDialogOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileSheetResult.Err",
+      "signature": "Err error"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileSheetResult.Path",
+      "signature": "Path string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FileSheetResult.Paths",
+      "signature": "Paths[]string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FormModalOptions.CancelLabel",
+      "signature": "CancelLabel string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FormModalOptions.ConfirmLabel",
+      "signature": "ConfirmLabel string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FormModalOptions.Height",
+      "signature": "Height int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FormModalOptions.OnClose",
+      "signature": "OnClose func(confirmed bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FormModalOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FormModalOptions.View",
+      "signature": "View func()"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|FormModalOptions.Width",
+      "signature": "Width int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Menu.Items",
+      "signature": "Items[]MenuItem"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Menu.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|NotificationAuthResult.Err",
+      "signature": "Err error"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|NotificationAuthResult.Status",
+      "signature": "Status NotificationAuthStatus"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|NotifyOptions.Body",
+      "signature": "Body string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|NotifyOptions.Subtitle",
+      "signature": "Subtitle string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|NotifyOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Point.X",
+      "signature": "X int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|Point.Y",
+      "signature": "Y int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|ResourceStats.CachedImages",
+      "signature": "CachedImages int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|ResourceStats.MenuItemTags",
+      "signature": "MenuItemTags int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|ResourceStats.OpenWindows",
+      "signature": "OpenWindows int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|ResourceStats.WindowRegistry",
+      "signature": "WindowRegistry int"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|StatusItemOptions.Menus",
+      "signature": "Menus[]Menu"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|StatusItemOptions.SymbolName",
+      "signature": "SymbolName string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|StatusItemOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite|field|StatusItemOptions.Tooltip",
+      "signature": "Tooltip string"
+    },
+    {
+      "key": "github.com/amuluze/kite|func|DefaultMainMenu",
+      "signature": "func DefaultMainMenu()[]Menu"
+    },
+    {
+      "key": "github.com/amuluze/kite|func|NativeResourceStats",
+      "signature": "func NativeResourceStats()ResourceStats"
+    },
+    {
+      "key": "github.com/amuluze/kite|func|NewApp",
+      "signature": "func NewApp()*App"
+    },
+    {
+      "key": "github.com/amuluze/kite|func|ResolveVersion",
+      "signature": "func ResolveVersion()string"
+    },
+    {
+      "key": "github.com/amuluze/kite|func|Run",
+      "signature": "func Run(cfg Config,view func())error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.DefaultMenuEnabled",
+      "signature": "func DefaultMenuEnabled()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.MenuHandle",
+      "signature": "func MenuHandle(key string)*MenuHandle"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.NewStatusItem",
+      "signature": "func NewStatusItem(opts StatusItemOptions)(*StatusItem,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.NewWindow",
+      "signature": "func NewWindow(cfg Config,view func())(*Window,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.NotificationAuthorizationStatus",
+      "signature": "func NotificationAuthorizationStatus()(<-chan NotificationAuthResult,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.Notify",
+      "signature": "func Notify(opts NotifyOptions)error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.Quit",
+      "signature": "func Quit()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.RequestNotificationAuthorization",
+      "signature": "func RequestNotificationAuthorization()(<-chan NotificationAuthResult,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.Run",
+      "signature": "func Run()error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.SetDefaultMenu",
+      "signature": "func SetDefaultMenu(enabled bool)error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.SetMenu",
+      "signature": "func SetMenu(menus ...Menu)error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*App.SetTerminateAfterLastWindowClosed",
+      "signature": "func SetTerminateAfterLastWindowClosed(enabled bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*FormModalHandle.Close",
+      "signature": "func Close()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*FormModalHandle.Done",
+      "signature": "func Done()<-chan bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*MenuHandle.SetChecked",
+      "signature": "func SetChecked(checked bool)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*MenuHandle.SetDisabled",
+      "signature": "func SetDisabled(disabled bool)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*MenuHandle.SetTitle",
+      "signature": "func SetTitle(title string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*StatusItem.Close",
+      "signature": "func Close()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*StatusItem.SetMenu",
+      "signature": "func SetMenu(menus ...Menu)error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*StatusItem.SetTitle",
+      "signature": "func SetTitle(title string)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Alert",
+      "signature": "func Alert(opts AlertOptions)(int,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.AlertSheet",
+      "signature": "func AlertSheet(opts AlertOptions)(<-chan int,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Center",
+      "signature": "func Center()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Close",
+      "signature": "func Close()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Engine",
+      "signature": "func Engine()*ui.Engine"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Focus",
+      "signature": "func Focus()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Hide",
+      "signature": "func Hide()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.IsFullscreen",
+      "signature": "func IsFullscreen()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Minimize",
+      "signature": "func Minimize()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.OpenFile",
+      "signature": "func OpenFile(opts FileDialogOptions)([]string,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.OpenFileSheet",
+      "signature": "func OpenFileSheet(opts FileDialogOptions)(<-chan FileSheetResult,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.PickColor",
+      "signature": "func PickColor(initial ui.Color,onChange func(ui.Color))error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Position",
+      "signature": "func Position()(int,int)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Resize",
+      "signature": "func Resize(width,height int)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.RestoreWindowFrame",
+      "signature": "func RestoreWindowFrame(path string)error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SaveFile",
+      "signature": "func SaveFile(opts FileDialogOptions)(string,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SaveFileSheet",
+      "signature": "func SaveFileSheet(opts FileDialogOptions)(<-chan FileSheetResult,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SaveWindowFrame",
+      "signature": "func SaveWindowFrame(path string)error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SetAlwaysOnTop",
+      "signature": "func SetAlwaysOnTop(on bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SetFullscreen",
+      "signature": "func SetFullscreen(full bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SetMinSize",
+      "signature": "func SetMinSize(width,height int)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SetOpacity",
+      "signature": "func SetOpacity(alpha float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SetPosition",
+      "signature": "func SetPosition(x,y int)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SetSize",
+      "signature": "func SetSize(width,height int)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SetThemeMode",
+      "signature": "func SetThemeMode(mode ThemeMode)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SetTitle",
+      "signature": "func SetTitle(title string)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.SetTitleBarStyle",
+      "signature": "func SetTitleBarStyle(style TitleBarStyle)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Show",
+      "signature": "func Show()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.ShowFormModal",
+      "signature": "func ShowFormModal(opts FormModalOptions)(*FormModalHandle,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Size",
+      "signature": "func Size()(int,int)"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.StartFileDrag",
+      "signature": "func StartFileDrag(paths[]string)error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.StartFileDragWithPreview",
+      "signature": "func StartFileDragWithPreview(paths[]string,previewText string)error"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.ThemeMode",
+      "signature": "func ThemeMode()ThemeMode"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.TitleBarStyle",
+      "signature": "func TitleBarStyle()TitleBarStyle"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*Window.Zoom",
+      "signature": "func Zoom()"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|NotificationAuthStatus.String",
+      "signature": "func String()string"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|SwipeDirection.String",
+      "signature": "func String()string"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|AlertOptions",
+      "signature": "type AlertOptions struct { Title string;Message string;Buttons []string;Style AlertStyle }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|AlertStyle",
+      "signature": "type AlertStyle uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|App",
+      "signature": "type App struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|Config",
+      "signature": "type Config struct { Title string;Width int;Height int;Resizable bool;Background ui.Color;ThemeMode ThemeMode;MinWidth int;MinHeight int;OnShouldClose func()bool;OnClosed func();TitleBarStyle TitleBarStyle;DefaultMenu *bool;Position *Point;Center bool;Floating bool;DisableAutomaticWindowTabbing *bool;TerminateAfterLastWindowClosed *bool;OnLastWindowClosed func();OnReopen func();OnMagnify func(x,y,magnification float64);OnSwipe func(dir SwipeDirection) }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|FileDialogOptions",
+      "signature": "type FileDialogOptions struct { Title string;Message string;Prompt string;Directory string;FileName string;Extensions []string;AllowMultiple bool;AllowDirectories bool;CanCreateDirectories bool }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|FileSheetResult",
+      "signature": "type FileSheetResult struct { Paths []string;Path string;Err error }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|FormModalHandle",
+      "signature": "type FormModalHandle struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|FormModalOptions",
+      "signature": "type FormModalOptions struct { Title string;Width int;Height int;View func();ConfirmLabel string;CancelLabel string;OnClose func(confirmed bool) }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|Menu",
+      "signature": "type Menu struct { Title string;Items []MenuItem }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|MenuHandle",
+      "signature": "type MenuHandle struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|MenuItem",
+      "signature": "type MenuItem = ui.MenuItem"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|NotificationAuthResult",
+      "signature": "type NotificationAuthResult struct { Status NotificationAuthStatus;Err error }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|NotificationAuthStatus",
+      "signature": "type NotificationAuthStatus int"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|NotifyOptions",
+      "signature": "type NotifyOptions struct { Title string;Subtitle string;Body string }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|Point",
+      "signature": "type Point struct { X int;Y int }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|ResourceStats",
+      "signature": "type ResourceStats struct { OpenWindows int;WindowRegistry int;MenuItemTags int;CachedImages int }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|StatusItem",
+      "signature": "type StatusItem struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|StatusItemOptions",
+      "signature": "type StatusItemOptions struct { Title string;Tooltip string;SymbolName string;Menus []Menu }"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|SwipeDirection",
+      "signature": "type SwipeDirection uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|ThemeMode",
+      "signature": "type ThemeMode uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|TitleBarStyle",
+      "signature": "type TitleBarStyle uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite|type|Window",
+      "signature": "type Window struct {  }"
+    }
+  ]
+}

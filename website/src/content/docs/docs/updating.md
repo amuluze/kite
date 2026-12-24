@@ -30,7 +30,7 @@ func checkAndFetchUpdate(ctx context.Context, pub ed25519.PublicKey) (update.Rel
 	u, err := update.New(update.Config{
 		PublicKey:      pub,
 		AppcastURL:     "https://github.com/amuluze/kite/releases/latest/download/appcast.json",
-		CurrentVersion: "1.0.0",
+		CurrentVersion: "1.1.0",
 		KeyID:          "kite-release-2026",
 	})
 	if err != nil {

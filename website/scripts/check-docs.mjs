@@ -5,6 +5,7 @@
 //  - page contracts (frontmatter title/description, single H1, component API + source link)
 //  - GitHub blob/tree links and local Markdown links resolving to real repo files
 //  - Go API fact reconciliation: inline `func ...` and `type X struct {...}` spans match `go doc`
+//  - G8 public API freeze baseline: non-Experimental exported symbols/signatures must match website/scripts/api-freeze.json
 //
 // Pure helpers take fixture text/dirs so self-tests never mutate the real repository.
 
@@ -18,6 +19,8 @@ export const DEFAULT_WEBSITE_DIR = path.resolve(SCRIPT_DIR, '..');
 export const DEFAULT_REPO_ROOT = path.resolve(DEFAULT_WEBSITE_DIR, '..');
 export const GO_PACKAGES = ['github.com/amuluze/kite', 'github.com/amuluze/kite/ui', 'github.com/amuluze/kite/update'];
 export const REVERSE_COVERAGE_ALLOWLIST = {};
+export const API_FREEZE_SCHEMA = 1;
+export const API_FREEZE_BASELINE_REL = path.join('scripts', 'api-freeze.json');
 
 const SLUG_RE = /^[a-z0-9][a-z0-9/_-]*$/;
 
@@ -730,17 +733,146 @@ export function checkExperimentalSection(inventory, apiText) {
   return { errors };
 }
 
+function canonicalFreezeSignature(sig) {
+  return normalizeSpace(sig).replace(/\s*([()\[\],{}])\s*/g, '$1');
+}
+
+function canonicalFreezeTypeSignature(t) {
+  if (t.kind === 'struct' && t.struct_body) {
+    return `${canonicalFreezeSignature(t.signature)} { ${canonicalStructFields(structInnerBody(t.struct_body))} }`;
+  }
+  return canonicalFreezeSignature(t.signature);
+}
+
+// G8 snapshot: non-Experimental exported types/funcs/methods/fields with
+// documentation stripped, deterministic keys and signatures.
+export function buildAPIFreezeSnapshot(inventory) {
+  const symbols = [];
+  for (const pkg of inventory.packages || []) {
+    const importPath = pkg.import_path || '';
+    const experimentalTypes = new Set(
+      (pkg.types || []).filter((t) => t.experimental).map((t) => t.name),
+    );
+    for (const t of pkg.types || []) {
+      if (t.experimental) continue;
+      symbols.push({
+        key: `${importPath}|type|${t.name}`,
+        signature: canonicalFreezeTypeSignature(t),
+      });
+    }
+    for (const f of pkg.funcs || []) {
+      if (f.experimental) continue;
+      symbols.push({
+        key: `${importPath}|func|${f.name}`,
+        signature: canonicalFreezeSignature(f.signature),
+      });
+    }
+    for (const m of pkg.methods || []) {
+      if (m.experimental) continue;
+      const raw = m.signature || '';
+      const rm = raw.match(/^func\s*\(([^)]*)\)\s*/);
+      const recvType = rm ? parseRecvType(rm[1]) : m.recv_base || '';
+      symbols.push({
+        key: `${importPath}|method|${recvType}.${m.name}`,
+        signature: canonicalFreezeSignature(raw.replace(/^func\s*\([^)]*\)\s*/, 'func ')),
+      });
+    }
+    for (const f of pkg.fields || []) {
+      if (experimentalTypes.has(f.type_name)) continue;
+      symbols.push({
+        key: `${importPath}|field|${f.type_name}.${f.field_name}`,
+        signature: canonicalFreezeSignature(f.decl),
+      });
+    }
+  }
+  symbols.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return {
+    schema: API_FREEZE_SCHEMA,
+    note: 'Kite v1.x public API freeze baseline (non-Experimental only). Record intentional minor additions here; removals or signature changes are breaking.',
+    symbols,
+  };
+}
+
+export function loadAPIFreezeBaseline(websiteDir, override) {
+  if (override !== undefined) return typeof override === 'string' ? JSON.parse(override) : override;
+  const file = path.join(websiteDir, API_FREEZE_BASELINE_REL);
+  if (!fs.existsSync(file)) {
+    throw new Error(`缺少 API 冻结基线 ${file}；首次生成运行 node scripts/check-docs.mjs --update-api-freeze`);
+  }
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+export function checkAPIFreeze(inventory, baseline) {
+  const errors = [];
+  const current = buildAPIFreezeSnapshot(inventory);
+  if (!baseline || baseline.schema !== API_FREEZE_SCHEMA || !Array.isArray(baseline.symbols)) {
+    return {
+      errors: [`API 冻结基线格式错误：需要 schema=${API_FREEZE_SCHEMA} 与 symbols 数组`],
+      stats: { baselineSymbols: 0, currentSymbols: current.symbols.length, removed: 0, changed: 0, added: 0 },
+    };
+  }
+  const currentMap = new Map();
+  for (const s of current.symbols) {
+    if (!s.key || !s.signature) {
+      errors.push(`API 冻结快照包含无效条目：${JSON.stringify(s)}`);
+      continue;
+    }
+    if (currentMap.has(s.key)) errors.push(`API 冻结快照键重复：${s.key}`);
+    currentMap.set(s.key, s.signature);
+  }
+  const baselineMap = new Map();
+  for (const s of baseline.symbols) {
+    if (!s || !s.key || !s.signature) {
+      errors.push(`API 冻结基线包含无效条目：${JSON.stringify(s)}`);
+      continue;
+    }
+    if (baselineMap.has(s.key)) errors.push(`API 冻结基线键重复：${s.key}`);
+    baselineMap.set(s.key, s.signature);
+  }
+  let removed = 0;
+  let changed = 0;
+  let added = 0;
+  for (const [key, sig] of baselineMap) {
+    if (!currentMap.has(key)) {
+      removed++;
+      errors.push(`API 冻结基线：公开符号被删除或接收者/类型名变更：${key}（基线签名：${sig}）`);
+    } else if (currentMap.get(key) !== sig) {
+      changed++;
+      errors.push(`API 冻结基线：公开签名变更：${key}（基线：${sig} → 当前：${currentMap.get(key)}）`);
+    }
+  }
+  for (const [key, sig] of currentMap) {
+    if (!baselineMap.has(key)) {
+      added++;
+      errors.push(`API 冻结基线：新增公开符号未记录：${key}（${sig}）；若为有意 minor 增量，请更新 baseline（node scripts/check-docs.mjs --update-api-freeze）`);
+    }
+  }
+  return {
+    errors,
+    stats: { baselineSymbols: baselineMap.size, currentSymbols: currentMap.size, removed, changed, added },
+  };
+}
+
 export function runDocChecks({
   repoRoot = DEFAULT_REPO_ROOT,
   websiteDir = DEFAULT_WEBSITE_DIR,
   runGoDoc,
   runFlagSpecs,
   runInventory,
+  freezeBaseline,
   allowlist = REVERSE_COVERAGE_ALLOWLIST,
 } = {}) {
   const structure = checkStructure({ repoRoot, websiteDir });
   const errors = [...structure.errors];
-  let apiStats = { checkedFuncs: 0, checkedStructs: 0, cliFlags: 0, checkedSymbols: 0, missingSymbols: 0, allowlistedSymbols: 0 };
+  let apiStats = {
+    checkedFuncs: 0,
+    checkedStructs: 0,
+    cliFlags: 0,
+    checkedSymbols: 0,
+    missingSymbols: 0,
+    allowlistedSymbols: 0,
+    frozenSymbols: 0,
+  };
   try {
     const decls = loadGoDocDeclarations(repoRoot, runGoDoc);
     const contentDir = path.join(websiteDir, 'src', 'content', 'docs');
@@ -764,6 +896,10 @@ export function runDocChecks({
     if (apiFile) {
       errors.push(...checkExperimentalSection(inventory, apiFile.text).errors);
     }
+
+    const freeze = checkAPIFreeze(inventory, loadAPIFreezeBaseline(websiteDir, freezeBaseline));
+    errors.push(...freeze.errors);
+    apiStats.frozenSymbols = freeze.stats.baselineSymbols;
   } catch (err) {
     errors.push(err.message);
   }
@@ -785,19 +921,36 @@ export function runDocChecks({
 
 const invoked = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 if (invoked) {
-  const { errors, stats } = runDocChecks();
-  if (errors.length > 0) {
-    console.error(`文档结构与 API 对账失败：${errors.length} 个问题`);
-    for (const err of errors.slice(0, 80)) console.error(`  - ${err}`);
-    if (errors.length > 80) console.error(`  ... 其余 ${errors.length - 80} 条省略`);
-    process.exitCode = 1;
+  if (process.argv.includes('--update-api-freeze')) {
+    try {
+      const inventory = loadAPISymbolInventory(DEFAULT_REPO_ROOT);
+      const snapshot = buildAPIFreezeSnapshot(inventory);
+      const outFile = path.join(DEFAULT_WEBSITE_DIR, API_FREEZE_BASELINE_REL);
+      fs.mkdirSync(path.dirname(outFile), { recursive: true });
+      fs.writeFileSync(outFile, `${JSON.stringify(snapshot, null, 2)}\n`);
+      console.log(
+        `已更新 API 冻结基线：${snapshot.symbols.length} 个非 Experimental 导出符号 → ${path.relative(DEFAULT_REPO_ROOT, outFile)}`,
+      );
+    } catch (err) {
+      console.error(`更新 API 冻结基线失败：${err.message}`);
+      process.exitCode = 1;
+    }
   } else {
-    console.log(
-      `文档结构与 API 对账通过：${stats.pages} 个内容页、${stats.sidebarSlugs} 个侧边栏项、` +
-        `${stats.components} 个组件页、${stats.guides} 篇指南；核对 ${stats.checkedFuncs} 条函数签名与 ` +
-        `${stats.checkedStructs} 个结构体、${stats.cliFlags} 个 CLI 参数；` +
-        `反向覆盖 ${stats.checkedSymbols} 个导出符号（缺失 ${stats.missingSymbols}、豁免 ${stats.allowlistedSymbols}）、` +
-        `${stats.githubLinks} 个 GitHub 源码链接、${stats.localLinks} 个本地链接`,
-    );
+    const { errors, stats } = runDocChecks();
+    if (errors.length > 0) {
+      console.error(`文档结构与 API 对账失败：${errors.length} 个问题`);
+      for (const err of errors.slice(0, 80)) console.error(`  - ${err}`);
+      if (errors.length > 80) console.error(`  ... 其余 ${errors.length - 80} 条省略`);
+      process.exitCode = 1;
+    } else {
+      console.log(
+        `文档结构与 API 对账通过：${stats.pages} 个内容页、${stats.sidebarSlugs} 个侧边栏项、` +
+          `${stats.components} 个组件页、${stats.guides} 篇指南；核对 ${stats.checkedFuncs} 条函数签名与 ` +
+          `${stats.checkedStructs} 个结构体、${stats.cliFlags} 个 CLI 参数；` +
+          `反向覆盖 ${stats.checkedSymbols} 个导出符号（缺失 ${stats.missingSymbols}、豁免 ${stats.allowlistedSymbols}）、` +
+          `API 冻结基线 ${stats.frozenSymbols} 个符号、` +
+          `${stats.githubLinks} 个 GitHub 源码链接、${stats.localLinks} 个本地链接`,
+      );
+    }
   }
 }
