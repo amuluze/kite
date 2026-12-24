@@ -66,8 +66,13 @@ func (s *Signal[T]) Get() T {
 // Peek returns the value without subscribing anything to it.
 func (s *Signal[T]) Peek() T { return s.value }
 
-// Set changes the value and runs what reads it.
+// Set changes the value and runs what reads it. Calling Set inside a Node.Draw
+// or Node.DrawOver callback panics; read with Peek there and trigger updates
+// from an Effect or plain callback, then call Repaint.
 func (s *Signal[T]) Set(v T) {
+	if paintCallbackDepth > 0 {
+		panic("ui: Signal.Set is not allowed inside Draw/DrawOver callbacks; use Peek() to read and Effect plus Repaint() to update")
+	}
 	if s.equal != nil && s.equal(s.value, v) {
 		return
 	}

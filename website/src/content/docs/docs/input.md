@@ -116,6 +116,13 @@ v0.5 文本折行、光标移动与 grapheme 坐标的主向为 **LTR（从左�
 | UTF-16 码元索引（`utf16Index` / `TextRange`） | `NSTextInputClient` 范围单位（一个 BMP 字符 1 个码元，一个星平面 emoji 代理对 2 个码元）；用于 `TextRange`、`FocusedIMERanges()`、`CharacterIndexForPoint()`。 | `RuneIndexFromUTF16Index(text, utf16Index)` 转 rune 索引（落在代理对中间向下夹到该 rune 起点）；在 rune 边界位置 `UTF16IndexFromRuneIndex` 与 `RuneIndexFromUTF16Index` 严格互逆。 |
 | grapheme 簇序号（`graphemeIndex`） | UAX #29 扩展字素簇序号 `0..GraphemeCount(text)`；一个簇可含多个 rune（如 `e\u0301` 为 2 个 rune、1 个簇；家庭 emoji ZWJ 为 7 个 rune、1 个簇）。 | `RuneIndexAtGraphemeIndex(text, g)` 返回第 `g` 簇起始 rune 索引（`g == GraphemeCount` 返回总 rune 数）；`GraphemeIndexAtRuneIndex(text, runeIndex)` 返回包含该 rune 位置的簇序号；在每个簇边界严格互逆。 |
 
+### 仿射变换（Transform）下的输入与坐标
+
+节点链式 `.Transform(t)` 同时作用于绘制与交互坐标，不需要业务手动换算命中点：
+
+- 命中测试（`OnClick`/焦点/指针事件冒泡）、滚轮滚动链路由、滚动条拖拽、滑块点击拖动、Tabs/Select/ColorPicker/RichText 链接命中与文本光标定位（内部先经节点矩阵的逆变换把视图点映射回局部布局坐标）都在变换后位置生效；`PointerEvent.X/Y` 保持根视图坐标，`LocalX/LocalY` 为接收节点局部坐标。
+- `FocusedCaretRect()` 与 `AccessibilitySnapshot` 的 `Bounds` 把局部矩形经正向矩阵变换为视图坐标后再交给后端转换为 IME 屏幕候选窗位置或 AppKit 屏幕无障碍 frame；IME `CharacterIndexForPoint(x, y)` 先用逆矩阵换算成局部点再查 UTF-16 索引。四链路共用同一矩阵，缩放 0.5×/2×、平移或旋转后点击变换后的可见位置才触发。奇异/非有限矩阵被忽略为恒等变换。
+
 ## 输入法组合（IME）
 
 `KiteView` 遵循 `NSTextInputClient`：文本输入聚焦时，可打印按键交给 AppKit 的输入法处理，输入法通过 `setMarkedText:selectedRange:replacementRange:` 更新预编辑文本，通过 `insertText:replacementRange:` 提交最终文本；导航/删除等命令由 `doCommandBySelector:` 映射回 `ui.KeyEvent`。`attributedSubstringForProposedRange:` 现在通过 `Engine.FocusedIMEText()` 返回**含预编辑文本的组合字符串**（与 `selectedRange` 在预编辑期间使用的下标空间一致，密码框返回圆点掩码而非明文预编辑），`characterIndexForPoint:` 将窗口坐标转换到视图坐标后通过 `Engine.CharacterIndexForPoint` 返回对应字符的 UTF-16 下标（点在文本控件外或无文本焦点时返回 `NSNotFound`）。

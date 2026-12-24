@@ -51,6 +51,7 @@ func (e *Engine) setSliderFromPoint(n *Node, x, y float64) {
 	if !ok || e == nil {
 		return
 	}
+	x, y = e.viewPointToLocal(n, x, y)
 	frac := 0.0
 	if n.dir == Vertical {
 		if track.H > 0 {

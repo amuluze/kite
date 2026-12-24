@@ -87,6 +87,10 @@ export default defineConfig({
               ],
             },
             {
+              label: '绘制与图像',
+              items: ['components/icon', 'components/image-view'],
+            },
+            {
               label: '动态',
               items: ['components/show', 'components/each', 'components/list'],
             },

@@ -77,6 +77,13 @@ func runWindowLifecycleMainThreadSmoke() error {
 		send(mainLoop, "runUntilDate:", uintptr(deadline))
 	}
 
+	smokePix := make([]byte, 16*16*4)
+	for i := range smokePix {
+		if i%4 == 0 || i%4 == 3 {
+			smokePix[i] = 255
+		}
+	}
+	smokeImg, _ := ui.NewImage(16, 16, smokePix)
 	eng := ui.NewEngine(func() {
 		ui.Column().Pad(12).Gap(6).Children(func() {
 			ui.RichText(
@@ -84,6 +91,21 @@ func runWindowLifecycleMainThreadSmoke() error {
 				ui.Span{Text: "CoreText", FontWeight: ui.WeightBold, Color: ui.ThemeAccent},
 			)
 			ui.Progress(ui.NewSignal(0.4), 0, 1)
+			// v0.6 primitives painted through a real NSView drawRect: callback.
+			// One PushOpacity is intentionally left unbalanced in Draw to
+			// exercise Canvas auto-balance under real AppKit drawing.
+			ui.Column().Width(140).Height(48).Opacity(0.9).Draw(func(c *ui.Canvas, r ui.Rect) {
+				c.DrawShadow(r, ui.Shadow{Color: ui.RGBA(0, 0, 0, 90), Blur: 6, OffsetX: 1, OffsetY: 2}, 6)
+				c.FillGradient(r, ui.LinearGradient{
+					StartX: 0, EndX: 1,
+					Stops: []ui.GradientStop{{Color: ui.RGB(40, 120, 240), Position: 0}, {Color: ui.RGB(120, 40, 220), Position: 1}},
+				}, 6)
+				c.FillPath(ui.Path{}.Circle(r.X+18, r.Y+24, 8), ui.ColorWhite)
+				c.DrawImage(smokeImg, ui.Rect{X: r.X + 34, Y: r.Y + 12, W: 24, H: 24}, ui.FitContain, 4)
+				c.PushTransform(ui.Translate(4, 0))
+			}).Children(func() {
+				ui.Button("T").Transform(ui.RotateAround(0.15, 60, 24))
+			})
 		})
 	}, 480, 360)
 	eng.SetTextMeasurer(TextMeasurer{})

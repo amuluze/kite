@@ -251,7 +251,7 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 			return
 		}
 		enabled := !n.effectiveDisabled()
-		b := n.Bounds()
+		b := e.mapRectToView(n, n.Bounds())
 		emitted := false
 		explicitLeaf := false
 		prevLen := len(out)

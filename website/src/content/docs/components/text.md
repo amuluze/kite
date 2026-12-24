@@ -78,6 +78,7 @@ ui.Column().Width(240).Gap(6).Children(func() {
 | Bold | `func (n *Node) Bold() *Node` | 将字重设置为 WeightBold。 |
 | Foreground | `func (n *Node) Foreground(v any) *Node` | 设置文字颜色；接受 Color、func() Color、*Signal[Color] 或 *Memo[Color]。 |
 | TextAlign | `func (n *Node) TextAlign(a TextAlign) *Node` | 设置文本在节点宽度内的水平对齐：TextStart、TextCenter、TextEnd。 |
+| LetterSpacing | `func (n *Node) LetterSpacing(pt float64) *Node` | 设置字符间距（pt，0 恢复默认；绘制时设置字距且计入对齐测宽，不增加 `CTLine` 缓存条目）。 |
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | 限制行数并在省略号模式下超宽加 `…`；Text 仅支持 1 行。`lines <= 0` 清除限制，第二个参数传 false 改为无省略号硬裁剪。 |
 
 `Wrap` 用于需要按宽度自动换行的段落文本，见 [Wrap 自动换行文本](/components/wrap/)。

@@ -821,7 +821,8 @@ func listClickRowTarget(e *Engine, x, y float64, hit *Node) (*Node, int, bool) {
 			continue
 		}
 		cr := p.contentRect()
-		if !cr.Contains(x, y) {
+		lx, ly := e.viewPointToLocal(p, x, y)
+		if !cr.Contains(lx, ly) {
 			return nil, 0, false
 		}
 		// If hit is an inner control with its own interaction (Button, Checkbox,
@@ -848,7 +849,7 @@ func listClickRowTarget(e *Engine, x, y float64, hit *Node) (*Node, int, bool) {
 			return p, -1, true // just focus List without selecting
 		}
 		rowH := ls.rowHeightValue()
-		idx := int(math.Floor((y - cr.Y + p.scrollY) / rowH))
+		idx := int(math.Floor((ly - cr.Y + p.scrollY) / rowH))
 		if idx < 0 || idx >= total {
 			return p, -1, true
 		}

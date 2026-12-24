@@ -1,6 +1,6 @@
 ---
 title: 组件
-description: Kite 组件目录：布局、文本、操作、表单与动态渲染。
+description: Kite 组件目录：布局、文本、操作、表单、绘制与图像以及动态渲染。
 tableOfContents: false
 ---
 
@@ -55,6 +55,15 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 示例代�
   <LinkCard title="Slider 滑块" href="/components/slider/" description={"绑定浮点信号的水平滑块，点击轨道或拖动滑块更新数值。"} />
   <LinkCard title="Progress 进度条" href="/components/progress/" description={"绑定数值信号的只读进度条，自动夹取值域并跟随主题令牌。"} />
   <LinkCard title="ColorPicker 颜色选择器" href="/components/color-picker/" description={"绑定 Color 信号的 HSV 颜色选择器：色板、色相与可选透明度调节、预设色板与键盘支持。"} />
+</CardGrid>
+
+## 绘制与图像 · Drawing & Images
+
+预编译矢量图标与解码位图组件，由 v0.6 的 Path、Image、渐变与自定义 Canvas 原语支撑。
+
+<CardGrid>
+  <LinkCard title="Icon 图标" href="/components/icon/" description={"接预编译 Path 或 *Image 的图标组件：Path 跟随 Foreground 与主题令牌着色，无运行时 SVG XML 解析。"} />
+  <LinkCard title="ImageView 图像" href="/components/image-view/" description={"显示 PNG/JPEG/GIF 解码位图，支持 Contain/Cover/Stretch/Original、插值平滑与圆角裁剪。"} />
 </CardGrid>
 
 ## 动态 · Dynamic

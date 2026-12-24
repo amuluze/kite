@@ -346,6 +346,7 @@ func (e *Engine) pickerDragToPoint(n *Node, part pickerPart, x, y float64) {
 	if n == nil || n.effectiveDisabled() {
 		return
 	}
+	x, y = e.viewPointToLocal(n, x, y)
 	g := colorPickerGeometry(n, n.contentRect())
 	switch part {
 	case pickerPartSV:
@@ -374,6 +375,7 @@ func (e *Engine) pickerPointerDown(n *Node, x, y float64) {
 	if n == nil || n.detached || n.effectiveDisabled() {
 		return
 	}
+	x, y = e.viewPointToLocal(n, x, y)
 	e.setFocused(n)
 	g := colorPickerGeometry(n, n.contentRect())
 	switch {

@@ -18,28 +18,77 @@ const (
 	OpClip
 	// OpUnclip restores the graphics state saved by the matching OpClip.
 	OpUnclip
+	// v0.6 appended OpKinds — existing values above must never be reordered.
+	OpPath
+	OpImage
+	OpShadow
+	OpLinearGradient
+	OpPushLayer
+	OpPopLayer
+	OpPushTransform
+	OpPopTransform
 )
 
-// Op is one backend-independent drawing command. Coordinates are in points
-// with a top-left origin.
+// Op is one backend-independent drawing command with a top-left origin. The
+// meaning of fields depends on Kind: OpRect and OpStrokeRect use Rect, Radius,
+// Color and (for stroke) Width; OpLine uses X, Y, X2, Y2, Width, Color; OpText
+// uses X, Y (baseline), Text, Color, FontSize, FontWeight, LetterSpacing; OpClip
+// uses Rect; OpUnclip takes no payload.
+//
+// v0.6 frozen layout contract (§4.4): the first twelve fields keep their
+// historical order and types, and Ref, Value, LetterSpacing are the final three
+// fields; Op is frozen for 1.0. New OpKind values append after existing ones,
+// and new type-specific payloads go in Scene table slices indexed by Op.Ref
+// rather than adding fields to Op:
+//   - OpPath: Ref indexes Scene.Paths and parallel Scene.PathStyles (same index).
+//   - OpImage: Rect is destination bounds, Radius corner clip radius, Ref indexes Scene.Images.
+//   - OpShadow: Rect is shape bounds, Radius corner radius, Ref indexes Scene.Shadows.
+//   - OpLinearGradient: Rect is fill bounds, Radius corner radius, Ref indexes Scene.Gradients.
+//   - OpPushLayer: Value is group opacity clamped to [0,1], closed by OpPopLayer.
+//   - OpPopLayer: closes the most recent unmatched OpPushLayer.
+//   - OpPushTransform: Ref indexes Scene.Transforms, closed by OpPopTransform.
+//   - OpPopTransform: closes the most recent unmatched OpPushTransform.
 type Op struct {
-	Kind       OpKind
-	Rect       Rect
-	Radius     float64
-	Color      Color
-	Width      float64
-	X, Y       float64
-	X2, Y2     float64
-	Text       string
-	FontSize   float64
-	FontWeight FontWeight
+	Kind          OpKind
+	Rect          Rect
+	Radius        float64
+	Color         Color
+	Width         float64
+	X, Y          float64
+	X2, Y2        float64
+	Text          string
+	FontSize      float64
+	FontWeight    FontWeight
+	Ref           int
+	Value         float64
+	LetterSpacing float64
 }
 
-// Scene is the display list produced by a UI tree for one frame. Ops belongs
-// to the engine that built it; see Engine.Scene.
+// Scene is the display list produced by a UI tree for one frame. Ops and all
+// type-specific table slices (Paths, PathStyles, Images, Gradients, Shadows,
+// Transforms) belong to the engine and share Engine.Scene's two-buffer
+// lifetime: a Scene stays intact until the second rebuilding Scene call after
+// it. Copy slices to keep a Scene longer.
 type Scene struct {
 	Width, Height float64
 	Ops           []Op
+	Paths         []Path
+	PathStyles    []PathStyle
+	Images        []ImageOp
+	Gradients     []LinearGradient
+	Shadows       []Shadow
+	Transforms    []AffineTransform
+}
+
+// sceneTables holds the type-specific payload slices paired with one Op buffer
+// so Op and all table slices rotate and reset together.
+type sceneTables struct {
+	paths      []Path
+	pathStyles []PathStyle
+	images     []ImageOp
+	gradients  []LinearGradient
+	shadows    []Shadow
+	transforms []AffineTransform
 }
 
 func (e *Engine) buildScene() Scene {
@@ -47,9 +96,26 @@ func (e *Engine) buildScene() Scene {
 	// next build, which writes the other one.
 	i := e.sceneFlip
 	e.sceneFlip ^= 1
-	s := Scene{Width: e.width, Height: e.height, Ops: e.sceneBufs[i][:0]}
+	t := &e.sceneTables[i]
+	s := Scene{
+		Width:      e.width,
+		Height:     e.height,
+		Ops:        e.sceneBufs[i][:0],
+		Paths:      t.paths[:0],
+		PathStyles: t.pathStyles[:0],
+		Images:     t.images[:0],
+		Gradients:  t.gradients[:0],
+		Shadows:    t.shadows[:0],
+		Transforms: t.transforms[:0],
+	}
 	e.paintNode(e.root, &s)
 	e.sceneBufs[i] = s.Ops
+	t.paths = s.Paths
+	t.pathStyles = s.PathStyles
+	t.images = s.Images
+	t.gradients = s.Gradients
+	t.shadows = s.Shadows
+	t.transforms = s.Transforms
 	e.scene = s
 	e.paintDirty = false
 	return s
@@ -83,6 +149,34 @@ func canCullChildBounds(parent, c *Node) bool {
 }
 
 func (e *Engine) paintNodeClipped(n *Node, s *Scene, clip Rect, hasClip bool) {
+	// Subtree-level opacity group and affine transform wrap n's own background
+	// and all descendants. A single deferred unwind guarantees matching pops
+	// on every return path (including Scroll's early return and panics).
+	layerPushed := false
+	if n.inter != nil && n.inter.opacitySet && n.inter.opacity < 1 {
+		s.Ops = append(s.Ops, Op{Kind: OpPushLayer, Value: clampAlpha(n.inter.opacity)})
+		layerPushed = true
+	}
+	tfPushed := false
+	tf := nodeTransform(n)
+	if !tf.IsIdentity() {
+		idx := len(s.Transforms)
+		s.Transforms = append(s.Transforms, tf)
+		s.Ops = append(s.Ops, Op{Kind: OpPushTransform, Ref: idx})
+		tfPushed = true
+	}
+	defer func() {
+		if tfPushed {
+			s.Ops = append(s.Ops, Op{Kind: OpPopTransform})
+		}
+		if layerPushed {
+			s.Ops = append(s.Ops, Op{Kind: OpPopLayer})
+		}
+	}()
+	e.paintNodeInner(n, s, clip, hasClip)
+}
+
+func (e *Engine) paintNodeInner(n *Node, s *Scene, clip Rect, hasClip bool) {
 	// Background and border first, then widget-specific content, then children.
 	// Every clickable node answers hover and press: primary buttons with the
 	// accent pair, everything else with Hover and Pressed.
@@ -193,6 +287,9 @@ func (e *Engine) paintNodeClipped(n *Node, s *Scene, clip Rect, hasClip bool) {
 	case kindColorPicker:
 		e.paintColorPicker(n, s)
 	}
+	if n.inter != nil && n.inter.drawFn != nil {
+		e.runCanvasCallback(n, s, n.inter.drawFn)
+	}
 	if n.kind == kindScroll {
 		cr := n.contentRect()
 		s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
@@ -220,6 +317,9 @@ func (e *Engine) paintNodeClipped(n *Node, s *Scene, clip Rect, hasClip bool) {
 			ls.paintListFocusRing(n, s)
 		}
 		e.paintScrollbars(n, th, s)
+		if n.inter != nil && n.inter.drawOverFn != nil {
+			e.runCanvasCallback(n, s, n.inter.drawOverFn)
+		}
 		return
 	}
 	for _, c := range n.children {
@@ -230,6 +330,9 @@ func (e *Engine) paintNodeClipped(n *Node, s *Scene, clip Rect, hasClip bool) {
 			continue
 		}
 		e.paintNodeClipped(c, s, clip, hasClip)
+	}
+	if n.inter != nil && n.inter.drawOverFn != nil {
+		e.runCanvasCallback(n, s, n.inter.drawOverFn)
 	}
 }
 
@@ -293,7 +396,7 @@ func (e *Engine) paintWrapVisible(n *Node, s *Scene, clip Rect, hasClip bool) {
 		if line == "" {
 			continue
 		}
-		lm := e.measureText(line, n.st.FontSize, n.st.FontWeight)
+		lm := e.measureTrackedText(line, n.st.FontSize, n.st.FontWeight, n.letterSpacing())
 		x := cr.X
 		switch n.st.TextAlign {
 		case TextCenter:
@@ -302,13 +405,14 @@ func (e *Engine) paintWrapVisible(n *Node, s *Scene, clip Rect, hasClip bool) {
 			x += cr.W - lm.Width
 		}
 		s.Ops = append(s.Ops, Op{
-			Kind:       OpText,
-			X:          x,
-			Y:          cr.Y + float64(i)*lineH + m.Ascent,
-			Text:       line,
-			FontSize:   n.st.FontSize,
-			FontWeight: n.st.FontWeight,
-			Color:      color,
+			Kind:          OpText,
+			X:             x,
+			Y:             cr.Y + float64(i)*lineH + m.Ascent,
+			Text:          line,
+			FontSize:      n.st.FontSize,
+			FontWeight:    n.st.FontWeight,
+			Color:         color,
+			LetterSpacing: n.letterSpacing(),
 		})
 	}
 	if n.maxLines > 0 {
@@ -320,7 +424,8 @@ func (e *Engine) emitText(s *Scene, n *Node, text string, cr Rect, align TextAli
 	if text == "" || cr.W <= 0 {
 		return
 	}
-	m := e.measureText(text, n.st.FontSize, n.st.FontWeight)
+	ls := n.letterSpacing()
+	m := e.measureTrackedText(text, n.st.FontSize, n.st.FontWeight, ls)
 	lineH := math.Ceil(m.Ascent + m.Descent)
 	if lineH <= 0 {
 		lineH = n.st.FontSize
@@ -334,14 +439,20 @@ func (e *Engine) emitText(s *Scene, n *Node, text string, cr Rect, align TextAli
 		x += cr.W - m.Width
 	}
 	s.Ops = append(s.Ops, Op{
-		Kind:       OpText,
-		X:          x,
-		Y:          baseline,
-		Text:       text,
-		FontSize:   n.st.FontSize,
-		FontWeight: n.st.FontWeight,
-		Color:      color,
+		Kind:          OpText,
+		X:             x,
+		Y:             baseline,
+		Text:          text,
+		FontSize:      n.st.FontSize,
+		FontWeight:    n.st.FontWeight,
+		Color:         color,
+		LetterSpacing: ls,
 	})
+}
+
+func (e *Engine) measureTrackedText(text string, size float64, weight FontWeight, ls float64) TextMetrics {
+	m := e.measureText(text, size, weight)
+	return measureTracked(text, m, ls)
 }
 
 func (e *Engine) paintTextInput(n *Node, s *Scene) {

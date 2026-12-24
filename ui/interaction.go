@@ -69,6 +69,20 @@ type nodeInteraction struct {
 
 	// Virtualized List state (only set on kindScroll created by List).
 	list listBridge
+
+	// v0.6 custom drawing, transform, opacity, text metrics and image view state.
+	drawFn, drawOverFn func(*Canvas, Rect)
+	transform          AffineTransform
+	transformSet       bool
+	opacity            float64
+	opacitySet         bool
+	lineHeight         float64
+	letterSpacing      float64
+	imgFit             ImageFit
+	imgFitSet          bool
+	imgSmoothing       ImageSmoothing
+	imgSmoothingSet    bool
+	pathCache          map[string]cachedPathEntry
 }
 
 func (n *Node) ensureInter() *nodeInteraction {
@@ -338,12 +352,13 @@ func (e *Engine) bubbleKey(from *Node, ev KeyEvent) bool {
 	return false
 }
 
-func makePointerEvent(n *Node, x, y float64, button, clickCount int, mods Modifiers) PointerEvent {
-	var lx, ly float64
-	if n != nil {
-		lx, ly = x-n.abs.X, y-n.abs.Y
-	}
+func makePointerEvent(n *Node, x, y, lx, ly float64, button, clickCount int, mods Modifiers) PointerEvent {
 	return PointerEvent{X: x, Y: y, LocalX: lx, LocalY: ly, Button: button, ClickCount: clickCount, Mods: mods}
+}
+
+func (e *Engine) localOffsetPoint(n *Node, x, y float64) (float64, float64) {
+	lx, ly := e.viewPointToLocal(n, x, y)
+	return lx - n.abs.X, ly - n.abs.Y
 }
 
 // bubblePointerDown walks from start up through ancestors. It returns the node
@@ -354,7 +369,8 @@ func (e *Engine) bubblePointerDown(start *Node, x, y float64, button, clickCount
 			return nil
 		}
 		if p.inter != nil && p.inter.onDown != nil {
-			if p.inter.onDown(makePointerEvent(p, x, y, button, clickCount, mods)) {
+			lx, ly := e.localOffsetPoint(p, x, y)
+			if p.inter.onDown(makePointerEvent(p, x, y, lx, ly, button, clickCount, mods)) {
 				return p
 			}
 		}
@@ -370,7 +386,8 @@ func (e *Engine) bubblePointerMove(start *Node, x, y float64) bool {
 		}
 		if !p.effectiveDisabled() && p.inter != nil && p.inter.onMove != nil {
 			called = true
-			if p.inter.onMove(makePointerEvent(p, x, y, 0, 0, 0)) {
+			lx, ly := e.localOffsetPoint(p, x, y)
+			if p.inter.onMove(makePointerEvent(p, x, y, lx, ly, 0, 0, 0)) {
 				return true
 			}
 		}
@@ -384,7 +401,8 @@ func (e *Engine) bubblePointerUp(start *Node, x, y float64, button, clickCount i
 			return false
 		}
 		if !p.effectiveDisabled() && p.inter != nil && p.inter.onUp != nil {
-			if p.inter.onUp(makePointerEvent(p, x, y, button, clickCount, mods)) {
+			lx, ly := e.localOffsetPoint(p, x, y)
+			if p.inter.onUp(makePointerEvent(p, x, y, lx, ly, button, clickCount, mods)) {
 				return true
 			}
 		}

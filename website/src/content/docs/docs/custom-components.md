@@ -214,6 +214,44 @@ v0.3.0 向后兼容绝大多数调用（既有按钮/控件默认外观与样式
 2. **显式 `Background` 优先于通用 hover 背景**：在 `Button`、带 `OnClick` 的节点或 `Select` 上显式设置了 `.Background(...)` 后，悬停/按下不会再被主题 `Hover`/`Pressed` 覆盖。若此前依赖“自定义底色 + 自动变灰悬停”效果，请显式补一层 `StyleWhen(Hovered(), Background(...))`。
 3. **自定义 `OnPointerDown` 消费语义**：在节点上挂 `OnPointerDown` 并返回 `true` 表示自定义控件接管本次按下（不再自动触发该节点的 `onClick` 或默认聚焦，捕获释放时不补发 `onClick`）；只想在按下时观察而不接管，返回 `false` 即可继续走原有控件行为。同理 `OnHover` 回调按祖先悬停链触发（外层容器也会收到进入/离开）。
 
+## 自定义绘制（Draw / DrawOver / Canvas）
+
+v0.6 起自定义组件除组合内置控件外，还可以在节点内容区直接绘制矢量路径、位图、线性渐变、外阴影与自定义矩形（全部走平台无关 `Scene` 显示列表，最终由 CoreGraphics 绘制，不接触 `CGContext`）：
+
+```go
+// 纯 Go Path 构建一次即可跨帧复用；Draw 回调每次场景重建重放绘制命令。
+arcIcon := ui.Path{}.Circle(20, 20, 14)
+
+ui.Column().Width(160).Height(120).Draw(func(c *ui.Canvas, r ui.Rect) {
+	c.FillRect(r, c.Theme().Surface, 8)
+	c.FillGradient(r, ui.LinearGradient{
+		StartX: 0, EndX: 1,
+		Stops: []ui.GradientStop{
+			{Color: ui.RGB(36, 120, 240), Position: 0},
+			{Color: ui.RGB(110, 70, 230), Position: 1},
+		},
+	}, 8)
+	c.FillPath(arcIcon, ui.ColorWhite)
+})
+```
+
+### 时机、坐标与分层顺序
+
+- `Canvas` 方法的颜色参数接收具体 `ui.Color`：主题色令牌 `ui.ThemeSurface` 等属于样式属性令牌而非 `Color`，自定义绘制里通过 `c.Theme().Surface` 取节点当前明暗主题解析后的颜色（主题切换或 `.SetTheme` 后随场景重绘更新）。
+- 绘制顺序固定为：节点背景/边框与内建控件绘制 → `Draw(fn)` → 所有子节点 → `DrawOver(fn)`。因此 `Draw` 适合绘制自定义背景、刻度、进度环、图表网格，`DrawOver` 适合绘制压在子节点之上的标注、游标、手柄与高亮框（包括 Scroll 的内容之上）。
+- 回调参数 `Rect` 是节点的内容矩形 `contentRect()`，坐标为**局部布局坐标**（与 `Bounds()` 同一坐标空间，扣除内边距）。节点设置 `.Transform(...)` 时，`Draw` 与 `DrawOver` 发射的坐标随子树一起被变换矩阵变换，而命中测试与 caret/AX 同步逆/正映射。
+
+### 状态读取、Repaint 与几何缓存
+
+- **禁止在 `Draw`/`DrawOver` 内写 Signal**：回调执行期间调用 `Signal.Set` 或 `Signal.Update` 会 panic。读信号请用 `Peek()`（不建立订阅，避免一次绘制内修改信号导致重入）；外部数据变化后需要重绘时，在外层 `Effect` 中订阅信号并调用节点 `.Repaint()` 或 `eng.Repaint()`（只重绘不重排）。
+- **自动配平局部 push 栈**：`c.PushOpacity(a)` / `c.PushTransform(t)` 与 `PopOpacity()` / `PopTransform()` 按 LIFO 配对；回调结束时未弹出的 push 由框架自动补齐对应 Pop（回调 panic 也会补齐），多余或错序的 `Pop` 在 Canvas 局部深度内忽略，不会弹掉外层节点的透明度层或裁剪。
+- **按尺寸缓存纯几何**：用 `c.CachedPath(key, build)` 缓存依赖节点尺寸的路径；`key` 对应缓存项仅在传入回调的 `Rect`（原点或宽高）变化时才重新调用 `build`，常规重绘直接复用返回的 `Path` 值。
+
+### Opacity、Transform 与交互四链路
+
+- `.Opacity(v)` 用 `OpPushLayer`/`OpPopLayer` 对整棵子树做组透明度合成，重叠子元素不会因为各自 alpha 叠加而变深。
+- `.Transform(t)` 使用纯 Go `AffineTransform`（`Translate`/`Scale`/`Rotate` 与绕点版本 `ScaleAround`/`RotateAround`，用 `.Mul` 组合）。绘制端共轭到 CoreGraphics 左下坐标 CTM，同时命中测试、滚轮目标路由、滑块/滚动条/文本定位的局部点、IME `FocusedCaretRect` 与 `CharacterIndexForPoint`、无障碍 `Bounds` 都同步使用同一矩阵。奇异矩阵或含 NaN/Inf 的矩阵统一忽略为恒等变换。`Text`/`Button`/`Wrap` 的字距用 `.LetterSpacing(pt)` 设置，多行 `Wrap`/`TextArea` 最小行高用 `.LineHeight(h)` 设置；单行文本变色不再使 `CTLine` 缓存新增条目（颜色在绘制时设置）。
+
 ## 非目标与边界
 
 - 不包含终端/代码编辑器专用的自定义 IME `TextInputContext` 容器（文本输入需求请优先使用 `TextFieldBase` 或 `TextArea`）。

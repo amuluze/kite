@@ -30,7 +30,11 @@ func (e *Engine) CharacterIndexForPoint(x, y float64) uint {
 	}
 	e.ensureLayout()
 	n := e.focused
-	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) || n.effectiveDisabled() || !n.abs.Contains(x, y) {
+	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) || n.effectiveDisabled() {
+		return IMENotFound
+	}
+	x, y = e.viewPointToLocal(n, x, y)
+	if !n.abs.Contains(x, y) {
 		return IMENotFound
 	}
 	cr := n.contentRect()

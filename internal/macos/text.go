@@ -9,13 +9,14 @@ import (
 )
 
 // TextMeasurer implements ui.TextMeasurer with CoreText, giving layouts on
-// macOS the same glyph advances the renderer draws.
+// macOS the same glyph advances the renderer draws. Lines carry no foreground
+// color attribute, so the same CTLine serves every draw color.
 type TextMeasurer struct{}
 
 func (TextMeasurer) Measure(text string, size float64, weight ui.FontWeight) ui.TextMetrics {
 	var m ui.TextMetrics
 	withPool(func() {
-		line := lineFor(text, size, weight, ui.ColorWhite)
+		line := lineFor(text, size, weight)
 		if line == 0 {
 			return
 		}
@@ -39,12 +40,14 @@ func weightValue(w ui.FontWeight) float64 {
 	}
 }
 
-// lineKey identifies a glyph line: its text, font and color.
+// lineKey identifies a glyph line by text, size and weight — deliberately NOT
+// color, so recoloring text hits the same cached CTLine and never creates a
+// second cache entry. Foreground color is applied via CGContextSetRGBFillColor
+// at draw time.
 type lineKey struct {
 	text   string
 	size   float64
 	weight ui.FontWeight
-	color  ui.Color
 }
 
 // fontKey identifies a system font instance.
@@ -70,14 +73,14 @@ var (
 // across frames instead of rebuilding its string, attributes and glyphs on
 // every draw. The cache is dropped whole at maxLineCache, which keeps typing
 // in a text field from growing it without limit.
-func lineFor(text string, size float64, weight ui.FontWeight, color ui.Color) uintptr {
-	k := lineKey{text: text, size: size, weight: weight, color: color}
+func lineFor(text string, size float64, weight ui.FontWeight) uintptr {
+	k := lineKey{text: text, size: size, weight: weight}
 	lineMu.Lock()
 	defer lineMu.Unlock()
 	if line, ok := lineCache[k]; ok {
 		return line
 	}
-	line := makeLine(text, size, weight, color)
+	line := makeLine(text, size, weight)
 	if line == 0 {
 		return 0
 	}
@@ -111,17 +114,22 @@ func cachedFont(size, weight float64) id {
 	return f
 }
 
-// makeLine creates a retained CoreText line for text. The caller releases it.
-func makeLine(text string, size float64, weight ui.FontWeight, color ui.Color) uintptr {
+// makeLine creates a retained colorless CoreText line for text. The caller releases it.
+// Omitting NSForegroundColorAttributeName makes CTLineDraw use the context's
+// current fill color at draw time.
+func makeLine(text string, size float64, weight ui.FontWeight) uintptr {
 	if size <= 0 {
 		size = 14
 	}
 	str := nsString(text)
 	attrs := alloc("NSMutableDictionary")
 	font := cachedFont(size, weightValue(weight))
-	col := nsColor(color)
 	msgSetObjectForKey(attrs, sel("setObject:forKey:"), font, nsFontAttrName)
-	msgSetObjectForKey(attrs, sel("setObject:forKey:"), col, nsColorAttrName)
+	// Tell CoreText to take the foreground color from the CGContext fill color
+	// at draw time (without storing a concrete color in the line's attributes).
+	if ctForegroundFromContextAttr != 0 && cfBoolTrueVal != 0 {
+		msgSetObjectForKey(attrs, sel("setObject:forKey:"), cfBoolTrueVal, ctForegroundFromContextAttr)
+	}
 	attrStr := msgInitAttrString(send(class("NSAttributedString"), "alloc"), sel("initWithString:attributes:"), str, attrs)
 	line := ctLineCreate(uintptr(attrStr))
 	release(attrStr)

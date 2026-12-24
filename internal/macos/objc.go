@@ -111,7 +111,6 @@ var (
 	ctLineDraw          func(line uintptr, ctx uintptr)
 	cfRelease           func(ref uintptr)
 	nsFontAttrName      id
-	nsColorAttrName     id
 )
 
 const nsUTF8StringEncoding = 4
@@ -207,15 +206,11 @@ func load() {
 		purego.RegisterLibFunc(&cfRelease, libCF, "CFRelease")
 
 		nsFontAttrName = frameworkConst(libAppKit, "NSFontAttributeName")
-		nsColorAttrName = frameworkConst(libAppKit, "NSForegroundColorAttributeName")
-		// Owned for the process lifetime: these are attribute names, not
-		// temporaries.
+		// Owned for the process lifetime: this attribute name is not a temporary.
 		if nsFontAttrName == 0 {
 			nsFontAttrName = nsString("NSFont")
 		}
-		if nsColorAttrName == 0 {
-			nsColorAttrName = nsString("NSColor")
-		}
+		loadPrimitiveCGFuncs()
 	})
 }
 

@@ -157,6 +157,10 @@ func (e *Engine) staticLineInfos(n *Node) []staticLineInfo {
 }
 
 func (e *Engine) staticIndexAtPoint(n *Node, x, y float64) int {
+	if n == nil {
+		return 0
+	}
+	x, y = e.viewPointToLocal(n, x, y)
 	runesLen := len([]rune(n.text))
 	infos := e.staticLineInfos(n)
 	if len(infos) == 0 || runesLen == 0 {
