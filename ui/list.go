@@ -714,6 +714,7 @@ func (n *Node) ScrollToIndex(index int) *Node {
 	ls.setPendingScroll(listPendingScrollTo, index)
 	ls.applyPendingNow()
 	if n.engine != nil {
+		n.engine.markProgrammaticScroll()
 		n.engine.layoutNodeChanged(n, false)
 	}
 	return n

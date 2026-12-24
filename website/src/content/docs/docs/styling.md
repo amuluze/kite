@@ -178,6 +178,27 @@ ui.Column().Gap(10).Children(func() {
 })
 ```
 
+## 受控状态过渡（Transition）
+
+Kite 遵循 `DESIGN.md` 的克制动效原则：禁止装饰性、无限循环或空闲呼吸帧循环，空闲窗口不持续重绘；只允许由状态变化触发、作用在 **paint-only 属性**上的短时过渡。
+
+- **用法**：先给节点声明 `.Transition(duration, props...)`，之后当对应属性目标值改变（例如 `Background(sigColor)`、`.Foreground(...)`、`Border` 颜色或 `Opacity`）时自动动画到目标值：
+
+```go
+tint := ui.NewSignal(ui.RGB(37, 99, 235))
+ui.Column().Width(180).Height(48).
+	Background(tint).
+	Transition(0, ui.TransitionBackground, ui.TransitionOpacity) // duration<=0 用默认 150ms
+// 外部事件改变目标：节点会从当前显示颜色平滑过渡到新颜色（easeOutCubic）
+tint.Set(ui.RGB(147, 51, 234))
+```
+
+- **驱动属性白名单**：仅 `TransitionBackground`（背景色）、`TransitionForeground`（前景/文字色）、`TransitionBorderColor`（边框色）、`TransitionOpacity`（组透明度）四种。`props` 为空时四种全启用。`Width`/`Height`/`Padding` 等几何属性**永不**随 Transition 动画（避免 FLIP/重排抖动，需要尺寸变化时用显式数值即时布局）。
+- **时长与缓动**：默认时长 150ms，`duration <= 0` 使用默认 150ms，`duration > 300ms` 夹取上限 300ms；缓动曲线固定为 `easeOutCubic`（`1 - (1-t)^3`）。首次挂载直接绘制初始目标值，不做从透明/零开始的入场动画。
+- **中途反转与合并**：过渡进行中修改目标属性时，新动画**从当前正在显示的颜色/透明度值**立即开始向新目标过渡，不会先跳回旧起点、也不会把动画排队堆积（每个通道始终最多一段活跃插值）。过渡覆盖值存放在节点旁表，不覆盖 `Style`/`StyleWhen` 的声明优先级；过渡结束移除覆盖值后直接绘制精确目标值。
+- **Reduce Motion**：原生窗口启动时读取 `NSWorkspace.accessibilityDisplayShouldReduceMotion`，并监听系统设置变更通知实时同步到 `Engine.SetReduceMotion`。Reduce Motion 开启时，任何目标变化都**立即跳到终值**，不启动任何计时器或帧回调。无窗口测试或自定义后端也可显式调用 `eng.SetReduceMotion(true)`（查询用 `eng.ReduceMotion()`）。
+- **生命周期与空闲零重绘保证**：通过 `Show` 移除、`Engine.Close()` 或节点 `detached` 时，过渡立即取消且覆盖值清除。所有活跃过渡一结束，真实时间路径的单一 `time.Timer` 立即 `Stop()` 并置空、虚拟时钟不再入队新 frame，Engine 不再标记 `paintDirty` 或请求下一帧；`eng.ActiveTransitionCount()` 此时返回 `0`，可用 `Tester` 虚拟时钟 `SetClock` + `Advance` 在无窗口测试里精确断言中间帧颜色、反转起算值与终态零重绘。
+
 ## 设计约束
 
-组件视觉遵循仓库的 `DESIGN.md`：主色只用于主操作、选中态、滑块填充与焦点；不引入渐变、发光或重投影；新颜色必须在明暗主题中成对登记，字号/圆角/间距尺度优先归属 `Theme.Metrics`。当前没有阴影、透明度、渐变或变换样式 API。
+组件视觉遵循仓库的 `DESIGN.md`：主色只用于主操作、选中态、滑块填充与焦点；不引入装饰性渐变、发光或重投影；新颜色必须在明暗主题中成对登记，字号/圆角/间距尺度优先归属 `Theme.Metrics`。需要自定义外观时用 `.Draw`/`.DrawOver` + `Canvas`（支持 `DrawShadow`/`FillGradient`）绘制、`.Opacity`/`.Transform` 变换子树，或用 paint-only 的 `Transition` 做受状态变化驱动的短时过渡（尊重 Reduce Motion）。

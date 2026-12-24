@@ -14,12 +14,12 @@ description: 准备环境，把 Kite 加入 Go 模块，打开第一个窗口。
 
 ## 把 Kite 加入项目
 
-模块路径为 `github.com/amuluze/kite`。当前版本为 `v0.6.0`（早期预览，Apache License 2.0），建议按 tag 获取可复现版本：
+模块路径为 `github.com/amuluze/kite`。当前版本为 `v0.7.0`（早期预览，Apache License 2.0），建议按 tag 获取可复现版本：
 
 ```sh
 mkdir hello && cd hello
 go mod init example.com/hello
-go get github.com/amuluze/kite@v0.6.0
+go get github.com/amuluze/kite@v0.7.0
 ```
 
 在 Kite 仓库内改框架本身，或者不想发布模块时，用 `replace` 指向本地检出：

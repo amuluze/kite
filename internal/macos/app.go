@@ -30,9 +30,16 @@ const (
 
 // Callbacks connect a native window to the UI engine.
 type Callbacks struct {
-	OnPaint          func(ctx uintptr, width, height, scale float64)
-	OnWake           func()
-	OnScroll         func(x, y, dx, dy float64)
+	OnPaint  func(ctx uintptr, width, height, scale float64)
+	OnWake   func()
+	OnScroll func(x, y, dx, dy float64)
+	// OnScrollPhase is preferred over OnScroll when non-nil and carries
+	// NSEvent.momentumPhase (0 during finger contact, NSEventPhase bits in inertia).
+	OnScrollPhase func(x, y, dx, dy float64, momentumPhase uint)
+	// OnMagnify fires on trackpad magnifyWithEvent: with view coordinates and magnification delta.
+	OnMagnify func(x, y, magnification float64)
+	// OnSwipe fires on trackpad swipeWithEvent: with raw deltaX/deltaY (only invoked when non-nil).
+	OnSwipe          func(dx, dy float64)
 	OnWindowDragAt   func(x, y float64, event uintptr) bool
 	OnFilesDragMove  func(x, y float64) bool
 	OnFilesDragExit  func()
@@ -54,18 +61,19 @@ type Callbacks struct {
 	// index; preferred over OnAXAction when non-nil. For "setValue", value holds text.
 	OnAXNodeAction func(node *ui.Node, action, value string) bool
 	// OnFocusLoss fires when the content view resigns first responder or window resigns key.
-	OnFocusLoss         func()
-	OnTextState         func() (text string, caret, anchor int, marked string, ok bool)
-	OnIMEText           func() (string, bool)
-	OnIMERanges         func() (marked, selected ui.TextRange, ok bool)
-	OnCharIndexForPoint func(x, y float64) uint
-	OnSetMarkedText     func(text string, selected, replacement ui.TextRange)
-	OnUnmarkText        func()
-	OnInsertText        func(text string, replacement ui.TextRange)
-	OnCaretRect         func() (x, y, w, h float64, ok bool)
-	OnAppearanceChange  func(dark bool)
-	OnShouldClose       func() bool
-	OnClose             func()
+	OnFocusLoss          func()
+	OnTextState          func() (text string, caret, anchor int, marked string, ok bool)
+	OnIMEText            func() (string, bool)
+	OnIMERanges          func() (marked, selected ui.TextRange, ok bool)
+	OnCharIndexForPoint  func(x, y float64) uint
+	OnSetMarkedText      func(text string, selected, replacement ui.TextRange)
+	OnUnmarkText         func()
+	OnInsertText         func(text string, replacement ui.TextRange)
+	OnCaretRect          func() (x, y, w, h float64, ok bool)
+	OnAppearanceChange   func(dark bool)
+	OnReduceMotionChange func(reduce bool)
+	OnShouldClose        func() bool
+	OnClose              func()
 }
 
 // WindowOptions configures a native window.
@@ -78,6 +86,10 @@ type WindowOptions struct {
 	Resizable      bool
 	Background     ui.Color
 	TitleBarHidden bool
+	Floating       bool
+	HasPosition    bool
+	InitialX       float64 // top-left primary-screen X when HasPosition
+	InitialY       float64 // top-left primary-screen Y when HasPosition
 }
 
 // App is the native macOS application. Create it on the main goroutine.
@@ -85,10 +97,18 @@ type App struct {
 	app      id
 	delegate id
 
-	mu       sync.Mutex
-	windows  []*Window
-	started  bool
-	menuTags []int
+	mu                sync.Mutex
+	windows           []*Window
+	started           bool
+	menuTags          []int
+	menuGen           uint64 // guarded by menuCallbackMu
+	menuKeyItems      map[string]id
+	menuRetainedItems []id
+
+	terminateAfterLastWindowClosed atomic.Bool
+	lifecycleMu                    sync.Mutex
+	onLastWindowClosed             func()
+	onReopen                       func()
 }
 
 var (
@@ -109,13 +129,77 @@ func registerNativeClasses() {
 					}
 				}),
 				method("applicationShouldTerminateAfterLastWindowClosed:", func(self id, _ objc.SEL, sender id) bool {
+					if activeApp != nil {
+						return activeApp.TerminateAfterLastWindowClosed()
+					}
 					return true
+				}),
+				method("applicationShouldHandleReopen:hasVisibleWindows:", func(self id, _ objc.SEL, sender id, hasVisible bool) bool {
+					a := activeApp
+					if a == nil {
+						return true
+					}
+					a.lifecycleMu.Lock()
+					onReopen := a.onReopen
+					a.lifecycleMu.Unlock()
+					if onReopen != nil {
+						onReopen()
+						return false
+					}
+					if !hasVisible {
+						for _, w := range a.openWindowsSnapshot() {
+							if !w.closed.Load() {
+								w.show()
+							}
+						}
+						send(a.app, "activateIgnoringOtherApps:", 1)
+					}
+					return true
+				}),
+				method("applicationDidResignActive:", func(self id, _ objc.SEL, notification id) {
+					a := activeApp
+					if a == nil {
+						return
+					}
+					for _, w := range a.openWindowsSnapshot() {
+						if !w.closed.Load() && w.state != nil && w.state.callbacks.OnFocusLoss != nil {
+							w.state.callbacks.OnFocusLoss()
+						}
+					}
+				}),
+				method("applicationShouldTerminate:", func(self id, _ objc.SEL, sender id) int {
+					a := activeApp
+					if a == nil {
+						return 1 // NSTerminateNow
+					}
+					for _, w := range a.openWindowsSnapshot() {
+						if !w.closed.Load() && !w.shouldClose() {
+							return 0 // NSTerminateCancel
+						}
+					}
+					return 1
 				}),
 				method("kiteMenuItemAction:", func(self id, _ objc.SEL, sender id) {
 					runMenuItemAction(sender)
 				}),
+				method("kiteReduceMotionChanged:", func(self id, _ objc.SEL, notification id) {
+					v := ReduceMotionEnabled()
+					if a := activeApp; a != nil {
+						for _, w := range a.openWindowsSnapshot() {
+							if !w.closed.Load() && w.state != nil && w.state.callbacks.OnReduceMotionChange != nil {
+								w.state.callbacks.OnReduceMotionChange(v)
+							}
+						}
+					}
+				}),
 				method("validateMenuItem:", func(self id, _ objc.SEL, item id) bool {
 					return validateMenuItemEnabled(item)
+				}),
+				method("kiteSheetDidEnd:returnCode:contextInfo:", func(self id, _ objc.SEL, modal id, returnCode int, contextInfo uintptr) {
+					finishSheetByContext(contextInfo, modal, returnCode)
+				}),
+				method("kiteColorPanelChanged:", func(self id, _ objc.SEL, sender id) {
+					dispatchColorPanelChanged(sender)
 				}),
 				method("windowDidResize:", func(self id, _ objc.SEL, notification id) {
 					if w := lookupWindowByNotification(notification); w != nil {
@@ -144,11 +228,28 @@ func registerNativeClasses() {
 				method("windowWillClose:", func(self id, _ objc.SEL, notification id) {
 					if w := lookupWindowByNotification(notification); w != nil {
 						if w.closed.CompareAndSwap(false, true) {
+							cancelSheetsForWindow(w)
 							if w.state != nil && w.state.callbacks.OnClose != nil {
 								w.state.callbacks.OnClose()
 							}
 						}
 						w.forget()
+						if a := w.app; a != nil {
+							remaining := 0
+							for _, other := range a.openWindowsSnapshot() {
+								if !other.closed.Load() {
+									remaining++
+								}
+							}
+							if remaining == 0 {
+								a.lifecycleMu.Lock()
+								fn := a.onLastWindowClosed
+								a.lifecycleMu.Unlock()
+								if fn != nil {
+									fn()
+								}
+							}
+						}
 					}
 				}),
 			})
@@ -179,10 +280,75 @@ func NewApp() *App {
 	a.app = send(class("NSApplication"), "sharedApplication")
 	send(a.app, "setActivationPolicy:", 0) // NSApplicationActivationPolicyRegular
 	send(class("NSWindow"), "setAllowsAutomaticWindowTabbing:", 0)
+	a.terminateAfterLastWindowClosed.Store(true)
 	a.delegate = alloc("KiteAppDelegate")
 	send(a.app, "setDelegate:", uintptr(a.delegate))
 	activeApp = a
+	// Observe macOS Reduce Motion setting changes for live transition policy updates.
+	if ws := send(class("NSWorkspace"), "sharedWorkspace"); ws != 0 {
+		if nc := send(ws, "notificationCenter"); nc != 0 {
+			if nname := frameworkConst(libAppKit, "NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification"); nname != 0 {
+				send(nc, "addObserver:selector:name:object:", uintptr(a.delegate), uintptr(sel("kiteReduceMotionChanged:")), uintptr(nname), 0)
+			}
+		}
+	}
 	return a
+}
+
+// ReduceMotionEnabled reports macOS NSWorkspace.accessibilityDisplayShouldReduceMotion.
+func ReduceMotionEnabled() bool {
+	ws := send(class("NSWorkspace"), "sharedWorkspace")
+	if ws == 0 {
+		return false
+	}
+	return sendBool(ws, "accessibilityDisplayShouldReduceMotion")
+}
+
+func (a *App) openWindowsSnapshot() []*Window {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]*Window(nil), a.windows...)
+}
+
+// SetTerminateAfterLastWindowClosed sets NSApplication's last-window-close
+// termination policy (default true preserves historical behavior).
+func (a *App) SetTerminateAfterLastWindowClosed(enabled bool) {
+	if a == nil {
+		return
+	}
+	a.terminateAfterLastWindowClosed.Store(enabled)
+}
+
+// TerminateAfterLastWindowClosed reports the configured policy (nil app -> true).
+func (a *App) TerminateAfterLastWindowClosed() bool {
+	if a == nil {
+		return true
+	}
+	return a.terminateAfterLastWindowClosed.Load()
+}
+
+// SetDisableAutomaticWindowTabbing toggles NSWindow automatic window tabbing.
+func (a *App) SetDisableAutomaticWindowTabbing(disable bool) {
+	if a == nil || a.app == 0 {
+		return
+	}
+	send(class("NSWindow"), "setAllowsAutomaticWindowTabbing:", boolArg(!disable))
+}
+
+// SetLifecycleCallbacks installs application-level callbacks for last window
+// closed and Dock reopen (called on the main thread). Nil clears a callback.
+func (a *App) SetLifecycleCallbacks(onLastWindowClosed func(), onReopen func()) {
+	if a == nil {
+		return
+	}
+	a.lifecycleMu.Lock()
+	if onLastWindowClosed != nil {
+		a.onLastWindowClosed = onLastWindowClosed
+	}
+	if onReopen != nil {
+		a.onReopen = onReopen
+	}
+	a.lifecycleMu.Unlock()
 }
 
 // IsDark reports whether the application's effective appearance is dark.
@@ -196,6 +362,10 @@ func (a *App) IsDark() bool {
 // NewWindow creates a native window with a KiteView content view. It must be
 // called on the main thread.
 func (a *App) NewWindow(opts WindowOptions, cb Callbacks) (*Window, error) {
+	return a.newWindow(opts, cb, true)
+}
+
+func (a *App) newWindow(opts WindowOptions, cb Callbacks, showWhenStarted bool) (*Window, error) {
 	if a == nil || a.app == 0 {
 		return nil, errors.New("kite: macOS app not initialized")
 	}
@@ -262,7 +432,16 @@ func (a *App) NewWindow(opts WindowOptions, cb Callbacks) (*Window, error) {
 	registerViewDragTypes(view)
 	send(win, "setDelegate:", uintptr(a.delegate))
 	send(win, "makeFirstResponder:", uintptr(view))
-	send(win, "center")
+	if opts.HasPosition {
+		if err := w_setInitialTopLeft(win, opts.InitialX, opts.InitialY); err != nil {
+			return nil, err
+		}
+	} else {
+		send(win, "center")
+	}
+	if opts.Floating {
+		send(win, "setLevel:", uintptr(floatingWindowLevelNS()))
+	}
 
 	w := &Window{app: a, ns: win, view: view, minWidth: wMinW, minHeight: wMinH, state: &viewState{callbacks: cb}}
 	w.state.window = w
@@ -273,10 +452,18 @@ func (a *App) NewWindow(opts WindowOptions, cb Callbacks) (*Window, error) {
 	a.windows = append(a.windows, w)
 	started := a.started
 	a.mu.Unlock()
-	if started {
+	if started && showWhenStarted {
 		w.show()
 	}
 	return w, nil
+}
+
+func w_setInitialTopLeft(win id, x, y float64) error {
+	loadWindowShellMsgs()
+	fr := msgRect(win, sel("frame"))
+	cy := primaryScreenHeightNS() - y - fr.Size.Height
+	msgSetFramePoint(win, sel("setFrameOrigin:"), NSPoint{X: x, Y: cy})
+	return nil
 }
 
 func (a *App) showWindows() {
@@ -334,8 +521,10 @@ type Window struct {
 	minHeight int
 	// closed is set on the main thread and read from any goroutine that
 	// invalidates or closes the window.
-	closed  atomic.Bool
-	closing atomic.Bool
+	closed          atomic.Bool
+	closing         atomic.Bool
+	mouseEvMu       sync.Mutex
+	lastMouseDownEv id // retained NSEvent of last left mouseDown for StartFileDrag
 }
 
 func (w *Window) show() {
@@ -495,6 +684,11 @@ func (w *Window) SetTitle(title string) {
 	release(s)
 }
 
+// Closed reports whether the native window has closed.
+func (w *Window) Closed() bool {
+	return w == nil || w.closed.Load()
+}
+
 // Close closes the native window.
 func (w *Window) Close() {
 	if w == nil || w.ns == 0 || w.closed.Load() {
@@ -510,6 +704,8 @@ func (w *Window) forget() {
 	if w == nil {
 		return
 	}
+	w.releaseMouseEvent()
+	ClearColorPanelCallback(w)
 	cleanupViewAX(w.state)
 	viewStates.Delete(uintptr(w.view))
 	windowStates.Delete(uintptr(w.ns))

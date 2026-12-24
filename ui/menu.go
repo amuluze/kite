@@ -43,6 +43,13 @@ type MenuItem struct {
 	Separator bool
 	Items     []MenuItem
 	OnClick   func()
+	// Key is an optional stable identifier used by App.MenuHandle(key) to
+	// update Checked/Disabled/Title in place without rebuilding the menu bar.
+	Key string
+	// Selector, when non-empty and Action is MenuActionNone, uses a native
+	// AppKit action selector with a nil target (first responder chain, e.g.
+	// "terminate:", "performClose:", "hide:") instead of OnClick.
+	Selector string
 }
 
 func cloneMenuItems(items []MenuItem) []MenuItem {

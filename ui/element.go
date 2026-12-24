@@ -203,6 +203,9 @@ func (n *Node) styleChanged() {
 }
 
 func (n *Node) paintChanged() {
+	if n.inter != nil && n.inter.trans != nil && n.engine != nil {
+		n.engine.onTransitionNodeInvalidated(n)
+	}
 	if n.inter != nil && n.inter.onShadowPaint != nil {
 		n.inter.onShadowPaint()
 		return
@@ -398,6 +401,7 @@ func (n *Node) ScrollTo(offset float64) *Node {
 	n.textRevealCaret = false
 	n.scrollY = offset
 	if n.engine != nil {
+		n.engine.markProgrammaticScroll()
 		n.engine.layoutNodeChanged(n, false)
 	}
 	return n
@@ -429,6 +433,7 @@ func (n *Node) ScrollToX(offset float64) *Node {
 	n.scrollX = offset
 	n.textRevealCaret = false
 	if n.engine != nil {
+		n.engine.markProgrammaticScroll()
 		n.engine.layoutNodeChanged(n, false)
 	}
 	return n

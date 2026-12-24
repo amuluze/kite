@@ -19,3 +19,13 @@ type FileDialogOptions struct {
 	// CanCreateDirectories lets SaveFile create new folders in the panel.
 	CanCreateDirectories bool
 }
+
+// FileSheetResult is delivered on the channel returned by OpenFileSheet or
+// SaveFileSheet. For OpenFileSheet Paths holds chosen files (multiple when
+// AllowMultiple is true); for SaveFileSheet Path holds the destination path.
+// Err is nil on cancel; an empty result with nil Err means the user cancelled.
+type FileSheetResult struct {
+	Paths []string
+	Path  string
+	Err   error
+}
