@@ -3,22 +3,53 @@
 package macos
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/amuluze/kite/ui"
 )
 
+const (
+	stackKindClip uint8 = iota + 1
+	stackKindTransform
+	stackKindLayer
+)
+
 // PaintScene draws a UI display list into a CoreGraphics context whose user
 // space is in points. The context belongs to an AppKit view with a bottom-left
-// origin; the scene uses a top-left origin, so Y is flipped here.
+// origin; the scene uses a top-left origin, so Y is flipped per primitive and
+// node transforms are conjugated into bottom-left CTM space (see cgCTMForUI).
+//
+// All graphics-state and transparency-layer push/pop pairs in scene.Ops must be
+// strictly LIFO balanced. PaintScene tracks every pushed stack entry: unmatched
+// or wrongly matched pops never pop outer baseline state, and leftover unmatched
+// pushes are unwound before PaintScene panics with an explicit assertion error,
+// so a caller's CoreGraphics context is never left with a leaked clip, alpha or
+// transform even on malformed input.
 func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 	if ctx == 0 {
 		return
 	}
+	load()
 	withPool(func() {
 		cgSaveGState(ctx)
 		defer cgRestoreGState(ctx)
-		cgSetLineCap(ctx, 1) // round
+		cgSetLineCap(ctx, 1) // round default line cap for OpLine (OpPath scopes its own caps/joins)
+
+		var stackBuf [32]uint8
+		stack := stackBuf[:0]
+		mismatched := false
+
+		popEntry := func(kind uint8) {
+			switch kind {
+			case stackKindLayer:
+				cgEndTransparencyLayer(ctx)
+				cgRestoreGState(ctx)
+			default:
+				cgRestoreGState(ctx)
+			}
+		}
+
 		for _, op := range scene.Ops {
 			switch op.Kind {
 			case ui.OpRect:
@@ -62,18 +93,86 @@ func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 				if op.Text == "" || op.Color.A <= 0 {
 					continue
 				}
-				line := lineFor(op.Text, op.FontSize, op.FontWeight, op.Color)
+				line := lineFor(op.Text, op.FontSize, op.FontWeight)
 				if line == 0 {
 					continue
 				}
+				// Foreground color is applied at draw time, never cached in CTLine.
+				// kCGTextFill = 0 fills glyphs with the context fill color.
+				cgSetTextDrawingMode(ctx, 0)
+				cgSetCharacterSpacing(ctx, op.LetterSpacing)
+				cgSetRGBFillColor(ctx, op.Color.R, op.Color.G, op.Color.B, op.Color.A)
 				cgSetTextPosition(ctx, op.X, viewH-op.Y)
 				ctLineDraw(line, ctx)
 			case ui.OpClip:
 				cgSaveGState(ctx)
 				cgClipToRect(ctx, toCGRect(op.Rect, viewH))
+				stack = append(stack, stackKindClip)
 			case ui.OpUnclip:
+				if len(stack) == 0 || stack[len(stack)-1] != stackKindClip {
+					mismatched = true
+					continue
+				}
+				stack = stack[:len(stack)-1]
 				cgRestoreGState(ctx)
+			case ui.OpPath:
+				drawPathOp(ctx, viewH, op, scene)
+			case ui.OpImage:
+				drawImageOp(ctx, viewH, op, scene)
+			case ui.OpShadow:
+				drawShadowOp(ctx, viewH, op, scene)
+			case ui.OpLinearGradient:
+				drawLinearGradientOp(ctx, viewH, op, scene)
+			case ui.OpPushLayer:
+				alpha := op.Value
+				if math.IsNaN(alpha) || alpha < 0 {
+					alpha = 0
+				} else if alpha > 1 {
+					alpha = 1
+				}
+				// Alpha set before BeginTransparencyLayer composites the whole
+				// layer group at that alpha; extra Save/Restore isolates alpha and
+				// GState cleanly. Pop order is EndTransparencyLayer then Restore.
+				cgSaveGState(ctx)
+				cgSetAlpha(ctx, alpha)
+				cgBeginTransparencyLayer(ctx, 0)
+				stack = append(stack, stackKindLayer)
+			case ui.OpPopLayer:
+				if len(stack) == 0 || stack[len(stack)-1] != stackKindLayer {
+					mismatched = true
+					continue
+				}
+				stack = stack[:len(stack)-1]
+				popEntry(stackKindLayer)
+			case ui.OpPushTransform:
+				if op.Ref < 0 || op.Ref >= len(scene.Transforms) {
+					continue
+				}
+				cgSaveGState(ctx)
+				m := scene.Transforms[op.Ref]
+				if _, ok := m.Inverse(); ok {
+					cgConcatCTM(ctx, cgCTMForUI(m, viewH))
+				}
+				stack = append(stack, stackKindTransform)
+			case ui.OpPopTransform:
+				if len(stack) == 0 || stack[len(stack)-1] != stackKindTransform {
+					mismatched = true
+					continue
+				}
+				stack = stack[:len(stack)-1]
+				popEntry(stackKindTransform)
 			}
+		}
+
+		if mismatched || len(stack) > 0 {
+			// Restore the context to its clean baseline state before panicking so
+			// recovered callers never inherit a leaked clip, transform or layer.
+			for len(stack) > 0 {
+				top := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				popEntry(top)
+			}
+			panic(fmt.Sprintf("kite/macos: PaintScene unbalanced state stack (mismatched pop: %v, unclosed pushes: %d)", mismatched, len(stack)))
 		}
 	})
 }

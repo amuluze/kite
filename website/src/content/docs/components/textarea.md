@@ -69,6 +69,7 @@ ui.Column().Gap(8).Children(func() {
 | TextArea | `func TextArea(value *Signal[string]) *Node` | 创建绑定字符串信号的多行输入框（默认软换行开启）。 |
 | WrapLines | `func (n *Node) WrapLines(enable ...bool) *Node` | 设置 TextArea 软换行开关（无参或 `true` 开启，`false` 关闭）；只作用于 TextArea，调用时使旧视觉行缓存失效并重排。 |
 | NoWrap | `func (n *Node) NoWrap() *Node` | 关闭 TextArea 软换行（等价 `WrapLines(false)`），恢复显式 `\n` 行与横向滚动。 |
+| LineHeight | `func (n *Node) LineHeight(h float64) *Node` | 设置 TextArea 最小行高（pt，大于默认行高或主题 `Metrics.LineHeight` 时生效，`<= 0` 清除），改变自然高度与视觉行高。 |
 | ScrollTo / ScrollOffset | `func (n *Node) ScrollTo(offset float64) *Node · ScrollOffset() float64` | 设置（夹取到纵向滚动范围）或读取 TextArea 的纵向滚动偏移，不移动光标。 |
 | ScrollToX / ScrollXOffset | `func (n *Node) ScrollToX(offset float64) *Node · ScrollXOffset() float64` | 设置（夹取到横向滚动范围）或读取 TextArea 的横向滚动偏移，不移动光标。 |
 | Placeholder | `func (n *Node) Placeholder(text string) *Node` | 设置内容为空且没有输入法预编辑时绘制的 `Muted` 提示文字（支持多行与 TextAlign，固定在内容区顶部，随内容区裁剪；不影响 TextArea 自然尺寸；其他类型节点忽略）。 |

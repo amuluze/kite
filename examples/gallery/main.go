@@ -166,10 +166,55 @@ func galleryView(s *galleryState, builds *int) func() {
 					ui.Text("窄标签条横向溢出时可横向滚轮滚动：").FontSize(12).Foreground(ui.ThemeMuted)
 					ui.Tabs([]string{"General", "Appearance", "Shortcuts", "Notifications", "Privacy", "Advanced"}, s.innerTab).
 						Width(300)
+					v06DrawShowcase(s)
 				})
 			})
 		})
 	}
+}
+
+// v06DrawShowcase renders the v0.6 primitives: precompiled Path icons, Canvas
+// gradient/shadow/ring path/bitmap custom drawing, and a node Transform.
+func v06DrawShowcase(s *galleryState) *ui.Node {
+	pix := make([]byte, 16*16*4)
+	for i := 0; i < len(pix); i += 4 {
+		pix[i], pix[i+1], pix[i+2], pix[i+3] = 56, 189, 248, 255
+	}
+	im, _ := ui.NewImage(16, 16, pix)
+	diamond := ui.Path{}.MoveTo(10, 0).LineTo(20, 10).LineTo(10, 20).LineTo(0, 10).Close()
+	ring := ui.Path{}.Circle(0, 0, 18).Circle(0, 0, 11)
+	return ui.Column().Gap(8).Children(func() {
+		ui.Text("v0.6 绘制原语与自定义外观").FontSize(13).Bold()
+		var drawCard *ui.Node
+		drawCard = ui.Column().Key("v06-draw-card").Width(620).Height(108).Pad(10).
+			Draw(func(c *ui.Canvas, r ui.Rect) {
+				frac := s.volume.Peek() / 100
+				barW := 120.0 * frac
+				if barW < 4 {
+					barW = 4
+				}
+				c.DrawShadow(ui.Rect{X: r.X + 6, Y: r.Y + 34, W: barW, H: 50}, ui.Shadow{Color: ui.RGBA(0, 0, 0, 70), Blur: 10, OffsetX: 0, OffsetY: 4}, 10)
+				c.FillGradient(ui.Rect{X: r.X + 6, Y: r.Y + 34, W: barW, H: 50}, ui.LinearGradient{
+					StartX: 0, EndX: 1,
+					Stops: []ui.GradientStop{{Color: ui.RGB(37, 99, 235), Position: 0}, {Color: ui.RGB(147, 51, 234), Position: 1}},
+				}, 10)
+				c.PushTransform(ui.Translate(r.X+72, r.Y+59))
+				c.FillPath(ring, ui.ColorWhite, ui.FillEvenOdd)
+				c.PopTransform()
+				c.DrawImage(im, ui.Rect{X: r.X + 150, Y: r.Y + 38, W: 40, H: 40}, ui.FitContain, 8)
+			}).Children(func() {
+			ui.Row().Gap(16).Children(func() {
+				ui.Icon(diamond, 20).Foreground(s.accent)
+				ui.Icon(diamond, 20).Foreground(ui.Hex("#34C759")).Transform(ui.RotateAround(0.35, 10, 10))
+				ui.ImageView(im).Width(24).Height(24).Radius(5)
+				ui.Text("Draw 自定义绘制：阴影 · 渐变 · Path 圆环 · 位图 · Transform（切换 controls 改音量再回来）").FontSize(12).Foreground(ui.ThemeMuted)
+			})
+		})
+		ui.NewEffect(func() {
+			s.volume.Get()
+			drawCard.Repaint()
+		})
+	})
 }
 
 func galleryMenus(s *galleryState, win *kite.Window) []kite.Menu {

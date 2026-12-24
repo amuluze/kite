@@ -25,18 +25,24 @@ func (e *Engine) pointerTarget(x, y float64) *Node {
 }
 
 func pointerNodeAt(n *Node, x, y float64) *Node {
+	return pointerNodeAtMat(n, x, y, IdentityTransform())
+}
+
+func pointerNodeAtMat(n *Node, x, y float64, mat AffineTransform) *Node {
 	if n == nil || n.detached {
 		return nil
 	}
-	if n.kind == kindScroll && !n.contentRect().Contains(x, y) {
+	mn := mat.Mul(nodeTransform(n))
+	lx, ly := localPointInSpace(mn, x, y)
+	if n.kind == kindScroll && !n.contentRect().Contains(lx, ly) {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {
-		if hit := pointerNodeAt(n.children[i], x, y); hit != nil {
+		if hit := pointerNodeAtMat(n.children[i], x, y, mn); hit != nil {
 			return hit
 		}
 	}
-	if n.abs.Contains(x, y) && (n.interactive() || pointerBlockingNode(n)) {
+	if n.abs.Contains(lx, ly) && (n.interactive() || pointerBlockingNode(n)) {
 		return n
 	}
 	return nil

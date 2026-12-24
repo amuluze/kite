@@ -371,7 +371,7 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 			caret = len(runes)
 		}
 		x := cr.X - n.scrollX + e.measureText(runePrefix(display, caret), n.st.FontSize, n.st.FontWeight).Width
-		return Rect{X: x, Y: cr.Y, W: 1, H: cr.H}, true
+		return e.mapRectToView(n, Rect{X: x, Y: cr.Y, W: 1, H: cr.H}), true
 	}
 
 	lineH, _ := e.multiLineHeight(n)
@@ -385,5 +385,5 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 	offX, _, topInContent := e.textAreaCaretGeometry(n, vLines, float64(caret), lineH)
 	x := cr.X - n.scrollX + offX
 	top := cr.Y - n.scrollY + topInContent
-	return Rect{X: x, Y: top + 2, W: 1, H: max(1, lineH-4)}, true
+	return e.mapRectToView(n, Rect{X: x, Y: top + 2, W: 1, H: max(1, lineH-4)}), true
 }

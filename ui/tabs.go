@@ -96,6 +96,7 @@ func (e *Engine) tabCloseAtPoint(n *Node, x, y float64) int {
 	if n == nil || n.kind != kindTabs || !n.tabsClosable {
 		return -1
 	}
+	x, y = e.viewPointToLocal(n, x, y)
 	cr := n.contentRect()
 	if cr.W <= 0 || cr.H <= 0 || !cr.Contains(x, y) {
 		return -1
@@ -123,6 +124,10 @@ func (e *Engine) tabItemRects(n *Node) []Rect {
 }
 
 func (e *Engine) tabIndexAtPoint(n *Node, x, y float64) int {
+	if n == nil {
+		return -1
+	}
+	x, y = e.viewPointToLocal(n, x, y)
 	cr := n.contentRect()
 	if cr.W <= 0 || cr.H <= 0 || !cr.Contains(x, y) {
 		return -1

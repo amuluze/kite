@@ -92,8 +92,9 @@ type Engine struct {
 	scene Scene
 	// sceneBufs alternate between builds, so no frame allocates a display
 	// list and the previous one stays readable for one more build.
-	sceneBufs [2][]Op
-	sceneFlip int
+	sceneBufs   [2][]Op
+	sceneTables [2]sceneTables
+	sceneFlip   int
 }
 
 // NewEngine returns an engine for a view at the given initial size.
@@ -300,18 +301,27 @@ func (e *Engine) hitTest(x, y float64) *Node {
 }
 
 func hitNode(n *Node, x, y float64) *Node {
+	return hitNodeMat(n, x, y, IdentityTransform())
+}
+
+// hitNodeMat walks with cumulative matrix mat mapping n's painted layout space
+// (including n's own Transform, which wraps both n's own box and children) to
+// root view space. Point (x, y) is always expressed in root view space.
+func hitNodeMat(n *Node, x, y float64, mat AffineTransform) *Node {
 	if n == nil {
 		return nil
 	}
-	if n.kind == kindScroll && !n.contentRect().Contains(x, y) {
+	mn := mat.Mul(nodeTransform(n))
+	lx, ly := localPointInSpace(mn, x, y)
+	if n.kind == kindScroll && !n.contentRect().Contains(lx, ly) {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {
-		if h := hitNode(n.children[i], x, y); h != nil {
+		if h := hitNodeMat(n.children[i], x, y, mn); h != nil {
 			return h
 		}
 	}
-	if n.interactive() && n.abs.Contains(x, y) {
+	if n.interactive() && n.abs.Contains(lx, ly) {
 		return n
 	}
 	return nil
@@ -320,15 +330,21 @@ func hitNode(n *Node, x, y float64) *Node {
 // scrollChainAt returns enabled scroll containers under (x, y) ordered from
 // innermost to outermost, pruning children clipped by ancestor viewports.
 func scrollChainAt(n *Node, x, y float64) []*Node {
+	return scrollChainAtMat(n, x, y, IdentityTransform())
+}
+
+func scrollChainAtMat(n *Node, x, y float64, mat AffineTransform) []*Node {
 	var out []*Node
 	if n == nil || n.effectiveDisabled() {
 		return nil
 	}
-	if (n.kind == kindScroll || n.kind == kindTextArea || n.kind == kindTabs) && !n.contentRect().Contains(x, y) {
+	mn := mat.Mul(nodeTransform(n))
+	lx, ly := localPointInSpace(mn, x, y)
+	if (n.kind == kindScroll || n.kind == kindTextArea || n.kind == kindTabs) && !n.contentRect().Contains(lx, ly) {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {
-		out = append(out, scrollChainAt(n.children[i], x, y)...)
+		out = append(out, scrollChainAtMat(n.children[i], x, y, mn)...)
 	}
 	if n.kind == kindScroll || n.kind == kindTextArea || n.kind == kindTabs {
 		out = append(out, n)
@@ -454,7 +470,7 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 			e.dragSelect.setPressFlag(false)
 			e.dragSelect = nil
 		} else {
-			e.dragSelect.setPressFlag(e.dragSelect.abs.Contains(x, y))
+			e.dragSelect.setPressFlag(e.nodeContainsViewPoint(e.dragSelect, x, y))
 			e.setHovered(e.hitTest(x, y))
 			e.invalidateNow()
 			return
@@ -699,7 +715,7 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	if e.dragSelect != nil {
 		s := e.dragSelect
 		e.dragSelect = nil
-		inside := !s.detached && !s.effectiveDisabled() && s.abs.Contains(x, y)
+		inside := !s.detached && !s.effectiveDisabled() && e.nodeContainsViewPoint(s, x, y)
 		s.setPressFlag(false)
 		if inside {
 			e.openSelectPopup(s)
@@ -722,7 +738,7 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 		e.setSliderFromPoint(s, x, y)
 		s.setPressFlag(false)
 		e.dragSlider = nil
-		if s.onClick != nil && s.abs.Contains(x, y) {
+		if s.onClick != nil && e.nodeContainsViewPoint(s, x, y) {
 			s.onClick()
 		}
 		e.invalidateNow()
@@ -742,7 +758,7 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 		return
 	}
 	e.pressed = nil
-	inside := p.abs.Contains(x, y)
+	inside := e.nodeContainsViewPoint(p, x, y)
 	p.setPressFlag(false)
 	upConsumed := e.bubblePointerUp(p, x, y, button, 1, 0)
 	if inside && !upConsumed {
@@ -1782,18 +1798,24 @@ func (e *Engine) ContextMenuAt(x, y float64) []MenuItem {
 }
 
 func contextMenuNodeAt(n *Node, x, y float64) *Node {
+	return contextMenuNodeAtMat(n, x, y, IdentityTransform())
+}
+
+func contextMenuNodeAtMat(n *Node, x, y float64, mat AffineTransform) *Node {
 	if n == nil || n.detached || n.effectiveDisabled() {
 		return nil
 	}
-	if n.kind == kindScroll && !n.contentRect().Contains(x, y) {
+	mn := mat.Mul(nodeTransform(n))
+	lx, ly := localPointInSpace(mn, x, y)
+	if n.kind == kindScroll && !n.contentRect().Contains(lx, ly) {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {
-		if hit := contextMenuNodeAt(n.children[i], x, y); hit != nil {
+		if hit := contextMenuNodeAtMat(n.children[i], x, y, mn); hit != nil {
 			return hit
 		}
 	}
-	if len(n.contextMenu) > 0 && n.abs.Contains(x, y) {
+	if len(n.contextMenu) > 0 && n.abs.Contains(lx, ly) {
 		return n
 	}
 	return nil
