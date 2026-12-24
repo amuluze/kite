@@ -98,7 +98,7 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用官方标签 `macos-1
 | `ui` 响应式、Memo、绑定、Batch、Post | 同包单元测试（含相等值不触发、teardown/泄漏、跨线程投递与 Close 边界） | 竞态测试 `CGO_ENABLED=0 go test -race ./ui` |
 | `ui` 布局、尺寸、滚动、文本度量/换行/省略 | `ui` 测试断言 `Bounds()`、场景 `Op` 列表与偏移夹取 | 原生 CoreText 度量测试与像素/裁剪测试（`internal/macos` 或既有绘制测试） |
 | 组件交互、键盘、焦点、指针拖拽、禁用、IME、菜单路由 | 用 `ui.NewTester` 或 `Engine` 写确定性行为测试（覆盖正常 + 边界/禁用/移出树路径） | 原生 `NSMenu`/菜单校验、主线程事件冒烟测试 |
-| 公开 API 签名、导出符号或 struct 字段变更 | 受影响包 `go test` + 同步 `api.mdx` / 组件页 `## API` 后跑 `npm run doc:check`（`go doc` 对账） | 检查示例代码块是否仍编译合理、根 `README.md` 摘要是否同步 |
+| 公开 API 签名、导出符号或 struct 字段变更 | 受影响包 `go test` + 同步 `api.mdx` / 组件页 `## API`，有意 minor 增量时运行 `cd website && node scripts/check-docs.mjs --update-api-freeze` 更新冻结基线，再跑 `npm run doc:check`（`go doc` 对账 + G8 冻结基线） | 检查示例代码块是否仍编译合理、根 `README.md` 摘要是否同步 |
 | AppKit 窗口、外观、`NSAppearance`、purego 调用、剪贴板、拖放桥接 | `internal/macos` 与根包 `*_darwin_test.go`（必要时子进程主线程模式） | `CGO_ENABLED=0 go run ./examples/gallery` 实机冒烟 |
 | 打包、Info.plist、universal2、签名参数与覆盖保护（`cmd/kite`、`internal/bundle`） | 打包单测：临时目录构建、失败注入（伪 codesign/lipo 或无效参数）、不覆盖无 `Info.plist` 目录（`go test ./cmd/kite ./internal/bundle`） | 真机 `codesign --verify --strict` 与启动 `.app`（未执行标 `未执行`） |
 | 文档站主题、首页、卡片导航、自定义配置 | `npm run doc:check`（含 `astro check`、构建、链接与 `#` 锚点） | 真实浏览器检查 Starlight 亮/暗主题与移动视口 |

@@ -378,6 +378,7 @@ Kite 过程产物使用 `.plans/<task-id>.md`（计划）与可选 `.specs/tasks
 | G1 源级结构检查 | sidebar ↔ 内容页双向覆盖（豁免 `index`/`404`/草稿）、`docs.mdx` 指南卡片覆盖、`components.mdx` 组件卡片双向覆盖、frontmatter `title`/`description`、正文无重复 `#`、组件页 `## API` 与 GitHub 源码链接存在、GitHub `blob/tree` 路径在本地存在、本地 Markdown 相对链接目标存在 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（构建前运行，快速失败） |
 | G1 产物链接检查 | 构建产物全部 `.html` 的非外部 `href`/`src` 目标文件存在（含目录 `index.html`、相对路径、URL 解码），以及 `#fragment` 对应 HTML `id` 存在（含同页 `#x` 与跨页 `/x/#y`） | `website/scripts/check-links.mjs`（自测 `check-links.test.mjs`） | 是（`astro build` 后运行） |
 | G2 事实对账（Kite 范围） | `api.mdx` 与组件页中行内 `` `func ...` `` 函数/方法签名（含 `·` 串联的同接收者方法简写）与 `` `type X struct { ... }` `` 字段，对照 `CGO_ENABLED=0 go doc -all`（包 `kite` 与 `ui`）逐字规范化比对 | `website/scripts/check-docs.mjs` | 是（缺 `go` 工具链或 `go doc` 失败即非零退出） |
+| G8 公开 API 冻结基线 | 非 `Experimental:` 导出函数/方法/类型/struct 字段的规范化快照对照 `website/scripts/api-freeze.json`：删除、接收者或签名/字段变更、未记录的新增符号都判失败；有意 minor 增量用 `--update-api-freeze` 显式更新基线 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（复用 G5 同一 `apidump` 清单） |
 | G3 执行验证 | 门禁自测（`node:test` 临时目录夹具）、`astro check` 类型检查、`astro build` 与 Pagefind 索引构建；Go 侧 `build`/`vet`/`test`（`CGO_ENABLED=0`）由 CI `go` job 执行 | `package.json` `doc:check`、`.github/workflows/ci.yml` | `doc:check` 含前四项；Go 命令在根目录/CI 运行 |
 
 门禁实现约束（沿用通用规范并已在 Kite 落地）：

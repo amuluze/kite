@@ -5,7 +5,9 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {
+  buildAPIFreezeSnapshot,
   canonicalStructFields,
+  checkAPIFreeze,
   checkCLIFlagTables,
   checkExperimentalSection,
   checkGoApiSpans,
@@ -82,9 +84,9 @@ const FIXTURE_INVENTORY = {
       funcs: [],
       methods: [],
       fields: [
-        { type_name: 'Config', field_name: 'Title' },
-        { type_name: 'Config', field_name: 'Width' },
-        { type_name: 'Config', field_name: 'Height' },
+        { type_name: 'Config', field_name: 'Title', decl: 'Title string' },
+        { type_name: 'Config', field_name: 'Width', decl: 'Width int' },
+        { type_name: 'Config', field_name: 'Height', decl: 'Height int' },
       ],
     },
     {
@@ -131,6 +133,7 @@ function makeFixture(overrides = {}) {
       '| Button | `func Button[V StringValue](label V) *Node` |\n',
     'website/src/assets/pic.png': '',
     'ui/widgets.go': 'package ui\n',
+    'website/scripts/api-freeze.json': `${JSON.stringify(buildAPIFreezeSnapshot(FIXTURE_INVENTORY), null, 2)}\n`,
     'README.md': '# Kite\n\n见 [规范](website/README.md)。\n',
     'website/README.md': '# Website\n\n返回 [根说明](../README.md)。\n',
     ...overrides.files,
@@ -177,6 +180,89 @@ test('clean fixture passes structure, Go API, reverse symbol coverage and CLI fl
     assert.equal(stats.cliFlags, FIXTURE_FLAG_SPECS.length);
     assert.ok(stats.checkedSymbols > 0);
     assert.equal(stats.missingSymbols, 0);
+    assert.equal(stats.frozenSymbols, buildAPIFreezeSnapshot(FIXTURE_INVENTORY).symbols.length);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('API freeze baseline gate catches removal, signature change, unrecorded addition and excludes Experimental', () => {
+  const inv = {
+    packages: [
+      {
+        import_path: 'example.com/p',
+        types: [
+          {
+            name: 'Config',
+            kind: 'struct',
+            signature: 'type Config struct',
+            struct_body: 'type Config struct {\n\tName string\n}',
+            experimental: false,
+          },
+          {
+            name: 'Draft',
+            kind: 'struct',
+            signature: 'type Draft struct',
+            struct_body: 'type Draft struct {\n\tNote string\n}',
+            experimental: true,
+          },
+        ],
+        funcs: [
+          { name: 'Run', signature: 'func Run(v any) error', experimental: false },
+          { name: 'Special', signature: 'func Special()', experimental: true },
+        ],
+        methods: [{ recv_base: 'Config', name: 'Close', signature: 'func (c *Config) Close() error', experimental: false }],
+        fields: [
+          { type_name: 'Config', field_name: 'Name', decl: 'Name string' },
+          { type_name: 'Draft', field_name: 'Note', decl: 'Note string' },
+        ],
+      },
+    ],
+  };
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const baseline = buildAPIFreezeSnapshot(inv);
+  assert.deepEqual(checkAPIFreeze(inv, baseline).errors, []);
+  assert.ok(!baseline.symbols.some((s) => s.key.includes('Special')));
+  assert.ok(!baseline.symbols.some((s) => s.key.includes('Draft')));
+
+  const docOnly = clone(inv);
+  docOnly.packages[0].funcs[0].doc = 'updated docs';
+  assert.deepEqual(checkAPIFreeze(docOnly, baseline).errors, []);
+
+  const added = clone(inv);
+  added.packages[0].funcs.push({ name: 'Extra', signature: 'func Extra()', experimental: false });
+  assert.ok(
+    checkAPIFreeze(added, baseline).errors.some((e) => e.includes('Extra') && e.includes('新增公开符号')),
+  );
+
+  const changed = clone(inv);
+  changed.packages[0].funcs[0].signature = 'func Run(v string) error';
+  assert.ok(checkAPIFreeze(changed, baseline).errors.some((e) => e.includes('Run') && e.includes('签名变更')));
+
+  const recvChanged = clone(inv);
+  recvChanged.packages[0].methods[0].signature = 'func (c Config) Close() error';
+  const recvErrors = checkAPIFreeze(recvChanged, baseline).errors;
+  assert.ok(recvErrors.some((e) => e.includes('Close') && (e.includes('删除') || e.includes('新增'))));
+
+  const removed = clone(inv);
+  removed.packages[0].fields = [];
+  assert.ok(checkAPIFreeze(removed, baseline).errors.some((e) => e.includes('Config.Name') && e.includes('删除')));
+  assert.ok(checkAPIFreeze(inv, { schema: 999, symbols: [] }).errors.some((e) => e.includes('格式错误')));
+});
+
+test('runDocChecks rejects API freeze drift via injected inventory', () => {
+  const fx = makeFixture();
+  try {
+    const drifted = JSON.parse(JSON.stringify(FIXTURE_INVENTORY));
+    drifted.packages[0].funcs.push({ name: 'Injected', signature: 'func Injected()', experimental: false });
+    const { errors } = runDocChecks({
+      repoRoot: fx.root,
+      websiteDir: fx.website,
+      runGoDoc: fx.runGoDoc,
+      runFlagSpecs: fx.runFlagSpecs,
+      runInventory: () => drifted,
+    });
+    assert.ok(errors.some((e) => e.includes('API 冻结基线') && e.includes('Injected')));
   } finally {
     fx.cleanup();
   }
