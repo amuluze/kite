@@ -295,13 +295,13 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 
 ## 1.0 API 稳定性承诺与冻结范围
 
-自 `v1.0.0-rc.1` 起进入 API 冻结候选阶段：以下核心承诺面在非安全、非数据损坏缺陷修复下**不再修改导出签名**，只接受缺陷修复、性能改进与纯增量 API：
+自 `v1.0.0-rc.1` 起进入 API 冻结候选，`v1.0.0` 正式冻结：以下核心承诺面在非安全、非数据损坏缺陷修复下**不再修改导出签名**，只接受缺陷修复、性能改进与纯增量 API（`v1.0.0` 相对 `v1.0.0-rc.1` 无导出签名变化）：
 
 - `kite` 根包：`Config`、`App`、`Window`、`Menu`/`MenuItem`、`AlertOptions`/`FileDialogOptions`/`Dialog` 相关类型、`ThemeMode`。
 - `ui`：`Signal`/`Memo`/`Effect`/`Bind`/`Watch`/`Context`/`OnCleanup`、布局与 `Style`/`Theme`/`Metrics`、稳定组件构造器及核心方法、`Tester`、`Scene` 与 `TextMeasurer`。
 - `Scene.Op` 布局与 `OpKind` 数值已冻结：既有字段顺序/类型与 `OpRect=0..OpUnclip=5`、`OpPath=6..OpPushTransform=13` 数值不得重排或改义。
 
-完整稳定承诺、v0.1–v0.8 迁移一览与 1.0 后 semver 规则见 [稳定性承诺与迁移指南](/docs/stability/)。下方 **实验区** 单列标有 `Experimental:` 的符号，实验区符号不纳入上述稳定承诺。
+完整稳定承诺、v0.1–v1.0.0 迁移一览与 1.0 后 semver 规则见 [稳定性承诺与迁移指南](/docs/stability/)。下方 **实验区** 单列标有 `Experimental:` 的符号，实验区符号不纳入上述稳定承诺。
 
 ## 实验区（Experimental API）
 

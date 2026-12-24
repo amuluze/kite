@@ -30,7 +30,7 @@ func checkAndFetchUpdate(ctx context.Context, pub ed25519.PublicKey) (update.Rel
 	u, err := update.New(update.Config{
 		PublicKey:      pub,
 		AppcastURL:     "https://github.com/amuluze/kite/releases/latest/download/appcast.json",
-		CurrentVersion: "1.0.0-rc.1",
+		CurrentVersion: "1.0.0",
 		KeyID:          "kite-release-2026",
 	})
 	if err != nil {
@@ -170,11 +170,11 @@ go run ./internal/updatetool selftest -private ed25519.key -public ed25519.pub
 
 # 为本地已签名公证并打包好的 .app.zip 生成带签名 appcast.json（实算 size 与 sha256）
 go run ./internal/updatetool manifest \
-  -version 1.0.0-rc.1 -min-os 12.0 \
-  -notes-url https://github.com/amuluze/kite/releases/tag/v1.0.0-rc.1 \
+  -version 1.0.0 -min-os 12.0 \
+  -notes-url https://github.com/amuluze/kite/releases/tag/v1.0.0 \
   -key-id kite-release-2026 \
   -private ed25519.key \
-  -artifact "darwin:universal2:/path/to/Kite.app.zip:https://github.com/amuluze/kite/releases/download/v1.0.0-rc.1/Kite.app.zip" \
+  -artifact "darwin:universal2:/path/to/Kite.app.zip:https://github.com/amuluze/kite/releases/download/v1.0.0/Kite.app.zip" \
   -out appcast.json
 ```
 
@@ -190,7 +190,7 @@ go run ./internal/updatetool manifest \
 `release.yml` 在 `$WORK_DIR` 内把私钥写入 `0600` 临时文件、先运行 `updatetool selftest` 校验公私钥配对，再对 stapled 后的 `.app.zip` 生成签名 `appcast.json` 并**立即删除私钥文件**；随后 `$WORK_DIR` 仍由 `trap` 兜底删除并由下一步核验。`appcast.json` 加入 `SHA256SUMS` 并随该版本新 GitHub Release 一起通过无 `--clobber` 的 `gh release create` 上传（同名 Release 已存在直接失败，绝不覆盖已发布资产）。
 
 :::note 正式版固定 Appcast URL 与预发布 RC
-`https://github.com/amuluze/kite/releases/latest/download/appcast.json` 指向 GitHub 最新的**非预发布** Release 资产，天然原子切换且不覆盖旧 Release。因此在 `v1.0.0` 正式发布前，该固定地址仍指向上一正式版（如 `v0.8.0`，没有 `appcast.json` 时会返回 404，客户端 `Check` 以 HTTP 状态错误干净返回、不崩溃）；测试 `v1.0.0-rc.1` → `rc.2` 演练时应在旧版应用中钉住指向 `rc.2` 版本 Release 的显式 `AppcastURL`。
+`https://github.com/amuluze/kite/releases/latest/download/appcast.json` 指向 GitHub 最新的**非预发布** Release 资产，天然原子切换且不覆盖旧 Release。因此在 `v1.0.0` 正式发布前，该固定地址仍指向上一正式版（如 `v0.8.0`，没有 `appcast.json` 时会返回 404，客户端 `Check` 以 HTTP 状态错误干净返回、不崩溃）；若正式 Release 通过 `release.yml` 上传了 `appcast.json`，固定地址会原子指向该版本；若 Release 仅含源码归档（如豁免二进制分发的 `v1.0.0`），该地址返回 404，客户端 `Check` 以 HTTP 状态错误干净返回、不崩溃。预发布演练（如 `v1.0.0-rc.1` → `rc.2`）或发布前测试应在旧版应用中钉住指向目标版本 Release 的显式 `AppcastURL`。
 :::
 
 ## 主要导出符号速查
