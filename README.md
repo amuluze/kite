@@ -2,7 +2,7 @@
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它同时吸收 MyGo 1.0 原生 UI 与 Viva 的优点：视图只运行一次、状态用信号绑定；组件与样式类型化、无反射、无运行时样式解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
-当前版本：`v0.3.0`（早期预览）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
+当前版本：`v0.4.0`（早期预览）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
 
 ```go
 count := ui.NewSignal(0)
@@ -35,8 +35,9 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **原生 macOS 窗口与菜单**：AppKit `NSApplication` / `NSWindow` / `NSView`，真实标题栏、缩放、激活与关闭语义；`App.SetMenu` 创建原生应用菜单栏、子菜单、快捷键与勾选态；`Window.Alert` 显示原生模态 `NSAlert`；`Window.OpenFile` / `Window.SaveFile` 弹出原生文件打开/保存面板；任意节点可挂 `.OnDropFiles(fn)` 接收 Finder 文件拖入（悬停 Accent 描边反馈）；输入框悬停自动显示 I 型光标，链接悬停显示手型光标。
 - **原生绘制**：CoreGraphics 画圆角矩形、描边与线段；CoreText 排版并绘制文字（含中文），布局与绘制共用同一套度量。
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
-- **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`、`OnCleanup`；写入相等值不触发；Memo 值未变时截断传播。Effect 每次重跑或 `Stop` 前释放本次运行创建的子 Effect/Memo 与清理回调；`Show`/`Each` 分支或行移除、窗口关闭均释放所属 owner。
-- **跨线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 从任意 goroutine 把 UI 工作排到 UI 线程；AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
+- **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`、`OnCleanup`；写入相等值不触发；Memo 值未变时截断传播。Effect 每次重跑或 `Stop` 前释放本次运行创建的子 Effect/Memo 与清理回调；`Show`/`Each`/`Dynamic` 分支或行移除、窗口关闭均释放所属 owner。
+- **细粒度数据与异步模型**：`Context`/`CurrentContext` 窗口作用域上下文与窗口私有投递队列；`Watch`/`WatchOn`、`Selector`（按 `Is(k)` 翻转精确唤醒）、键级 `Set`；`Store` + `Field` 字段级缓存与按 key 复用旧引用的 `Reconcile`、`ListValueFunc`；键控 `Async`（取消、`context.Context` 传递、generation 丢弃迟到结果、同 key SWR）与 `Loading`/`Errored` 边界（普通 panic 与内部 pending 严格分离）。
+- **跨线程投递**：`Engine.Post(fn)` 与 `Context.Post(fn)` 使用窗口私有队列并只唤醒所属窗口（多窗口互不错执行、互不抢唤醒）；`ui.Post(fn)` 保留为进程级兼容队列。AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
 - **控件集**：`Column`、`Row`、`Flow`（横向换行容器，也可 `.Flow(on)` 开关）、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`ColorPicker`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`Show`、`Each`。
 - **样式**：`Style(attrs...)` 可复用；`Width/Height`（顶层 Attr 泛型约束 `LengthValue`，支持响应式）与 `Percent`、泛型 `MinWidth/MaxWidth/MinHeight/MaxHeight`、`Padding*`/`Gap`/`Margin*`（顶层接受 `NumberValue` 响应式，链式 `Pad`/`Gap`/`Margin` 保持 float64）、`Grow/Shrink/NoShrink/Basis/Align/AlignSelf/Justify`、`Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`；显式 `Background` 不被通用 hover 色覆盖；`BaseStyle` + `StyleWhen`（内置 `Hovered()`/`Pressed()`/`Focused()` 或 `Condition`）提供可覆盖的状态外观层；链式样式遇到不支持的 `any` 类型在构造时 panic；`ui.Theme*` 颜色令牌随窗口主题解析，`ui.Theme.Metrics` 提供字号/圆角/间距/控件尺寸尺度；`SetTheme` 仅颜色变化只重绘，`Metrics` 变化触发重排并保留显式 `.FontSize`/`.Radius`。
 - **自定义组件协议**：任意容器可 `.Focusable()` 进入 Tab 链（`*Node` 即引用句柄，`RequestFocus`/`Blur`/`FocusedSig`）；`OnKey`/`OnPointerDown`/`OnPointerMove`/`OnPointerUp`/`OnHover` 支持向祖先冒泡、返回 `true` 消费，自定义指针捕获在移出控件但仍在窗口内持续送达、在离开窗口/窗口失焦/Escape/禁用/摘除时释放；`Role`/`AccessibilityValue`/`AccessibilityHint`/`OnAXSetValue` 自定义无障碍，原生动作闭包绑定稳定节点身份并支持原生 `setAccessibilityValue:`；提供无外观 `ButtonBase`/`CheckboxBase`/`SwitchBase`/`SliderBase`（支持垂直）/`TextFieldBase`；`Tabs`/`Select` 支持响应式 options 与通用 `SetOptions`；`PartRect`/`ItemRect` 公开子区域几何。详见文档站「自定义组件」指南。
@@ -48,7 +49,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
 
-作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v0.3.0`；在本仓库检出中直接构建与运行：
+作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v0.4.0`；在本仓库检出中直接构建与运行：
 
 ```bash
 CGO_ENABLED=0 go build ./...
@@ -241,7 +242,7 @@ go run ./cmd/kite build -o dist/Counter.app -name "Kite Counter" \
 
 `ui` 不依赖 macOS，平台后端只消费 `ui.Scene` 并把输入交回 `ui.Engine`。因此布局/交互/响应式可直接在 `go test` 中验证，原生层只负责窗口、事件与绘制。
 
-`ui.Post` 的队列是进程级 UI 线程队列：`Engine.Scene`、输入处理与 `Tester.Pump/Scene` 都会先排空它；原生后端在跨线程 `Invalidate` 的主线程回调里先排空队列再请求重绘。
+`Engine.Post`/`Context.Post` 投递到各窗口 `Engine` 的私有队列，只唤醒对应窗口视图并在该引擎的 `Scene`、输入处理、`Tester.Pump` 或原生 `OnWake` 中排空；`ui.Post` 的全局队列是进程级兼容队列，同样由这些入口排空。
 
 ## 当前边界
 

@@ -157,22 +157,29 @@ func (m *Memo[T]) ensure() {
 	if m.off {
 		return
 	}
-	if m.valid && !m.c.dirty {
+	if m.valid && !m.c.dirty && !m.c.asyncSuspended {
 		return
 	}
 	// Execute here when a read needs the value; a queued run that reaches
 	// flush first finds the computation clean and skips it.
-	m.reader = current
+	reader := current
+	m.reader = reader
 	m.c.dirty = false
 	defer func() { m.reader = nil }()
 	m.c.execute()
+	// Propagate internal async suspension to an outer computation so Memo
+	// chains never substitute a zero T into bindings. Outside a computation
+	// return the last committed snapshot without leaking the sentinel panic.
+	if m.c.asyncSuspended && reader != nil {
+		panic(m.c.asyncPanic)
+	}
 }
 
 func (m *Memo[T]) recompute() {
 	m.c.dirty = false
 	completed := false
 	defer func() {
-		if !completed {
+		if !completed && !m.c.asyncSuspended {
 			m.c.dirty = true
 		}
 	}()
@@ -204,10 +211,20 @@ type computation struct {
 	seen      map[*depNode]struct{}
 	newDeps   []*depNode
 	oldDeps   []*depNode
+
+	// Async/boundary suspension state (UI thread only).
+	boundary       *boundaryState
+	suspB          *boundaryState
+	errB           *boundaryState
+	asyncSuspended bool
+	asyncPanic     asyncSignalPanic
 }
 
 func (c *computation) initOwners(before func()) {
+	c.boundary = curBoundary
 	life := &c.lifeOwner
+	life.engine = currentEngineContext()
+	c.runScope.engine = life.engine
 	life.children = append(life.children, &c.runScope)
 	c.runScope.parent = life
 	if before != nil {
@@ -253,11 +270,15 @@ func (c *computation) execute() {
 	}
 	c.running = true
 	c.dirty = false
+	c.asyncSuspended = false
+	c.asyncPanic = asyncSignalPanic{}
 	computeDepth++
 	prev := current
-	prevOwner := currentOwner
+	prevCtx := captureContext()
 	current = c
 	currentOwner = &c.runScope
+	curEngine = c.runScope.engine
+	curBoundary = c.boundary
 	clear(c.seen)
 	if c.seen == nil {
 		c.seen = make(map[*depNode]struct{})
@@ -265,8 +286,9 @@ func (c *computation) execute() {
 	c.newDeps = c.newDeps[:0]
 	panicked := true
 	defer func() {
+		r := recover()
 		current = prev
-		currentOwner = prevOwner
+		prevCtx.restore()
 		c.running = false
 		computeDepth--
 		if c.disposed {
@@ -286,12 +308,40 @@ func (c *computation) execute() {
 			}
 			c.oldDeps = append(c.oldDeps[:0], c.newDeps...)
 		}
-		if c.dirty && !c.disposed {
-			// A dependency changed during the run; run again afterwards.
+		repanic := false
+		if r != nil {
+			if sp, ok := r.(asyncSignalPanic); ok {
+				// Internal async status sentinel: hold last committed result,
+				// keep dependencies recorded above, never spin on dirty.
+				c.asyncSuspended = true
+				c.asyncPanic = sp
+				c.dirty = false
+				panicked = false
+				reportAsyncStatus(c, sp)
+			} else if b := findErrorBoundary(c.boundary); b != nil && !c.disposed {
+				// Nearest Errored boundary consumes an ordinary panic and
+				// suspends only this failed computation.
+				b.reportFailure(c, panicAsError(r), nil)
+				c.dirty = false
+				panicked = false
+			} else {
+				// Ordinary user panic with no error boundary: re-raise the
+				// original value AFTER all bookkeeping above completes.
+				repanic = true
+			}
+		} else {
+			notifyBoundarySuccess(c)
+		}
+		if c.dirty && !c.disposed && (c.memoDep == nil || len(c.memoDep.subs) > 0) {
+			// A dependency changed during the run; run again afterwards. Lazy
+			// memos with no readers stay off the queue until read.
 			c.enqueue()
 		}
 		if !panicked && computeDepth == 0 {
 			flush()
+		}
+		if repanic {
+			panic(r)
 		}
 	}()
 	c.fn()
@@ -311,6 +361,7 @@ func (c *computation) disposeLinks() {
 	}
 	c.disposed = true
 	c.dirty = false
+	detachFromBoundaryMaps(c)
 	for _, d := range c.oldDeps {
 		d.unsubscribe(c)
 	}
@@ -459,6 +510,7 @@ type owner struct {
 	children      []*owner
 	cleanups      []func()
 	beforeDispose func() // computation unlink hook, runs before child scopes/cleanups
+	engine        *Engine
 	disposed      bool
 }
 
@@ -468,19 +520,27 @@ func newOwner(parent *owner) *owner {
 	o := &owner{parent: parent}
 	if parent != nil {
 		parent.children = append(parent.children, o)
+		o.engine = parent.engine
 	}
 	return o
+}
+
+func registerOwnerCleanup(o *owner, cleanup func()) {
+	if o == nil {
+		return
+	}
+	if o.disposed {
+		cleanup()
+		return
+	}
+	o.cleanups = append(o.cleanups, cleanup)
 }
 
 func registerOwned(cleanup func()) {
 	if currentOwner == nil {
 		return
 	}
-	if currentOwner.disposed {
-		cleanup()
-		return
-	}
-	currentOwner.cleanups = append(currentOwner.cleanups, cleanup)
+	registerOwnerCleanup(currentOwner, cleanup)
 }
 
 // clearOwned disposes the scope's contents for a computation rerun while
@@ -520,7 +580,7 @@ func (o *owner) dispose() {
 }
 
 func disposeOwned(before func(), children []*owner, cleanups []func()) {
-	prevOwner := currentOwner
+	prevCtx := captureContext()
 	currentOwner = nil
 	batchDepth++
 	var firstPanic any
@@ -529,7 +589,7 @@ func disposeOwned(before func(), children []*owner, cleanups []func()) {
 	func() {
 		defer func() {
 			batchDepth--
-			currentOwner = prevOwner
+			prevCtx.restore()
 		}()
 		runSafe := func(fn func()) {
 			defer func() {
