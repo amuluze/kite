@@ -46,8 +46,10 @@ type Callbacks struct {
 	OnMenuAction     func(action ui.MenuAction)
 	OnCanMenuAction  func(action ui.MenuAction) bool
 	OnKey            func(ev ui.KeyEvent)
-	OnAXSnapshot     func() []ui.AXNode
-	OnAXAction       func(index int, action string) bool
+	// OnModifiers is called on AppKit flagsChanged: with the new held modifier flags.
+	OnModifiers  func(mods ui.Modifiers)
+	OnAXSnapshot func() []ui.AXNode
+	OnAXAction   func(index int, action string) bool
 	// OnAXNodeAction dispatches AX actions by stable node ref instead of snapshot
 	// index; preferred over OnAXAction when non-nil. For "setValue", value holds text.
 	OnAXNodeAction func(node *ui.Node, action, value string) bool

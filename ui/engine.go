@@ -73,6 +73,8 @@ type Engine struct {
 	typeaheadBuf    string
 	typeaheadAt     time.Time
 	nowFn           func() time.Time
+	clock           *manualClock
+	heldMods        Modifiers
 	scrollDrag      *Node
 	scrollDragAxis  Direction
 	scrollDragGrab  float64
@@ -508,6 +510,7 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 	if e == nil || e.closed.Load() {
 		return
 	}
+	mods |= e.heldMods
 	prevCtx := e.enterEngineContext()
 	defer prevCtx.restore()
 	e.DrainPosted()
@@ -535,6 +538,14 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 		capNode.setPressFlag(true)
 		e.pressed = nil
 		e.setHovered(hit)
+		e.invalidateNow()
+		return
+	}
+	if listNode, rowIdx, ok := listClickRowTarget(e, x, y, hit); ok {
+		e.setFocused(listNode)
+		if rowIdx >= 0 {
+			listNode.listData().handleRowClick(rowIdx, mods)
+		}
 		e.invalidateNow()
 		return
 	}
@@ -852,6 +863,14 @@ func textUnitBounds(runes []rune, at, mode int) (int, int) {
 	end := probe + 1
 	for end < len(runes) && runes[end] != '\n' && textUnitClass(runes[end]) == cls {
 		end++
+	}
+	// Never split a grapheme cluster at a selection unit boundary.
+	start = snapGraphemeBoundaryDown(runes, start)
+	end = snapGraphemeBoundaryUp(runes, end)
+	if end <= start {
+		gStart := snapGraphemeBoundaryDown(runes, probe)
+		gEnd := nextGraphemeBoundary(runes, gStart)
+		return gStart, max(gEnd, min(gStart+1, len(runes)))
 	}
 	return start, end
 }
@@ -1272,6 +1291,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 	if e == nil || e.closed.Load() {
 		return
 	}
+	ev.Mods |= e.heldMods
 	prevCtx := e.enterEngineContext()
 	defer prevCtx.restore()
 	e.DrainPosted()
@@ -1409,6 +1429,10 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 				}
 			case kindColorPicker:
 				if e.handleColorPickerKey(n, ev) {
+					return
+				}
+			case kindScroll:
+				if ls := n.listData(); ls != nil && ls.handleListKey(ev) {
 					return
 				}
 			case kindSlider:
@@ -1571,6 +1595,9 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			moveNoShift(to)
 		}
 	}
+	if ev.Key != "Up" && ev.Key != "Down" && n.inter != nil {
+		n.inter.taGoalXSet = false
+	}
 	switch ev.Key {
 	case "Backspace":
 		if !deleteSelection() {
@@ -1582,9 +1609,9 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 					target, _ = lineBounds(runes, n.caret)
 				}
 			case ev.Mods&ModAlt != 0:
-				target = wordLeft(runes, n.caret)
+				target = snapGraphemeBoundaryDown(runes, wordLeft(runes, n.caret))
 			case n.caret > 0:
-				target = n.caret - 1
+				target = prevGraphemeBoundary(runes, n.caret)
 			}
 			if target < n.caret {
 				runes = append(runes[:target], runes[n.caret:]...)
@@ -1603,9 +1630,9 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 					_, target = lineBounds(runes, n.caret)
 				}
 			case ev.Mods&ModAlt != 0:
-				target = wordRight(runes, n.caret)
+				target = snapGraphemeBoundaryDown(runes, wordRight(runes, n.caret))
 			case n.caret < len(runes):
-				target = n.caret + 1
+				target = nextGraphemeBoundary(runes, n.caret)
 			}
 			if target > n.caret {
 				runes = append(runes[:n.caret], runes[target:]...)
@@ -1615,7 +1642,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 	case "Left":
 		switch {
 		case ev.Mods&ModAlt != 0:
-			moveTo(wordLeft(runes, n.caret))
+			moveTo(snapGraphemeBoundaryDown(runes, wordLeft(runes, n.caret)))
 		case ev.Mods&ModCmd != 0:
 			to := 0
 			if multiline {
@@ -1624,19 +1651,19 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			moveTo(to)
 		case shift:
 			if n.caret > 0 {
-				n.caret--
+				n.caret = prevGraphemeBoundary(runes, n.caret)
 			}
 		default:
 			if start, end := n.selectionBounds(len(runes)); start < end {
 				moveNoShift(start)
 			} else if n.caret > 0 {
-				moveNoShift(n.caret - 1)
+				moveNoShift(prevGraphemeBoundary(runes, n.caret))
 			}
 		}
 	case "Right":
 		switch {
 		case ev.Mods&ModAlt != 0:
-			moveTo(wordRight(runes, n.caret))
+			moveTo(snapGraphemeBoundaryDown(runes, wordRight(runes, n.caret)))
 		case ev.Mods&ModCmd != 0:
 			to := len(runes)
 			if multiline {
@@ -1645,13 +1672,13 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			moveTo(to)
 		case shift:
 			if n.caret < len(runes) {
-				n.caret++
+				n.caret = nextGraphemeBoundary(runes, n.caret)
 			}
 		default:
 			if start, end := n.selectionBounds(len(runes)); start < end {
 				moveNoShift(end)
 			} else if n.caret < len(runes) {
-				moveNoShift(n.caret + 1)
+				moveNoShift(nextGraphemeBoundary(runes, n.caret))
 			}
 		}
 	case "Up":
@@ -1659,7 +1686,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			if ev.Mods&ModCmd != 0 {
 				moveTo(0)
 			} else {
-				moveTo(moveCaretVertical(runes, n.caret, -1))
+				moveTo(e.moveTextAreaVerticalCaret(n, runes, -1))
 			}
 		}
 	case "Down":
@@ -1667,7 +1694,7 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			if ev.Mods&ModCmd != 0 {
 				moveTo(len(runes))
 			} else {
-				moveTo(moveCaretVertical(runes, n.caret, 1))
+				moveTo(e.moveTextAreaVerticalCaret(n, runes, 1))
 			}
 		}
 	case "Home":

@@ -1,9 +1,6 @@
 package ui
 
-import (
-	"math"
-	"unicode/utf16"
-)
+import "math"
 
 // IMENotFound is returned by CharacterIndexForPoint when the point is not on a
 // focused text widget (matches macOS NSNotFound = NSIntegerMax on 64-bit).
@@ -47,7 +44,7 @@ func (e *Engine) CharacterIndexForPoint(x, y float64) uint {
 	if n.kind == kindTextInput {
 		runeIdx = e.textIndexAtX(runes, x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight)
 	} else {
-		lines := splitTextLines(display)
+		lines := e.textAreaVisualLines(n, display)
 		lineH, _ := e.multiLineHeight(n)
 		li := 0
 		if lineH > 0 {
@@ -59,33 +56,12 @@ func (e *Engine) CharacterIndexForPoint(x, y float64) uint {
 		if li >= len(lines) {
 			li = len(lines) - 1
 		}
-		lineRunes := []rune(lines[li])
-		baseX := cr.X - n.scrollX
-		lineW := e.measureText(lines[li], n.st.FontSize, n.st.FontWeight).Width
-		switch n.st.TextAlign {
-		case TextCenter:
-			baseX += (cr.W - lineW) / 2
-		case TextEnd:
-			baseX += cr.W - lineW
-		}
-		col := e.textIndexAtX(lineRunes, x-baseX, n.st.FontSize, n.st.FontWeight)
-		start := 0
-		for i := 0; i < li; i++ {
-			start += len([]rune(lines[i])) + 1
-		}
-		runeIdx = start + col
+		vl := lines[li]
+		baseX := cr.X - n.scrollX + textAreaLineBaseOffset(cr.W, e.measureText(vl.text, n.st.FontSize, n.st.FontWeight).Width, n.st.TextAlign)
+		col := e.textIndexAtX([]rune(vl.text), x-baseX, n.st.FontSize, n.st.FontWeight)
+		runeIdx = vl.startRune + col
+		runeIdx = snapGraphemeBoundaryDown(runes, runeIdx)
 	}
-	if runeIdx < 0 {
-		runeIdx = 0
-	} else if runeIdx > len(runes) {
-		runeIdx = len(runes)
-	}
-	units := 0
-	for _, r := range runes[:runeIdx] {
-		u := utf16.RuneLen(r)
-		if u > 0 {
-			units += u
-		}
-	}
-	return uint(units)
+	runeIdx = max(0, min(runeIdx, len(runes)))
+	return uint(UTF16IndexFromRuneIndex(display, runeIdx))
 }

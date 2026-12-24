@@ -88,7 +88,7 @@ export default defineConfig({
             },
             {
               label: '动态',
-              items: ['components/show', 'components/each'],
+              items: ['components/show', 'components/each', 'components/list'],
             },
           ],
         },

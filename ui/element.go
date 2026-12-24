@@ -484,7 +484,8 @@ func (n *Node) focusable() bool {
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
 		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
-		n.kind == kindColorPicker || (n.kind == kindRichText && n.hasLinkSpans())
+		n.kind == kindColorPicker || (n.kind == kindRichText && n.hasLinkSpans()) ||
+		(n.kind == kindScroll && n.listData() != nil)
 }
 
 func (n *Node) interactive() bool {

@@ -40,7 +40,9 @@ func (e *Engine) selectTypeahead(n *Node, text string) bool {
 	}
 
 	now := e.now()
-	if e.typeaheadNode != n || now.Sub(e.typeaheadAt) > selectTypeaheadTimeout {
+	// Window is [0, selectTypeaheadTimeout): elapsed >= 700ms starts a fresh
+	// prefix buffer so deterministic virtual clocks hit the boundary at 700ms.
+	if e.typeaheadNode != n || now.Sub(e.typeaheadAt) >= selectTypeaheadTimeout {
 		e.typeaheadBuf = ""
 	}
 	e.typeaheadNode = n

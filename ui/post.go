@@ -187,6 +187,7 @@ func (e *Engine) Close() {
 		q.wake = nil
 		q.mu.Unlock()
 	}
+	e.clearManualClock()
 	e.SetInvalidator(nil)
 	if e.root != nil && e.root.owner != nil {
 		e.root.owner.dispose()

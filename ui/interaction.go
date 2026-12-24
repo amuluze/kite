@@ -59,6 +59,16 @@ type nodeInteraction struct {
 	baseFg        colorSetting
 	baseBorder    colorSetting
 	baseOwners    map[styleProp]uint32
+
+	// TextArea soft-wrap configuration, per-paragraph line cache and vertical
+	// movement goal X (in points within the line's content).
+	taNoWrap   bool
+	taLines    *textAreaLineCache
+	taGoalX    float64
+	taGoalXSet bool
+
+	// Virtualized List state (only set on kindScroll created by List).
+	list listBridge
 }
 
 func (n *Node) ensureInter() *nodeInteraction {
@@ -302,6 +312,7 @@ func (e *Engine) HandleFocusLoss() {
 	if e == nil || e.closed.Load() {
 		return
 	}
+	e.heldMods = 0
 	e.releasePointerCapture()
 	if e.pressed != nil {
 		e.pressed.setPressFlag(false)

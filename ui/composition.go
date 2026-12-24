@@ -5,9 +5,11 @@ import (
 	"unicode/utf16"
 )
 
-// TextRange is a UTF-16 code-unit range in composed IME text coordinates (the
-// string returned by FocusedIMEText). Location == TextRangeNotFound selects the
-// default range: active marked text, or the current selection when unmarked.
+// TextRange is a UTF-16 code-unit range (not rune or grapheme index) in composed
+// IME text coordinates (the string returned by FocusedIMEText). Convert rune
+// indices at the IME boundary with UTF16IndexFromRuneIndex and
+// RuneIndexFromUTF16Index. Location == TextRangeNotFound selects the default
+// range: active marked text, or the current selection when unmarked.
 const TextRangeNotFound = math.MaxInt64
 
 type TextRange struct {
@@ -212,6 +214,8 @@ func (e *Engine) CommitText(text string) {
 	n.caret = start + len(rs)
 	n.selAnchor = n.caret
 	e.clearMarked(n)
+	n.caret = snapGraphemeBoundaryDown([]rune(next), n.caret)
+	n.selAnchor = n.caret
 	if string(next) != before.text {
 		n.pushTextUndo(before)
 	}
@@ -260,6 +264,8 @@ func (e *Engine) CommitTextRange(text string, replacement TextRange) {
 	e.clearMarked(n)
 	n.caret = r0 + len(rs)
 	n.selAnchor = n.caret
+	n.caret = snapGraphemeBoundaryDown(nextRunes, n.caret)
+	n.selAnchor = n.caret
 	if next != before.text {
 		n.pushTextUndo(before)
 	}
@@ -272,7 +278,9 @@ func (e *Engine) CommitTextRange(text string, replacement TextRange) {
 }
 
 // FocusedTextState reports the focused text widget's underlying text, caret
-// and selection anchor in rune indices, plus the current IME preedit.
+// and selection anchor in rune indices (0..len([]rune(text)), maintained on
+// grapheme cluster boundaries), plus the current IME preedit. For NSTextInputClient
+// UTF-16 code-unit positions use FocusedIMERanges or UTF16IndexFromRuneIndex.
 func (e *Engine) FocusedTextState() (text string, caret, anchor int, marked string, ok bool) {
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
@@ -370,24 +378,12 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 	display := n.text
 	caret := n.caret
 	if n.marked != "" {
-		display, _, caret = n.composedText()
+		d, _, compEnd := n.composedText()
+		display, caret = d, compEnd
 	}
-	runes := []rune(display)
-	if caret < 0 {
-		caret = 0
-	} else if caret > len(runes) {
-		caret = len(runes)
-	}
-	lines := splitTextLines(display)
-	line, col := caretLineCol(runes, caret)
-	lineText := ""
-	if line >= 0 && line < len(lines) {
-		lineText = lines[line]
-	}
-	prefix := runePrefix(lineText, col)
-	lineWidth := e.measureText(lineText, n.st.FontSize, n.st.FontWeight).Width
-	base := cr.X - n.scrollX + textLineAlignOffset(cr.W, lineWidth, n.st.TextAlign)
-	x := base + e.measureText(prefix, n.st.FontSize, n.st.FontWeight).Width
-	top := cr.Y + float64(line)*lineH - n.scrollY
+	vLines := e.textAreaVisualLines(n, display)
+	offX, _, topInContent := e.textAreaCaretGeometry(n, vLines, float64(caret), lineH)
+	x := cr.X - n.scrollX + offX
+	top := cr.Y - n.scrollY + topInContent
 	return Rect{X: x, Y: top + 2, W: 1, H: max(1, lineH-4)}, true
 }

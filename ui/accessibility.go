@@ -27,6 +27,10 @@ const (
 	AXRoleGroup  AXRole = "AXGroup"
 	AXRoleTab    AXRole = "AXTab"
 	AXRoleLink   AXRole = "AXLink"
+
+	// Virtualized List roles (v0.5.0).
+	AXRoleList AXRole = "AXList"
+	AXRoleRow  AXRole = "AXRow"
 )
 
 // AXNode describes one accessible widget for screen readers and other assistive
@@ -42,6 +46,14 @@ type AXNode struct {
 	NumericValue bool
 	// Hint is optional assistive help text (mapped to native accessibilityHelp).
 	Hint string
+
+	// List row state (v0.5.0): Selected maps to native AXSelected on rows.
+	// PosInSet is the 1-based position in the logical collection (0 when not a
+	// positioned row); SetSize is the total logical item count (0 when unknown).
+	// The native bridge maps PosInSet-1 to 0-based AXIndex.
+	Selected bool
+	PosInSet int
+	SetSize  int
 
 	target *Node
 }
@@ -244,6 +256,43 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 		explicitLeaf := false
 		prevLen := len(out)
 
+		if n.kind == kindScroll {
+			if ls := n.listData(); ls != nil {
+				next := clip
+				cr := n.contentRect()
+				if clip != nil {
+					if inter, ok := intersectClipRect(*clip, cr); ok {
+						next = &inter
+					} else {
+						return
+					}
+				} else {
+					next = &cr
+				}
+				role := AXRoleList
+				if n.inter != nil && n.inter.axRoleSet && n.inter.axRole != "" {
+					role = n.inter.axRole
+				}
+				add(AXNode{Role: role, Label: firstNonEmpty(n.axLabel, "List"), Enabled: enabled, Bounds: b}, n)
+				for _, child := range n.children {
+					if child == nil || child.detached || !rectsOverlap(*next, child.abs) {
+						continue
+					}
+					if idx, selRow, setSize, okRow := ls.listRowMeta(child); okRow {
+						lbl := firstNonEmpty(child.axLabel, childTextLabels(child))
+						if lbl == "" && (child.kind == kindText || child.kind == kindWrap) {
+							lbl = child.text
+						}
+						add(AXNode{Role: AXRoleRow, Label: lbl, Enabled: !child.effectiveDisabled(), Bounds: child.Bounds(), Selected: selRow, PosInSet: idx + 1, SetSize: setSize}, child)
+					}
+					for _, gc := range child.children {
+						walk(gc, next)
+					}
+				}
+				return
+			}
+		}
+
 		switch n.kind {
 		case kindButton:
 			add(AXNode{Role: AXRoleButton, Label: firstNonEmpty(n.axLabel, n.text, childTextLabels(n), "Button"), Enabled: enabled, Bounds: b}, n)
@@ -387,6 +436,11 @@ func (e *Engine) AccessibilityNodeAction(target *Node, action string, value ...s
 	defer prevCtx.restore()
 	switch action {
 	case "press":
+		if target.parent != nil && target.parent.kind == kindScroll {
+			if ls := target.parent.listData(); ls != nil && ls.pressListRowNode(target) {
+				return true
+			}
+		}
 		switch target.kind {
 		case kindButton:
 			r := target.contentRect()

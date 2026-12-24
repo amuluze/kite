@@ -172,7 +172,7 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 	}
 	var w, h float64
 	switch n.kind {
-	case kindBox, kindRoot, kindDynamic, kindScroll:
+	case kindBox, kindRoot, kindDynamic:
 		childMaxW, childMaxH := maxW, maxH
 		if n.st.Width.Mode == DimFixed {
 			childMaxW = n.st.Width.Value
@@ -181,6 +181,26 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			childMaxH = n.st.Height.Value
 		}
 		w, h = e.measureContainer(n, childMaxW, childMaxH) // includes n's own padding
+	case kindScroll:
+		if ls := n.listData(); ls != nil {
+			// Virtual List natural inner size is bounded by content height (capped
+			// at 240 pt when no explicit Height is set) without measuring 20k rows.
+			contentH := float64(ls.totalItemCount()) * ls.rowHeightValue()
+			h = math.Min(contentH, 240)
+			w = math.Max(0, 240-n.padX())
+			if maxW > 0 && !math.IsInf(maxW, 0) {
+				w = math.Max(0, math.Min(w, maxW-n.padX()))
+			}
+		} else {
+			childMaxW, childMaxH := maxW, maxH
+			if n.st.Width.Mode == DimFixed {
+				childMaxW = n.st.Width.Value
+			}
+			if n.st.Height.Mode == DimFixed {
+				childMaxH = n.st.Height.Value
+			}
+			w, h = e.measureContainer(n, childMaxW, childMaxH)
+		}
 	default:
 		switch n.kind {
 		case kindText:
@@ -253,12 +273,22 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 				h = n.st.FontSize
 			}
 		case kindTextArea:
-			// Long lines are clipped; width is a stable 220 pt outer natural
-			// size while only explicit newlines change the natural height.
+			// Width has a stable 220 pt natural outer size. With soft wrap on by
+			// default natural height follows wrapped visual line count; NoWrap
+			// keeps explicit-newline height and clips/scrolls horizontally.
 			w = math.Max(0, 220-n.padX())
-			lines := splitTextLines(n.text)
+			if n.st.Width.Mode == DimFixed {
+				w = math.Max(0, n.st.Width.Value-n.padX())
+			}
 			lineH, _ := e.multiLineHeight(n)
-			h = math.Max(60, float64(len(lines))*lineH)
+			var vcount int
+			if n.inter != nil && n.inter.taNoWrap {
+				vcount = len(splitTextLines(n.text))
+			} else {
+				vLines, _ := e.textAreaVisualLinesWidth(n, n.text, w)
+				vcount = len(vLines)
+			}
+			h = math.Max(60, float64(vcount)*lineH)
 		case kindCheckbox:
 			if len(n.children) > 0 {
 				cw, ch := e.measureContainer(n, maxW, maxH)
@@ -756,6 +786,12 @@ func resolveFlexBasis(d Dim, avail float64, natMain float64) float64 {
 }
 
 func (e *Engine) placeChildren(parent *Node, cr Rect) {
+	if parent.kind == kindScroll {
+		if ls := parent.listData(); ls != nil {
+			ls.syncAndPlaceList(e, cr)
+			return
+		}
+	}
 	children := layoutChildren(parent)
 	defer syncDynamicGroupBounds(parent)
 	if len(children) == 0 {
