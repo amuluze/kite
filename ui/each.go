@@ -29,15 +29,16 @@ func Each[T comparable, K comparable, V ListValue[T]](items V, key func(T) K, ro
 	var rows []*eachRow[T, K]
 
 	buildRow := func(k K, item T) *eachRow[T, K] {
+		checkBuildGID(n.engine)
 		ro := newOwner(n.owner)
-		prevOwner, prevBuilder := currentOwner, curBuilder
+		prevCtx := captureContext()
 		start := len(n.children)
 		completed := false
 		currentOwner = ro
-		curBuilder = &builder{engine: n.engine, parent: n, owner: ro, prev: prevBuilder}
+		curEngine = n.engine
+		curBuilder = &builder{engine: n.engine, parent: n, owner: ro, prev: prevCtx.builder}
 		defer func() {
-			curBuilder = prevBuilder
-			currentOwner = prevOwner
+			prevCtx.restore()
 			if completed {
 				return
 			}

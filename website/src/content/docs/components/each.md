@@ -69,3 +69,4 @@ ui.Column().Children(func() {
 - [Show 条件渲染](/components/show/)
 - [Column 列](/components/column/)
 - [Row 行](/components/row/)
+- 键控列表与 `Reconcile` 行复用说明见 [编程模型](/docs/programming-model/)

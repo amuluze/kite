@@ -73,3 +73,4 @@ ui.Column().Gap(10).Children(func() {
 
 - [Checkbox 复选框](/components/checkbox/)
 - [Button 按钮](/components/button/)
+- 按键动态子树与异步分支构建说明见 [编程模型](/docs/programming-model/)

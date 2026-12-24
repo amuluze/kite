@@ -10,7 +10,9 @@ func (e *Engine) PerformMenuAction(action MenuAction) bool {
 	if e == nil {
 		return false
 	}
-	DrainPosted()
+	prevCtx := e.enterEngineContext()
+	defer prevCtx.restore()
+	e.DrainPosted()
 	e.ensureLayout()
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) || n.effectiveDisabled() {

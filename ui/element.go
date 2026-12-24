@@ -272,18 +272,17 @@ func (n *Node) setText(s string) {
 // Children runs fn with n as the current container. Widgets created inside fn
 // are appended to n in order.
 func (n *Node) Children(fn func()) *Node {
+	checkBuildGID(n.engine)
 	b := &builder{engine: n.engine, parent: n, owner: n.owner, prev: curBuilder}
-	prevOwner := currentOwner
+	prevCtx := captureContext()
 	if n.owner != nil {
 		// Bindings created inside belong to the container's owner, the one
 		// that disposes the container.
 		currentOwner = n.owner
 	}
+	curEngine = n.engine
 	curBuilder = b
-	defer func() {
-		curBuilder = b.prev
-		currentOwner = prevOwner
-	}()
+	defer prevCtx.restore()
 	fn()
 	if n.engine != nil {
 		n.engine.markNodeLayout(n, true)
@@ -532,6 +531,7 @@ func (n *Node) renderDynamic(show bool) {
 	if d == nil || (d.sets > 0 && d.active == show) {
 		return
 	}
+	checkBuildGID(n.engine)
 	d.sets++
 	d.active = show
 	oldDispose := d.dispose
@@ -542,14 +542,13 @@ func (n *Node) renderDynamic(show bool) {
 		markDetached(c)
 	}
 	childOwner := newOwner(n.owner)
-	prevOwner := currentOwner
-	prev := curBuilder
+	prevCtx := captureContext()
 	completed := false
 	currentOwner = childOwner
-	curBuilder = &builder{engine: n.engine, parent: n, owner: childOwner, prev: prev}
+	curEngine = n.engine
+	curBuilder = &builder{engine: n.engine, parent: n, owner: childOwner, prev: prevCtx.builder}
 	defer func() {
-		curBuilder = prev
-		currentOwner = prevOwner
+		prevCtx.restore()
 		if completed {
 			return
 		}

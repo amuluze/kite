@@ -572,6 +572,130 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("custom AX bridge smoke failed: %w", err)
 	}
 
+	// 4h. Two hidden native windows: per-window Engine.Post / Context.Post
+	// isolation, per-view native wake and independent Close behavior.
+	{
+		var ctxA, ctxB *ui.Context
+		countA, countB := 0, 0
+		wakeCallsA, wakeCallsB := 0, 0
+		offMainRuns := 0
+		engA := ui.NewEngine(func() { ctxA = ui.CurrentContext() }, 200, 120)
+		engB := ui.NewEngine(func() { ctxB = ui.CurrentContext() }, 200, 120)
+		engA.SetTheme(ui.DefaultTheme)
+		engB.SetTheme(ui.DefaultTheme)
+		engA.SetTextMeasurer(TextMeasurer{})
+		engB.SetTextMeasurer(TextMeasurer{})
+		wa, err := a.NewWindow(WindowOptions{Title: "PostIsoA", Width: 200, Height: 120}, Callbacks{
+			OnPaint: func(ctx uintptr, width, height, scale float64) {
+				PaintScene(ctx, width, height, engA.Scene(width, height, scale))
+			},
+			OnWake:  func() { wakeCallsA++; engA.DrainPosted() },
+			OnClose: func() { engA.Close() },
+		})
+		if err != nil {
+			return fmt.Errorf("PostIso NewWindow A: %w", err)
+		}
+		wb, err := a.NewWindow(WindowOptions{Title: "PostIsoB", Width: 200, Height: 120}, Callbacks{
+			OnPaint: func(ctx uintptr, width, height, scale float64) {
+				PaintScene(ctx, width, height, engB.Scene(width, height, scale))
+			},
+			OnWake:  func() { wakeCallsB++; engB.DrainPosted() },
+			OnClose: func() { engB.Close() },
+		})
+		if err != nil {
+			wa.Close()
+			return fmt.Errorf("PostIso NewWindow B: %w", err)
+		}
+		engA.SetInvalidator(wa.Invalidate)
+		engB.SetInvalidator(wb.Invalidate)
+		engA.Build()
+		engB.Build()
+		if ctxA == nil || ctxB == nil || ctxA.Engine() != engA || ctxB.Engine() != engB {
+			wb.Close()
+			wa.Close()
+			return fmt.Errorf("PostIso CurrentContext engine mismatch")
+		}
+
+		pumpRunLoop(0.05)
+		send(wa.view, "setNeedsDisplay:", 0)
+		send(wb.view, "setNeedsDisplay:", 0)
+		wakeCallsA, wakeCallsB = 0, 0
+
+		doneA := make(chan struct{})
+		go func() {
+			defer close(doneA)
+			for i := 0; i < 100; i++ {
+				ctxA.Post(func() {
+					if !isMainThread() {
+						offMainRuns++
+					}
+					countA++
+				})
+			}
+		}()
+		<-doneA
+		pumpRunLoop(0.2)
+		engA.Scene(200, 120, 1)
+		if countA != 100 || countB != 0 || wakeCallsB != 0 || offMainRuns != 0 {
+			return fmt.Errorf("A-only Context.Post leaked: countA=%d countB=%d wakeB=%d offMain=%d", countA, countB, wakeCallsB, offMainRuns)
+		}
+		if sendBool(wb.view, "needsDisplay") {
+			return fmt.Errorf("A-only Context.Post marked B's native view needsDisplay")
+		}
+		wakeAAfterPhase1 := wakeCallsA
+		if wakeAAfterPhase1 == 0 {
+			return fmt.Errorf("A-only Context.Post did not wake A's native view")
+		}
+
+		doneB := make(chan struct{})
+		go func() {
+			defer close(doneB)
+			for i := 0; i < 100; i++ {
+				ctxB.Post(func() {
+					if !isMainThread() {
+						offMainRuns++
+					}
+					countB++
+				})
+			}
+		}()
+		<-doneB
+		pumpRunLoop(0.2)
+		engB.Scene(200, 120, 1)
+		if countB != 100 || countA != 100 || wakeCallsA != wakeAAfterPhase1 || offMainRuns != 0 {
+			return fmt.Errorf("B-only Context.Post cross-talk: countA=%d countB=%d wakeA=%d want %d offMain=%d", countA, countB, wakeCallsA, wakeAAfterPhase1, offMainRuns)
+		}
+
+		// Close A's native window: queued and future posts on A are dropped,
+		// while B keeps accepting and running posted work.
+		ranStaleA := false
+		engA.Post(func() { ranStaleA = true })
+		wa.Close()
+		engA.Close() // idempotent guard if close path already ran it
+		if !wa.closed.Load() || ctxA.Post(func() {}) || engA.Post(func() {}) {
+			wb.Close()
+			return fmt.Errorf("closed window A still accepted Post")
+		}
+		pumpRunLoop(0.1)
+		engA.DrainPosted()
+		if ranStaleA {
+			return fmt.Errorf("queued task on A ran after A Close")
+		}
+		okB := true
+		for i := 0; i < 50; i++ {
+			if !ctxB.Post(func() { countB++ }) {
+				okB = false
+			}
+		}
+		pumpRunLoop(0.2)
+		engB.Scene(200, 120, 1)
+		wb.Close()
+		engB.Close()
+		if !okB || countB != 150 {
+			return fmt.Errorf("B affected by A close: okB=%v countB=%d want 150", okB, countB)
+		}
+	}
+
 	// 5. Window close lifecycle, registry cleanup, and OnClosed/OnClose once semantics.
 	w.Close()
 	if !w.closed.Load() || onCloseCalls != 1 {

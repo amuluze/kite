@@ -7,6 +7,17 @@ type wakeEntry struct {
 	fn func()
 }
 
+// enginePostQueue is an Engine's private post queue. Its callbacks are only
+// ever drained by that Engine (Scene, input, DrainPosted or native OnWake), and
+// its wake callback only wakes that Engine's window/view.
+type enginePostQueue struct {
+	mu       sync.Mutex
+	items    []func()
+	wake     func()
+	draining bool
+	closed   bool
+}
+
 var (
 	postMu       sync.Mutex
 	postItems    []func()
@@ -15,10 +26,11 @@ var (
 	postDraining bool
 )
 
-// Post schedules fn to run on the UI thread. It is safe to call from any
-// goroutine and never runs fn inline. The UI engine drains the queue before
-// layout, drawing and input; a native window additionally wakes the main
-// thread, and Tester drains it in Pump and Scene.
+// Post schedules fn on the process-level compatibility queue. It is safe to
+// call from any goroutine and never runs fn inline. Process-level semantics:
+// every registered native window wake is notified and the first pump/DrainPosted
+// to run drains the task. For per-window isolation use Engine.Post or
+// Context.Post.
 func Post(fn func()) bool {
 	if fn == nil {
 		return false
@@ -33,9 +45,10 @@ func Post(fn func()) bool {
 	return true
 }
 
-// DrainPosted runs all work currently queued by Post in FIFO order on the
-// calling thread. Call it only on the UI/main thread; Scene, input handlers
-// and Tester.Pump call it automatically.
+// DrainPosted runs all work currently queued by the process-level Post in FIFO
+// order on the calling thread, and also drains the per-engine queues of any
+// engine when invoked through Engine.DrainPosted. Call it only on the UI/main
+// thread.
 func DrainPosted() {
 	postMu.Lock()
 	if postDraining {
@@ -64,6 +77,19 @@ func DrainPosted() {
 	}
 }
 
+func (e *Engine) postQueue() *enginePostQueue {
+	// Serialize lazy init under postMu for zero-value engines; NewEngine
+	// pre-populates postQ so the common path still pays only a tiny lock/read.
+	postMu.Lock()
+	q := e.postQ
+	if q == nil {
+		q = &enginePostQueue{}
+		e.postQ = q
+	}
+	postMu.Unlock()
+	return q
+}
+
 func (e *Engine) registerWake(fn func()) {
 	postMu.Lock()
 	defer postMu.Unlock()
@@ -83,26 +109,83 @@ func (e *Engine) registerWake(fn func()) {
 	postWakes = next
 }
 
-// Post schedules fn to run on the UI thread, unless the engine is closed.
-// It is safe to call from any goroutine and never runs fn inline.
+// Post schedules fn on this engine's private UI queue, unless the engine is
+// closed. It is safe to call from any goroutine and never runs fn inline. Only
+// this engine's wake callback is notified, and only this engine's drain loop
+// executes fn (never another window).
 func (e *Engine) Post(fn func()) bool {
 	if e == nil || fn == nil || e.closed.Load() {
 		return false
 	}
-	return Post(func() {
-		if e.closed.Load() {
-			return
-		}
-		fn()
-	})
+	q := e.postQueue()
+	q.mu.Lock()
+	if q.closed || e.closed.Load() {
+		q.mu.Unlock()
+		return false
+	}
+	q.items = append(q.items, fn)
+	wake := q.wake
+	q.mu.Unlock()
+	if wake != nil {
+		wake()
+	}
+	return true
 }
 
-// Close disposes the root owner, stops all reactive bindings, unregisters the
-// window wake callback and rejects later Post calls. It is idempotent and
-// must be called on the UI/main thread.
+// DrainPosted runs all work currently queued by this engine's Post in FIFO
+// order on the calling thread, then drains the process-level Post queue for
+// compatibility. It must be called on the UI/main thread; Engine.Scene, input
+// handlers and Tester.Pump call it automatically. Reentrant calls are no-ops,
+// and tasks still queued are dropped once the engine is closed.
+func (e *Engine) DrainPosted() {
+	if e == nil {
+		return
+	}
+	q := e.postQueue()
+	q.mu.Lock()
+	if q.draining || q.closed {
+		q.mu.Unlock()
+		DrainPosted()
+		return
+	}
+	q.draining = true
+	q.mu.Unlock()
+	defer func() {
+		q.mu.Lock()
+		q.draining = false
+		q.mu.Unlock()
+	}()
+	for {
+		q.mu.Lock()
+		if q.closed || len(q.items) == 0 {
+			q.items = nil
+			q.mu.Unlock()
+			break
+		}
+		fn := q.items[0]
+		q.items[0] = nil
+		q.items = q.items[1:]
+		q.mu.Unlock()
+		if fn != nil {
+			fn()
+		}
+	}
+	DrainPosted()
+}
+
+// Close disposes the root owner, stops all reactive bindings, discards the
+// private post queue, unregisters the window wake callback and rejects later
+// Post calls. It is idempotent and must be called on the UI/main thread.
 func (e *Engine) Close() {
 	if e == nil || !e.closed.CompareAndSwap(false, true) {
 		return
+	}
+	if q := e.postQueue(); q != nil {
+		q.mu.Lock()
+		q.closed = true
+		q.items = nil
+		q.wake = nil
+		q.mu.Unlock()
 	}
 	e.SetInvalidator(nil)
 	if e.root != nil && e.root.owner != nil {

@@ -140,6 +140,183 @@ ui.Column().Gap(10).Children(func() {
 
 需要跨分支切换保留的状态（如输入框内容），请在视图函数外创建信号；分支构建函数每次切换都会重新执行。
 
+## 窗口作用域 Context 与投递隔离
+
+视图只运行一次和主线程单线程模型下，多窗口应用的后台任务不能共用一个「谁先来谁执行」的全局队列。Kite 区分两层投递 API：
+
+- **`Engine.Post(fn) bool` 与 `Context.Post(fn) bool`（推荐，窗口隔离）**：只把任务放进所属 `Engine` 的私有队列，且只调用该窗口的唤醒回调（原生窗口即 `native.Invalidate` → 对应 `KiteView` 的 `kiteInvalidate:` → `OnWake` → 该引擎的 `DrainPosted`）。窗口 A 的投递绝不会被窗口 B 的 `Scene`、输入处理或 `DrainPosted` 执行，也不会唤醒 B 的原生视图。`Engine.Close()`（窗口关闭时自动调用）会清空私有队列、注销私有唤醒回调，之后 `Post` 立即返回 false，已排队未执行的任务也不会运行。
+- **`ui.Post(fn) bool` 与 `ui.DrainPosted()`（进程级兼容 API）**：保留给单窗口或进程级广播场景。它会唤醒所有注册的原生窗口，并由第一个执行 `Scene`/输入/`DrainPosted` 的引擎排空全局队列——多窗口应用中若任务属于特定窗口，请改用 `Context.Post` 或 `Engine.Post`。无窗口测试里 `Tester.Pump()` 同时排空所属引擎私有队列与全局兼容队列。
+
+`ui.CurrentContext() *Context` 在以下上下文内返回非 nil：视图函数与 `.Children` 构建、`Show`/`Each`/`Dynamic` 分支构建、`Effect`/`Memo` 计算执行、以及 `Engine` 的鼠标、键盘、滚轮、菜单动作与无障碍动作回调；其余位置返回 nil。它携带所属引擎（`ctx.Engine()`）和 owner：在视图或 `Effect` 中 `ctx.Cleanup(fn)` 等价于 `OnCleanup(fn)`；在事件回调里没有 active owner 时，`ctx.Cleanup` 会挂在该窗口的根 owner 上，在窗口 `Close` 时执行清理。
+
+```go
+// 在视图或事件回调里拿到窗口上下文，从后台 goroutine 回到正确的窗口：
+status := ui.NewSignal("就绪")
+ui.Button("后台检查").OnClick(func() {
+	ctx := ui.CurrentContext() // 携带当前窗口 engine
+	status.Set("检查中…")
+	go func() {
+		time.Sleep(200 * time.Millisecond) // 模拟后台 IO（不要在 goroutine 里直接 Set UI 信号）
+		ctx.Post(func() {
+			status.Set("检查完成") // 只投到本窗口队列，只唤醒本窗口
+		})
+	}()
+})
+```
+
+`Signal.Set` 与 UI 节点修改本身**不是并发安全的**：后台 goroutine 必须通过 `Context.Post`/`Engine.Post` 把写信号与改视图的工作送回 UI 线程。跨 goroutine 构造视图同样非法：引擎在首次 `Build`/`Scene` 记录构建 goroutine，之后若在其他 goroutine 触发 `Show`/`Each`/`Children`/动态分支重建，会直接 panic（提示使用 `Context.Post`/`Engine.Post`）。
+
+## 细粒度派生：Watch、Selector 与 Set
+
+当列表选择、多选集合或需要比较新旧值的副作用出现时，不必让所有读者都订阅同一个粗粒度信号。
+
+- **`Watch(read, apply)` / `WatchOn(init, read, apply)`**：`Watch` 等价于 `WatchOn(false, ...)`，首次运行不调用 `apply`；之后当 `read()` 的返回值按 `==` 变化时才调用 `apply(v, prev)`（`apply` 内的信号读取在 untracked 下执行，不会变成新的订阅源）。`WatchOn(true, ...)` 会在首次运行也调一次 `apply(v, 零值)`。相等性判断针对 `read()` 的返回值：例如读 `a.Get() + b.Get()` 时，只要和不变就不触发 `apply`。返回值是 `*Effect`，可 `Stop()`，也随外层 owner 销毁停止。
+- **`Selector`（`NewSelector(source)`）**：监听一个 `comparable` 的键来源，提供键级 `Is(k)` 读取。`Is(k)` 只订阅键 `k` 的桶：键从 `A` 移到 `B` 时只有 `Is(A)` 和 `Is(B)` 的读者重跑，所有 `Is(C)`（C 既不是旧键也不是新键）的读者连重算都不会发生。`Peek(k)` 不订阅，`Stop()` 幂等退订。
+- **`Set`（`NewSet(keys...)`，`var s ui.Set[string]` 零值也可用）**：按 key 分桶的响应式集合。`Has(k)` 只在 `k` 的成员关系翻转时唤醒读者（`PeekHas` 不订阅）；重复 `Add`、删除不存在的 key、清空空集合都不唤醒任何人；`Toggle`、`Delete`、`Replace`（去重并保留首次出现顺序）、`Clear`、`Keys()`（插入序副本）与 `Len()`。`Keys`/`Len` 订阅集合级变化，而 `Replace` 仅改变顺序时只唤醒集合读者、不唤醒结果未变的 `Has` 读者。
+
+```go
+selected := ui.NewSignal(3)
+sel := ui.NewSelector(func() int { return selected.Get() })
+	favorites := ui.NewSet("home")
+
+ui.Column().Children(func() {
+	// 只有选中项移入或移出 3 时这个条件才重算：
+	ui.Text(func() string {
+		if sel.Is(3) {
+			return "已选中第 3 项"
+		}
+		return "未选中第 3 项"
+	})
+	ui.Button("收藏切换").OnClick(func() {
+		favorites.Toggle("home")
+	})
+	ui.Text(func() string {
+		if favorites.Has("home") {
+			return "home 已收藏"
+		}
+		return "home 未收藏"
+	})
+})
+```
+
+## Dynamic：按键动态子树
+
+`Show` 根据布尔条件切换两个固定分支；当子树内容跟随一个**标识键**（如当前文档 ID、路由名称、编辑目标）变化时，用 `DynamicOn` 系列更直接：
+
+- `DynamicOn(key func() K, fn func(K))`：`K` 必须 `comparable`。当 `key()` 的返回值按 `==` 变化时销毁旧分支并调用 `fn(新key)`；key 未变时不重建。
+- `DynamicOnFunc(key func() K, equal func(a, b K) bool, fn func(K))`：适用于非 comparable 的 `K`（如切片或结构配置），用 `equal` 判断键是否变化；`equal` 为 nil 时每次 effect 触发都重建。
+- `Dynamic(fn func())`：由 `fn` 帧内**直接读取**的响应源驱动重建（例如 `if mode.Get() == "a" { ... }`）。子控件属性内部通过 `Bind`/`Effect` 读取的信号属于子计算，**不会**导致整个 `Dynamic` 重建——这与 Kite「视图只运行一次」的细粒度绑定一致。
+
+三者都是布局透明的 `kindDynamic` 容器（同 `Show`/`Each`）。与 `Show` 异常后清空容器不同，`Dynamic`/`DynamicOn`/`DynamicOnFunc` 在构建新分支采用 staged 提交：**若 `fn` 构建 panic，半成品新节点会被摘除并释放其临时 owner，上一已提交的旧分支节点、owner 与绑定保持完整可用**；原始 panic 继续向上抛出（若外层有 `Errored` 边界则由它接管）。
+
+```go
+docID := ui.NewSignal("doc-1")
+ui.Column().Children(func() {
+	ui.DynamicOn(docID.Get, func(id string) {
+		// 只有 docID 真的换成另一个字符串时才重新创建以下子树：
+		ui.Text("文档：" + id).Key("doc-title")
+	})
+	ui.Button("切换文档").OnClick(func() { docID.Set("doc-2") })
+})
+```
+
+## Store、Field 与列表 Reconcile
+
+当状态是一个结构体（如表单草稿、文档模型）时，`Signal[T]` 或 `Update` 按整体唤醒读者；`Store` 配合字段级 `Field` 可以做到**只改某个字段时只有订阅该字段的绑定重跑**，同时不暴露内部字段的裸可变指针：
+
+- `Store[T]` **零值可用**（也可用 `NewStore(v)` 创建）：`Get()` 订阅整个 store 的根变化；`Peek()` 不订阅；`Set(v)` 在运行时值可比较时用 `==` 判等（不可比较值如含切片的 struct 或 `any` 值安全处理不 panic）；`Update(func(p *T) { p.Name = "..." })` 在值上原地调用 `fn` 后通知根读者。
+- `Field(store, path, eq...)` 是包级泛型函数（Go 方法不支持自有类型参数），返回 `*Memo[E]`。`path func(T) E` 是只读纯函数路径选择器，如 `func(p Profile) string { return p.Name }`。字段 `Memo` 缓存上一次选出的 `E` 值，store 每次变化后用 `eq`（可选；默认对运行时可比较类型用安全 `==`，slice/map 字段建议传 `slices.Equal` 等比较函数，未传 `eq` 的不可比较类型总视为变化）比较新旧选中值——**值没变就不唤醒该字段的绑定**。修改了从未被读出的字段也不会触发该 `Field` 的读者。
+
+```go
+type Profile struct {
+	Name string
+	Age  int
+	Tags []string
+}
+
+profile := ui.NewStore(Profile{Name: "Ada", Age: 30})
+nameField := ui.Field(profile, func(p Profile) string { return p.Name })
+ageField := ui.Field(profile, func(p Profile) int { return p.Age })
+_ = ageField
+
+ui.Column().Children(func() {
+	ui.Text(func() string { return "姓名：" + nameField.Get() }) // 改 Age 时这里不重跑
+	ui.Button("长一岁").OnClick(func() {
+		profile.Update(func(p *Profile) { p.Age++ })
+	})
+})
+```
+
+列表数据同样避免「重新解码整个 slice 后所有指针地址都变了，导致 `Each` 把所有行推倒重建」的问题：
+
+- **`Reconcile(prev, next, key, equal...)` 纯数据对齐函数**：把新切片 `next` 按 `key` 与旧切片 `prev` 做 FIFO 配对（同键多条按出现顺序配对）。不传 `equal` 时同 key 直接复用 `prev` 的元素；传了 `equal(a, b)` 时只有内容相等才复用旧元素（如旧 `*Item` 指针），内容变了才用 `next` 的新元素，新出现的 key 用新元素。返回新切片，不修改 `prev` 和 `next`。复用旧指针意味着传给 `Each` 后 `existing.item == item` 成立，**行节点、行内输入状态与行 owner 全部保留**，位置变化只做布局移动而不重建。
+- **`ListValueFunc(v, equal...)`**：构造一个切片 `*Signal[[]T]`，Set 时按长度与逐项 `equal`（默认逐项安全 `==`）判等，相等内容的新 slice 不唤醒读者；对非 comparable 元素可传元素比较函数。`Each` 本身的 `T` 约束仍要求 `comparable`（元素是指针时 `*Item` 天然 comparable）。
+
+## 异步数据与边界：Async、Loading 与 Errored
+
+`Async` 把「跟随 key 拉取数据」封装为响应式值，底层保持 Kite 的主线程状态红线：所有 `Async` 内部状态只在 UI 线程读写，后台 goroutine 只执行用户 `fetch` 并通过投递把结果送回窗口。
+
+- **创建与并发模型**：`NewAsync[K, T](source func() K, fetch func(context.Context, K) (T, error)) *Async[T]` 在 UI 线程响应式读取 `source()`。key 变化时立即：递增内部 generation → `cancel` 上一个请求的 `context.Context` → 新建 context 并**清空上一 key 的已提交值**（切到不同用户/不同文档时显示新请求的加载态，而不是把上一个 key 的数据继续当新 key 展示）→ 启动新 goroutine 执行 `fetch(ctx, key)`。goroutine 算完后经所属 `Engine.Post`（没有窗口引擎时回退全局 `Post`）投递结果；投递回调在 UI 线程执行时再次核对「未销毁、`gen` 仍是当前代、ctx 未取消」，迟到结果直接丢弃。`fetch` 内部应当响应 `ctx.Done()`，但即使 `fetch` 忽略取消、很晚才返回，过期结果也不会覆盖新值。分支切换、Effect 停止或窗口 `Close` 销毁 owner 时都会取消 in-flight 请求并递增代际。
+- **`fetch` 纪律与结果读取**：`fetch` 在后台 goroutine 运行，**不要在 `fetch` 里直接读写 UI Signal 或 `Node`**；数据通过返回值交还给 `Async` 提交。需要副作用触发刷新用 `Refresh()`。UI 绑定写法推荐 `ui.Text(a.Get)`（字符串结果）或 `ui.Text(func() string { return formatValue(a.Get()) })`：这样 `a.Get()` 在 `Text` 内部 `Bind` 的计算内执行并订阅。`Textf("%s", a.Get())` 的参数是**先求值**的普通字符串，不能跟着信号变化（`Textf("%d", countSignal)` 之所以响应是因为传的是 `Signal` 本身，由格式化时调用 `Format` 读取）。
+- **读取 API 与 stale-while-revalidate（SWR）**：
+  - `Get()`：在 `Effect`/`Memo`/`Bind`/`Show` 条件等计算内读取时订阅值与状态；当已有当前 key 的已提交值时**总是返回最新已提交值**（重验证期间也返回旧值，不闪回退）；无值且 `pending` 时抛**私有内部 sentinel**，无值且有 `err` 时抛携带该 `err` 的私有 sentinel。在非计算上下文（如点击回调里）`Get()` 是普通快照读取（无值返回零值 T，不 panic），可配合 `IsPending()`/`Err()` 判断。
+  - `Peek()`：不订阅、不 panic，返回最近已提交值（无已提交值返回零值 T）。
+  - `Err() error` / `IsPending() bool`：响应式读取错误与进行中标志（新一轮请求开始时清上一轮 `err` 并置 `pending=true`）。可用 `IsPending()` 在内容旁画轻量刷新提示。
+  - `Refresh()`：对**同一个 key** 发起重验证（SWR）。保留已提交旧值与 `body` 内容，只把 `IsPending` 置 true 并触发新 `fetch`；完成后更新为新值。绑定到窗口 Engine 的 `Async` 即使从后台 goroutine 调 `Refresh()` 也会自动投递回该窗口队列执行；无引擎绑定的 `Async` 请在 UI 线程调用。
+
+**内部状态传播与用户 panic 的边界**（二者严格区分）：
+
+- `Async` 的 pending/error 通过私有类型 `asyncSignalPanic` 在计算间传播，框架只在 `computation` 层捕获这个私有类型：持有上一次已提交的绑定结果不写入、`Memo` 继续向外部计算传播同一 sentinel 而**绝不把零值 `T{}` 传给下游**（例如 `a.Get()` 为空再拼接 `"!"` 的 Memo 链在 pending 期间不会把 `"!"` 画出来）。一旦底层信号或状态恢复，相关绑定因保留着订阅自动重算并拿到真实值。如果根本没有 `Loading`/`Errored` 包裹，初始 pending/error 下的 `Bind`/`Effect`/`Show` 也只是保持上一次已提交结果（首次无提交则保持控件默认状态），不会崩溃。
+- **普通用户 `panic("...")` 或错误 panic 绝不会被当成加载状态**：`Loading` 不捕获普通 panic；`Errored` 会把普通 panic 转成 `error` 交给 `fallback` 显示；没有任何 `Errored` 边界时，原 panic 值在完成响应式记账后**原样重抛**给调用方。
+
+**`Loading(fallback, body)` 与 `Errored(fallback, body)` 的行为**（都是布局透明片段）：
+
+- `Loading`：只要边界内还有因 `Async` 首次未加载完成而挂起的读取（或 `body` 尚未成功构建），就显示 `fallback`；全部就绪后切到 `body`。挂起时 `body` 分支的 owner 与绑定订阅保持存活（隐藏期间不在当前绘制/布局/命中树中，分支移除时一并销毁）。SWR 重验证期间不进入 pending sentinel，因此**不会**闪回 `fallback`。同窗口内 `body` 隐藏期间若有更新，恢复显示时立即按最新状态重排。
+- `Errored(fallback func(err error, reset func()), body func())`：捕获包裹子树的 Async 错误 sentinel 和 `body` 构建期或子绑定后续 flush 中的普通 panic，在出错时才按当前 `err` 构建 `fallback(err, reset)` 并隐藏原 `body` 分支。`fallback` 仅在出错时创建、恢复后释放（不在无错误时产生空 `err` 调用）。`reset` 是传给 `fallback` 的重试闭包：
+  - 对失败的 `Async` 源自动调用同 key 重验证（无论 `Async` 创建在 `Errored` 内部还是外部），重试期间 `IsPending` 为 true 时**保留错误 `fallback`** 直到拿到结果；若重试仍失败则更新为最新 `err` 继续显示 `fallback`，成功则隐藏 `fallback` 恢复 `body`。
+  - 对非 Async 的普通 panic 失败项重跑失败的计算或重建失败的 `body`（若业务失败条件已在外部状态修好，重跑成功即恢复；若仍会 panic，则再次回到错误 `fallback`）。嵌套组合时推荐 `Loading` 在外、`Errored` 在内：首载统一由外层显示骨架，后续业务失败由内层局部报错和局部重试。
+
+```go
+import (
+	"context"
+	"fmt"
+	"time"
+)
+
+func loadGreeting(ctx context.Context, id int) (string, error) {
+	select {
+	case <-time.After(150 * time.Millisecond):
+		return fmt.Sprintf("用户 #%d 的问候", id), nil
+	case <-ctx.Done():
+		return "", ctx.Err() // 响应取消，释放请求
+	}
+}
+
+// 在窗口 view 中使用：
+userID := ui.NewSignal(1)
+ui.Column().Gap(8).Children(func() {
+	greeting := ui.NewAsync(userID.Get, loadGreeting)
+
+	ui.Button("下一位用户").OnClick(func() {
+		userID.Update(func(v int) int { return v + 1 }) // 切 key：取消旧请求并显示新 key 加载态
+	})
+	ui.Button("刷新当前").OnClick(func() {
+		greeting.Refresh() // 同 key SWR：保留旧文案同时 IsPending 为 true
+	})
+
+	ui.Loading(func() {
+		ui.Text("正在加载用户…")
+	}, func() {
+		ui.Errored(func(err error, reset func()) {
+			ui.Text("加载失败：" + err.Error())
+			ui.Button("重试").OnClick(reset)
+		}, func() {
+			ui.Text(greeting.Get)
+		})
+	})
+})
+```
+
 ## 事件处理
 
 事件处理器（`OnClick`、`OnSubmit`、文本编辑、滑块拖动）在 UI 线程运行，直接读写 Signal 即可：
@@ -260,4 +437,6 @@ ui.Button("导入图片…").OnClick(func() {
 - **在清理回调里创建新绑定。** `OnCleanup` 运行期间没有 active owner，非 nil 的再注册会 panic；清理回调只释放已有资源。
 - **用普通变量代替信号。** 修改普通变量不会触发绑定或重绘。
 - **忘记 `Notify`。** 就地修改切片/map 后调用 `Notify()`，或改用不可变值 + `Set`。
-- **后台 goroutine 直接写 UI。** 当前主线程单线程模型下，UI 写入应与事件处理一样停留在主线程。
+- **后台 goroutine 直接写 UI 或直接 `Set` 信号。** 当前主线程单线程模型下，UI 写入应与事件处理一样停留在主线程；后台 goroutine 用 `CurrentContext().Post(...)` 或 `Engine.Post(...)` 投递回所属窗口，跨窗口通信也走目标窗口的 `Context.Post`。
+- **在非构建 goroutine 改信号触发分支重建。** `Show`/`Each`/`Dynamic` 的重建属于视图构造，跨 goroutine 触发会 panic；后台线程只负责把状态更新投递到主线程执行。
+- **在 `Textf` 参数里直接写 `a.Get()` 期望自动响应。** `Textf` 的普通值参数会先求值一次；请用 `ui.Text(a.Get)` 或 `ui.Text(func() string { ... })`，或在 `Memo` 里组合后绑定。

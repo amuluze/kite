@@ -43,7 +43,7 @@ func (t *Tester) Resize(width, height int) {
 // after a background goroutine posts updates, before asserting on Texts or
 // Scene.
 func (t *Tester) Pump() {
-	DrainPosted()
+	t.e.DrainPosted()
 	t.Scene()
 }
 
