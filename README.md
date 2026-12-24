@@ -2,7 +2,7 @@
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它同时吸收 MyGo 1.0 原生 UI 与 Viva 的优点：视图只运行一次、状态用信号绑定；组件与样式类型化、无反射、无运行时样式解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
-当前版本：`v0.7.0`（早期预览）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
+当前版本：`v0.8.0`（早期预览）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
 
 ```go
 count := ui.NewSignal(0)
@@ -36,6 +36,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **macOS 桌面壳层（v0.7）**：`NewApp` 默认安装标准主菜单（`DefaultMainMenu`：App/Edit/Window，Quit 走 `terminate:` 与 `OnShouldClose` 策略、Close 走 `performClose:`，可用 `SetDefaultMenu`/`SetMenu` 控制）；`MenuHandle` 按 `MenuItem.Key` 原地更新勾选/禁用/标题不重建菜单，支持原生 `Selector` 选择子；非阻塞 `AlertSheet`/`OpenFileSheet`/`SaveFileSheet` 与 `ShowFormModal` 自定义表单弹窗（子 `ui.Engine` 跑 `owner` 树生命周期、Escape/Enter）；窗口位置/尺寸/置顶/全屏请求/窗口透明度/`Show`/`Hide`/`Focus` 与按调用方指定路径的 `SaveWindowFrame`/`RestoreWindowFrame`（异常显示器回退居中夹取），可配最后窗口关闭退出策略与 Dock `OnReopen`；状态栏 `StatusItem` 原生菜单图标、本地通知（未打包二进制优雅返回 `ErrNotificationsUnavailable` 不抛系统异常）、触控板捏合/轻扫回调、惯性滚动相位保护程序化 `ScrollTo`、Ctrl+click 触发右键菜单、应用/窗口失活自动 `CancelActiveGestures` 清理拖拽与按压。
 - **受控状态过渡（v0.7）**：`Transition` 只驱动 paint-only 的背景/前景/边框色与透明度（默认 150ms、上限 300ms、easeOutCubic），中途改目标从当前显示值起算不排队；`Show` 移除/关闭取消，尊重 macOS Reduce Motion（开启立即跳终值），全部完成后停止 timer 且不再标记 `paintDirty`（空闲窗口零帧循环）。同时修复了 `Icon` Path 图标在非原点布局位置绘制到屏幕左上角的位置偏移问题。
 - **原生绘制与 v0.6 绘制原语**：CoreGraphics 画圆角矩形、描边、线段与纯 Go `Path`（NonZero/EvenOdd 填充、线帽/连接/虚线）、位图（`LoadImage` 标准库解码 PNG/JPEG/GIF，`FitContain/Cover/Stretch/Original` 与圆角裁剪，后端有界 LRU `CGImage` 缓存不逐帧重建）、外阴影、多色线性渐变、`BeginTransparencyLayer` 子树组透明度与 2D 仿射变换；CoreText 绘制文字（CTLine 缓存与颜色解耦，绘制时设置填充色与字距），布局与绘制共用同一套度量。`Op` 布局在 v0.6 一次性定好供 1.0 冻结（新 `OpKind` 只追加、专用载荷进 `Scene` 表由 `Ref` 索引），`PaintScene` 严格断言状态栈平衡。
+- **签名、公证与 DMG 分发（v0.8）**：`kite build` 支持 hardened runtime（Developer ID 默认开）、timestamp（非 ad-hoc 身份默认开）与 entitlements，`-info-plist` 类型化合并且显式参数/受保护核心键优先，默认写 `LSMinimumSystemVersion=12.0`（拒绝 `<12.0`），图标经 magic+`iconutil` 双重校验；staging 验签后采用同卷 `rename` + 备份回滚严格原子替换（失败不丢旧包）；新增 `kite dmg`（HFS+/APFS、固定 `/Applications` 链接、原子输出）与 `kite notarize`（`keychain-profile` 或 App Store Connect API Key，拒绝明文 `--password`，`submit`→有界 `wait`→`info` 确认 `Accepted`→`stapler`→`spctl`，超时带 submission ID 可续查）及受保护 Environment `release` 的 `release.yml` 流水线；根包提供 `Version`/`ResolveVersion()` 支持链接期版本注入。
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`、`OnCleanup`；写入相等值不触发；Memo 值未变时截断传播。Effect 每次重跑或 `Stop` 前释放本次运行创建的子 Effect/Memo 与清理回调；`Show`/`Each`/`Dynamic` 分支或行移除、窗口关闭均释放所属 owner。
 - **细粒度数据与异步模型**：`Context`/`CurrentContext` 窗口作用域上下文与窗口私有投递队列；`Watch`/`WatchOn`、`Selector`（按 `Is(k)` 翻转精确唤醒）、键级 `Set`；`Store` + `Field` 字段级缓存与按 key 复用旧引用的 `Reconcile`、`ListValueFunc`；键控 `Async`（取消、`context.Context` 传递、generation 丢弃迟到结果、同 key SWR）与 `Loading`/`Errored` 边界（普通 panic 与内部 pending 严格分离）。
@@ -52,7 +53,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
 
-作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v0.7.0`；在本仓库检出中直接构建与运行：
+作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v0.8.0`；在本仓库检出中直接构建与运行：
 
 ```bash
 CGO_ENABLED=0 go build ./...
@@ -213,18 +214,32 @@ _ = tt.FindKey("name").Bounds() // 绝对布局矩形
 
 ## 打包为 .app
 
-仓库内置纯 Go 打包工具 `cmd/kite`，强制 `CGO_ENABLED=0` 编译并生成带 Retina `Info.plist` 的标准 `.app` 目录，可选执行 codesign 与 `--verify --strict` 校验：
+仓库内置纯 Go 打包工具 `cmd/kite`，提供 `kite build`、`kite dmg` 与 `kite notarize` 三个子命令，强制 `CGO_ENABLED=0` 编译，外部命令以独立 argv 调用、不经 shell：
 
 ```sh
-# 本地 ad-hoc 签名（适合本机运行，无需证书）
+# 1. 本地 ad-hoc 签名（适合本机运行，无需证书）
 go run ./cmd/kite build -o dist/Counter.app -name "Kite Counter" \
   -id com.amuluze.kite.counter -version 1.0.0 -build-version 1 \
   -sign - ./examples/counter
 
-# 也可安装命令后使用：go install ./cmd/kite && kite build -h
+# 2. Developer ID universal2 签名（默认开 hardened runtime 与 timestamp）+ DMG
+go run ./cmd/kite build -universal -sign "Developer ID Application: Your Org (TEAMID)" \
+  -entitlements ./entitlements.plist -o dist/Counter.app ./examples/counter
+go run ./cmd/kite dmg -o dist/Counter.dmg -sign "Developer ID Application: Your Org (TEAMID)" dist/Counter.app
+
+# 3. 公证 staple（使用 keychain profile 或 App Store Connect API Key；不支持明文 -password）
+go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 ```
 
-支持 `.icns` 图标、`-min-macos`、`-version`、`-build-version`、`-universal`（构建 arm64 + x86_64 并用 `lipo` 合并校验 universal2 二进制，签名在合并后进行）与指定签名身份（`-sign "Developer ID Application: ..."`）。输出先在同文件系统的临时目录构建并验签，成功后才替换旧 bundle；不会覆盖没有 `Contents/Info.plist` 标记的普通目录。Developer ID 公证与 DMG 尚未集成，详见文档站“打包与代码签名”页（站点路径 `/docs/packaging/`，源文件 `website/src/content/docs/docs/packaging.md`）。
+主要能力与 v0.8 迁移注意点：
+- `-universal` 用 `lipo -create` 合并 arm64+x86_64 并在签名前执行 `lipo <bin> -verify_arch` 双架构校验；签名后验证升级为 `codesign --verify --deep --strict`。
+- `LSMinimumSystemVersion` 从 v0.7 的“默认不写入”改为默认写入 `12.0`，传入低于 `12.0` 的值在预检直接拒绝（`Options` 新增字段追加在末尾，按位置构造字面量需改用字段名）。
+- `.icns` 图标除扩展名外还会校验 `icns` magic/长度并经 `iconutil` 实转验证；`-hardened-runtime` 与 `-timestamp` 是三态开关（`auto` 默认规则：hardened runtime 仅 Developer ID Application 身份开启，timestamp 仅非空非 `-` 身份开启，可用 `=true`/`=false` 覆盖）。
+- `-info-plist` 支持类型化合并自定义键（核心受保护键与显式参数优先，其余键保留），另有 `-lsui-element`、`-document-types`（JSON 内联或文件）和 `-ldflags` 透传；根包 `Version` 变量（`var Version = ""`）与 `ResolveVersion()` 支持 `-ldflags "-X github.com/amuluze/kite.Version=..."` 注入与 BuildInfo/`dev` 回退。
+- 严格原子替换：staging 构建验签通过后先把旧 `.app` `Rename` 到同级备份目录再 `Rename` 新包，发布失败立即回滚旧包（回滚再失败则保留备份并在错误中给出路径），不会覆盖没有 `Contents/Info.plist` 标记的目录或符号链接。DMG 生成只创建固定指向 `/Applications` 的符号链接并原子替换已存在的普通 `.dmg` 文件。
+- `.github/workflows/release.yml` 提供 tag 祖先/CI/README/同名 Release 多重 preflight 校验、`workflow_dispatch` 无证书 dry-run，以及使用 GitHub Environment `release`、临时 keychain `trap` 清理、`gh release create`（无 `--clobber`）的签名公证发布流程。
+
+完整 30 个 CLI 参数、默认值（由 `doc:check` 自动与 CLI 对账）与 `release.yml` secrets 说明见文档站“打包、签名与公证分发”页（站点路径 `/docs/packaging/`，源文件 `website/src/content/docs/docs/packaging.md`）。
 
 ## 架构
 
@@ -253,7 +268,7 @@ go run ./cmd/kite build -o dist/Counter.app -name "Kite Counter" \
 - 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
 - `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行，`RichText` 支持多个 Span 行内混排字号、字重与颜色/主题令牌并跨片段换行；三者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），Text 与 Wrap 支持 `.Selectable()` 只读拖选与 `Cmd/Ctrl+C` 复制（RichText 支持 `LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 链接点击（默认经 `NSWorkspace openURL:` 打开 URL，可用 `Engine.SetURLOpener` 覆盖）但不支持拖选；支持 Tab 聚焦链接组并用方向键切换、Enter/Space 激活（含 URL 链接）；行内图片暂不支持）。
 - IME 预编辑/提交、`replacementRange` 精确替换（UTF-16 组合文本坐标空间）、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑、组合文本上下文查询（`attributedSubstring` 与 `selectedRange` 同下标空间）、鼠标点选字符索引（`characterIndexForPoint`）已接入；无障碍已提供语义快照并桥接原生 AppKit 无障碍树（角色、标签、值、启用状态、屏幕坐标与 Press/Increment/Decrement 动作，密码控件值以掩码暴露）；自动填充与完整 VoiceOver 实机交互覆盖（需在辅助功能权限环境验证）尚未完整实现。
-- 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（无闲置自动隐藏、惯性或回弹）；`kite build` 支持 `.app` 打包与 ad-hoc/指定 identity 的 codesign 签名及校验；暂无动画、代码编辑器、DMG/安装器、公证（notarization）或自动更新。
+- 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（无闲置自动隐藏、惯性或回弹）；受控过渡仅覆盖背景/前景/边框色与透明度（v0.7 `Transition`）；打包侧 `kite build`/`kite dmg`/`kite notarize` 与 `release.yml` 已实现 codesign 硬化参数、DMG、notarytool/stapler 调用与受保护发布流水线，但真实 Developer ID 证书签名、Apple 公证、干净 Mac Gatekeeper 放行在缺少 Apple 证书与公证凭据的环境属于未验证（`不可验证`）；代码编辑器与自动更新尚未实现。
 
 ## 文档站
 
@@ -268,7 +283,7 @@ npm run doc:check    # 类型检查 + 构建 + 门禁自测 + 站内链接扫描
 npm run preview      # http://localhost:4321
 ```
 
-文档站详情、内容维护与品牌标识约定见 [`website/README.md`](website/README.md)；`doc:check` 会先跑门禁反例自测与源级对账（sidebar/总览/目录双向覆盖、页面契约、与 `go doc` 的 API 签名/字段核对），再做类型检查、构建和站内链接与 `#` 锚点扫描（需本机安装 Go 工具链供 `go doc` 使用）。需要容器化部署时使用 `website/Dockerfile`、`website/compose.yml` 与 `website/nginx.conf`（说明见该 README 的“容器镜像与部署”）。标识为一只展翅、叉尾、带钩喙的鸢（猛禽），不是纸鸢；logo 位于 `website/src/assets/logo.svg`，icon 位于 `website/public/favicon.svg` 与 `website/public/apple-touch-icon.png`。
+文档站详情、内容维护与品牌标识约定见 [`website/README.md`](website/README.md)；`doc:check` 会先跑门禁反例自测与源级对账（sidebar/总览/目录双向覆盖、页面契约、与 `go doc` 的 API 签名/字段核对），再做类型检查、构建和站内链接与 `#` 锚点扫描（需本机安装 Go 工具链供 `go doc` 与 `kite __flags-json` 参数对账使用）。需要容器化部署时使用 `website/Dockerfile`、`website/compose.yml` 与 `website/nginx.conf`（说明见该 README 的“容器镜像与部署”）。标识为一只展翅、叉尾、带钩喙的鸢（猛禽），不是纸鸢；logo 位于 `website/src/assets/logo.svg`，icon 位于 `website/public/favicon.svg` 与 `website/public/apple-touch-icon.png`。
 
 ## 目录
 
@@ -279,10 +294,12 @@ npm run preview      # http://localhost:4321
 ├── internal/macos/                         AppKit/CoreGraphics/CoreText 后端（purego）
 ├── examples/counter/                       参考应用（计数器/文本框/勾选/滑块/Show）
 ├── examples/gallery/                       综合组件示例（Tabs/Select/Switch/Step/Progress/富文本链接/文本选择/右键菜单）
-├── cmd/kite/                               纯 Go 打包 CLI 入口（kite build）
-├── internal/bundle/                        打包实现（.app、universal2、codesign）
+├── cmd/kite/                               纯 Go 打包 CLI 入口（kite build / dmg / notarize）
+├── internal/bundle/                        打包分发实现（.app、universal2、签名硬化、DMG、公证、原子替换）
+├── version.go                              根包 Version 变量与 ResolveVersion()
 ├── website/                                Astro + Starlight 默认预设文档站（指南、组件、API、案例）
 ├── .github/workflows/ci.yml                CI：Go 无 cgo 构建/测试与文档站 doc:check
+├── .github/workflows/release.yml           受保护的签名公证与 Release 流水线（含无证书 dry-run）
 ├── AGENTS.md / DESIGN.md                   项目协作入口与设计意图
 ├── DOCUMENT.md / TEST.md                   Kite 文档规范与测试验证规范
 └── .omp/skills/                            已安装的 Agent 技能集

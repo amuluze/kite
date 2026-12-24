@@ -1,85 +1,200 @@
 ---
-title: 打包与代码签名
-description: 使用 kite build 将纯 Go 可执行文件打包为带 Info.plist 的 macOS .app 并进行 codesign 签名与校验。
+title: 打包、签名与公证分发
+description: 使用 kite build、kite dmg 与 kite notarize 构建 hardened runtime 签名的 universal2 .app、生成 DMG、公证 staple 并接入受保护的 GitHub Release 流水线。
 ---
 
-Kite 仓库内置纯 Go 打包 CLI：`cmd/kite`。它在构建时调用 Go 工具链并强制 `CGO_ENABLED=0`（即使当前 shell 设置了 `CGO_ENABLED=1`），生成标准的 macOS `.app` 目录；可选择调用系统 `codesign` 签名并自动执行 `codesign --verify --strict` 校验。打包工具通过 `os/exec` 调用外部命令，不会给应用引入 cgo 或额外 Go 依赖。
+Kite 内置纯 Go 打包 CLI `cmd/kite`（`internal/bundle` 实现）。它不向应用引入 cgo 或额外 Go 依赖，所有 `.app` 二进制均以 `CGO_ENABLED=0` 构建，并通过 `os/exec` 以独立 argv 调用系统工具（Go 工具链、`lipo`、`codesign`、`iconutil`、`hdiutil`、`ditto`、`xcrun notarytool`/`stapler`、`spctl`）。
 
-## 基本用法
+三个子命令各自单一职责：
 
-可以直接用 `go run` 调用仓库内 CLI，也可以先安装：
+- `kite build`：编译并组装 `.app`，可合并 `universal2`、写入合并后的 `Info.plist`、调用 `codesign` 签名并自动验签，最后以**同文件系统 rename + 备份回滚**严格原子替换旧 `.app`。
+- `kite dmg`：把已存在的 `.app` 与固定指向 `/Applications` 的符号链接打包成 DMG，执行 `hdiutil verify`，可选签名 DMG，再原子发布 `.dmg`。
+- `kite notarize`：对 `.app`（先用 `ditto` 打 zip）或 `.dmg` 调用 `notarytool` 提交并在有界超时内等待，确认状态为 `Accepted` 后执行 `stapler staple`/`validate` 和 `spctl` Gatekeeper 评估，**绝不嵌套阻塞外层应用代码、绝不接受明文密码参数**。
+
+可以先在本仓库直接 `go run ./cmd/kite ...`，或 `go install github.com/amuluze/kite/cmd/kite` 后在任意应用仓库中运行 `kite`。
+
+## `kite build`：构建与签名 .app
 
 ```sh
-# 方式一：在 Kite 仓库中直接运行（package 可写相对 -dir 的包路径）
-go run ./cmd/kite build \
-  -dir . \
-  -o dist/Counter.app \
-  -name "Kite Counter" \
-  -id com.amuluze.kite.counter \
-  -version 1.0.0 \
-  -build-version 1 \
-  -sign - \
-  ./examples/counter
+# 本地 ad-hoc 签名（适合本机开发，不需要 Apple 证书）
+go run ./cmd/kite build -o dist/Counter.app -name "Kite Counter" \
+  -id com.amuluze.kite.counter -version 1.0.0 -build-version 1 \
+  -sign - ./examples/counter
 
-# 方式二：安装 kite 命令后在自己的应用仓库里使用
-go install github.com/amuluze/kite/cmd/kite
-cd /path/to/myapp
-kite build -o MyApp.app -name MyApp -id com.example.myapp -sign -
+# Developer ID 签名（自动开启 hardened runtime 与 timestamp）
+kite build -universal \
+  -sign "Developer ID Application: Your Org (TEAMID)" \
+  -entitlements ./entitlements.plist \
+  -info-plist ./custom-info.plist \
+  -ldflags "-X github.com/amuluze/kite.Version=1.2.3" \
+  -o dist/MyApp.app ./examples/counter
 ```
 
-不带 `-sign` 时生成未经过 bundle 签名的 `.app`（Go 链接器在 arm64 上仍会生成可执行文件自身的 ad-hoc 代码签名）。本地开发最常见的是 `-sign -`（ad-hoc 签名），不需要 Apple 开发者账号或钥匙串证书。
+### kite build 参数
 
-## 参数
+位置参数 `[package]` 默认是 `.`，作为最后一个参数传给 `go build`；传入多于一个位置参数时 CLI 退出码为 `2`。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| 位置参数 `[package]` | `.` | 传给 `go build` 的 Go 包路径（在 `-dir` 目录下解析）。 |
-| `-dir` | `.` | 构建工作目录；相对 `-o` 与相对 `-icon` 都相对此目录解析。 |
-| `-o` | `<可执行名>.app`（位于 `-dir` 下） | 输出 `.app` 路径；省略末尾 `.app` 时自动补上。 |
-| `-name` | 包最后一段或目录名 | `CFBundleName` 显示名称；主可执行文件名由它清洗得到（非字母数字、`.`、`_`、`-` 的连续字符替换为 `-`）。 |
-| `-id` | `com.kite.<小写名称>` | `CFBundleIdentifier`；须为含点的反向域名样式，仅含字母、数字、`.`、`-`。 |
-| `-version` | `0.1.0` | `CFBundleShortVersionString`；1–3 段整数点分。 |
-| `-build-version` | `1` | `CFBundleVersion`；1–3 段整数点分。 |
-| `-min-macos` | 不写入 | 设置时写入 `LSMinimumSystemVersion`（例如 `12.0`）。 |
-| `-icon` | 不设置 | 指向 `.icns` 文件；复制为 `Contents/Resources/AppIcon.icns` 并写入 `CFBundleIconFile`。 |
-| `-sign` | 空（不签名 bundle） | 传给 `codesign --force --sign` 的 identity 字符串；填 `-` 表示 ad-hoc 签名。参数作为独立 argv 传递，不经 shell。 |
-| `-universal` | `false` | 分别以 `GOOS=darwin GOARCH=arm64` 与 `GOARCH=amd64`、`CGO_ENABLED=0` 构建两份瘦二进制，用系统 `lipo -create` 合并并逐个执行 `lipo <binary> -verify_arch arm64` 与 `lipo <binary> -verify_arch x86_64`（输入文件位于 `-verify_arch` 命令前，兼容 Xcode 16 严格参数顺序）校验后签名；覆盖环境中已有的 `GOARCH`/`CGO_ENABLED`。 |
+| `-build-version` | `""` | `CFBundleVersion` 构建号；`""` 时默认写 `1`（1–3 段整数点分）。 |
+| `-dir` | `.` | 构建工作目录；相对 `-o`、`-icon`、`-entitlements`、`-info-plist` 都相对此目录解析。 |
+| `-document-types` | `""` | `CFBundleDocumentTypes` 配置：可直接传非空 JSON 数组字符串，或传 JSON 文件路径（相对 `-dir` 解析）。 |
+| `-entitlements` | `""` | XML entitlements `.plist` 路径；预检必须为合法 `<plist><dict>`，通过后传给 `codesign --entitlements`。 |
+| `-hardened-runtime` | `auto` | 三态布尔：支持裸写 `-hardened-runtime`、`-hardened-runtime=true` 或 `-hardened-runtime=false`。`auto` 表示仅 `-sign` 以 `Developer ID Application:` 开头时为 true，其余为 false；开启时传 `--options runtime`。 |
+| `-icon` | `""` | `.icns` 图标路径，复制为 `Contents/Resources/AppIcon.icns` 并写 `CFBundleIconFile=AppIcon.icns`。 |
+| `-id` | `""` | `CFBundleIdentifier`；`""` 时默认 `com.kite.<清洗后小写名称>`，须为含点的反向域名样式。 |
+| `-info-plist` | `""` | 自定义 XML `Info.plist`（须为 `<plist><dict>`）；与显式参数按优先级合并（见下文规则）。 |
+| `-ldflags` | `""` | 原样透传给 `go build` 的链接参数，以单个 `-ldflags=<值>` argv 传递（支持空格分隔多个 `-X`，不经 shell）。 |
+| `-lsui-element` | `false` | 为 true 时写入 `LSUIElement=true`（菜单栏状态项/后台 agent 应用不显示 Dock 图标与菜单栏标准应用菜单）。 |
+| `-min-macos` | `12.0` | `LSMinimumSystemVersion`；默认写入 `12.0`（Go 1.25 工具链下限），显式传入低于 `12.0` 的值会在预检直接报错。 |
+| `-name` | `""` | `CFBundleName`；`""` 时取包最后一段或 `-dir` 目录名。主可执行文件名由它清洗得到（非字母数字、`.`、`_`、`-` 的连续段替换为 `-`）。 |
+| `-o` | `""` | 输出 `.app` 路径（省略末尾 `.app` 时自动补上；相对路径相对 `-dir`）；`""` 时默认 `<可执行名>.app`（位于 `-dir` 下）。 |
+| `-sign` | `""` | `codesign` identity；`""` 表示不签名 bundle（arm64 链接器仍可能产生 Mach-O ad-hoc 标记），`-` 表示 ad-hoc 签名。 |
+| `-timestamp` | `auto` | 三态布尔，规则同 `-hardened-runtime`。`auto` 表示仅 `-sign` 非空且非 `-`（非 ad-hoc 身份）时加 `--timestamp`，未签名或 ad-hoc `-` 不加。 |
+| `-universal` | `false` | 分别以 `GOARCH=arm64` 与 `GOARCH=amd64`、`CGO_ENABLED=0` 编译，用 `lipo -create` 合并并对 `<binary> -verify_arch arm64` / `x86_64` 逐个校验后再签名。 |
+| `-version` | `""` | `CFBundleShortVersionString`；`""` 时默认 `0.1.0`（仅接受 1–3 段整数点分；tag 含预发布后缀时请去掉后缀传入，例如 `0.8.0`）。 |
 
-## 生成的目录结构
+### Info.plist 合并优先级
 
-```text
-MyApp.app/
-└── Contents/
-    ├── Info.plist
-    ├── MacOS/
-    │   └── MyApp              # CGO_ENABLED=0 可执行文件（-universal 时为 arm64+x86_64 universal2）
-    └── Resources/
-        └── AppIcon.icns       # 仅传 -icon 时存在
-```
+自定义 `-info-plist` 通过纯 Go XML 解析保留类型（`string`、布尔、整数、实数、数组、嵌套 `dict`）。合并规则固定：
 
-`Info.plist` 固定包含 `CFBundlePackageType = APPL`、`CFBundleSupportedPlatforms = [MacOSX]`、`CFBundleExecutable`、`CFBundleIdentifier`、名称与版本字段，并设置 **`NSHighResolutionCapable = true`**，保证 Retina 屏幕按原生像素密度绘制。所有字符串经过 XML 转义。
+- **显式 CLI 参数与受保护核心键优先**：`CFBundleExecutable`、`CFBundleIdentifier`、`CFBundlePackageType`（`APPL`）、`CFBundleName`、`CFBundleShortVersionString`、`CFBundleVersion`、`LSMinimumSystemVersion`、`CFBundleSupportedPlatforms`（`MacOSX`）、`NSHighResolutionCapable`（`true`）始终取本次解析后的配置，自定义 plist 中冲突的值不会生效。
+- **条件覆盖键**：传了 `-icon` 才覆盖 `CFBundleIconFile`（不传则保留自定义 plist 值）；`-lsui-element` 为 true 才写入 `LSUIElement=true`；传了 `-document-types` 才覆盖 `CFBundleDocumentTypes`。
+- **其他自定义键原样保留**：例如 `NSHumanReadableCopyright`、`CFBundleURLTypes`、`LSApplicationCategoryType`、各类隐私用途说明 `NS*UsageDescription` 均按原始类型保留。
 
-## 覆盖保护与失败安全
+### 图标、签名校验与严格原子替换
 
-- 构建、资源写入、签名和签名验证全部在输出目录同级的临时 staging 目录中完成；全部成功后才替换旧的输出 `.app`。如果编译、签名或验证失败，**原来的 `.app` 保持不变**（有伪 `go`/`codesign`/`lipo` 工具失败注入测试覆盖）。当前发布替换动作是 `os.RemoveAll` 后 `os.Rename`：若新包已就绪但 `Rename` 本身发生底层文件系统错误，旧包可能已被删除，严格事务式交换列入后续路线图加固项。
-- 若输出路径已存在，打包器会拒绝符号链接、普通文件，以及缺少 `Contents/Info.plist` 的普通目录，避免把同名的普通资料文件夹当作旧 bundle 删除。每次成功重建都会清理旧 bundle 里残留的资源文件。
-- 打包成功后在终端会输出最终 `.app` 的绝对路径。
+- **图标双重校验**：`-icon` 先校验 `icns` magic（`icns` 4 字节头）、头部声明长度与文件大小完全一致、每个 chunk 长度边界合法，再在编译前调用系统 `iconutil -c iconset` 实转一次以确认内部图标数据有效——仅改扩展名的文本文件或损坏的 PNG 会被提前拒绝。
+- **codesign 参数与顺序**：`codesign --force [--options runtime] [--timestamp] [--entitlements <file>] --sign <identity> <bundle>`（按该顺序、独立 argv 传递），签名后自动执行 `codesign --verify --deep --strict <bundle>`（DMG 验签用 `--strict`）。ad-hoc `-` 与自定义 `-entitlements` 组合在当前 macOS 可通过 codesign，但仅适合本机调试，不能通过其他 Mac 的 Gatekeeper。
+- **严格原子替换**：编译、图标/Info.plist 写入、签名与验签全部在输出 `.app` 同级目录下的 `.kite-bundle-*` staging 目录中完成。替换前再次复核目标必须是带 `Contents/Info.plist` 标记的非符号链接目录：
+  - 目标不存在：`rename(staging, target)`。
+  - 目标已存在：先 `rename(target, backup)` 到同级 `.kite-backup-*` 目录 → 再 `rename(staging, target)`。第二步失败立即 `rename(backup, target)` 回滚旧包；若回滚本身也失败，**绝不删除备份目录**，并在错误中输出备份绝对路径供人工恢复。成功后清理备份与 staging。任何编译/签名/重命名失败都不会破坏原有可用 bundle。
 
-## 验证打包产物
+### 应用版本注入与解析
 
-CLI 和 `internal/bundle` 测试会在每次签名后自动执行严格校验。也可以手动检查：
+根包导出可链接期覆盖变量 `Version`（`var Version = ""`）与 `func ResolveVersion() string`。解析优先级为：
+
+1. `Version` 非空：返回 `strings.TrimSpace(Version)`（通过 `-ldflags "-X github.com/amuluze/kite.Version=1.2.3"` 或 `-ldflags` 同时传 `-X main.version=...` 注入）。
+2. `Version` 为空时读取 `debug.ReadBuildInfo().Main.Version`：非空且非 `(devel)` 时返回该 Go module 版本（`go install module@tag` 构建时有效）。
+3. 其余情况（本地 `go run`/`go build` 开发构建）返回 `"dev"`。
+
+`kite build -ldflags` 不替你自动注入 `kite.Version`，由调用方显式指定以避免覆盖用户自己的 `-X main.version=...` 约定。
+
+## `kite dmg`：生成 DMG
 
 ```sh
-APP=dist/Counter.app
-plutil -lint "$APP/Contents/Info.plist"
-codesign --verify --strict --verbose=2 "$APP"
-go version -m "$APP/Contents/MacOS/Kite-Counter" | grep CGO_ENABLED
+kite dmg -o dist/MyApp-universal2.dmg -volname "MyApp" \
+  -fs HFS+ -sign "Developer ID Application: Your Org (TEAMID)" \
+  dist/MyApp.app
 ```
 
-打包测试覆盖：端到端构建一个临时 Go module，强制把环境 `CGO_ENABLED=1` 覆盖回 `0`，运行生成的可执行文件核对输出；检查 `go version -m` 含 `CGO_ENABLED=0`、plist 字段与图标复制、二次重建清理陈旧文件；并使用 `-sign -` 生成 ad-hoc 签名 bundle 后通过 `codesign --verify --strict` 并再次运行签名后的二进制。失败注入测试用临时 PATH 中的伪 `go`/`codesign`/`lipo` 脚本确认外部工具确实被调用后失败，并断言旧有效 bundle 二进制哈希不变且 staging 目录被清理。
+`kite dmg` 要求至少一个位置参数 `<App.app> [more App.app ...]`，缺少位置参数时退出码为 `2`。底层函数为 `internal/bundle.CreateDMG`。
 
-## 当前边界
+### kite dmg 参数
 
-- 只能在 **macOS 主机**上构建 `.app`（非 macOS 调用 `bundle.Build` 返回明确错误；非 macOS 构建 CLI 本身可以通过编译检查）。
-- 默认生成单一架构二进制（默认主机 `GOARCH`，也可用环境变量 `GOARCH` 交叉编译纯 Go 二进制）；传 `-universal` 时构建 arm64 与 x86_64 两份并用 `lipo` 合并为 universal2，合并发生在 codesign 签名之前，因此签名覆盖全部架构切片。
-- ad-hoc 签名适合本机运行，不能通过其他 Mac 的 Gatekeeper 分发检查。使用 `"Developer ID Application: ..."` 身份可完成基础 codesign，但 **hardened runtime / entitlements 自定义参数、Apple 公证（notarytool）与 staple、DMG/安装器制作** 尚未集成；需要这些步骤时可在生成 `.app` 后自行执行 `codesign`、`xcrun notarytool` 与 `stapler`。
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `-dir` | `.` | 工作目录；相对 `-o` 和相对 `.app` 路径均相对此目录解析。 |
+| `-format` | `UDZO` | `hdiutil create -format` 镜像格式代码（4 位大写字母或数字，默认压缩 `UDZO`）。 |
+| `-fs` | `HFS+` | DMG 文件系统：默认 `HFS+`（跨 macOS 版本兼容性最好），也可选 `APFS`；其余值在预检拒绝。 |
+| `-o` | `""` | 输出 `.dmg` 路径（省略 `.dmg` 自动补上）；`""` 默认取第一个 App 名的 `<AppName>.dmg`（位于 `-dir` 下）。 |
+| `-sign` | `""` | 可选 DMG `codesign` 签名身份；`""` 表示不签名 DMG 镜像本身。签名后自动运行 `codesign --verify --strict`。 |
+| `-timestamp` | `auto` | 三态 DMG 时间戳参数：`auto` 下非空且非 `-` 的签名身份默认加 `--timestamp`，ad-hoc `-` 不加。 |
+| `-volname` | `""` | DMG 卷名；`""` 默认取第一个 App 去掉 `.app` 的名称。拒绝 `/`、`\`、控制换行符、以 `-` 开头及超过 255 字符的名称。 |
+
+**安全与失败语义**：
+
+- 每个输入 `.app` 必须是存在、非符号链接且包含 `Contents/Info.plist` 的 bundle；同名多个 `.app` 会冲突被拒绝。名为 `Applications.app`（或与 `Applications` 同名的 `.app`）会与 DMG 根目录的 `/Applications` 链接冲突，同样拒绝。
+- staging 源目录由打包器自己新建，里面固定创建指向 `/Applications` 的符号链接并复核 `readlink` 结果等于 `/Applications`——绝不使用用户传入的任意链接目标。
+- `-o` 若已存在，只允许是**普通 `.dmg` 文件**；拒绝覆盖目录或符号链接，也拒绝把 DMG 写到源 `.app` 内部（防止递归自包含）。
+- 所有写入与 `hdiutil create` 都在同级 `.kite-dmg-*` staging 目录中完成，随后运行 `hdiutil verify`，可选 `codesign`，全部通过后用同文件系统 `os.Rename` 原子替换已有普通 `.dmg` 文件。任一步失败旧 `.dmg` 原封不动，staging 自动清理。
+- 说明：当前 macOS 上 `hdiutil create` 在 stderr 输出一条 `hdiutil create` 语法弃用提示（推荐未来改用 `diskutil image ...`），属于系统工具的非阻断警告，命令退出码为 `0` 时正常继续。
+
+## `kite notarize`：公证、staple 与 Gatekeeper 评估
+
+```sh
+# 方式 A：使用预先创建的钥匙串 profile（推荐用 notarytool store-credentials 创建，密码不进脚本）
+kite notarize -keychain-profile my-notary-profile -timeout 30m dist/MyApp-universal2.dmg
+
+# 方式 B：App Store Connect API Key（CI 非交互推荐）
+kite notarize --key AuthKey.p8 --key-id KEY1234567 --issuer 69a6de7e-xxxx-xxxx-xxxx-xxxxxxxxxxxx dist/MyApp.dmg
+```
+
+Go `flag` 解析器同时接受单横线 `-key` 与双横线 `--key` 两种写法。位置参数要求**恰好 1 个** `<App.app|file.dmg>`，缺失或多余位置参数退出码为 `2`。
+
+### kite notarize 参数
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `-dir` | `.` | 工作目录；相对目标路径与相对 `-key` 私钥文件路径都相对此目录解析。 |
+| `-issuer` | `""` | App Store Connect Issuer ID（UUID）；API Key 模式三件套之一。 |
+| `-key` | `""` | App Store Connect API `.p8` 私钥文件路径（仅把文件路径传给 `notarytool --key`，私钥文件内容绝不打印或放入 argv）。须同时给 `-key-id` 与 `-issuer`。 |
+| `-key-id` | `""` | App Store Connect API Key ID；与 `-key`、`-issuer` 一起使用。 |
+| `-keychain-profile` | `""` | `notarytool` 钥匙串 profile 名称（CI 可用 `xcrun notarytool store-credentials` 在临时 keychain 中预建）。与 `-key`/`-key-id`/`-issuer` 互斥。 |
+| `-timeout` | `30m0s` | `notarytool wait` 有界等待时长（Go duration 值，如 `30m`、`1h`、`90s`；必须为不小于 1 秒的整秒数，且 `notarytool` 参数会格式化为整数+单一 `s`/`m`/`h` 后缀）。 |
+
+**凭据安全规则**：
+
+- 只支持 `keychain-profile` 或完整的 `key`/`key-id`/`issuer` 三件套，二者互斥；少传任意一项 API Key 字段或两者同时传都会报错退出（退出码 `1`）。没有任何合法凭据时也直接报错。
+- **故意不提供 `--password` / `-password` flag**：把 app-specific password 写在命令行参数里会暴露在 `ps` 进程列表和 CI 日志中；传入 `-password` 会作为未定义参数被 `flag` 拒绝并以退出码 `2` 结束。交互式本机创建 profile 请使用 `xcrun notarytool store-credentials`（它会走安全提示）。
+
+**执行顺序与可恢复超时**：
+
+1. 预检目标路径：`.app` 必须是含 `Contents/Info.plist` 的非符号链接目录；`.dmg` 必须是普通文件。目标不合法时在任何外部工具调用前退出。
+2. `.dmg` 直接作为提交归档；`.app` 先用 `ditto -c -k --keepParent <App.app> <临时zip>` 打成 zip 包再提交，但后续 staple/validate/spctl 仍作用于原 `.app`（临时 zip 用后清理）。
+3. 执行 `xcrun notarytool submit <archive> <凭据> --output-format json --no-progress`，解析返回 JSON 的 `id`（submission UUID）。
+4. 执行 `xcrun notarytool wait <id> <凭据> --timeout <时长>`（外层 Go context 额外加 2 分钟进程退出余量），随后查询 `xcrun notarytool info <id> <凭据> --output-format json --no-progress` 以 JSON `status` 为准。
+5. **只有 `status` 为 `Accepted`**（忽略大小写比较）才依次执行 `xcrun stapler staple <target>` → `xcrun stapler validate <target>` → Gatekeeper `spctl`：`.app` 运行 `spctl -a -t exec -vv <App.app>`，`.dmg` 运行 `spctl -a -t open --context context:primary-signature -vv <file.dmg>`。任何一步失败立即短路，后续工具不再执行。
+6. 一旦拿到 submission ID，无论后续成功还是失败都会返回 `SubmissionID`；CLI 在 stderr 输出 `notary submission id: <uuid>`，并在超时时提示使用 `notarytool info`/`wait` **续查同一 submission**，而不是重复上传归档。成功时 stdout 输出 `<submissionID>\tAccepted`。
+
+## 在 CI 中分发：`.github/workflows/release.yml`
+
+仓库新增 [release.yml](https://github.com/amuluze/kite/blob/main/.github/workflows/release.yml) 流水线（与 `ci.yml` 并存）：
+
+- **触发方式**：仅 `push` tag `v*` 与手动 `workflow_dispatch`（输入 `dry_run`，默认 `true`）。**没有 `pull_request` 触发器**，fork PR 永远无法运行发布 job。
+- **三个 job 与权限隔离**：
+  - 顶层 `permissions` 默认 `contents: read`。
+  - `preflight`（`ubuntu-latest`，`contents: read`）：在 `push` tag 事件下校验严格 semver（支持 `v0.8.0` 与 `v0.8.0-alpha.1` 这类预发布 semver，拒绝 `vlatest`）、tag commit 是 `origin/main` 的祖先、`README.md` 中 ``当前版本：`tag` `` 与 tag 完全一致、该 commit 上 `go` 与 `docs` 两个必需 CI check 的最新状态均为 `completed` + `success`、同名 GitHub Release 不存在（存在即失败，拒绝静默覆盖已发布资产）。手动 `workflow_dispatch` 跳过 tag 检查，只跑 dry-run。
+  - `dry-run`（`macos-15-intel`，`contents: read`）：跑 `internal/bundle` 与 `cmd/kite` 的伪工具契约测试，并真实构建 ad-hoc universal2 `.app` 和未签名 DMG、执行 `lipo -verify_arch`、`codesign --verify --deep --strict`、`hdiutil verify` 和 `SHA256SUMS`。**不导入证书、不创建公开 Release**，用于验证打包流水线本身可用。
+  - `build-signed`（`macos-15-intel`，`needs: [preflight, dry-run]`，`if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')`）：绑定 GitHub Environment `release`（建议在仓库 Settings → Environments → `release` 配置必需维护者审批与 tag 保护规则）并拥有 `contents: write` 权限；只有 `push` tag 事件且通过前两道门禁才运行。
+
+**`release` Environment 需要配置的 secrets**：
+
+| Secret 名 | 必填 | 说明 |
+| --- | --- | --- |
+| `APPLE_CERT_P12_BASE64` | 是 | Developer ID Application 证书的 `.p12` 导出文件经 base64 编码后的字符串（macOS 可用 `base64 -i cert.p12` 生成）。 |
+| `APPLE_CERT_P12_PASSWORD` | 是 | 导出 `.p12` 时的密码（通过 `security import ... -P` 传给 `security` 参数，不经 shell 命令字符串拼接、脚本首行 `set +x` 关闭 trace）。 |
+| `NOTARY_KEY_P8_BASE64` | 是 | App Store Connect API Key `.p8` 文件的 base64 内容，写入临时 `0700` 目录下 `0600` 权限文件后传给 `notarytool --key`。 |
+| `NOTARY_KEY_ID` | 是 | App Store Connect API Key ID。 |
+| `NOTARY_ISSUER` | 是 | App Store Connect Issuer UUID。 |
+| `DEVELOPER_ID_APPLICATION` | 否 | 显式指定 `codesign` identity 全称（如 `Developer ID Application: Example Org (ABCDE12345)`）；留空时脚本从临时 keychain 的 `security find-identity` 自动提取 `Developer ID Application: ...` 项。 |
+| `ENTITLEMENTS_PLIST_BASE64` | 否 | 可选自定义 entitlements XML plist 的 base64 内容；非空时解码到临时文件并给 `kite build` 传 `-entitlements`。 |
+
+**签名与发布步骤中的安全机制**：
+
+- 临时 keychain 建在 `$RUNNER_TEMP/kite-release`（权限 `0700`）内，密码由每次运行的 `openssl rand -hex 32` 随机生成且从不打印；解码的 `.p12`、`.p8`、entitlements 也放在该私有目录内。导入证书后执行 `security set-key-partition-list -S apple-tool:,apple:` 避免非交互 codesign 弹出钥匙串授权框。
+- 清理使用 shell `trap cleanup EXIT` 兜底：无论构建、签名、公证还是 `spctl` 哪一步失败退出，都会 `security delete-keychain` 删除临时 keychain 并 `rm -rf` 整个临时目录。紧随其后的 `Assert temporary keychain removed` 步骤带 `if: always()`，再次断言临时目录已不存在且 keychain 不在 user 搜索列表中。
+- 公证完成后脚本还会对 `.app` 运行 `stapler staple`/`validate`（向 Apple 服务器拉取该已签发票据，不重复上传），产出 `.dmg` 与 `.zip` 两种安装包，并用 `go version -m` 生成 `sbom.txt`、用 `shasum -a 256` 生成 `SHA256SUMS`。
+- `Publish GitHub Release from verified artifacts` 独立步骤在成功后才运行（`if: success()`），执行前再次检查同名 Release 是否存在（存在即退出失败），调用 `gh release create` 时**绝不带 `--clobber`**。含 `-` 的 tag（如 `v0.8.0-alpha.1`）自动加 `--prerelease`。上传文件为 `Kite-<version>-universal2.dmg`、`Kite-<version>-universal2.zip`、`SHA256SUMS`、`sbom.txt`。
+- 无 Apple 证书时，`.github/workflows/release.yml` 的安全性由 `internal/bundle/release_workflow_test.go` 在常规 `ci.yml` 的 `go test ./...` 中守护：测试静态断言权限与 secrets 隔离、无 `--clobber`/`--password`，并提取上述实际 bash 步骤脚本在伪工具环境中实跑，验证成功与注入失败两种情况下临时 keychain 和 `.p12` 都被清理、输出不含秘密内容、同名 Release 存在时不调用 `gh release create`。
+- 手动 dry-run 触发方式（需已登录有权限的 `gh` 并获授权）：`gh workflow run release.yml --ref main -f dry_run=true`。正式分发 tag 需先确认 `main` 对应提交 CI 全绿且 `README.md` 版本已对齐。
+
+## 验证方式与当前边界
+
+本机手动检查打包与 DMG 产物：
+
+```sh
+plutil -lint dist/MyApp.app/Contents/Info.plist
+codesign --verify --deep --strict --verbose=2 dist/MyApp.app
+codesign -d --entitlements :- dist/MyApp.app
+go version -m dist/MyApp.app/Contents/MacOS/* | grep CGO_ENABLED
+lipo dist/MyApp.app/Contents/MacOS/* -verify_arch arm64
+lipo dist/MyApp.app/Contents/MacOS/* -verify_arch x86_64
+hdiutil verify dist/MyApp-universal2.dmg
+```
+
+测试覆盖矩阵（遵循 `TEST.md` 四态，详细证据见仓库 `.plans/v0-8-0-distribution-release.md`）：
+
+- **已通过自动化测试覆盖**：Info.plist 合并优先级与类型保留、非法 entitlements 拒绝、默认 `LSMinimumSystemVersion=12.0` 与 `<12.0` 拒绝、`icns` magic/长度与 `iconutil` 双重校验、原子替换三次 rename（移动旧包/发布新包/回滚）逐级失败注入、DMG 伪工具顺序与失败保留旧镜像、真实 `hdiutil` 生成/校验/只读挂载并在挂载卷内运行可执行文件、公证凭据互斥与伪 `notarytool`/`stapler`/`spctl` 顺序和短路、超时 submission ID 传递、临时 keychain 脚本清理与秘密零泄漏契约、CLI 参数与 `packaging.md` 门禁对账。
+- **不可验证（当前环境不具备条件）**：真实 `Developer ID Application` 证书签名后的 Apple 公证服务提交、真实 `stapler staple` 票据下载、在带 quarantine 属性的干净 macOS 用户或虚拟机上双击 DMG 后 Gatekeeper 直接放行，以及在 Intel Mac 与 Apple Silicon（含 Rosetta）上分别实跑正式分发产物。这些步骤需要有效的 Apple Developer Program 证书与公证凭据（以及受保护的 `release` Environment secrets），无凭据环境绝不能写成已通过。源码 `go test` 与 dry-run 通过不代表公证产物已通过 Gatekeeper。
+- **非目标**：Windows 安装包/签名、Mac App Store 沙盒打包上传、像素级自定义 DMG 背景布局与 `.DS_Store` 定位（不依赖 Python/`osascript`）、自动更新（路线图归入 v1.0）。

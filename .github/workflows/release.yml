@@ -1,0 +1,279 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build ad-hoc/unsigned artifacts only (no signing certificate import, no GitHub Release)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kite-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Verify tag ancestry CI and non-overwrite
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF#refs/tags/}"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$'; then
+              echo "::error::Tag '$TAG' is not a strict semver tag like v0.8.0 or v0.8.0-alpha.1"
+              exit 1
+            fi
+            git fetch --no-tags origin main
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::Tag commit $GITHUB_SHA is not on origin/main; refusing release"
+              exit 1
+            fi
+            if ! grep -Fq "当前版本：\`$TAG\`" README.md; then
+              echo "::error::README.md current version does not match tag $TAG"
+              exit 1
+            fi
+            CHECKS_JSON="$(gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?per_page=100")"
+            GO_OK="$(printf '%s' "$CHECKS_JSON" | jq '[.check_runs[] | select(.name=="go")] | max_by(.id) | .status=="completed" and .conclusion=="success"')"
+            DOCS_OK="$(printf '%s' "$CHECKS_JSON" | jq '[.check_runs[] | select(.name=="docs")] | max_by(.id) | .status=="completed" and .conclusion=="success"')"
+            if [ "$GO_OK" != "true" ] || [ "$DOCS_OK" != "true" ]; then
+              echo "::error::Required go and docs CI checks must be completed and successful on $GITHUB_SHA (go=$GO_OK docs=$DOCS_OK)"
+              exit 1
+            fi
+            if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+              echo "::error::Release $TAG already exists; refusing to overwrite published release assets"
+              exit 1
+            fi
+            echo "Preflight passed for tag $TAG on commit $GITHUB_SHA"
+          else
+            echo "Manual workflow_dispatch dry-run; tag-only release gates skipped (no signed release will be published)"
+          fi
+
+  dry-run:
+    runs-on: macos-15-intel
+    needs: [preflight]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Run packaging contract tests
+        run: CGO_ENABLED=0 go test ./internal/bundle ./cmd/kite -count=1
+      - name: Build unsigned universal2 dry-run app and DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CGO_ENABLED=0
+          go run ./cmd/kite build -universal -sign - -version 0.8.0 -build-version 1 -o dist/dry-run/KiteCounter.app ./examples/counter
+          go run ./cmd/kite dmg -o dist/dry-run/KiteCounter-unsigned-universal2.dmg -volname "Kite Counter" dist/dry-run/KiteCounter.app
+          lipo dist/dry-run/KiteCounter.app/Contents/MacOS/KiteCounter -verify_arch arm64
+          lipo dist/dry-run/KiteCounter.app/Contents/MacOS/KiteCounter -verify_arch x86_64
+          codesign --verify --deep --strict dist/dry-run/KiteCounter.app
+          hdiutil verify dist/dry-run/KiteCounter-unsigned-universal2.dmg
+          cd dist/dry-run && shasum -a 256 *.dmg > SHA256SUMS
+          echo "Unsigned dry-run artifacts verified (no Apple certificate imported, no public Release created)" >> "$GITHUB_STEP_SUMMARY"
+
+  build-signed:
+    runs-on: macos-15-intel
+    needs: [preflight, dry-run]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    environment: release
+    permissions:
+      contents: write
+    env:
+      APP_PACKAGE: ./examples/counter
+      APP_NAME: Kite Counter
+      APP_BUNDLE_ID: com.amuluze.kite.counter
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Validate release signing secrets
+        shell: bash
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_P12_PASSWORD: ${{ secrets.APPLE_CERT_P12_PASSWORD }}
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          set -euo pipefail
+          set +x
+          for name in APPLE_CERT_P12_BASE64 APPLE_CERT_P12_PASSWORD NOTARY_KEY_P8_BASE64 NOTARY_KEY_ID NOTARY_ISSUER; do
+            eval "val=\${$name:-}"
+            if [ -z "$val" ]; then
+              echo "::error::Required release secret $name is empty in the 'release' Environment"
+              exit 1
+            fi
+          done
+          echo "All required signing and notarization secrets are present (values never printed)"
+      - name: Setup temporary keychain and build signed artifacts
+        shell: bash
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_P12_PASSWORD: ${{ secrets.APPLE_CERT_P12_PASSWORD }}
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          DEVELOPER_ID_APPLICATION: ${{ secrets.DEVELOPER_ID_APPLICATION }}
+          ENTITLEMENTS_PLIST_BASE64: ${{ secrets.ENTITLEMENTS_PLIST_BASE64 }}
+        run: |
+          set -euo pipefail
+          set +x
+          export CGO_ENABLED=0
+          WORK_DIR="$RUNNER_TEMP/kite-release"
+          KC="$WORK_DIR/build.keychain-db"
+          P12_FILE="$WORK_DIR/cert.p12"
+          API_KEY_FILE="$WORK_DIR/AuthKey.p8"
+          ENT_PLIST="$WORK_DIR/entitlements.plist"
+          MOUNT_DIR="$WORK_DIR/mnt"
+          KEYCHAIN_PASS="$(openssl rand -hex 32)"
+
+          cleanup() {
+            set +e
+            if [ -d "$MOUNT_DIR" ]; then
+              hdiutil detach -force "$MOUNT_DIR" >/dev/null 2>&1 || true
+            fi
+            security delete-keychain "$KC" >/dev/null 2>&1 || true
+            rm -rf "$WORK_DIR"
+          }
+          trap cleanup EXIT
+
+          rm -rf "$WORK_DIR"
+          mkdir -p -m 700 "$WORK_DIR" "$MOUNT_DIR" dist/release
+          rm -f dist/release/*
+
+          printf '%s' "$APPLE_CERT_P12_BASE64" | base64 -D > "$P12_FILE"
+          printf '%s' "$NOTARY_KEY_P8_BASE64" | base64 -D > "$API_KEY_FILE"
+          chmod 600 "$P12_FILE" "$API_KEY_FILE"
+          if [ -n "${ENTITLEMENTS_PLIST_BASE64:-}" ]; then
+            printf '%s' "$ENTITLEMENTS_PLIST_BASE64" | base64 -D > "$ENT_PLIST"
+            chmod 600 "$ENT_PLIST"
+          fi
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KC"
+          security import "$P12_FILE" -k "$KC" -P "$APPLE_CERT_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASS" "$KC"
+          EXISTING_KCS="$(security list-keychains -d user | tr -d '"' | tr '\n' ' ')"
+          security list-keychains -d user -s "$KC" $EXISTING_KCS
+
+          IDENTITY="${DEVELOPER_ID_APPLICATION:-}"
+          if [ -z "$IDENTITY" ]; then
+            IDENTITY="$(security find-identity -v -p codesigning "$KC" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)"
+          fi
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No 'Developer ID Application' identity found in temporary keychain"
+            exit 1
+          fi
+
+          TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+          SHORT_VERSION="${VERSION%%-*}"
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER:-1}"
+          KITE_BIN="$WORK_DIR/kite"
+
+          go build -o "$KITE_BIN" ./cmd/kite
+          if [ -f "$ENT_PLIST" ]; then
+            APP_OUT="$("$KITE_BIN" build -universal -sign "$IDENTITY" -hardened-runtime -timestamp -name "$APP_NAME" -id "$APP_BUNDLE_ID" -version "$SHORT_VERSION" -build-version "$BUILD_NUMBER" -entitlements "$ENT_PLIST" -ldflags "-X github.com/amuluze/kite.Version=$VERSION" -o dist/build/KiteApp.app "$APP_PACKAGE")"
+          else
+            APP_OUT="$("$KITE_BIN" build -universal -sign "$IDENTITY" -hardened-runtime -timestamp -name "$APP_NAME" -id "$APP_BUNDLE_ID" -version "$SHORT_VERSION" -build-version "$BUILD_NUMBER" -ldflags "-X github.com/amuluze/kite.Version=$VERSION" -o dist/build/KiteApp.app "$APP_PACKAGE")"
+          fi
+
+          DMG_OUT="dist/release/Kite-${VERSION}-universal2.dmg"
+          "$KITE_BIN" dmg -o "$DMG_OUT" -volname "$APP_NAME" -sign "$IDENTITY" "$APP_OUT"
+          "$KITE_BIN" notarize -key "$API_KEY_FILE" -key-id "$NOTARY_KEY_ID" -issuer "$NOTARY_ISSUER" -timeout 30m "$DMG_OUT"
+
+          # Attach ticket to the app bundle too (ticket already issued on Apple
+          # servers for this DMG's content; staple fetches by ticket/CDHash).
+          xcrun stapler staple "$APP_OUT"
+          xcrun stapler validate "$APP_OUT"
+          codesign --verify --deep --strict "$APP_OUT"
+          lipo "$APP_OUT"/Contents/MacOS/* -verify_arch arm64
+          lipo "$APP_OUT"/Contents/MacOS/* -verify_arch x86_64
+
+          # Verify Gatekeeper directly on the app inside the notarized DMG.
+          hdiutil attach -readonly -nobrowse -mountpoint "$MOUNT_DIR" "$DMG_OUT"
+          MOUNTED_APP="$(find "$MOUNT_DIR" -maxdepth 1 -name '*.app' -type d | head -1)"
+          if [ -z "$MOUNTED_APP" ]; then
+            echo "::error::No .app found inside mounted notarized DMG"
+            exit 1
+          fi
+          spctl -a -t exec -vv "$MOUNTED_APP"
+          hdiutil detach "$MOUNT_DIR"
+
+          ZIP_OUT="dist/release/Kite-${VERSION}-universal2.zip"
+          ditto -c -k --keepParent "$APP_OUT" "$ZIP_OUT"
+          go version -m "$APP_OUT"/Contents/MacOS/* > dist/release/sbom.txt 2>/dev/null || go list -m all > dist/release/sbom.txt
+          (cd dist/release && shasum -a 256 *.dmg *.zip > SHA256SUMS)
+          echo "Signed, notarized and stapled artifacts ready in dist/release"
+
+      - name: Assert temporary keychain removed
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK_DIR="$RUNNER_TEMP/kite-release"
+          if [ -e "$WORK_DIR" ]; then
+            echo "::error::Temporary release work directory still exists after signing step: $WORK_DIR"
+            exit 1
+          fi
+          if security list-keychains -d user | grep -q 'kite-release'; then
+            echo "::error::Temporary release keychain still registered in user search list"
+            exit 1
+          fi
+          echo "Temporary keychain and decoded secrets cleanup verified"
+
+      - name: Publish GitHub Release from verified artifacts
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists; refusing to overwrite published release"
+            exit 1
+          fi
+          NOTES="$RUNNER_TEMP/kite-release-notes-$GITHUB_RUN_ID.md"
+          cat > "$NOTES" <<EOF
+          Kite $TAG — signed, notarized universal2 distribution of Kite.
+
+          - Artifacts: DMG (recommended), ZIP (.app) and SHA256SUMS checksums, sbom.txt (go version -m dependency list).
+          - Compatibility and migration notes: see README.md and website/src/content/docs/docs/packaging.md on main.
+
+          Source-only framework users: go get github.com/amuluze/kite@$TAG
+          EOF
+          PRE_FLAG=""
+          case "$TAG" in
+            *-*) PRE_FLAG="--prerelease" ;;
+          esac
+          # shellcheck disable=SC2086
+          gh release create "$TAG" --repo "$REPO" --title "Kite $TAG" --notes-file "$NOTES" $PRE_FLAG \
+            "dist/release/Kite-${VERSION}-universal2.dmg" \
+            "dist/release/Kite-${VERSION}-universal2.zip" \
+            dist/release/SHA256SUMS \
+            dist/release/sbom.txt

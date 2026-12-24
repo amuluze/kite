@@ -31,7 +31,7 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 
 - 状态：代码以 `CGO_ENABLED=0 go test ./...` 与 `CGO_ENABLED=0 go build ./...` 退出码为准；文档站以 `cd website && npm run doc:check` 退出码为准（CI 在 `.github/workflows/ci.yml` 自动执行两者）
 - 检查目标：`ui`、`internal/macos`、`cmd/kite`、根 API、`examples/counter`、`examples/gallery` 与 `website/`
-- `doc:check` 覆盖内容：门禁反例自测（`scripts/*.test.mjs`）→ 源级结构与 `go doc` 对账（`check-docs.mjs`：sidebar/卡片双向覆盖、页面契约、源码/本地链接、函数签名与 struct 字段）→ `astro check` → `astro build` → 产物链接与 `#` 锚点扫描（`check-links.mjs`）
+- `doc:check` 覆盖内容：门禁反例自测（`scripts/*.test.mjs`）→ 源级结构、`go doc` 与 CLI 参数对账（`check-docs.mjs`：sidebar/卡片双向覆盖、页面契约、源码/本地链接、函数签名与 struct 字段，以及 `kite __flags-json` 参数名/默认值与 `packaging.md` 三张表逐项核对）→ `astro check` → `astro build` → 产物链接与 `#` 锚点扫描（`check-links.mjs`）
 - 建议：`ui` 行为变化先补 `Tester` 用例；原生后端变化运行 `internal/macos` 测试并实机启动示例；文档、公开 API 或站点内容变化在 `website/` 运行 `npm run doc:check`
 
 ## 关键目录
@@ -41,13 +41,13 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `kite.go`、`app_darwin.go`、`app_other.go` | `Config`、`App`、`Window`、`Run` 与平台装配 |
 | `ui/` | 信号/绑定、元素与组件、样式与主题、布局、场景、事件引擎、无窗口 Tester |
 | `internal/macos/` | purego + Objective-C Runtime 的 AppKit 窗口/事件；CoreGraphics/CoreText 绘制与度量 |
-| `cmd/kite/` | 纯 Go 打包 CLI 入口（`kite build` 参数解析与命令行输出） |
-| `internal/bundle/` | 打包实现：`.app` 与 `Info.plist` 生成、构建环境隔离、`universal2` lipo 合并、codesign 签名、staging 构建验签后替换与目录覆盖保护 |
+| `cmd/kite/` | 纯 Go 打包 CLI 入口（`kite build`、`kite dmg`、`kite notarize` 子命令与共享 FlagSet 解析） |
+| `internal/bundle/` | 打包与分发实现：`.app`/`Info.plist` 合并、entitlements/hardened runtime/timestamp codesign、`universal2` lipo 合并、DMG（hdiutil）生成、notarytool 公证与 staple/spctl、rename+备份回滚严格原子替换与目录覆盖保护 |
 | `examples/counter/` | 参考应用，覆盖计数、文本输入、勾选、滑块与 `Show` |
 | `examples/gallery/` | 综合示例应用，覆盖 Tabs、Select、Slider.Step、Progress、混合态 Checkbox、RichText 链接、静态文本选择与菜单栏/右键菜单 |
 | `website/` | Astro 6 + Starlight 0.40 默认预设中文文档站：首页、指南、组件目录/详情、API、案例；内容在 `src/content/docs/` |
 | `website/README.md` | 文档站命令、Starlight 内容维护、链接门禁、容器部署与品牌资产约定 |
-| `.github/workflows/` | GitHub Actions CI（Go 检查与文档站 `doc:check`） |
+| `.github/workflows/` | GitHub Actions：`ci.yml`（Go 检查与文档站 `doc:check`）与 `release.yml`（tag preflight、无证书 dry-run、`release` Environment 签名公证发布） |
 | `.omp/skills/` | 已安装的 Agent 技能集（domain、brainstorm、plan、implement、finish 等） |
 
 ## 开发命令
@@ -72,8 +72,10 @@ go version -m /tmp/kite-counter | grep CGO_ENABLED
 # 打包 CLI 与测试
 CGO_ENABLED=0 go test ./cmd/kite ./internal/bundle
 go run ./cmd/kite build -h
+go run ./cmd/kite dmg -h
+go run ./cmd/kite notarize -h
 
-# 文档站（Astro 6 + Starlight 0.40 默认预设；Node >= 22.12；CI 以 bun.lock 锁定安装；需本机 Go 供 go doc 对账）
+# 文档站（Astro 6 + Starlight 0.40 默认预设；Node >= 22.12；CI 以 bun.lock 锁定安装；需本机 Go 供 go doc 与 CLI 参数对账）
 cd website
 bun install --frozen-lockfile
 npm run check
@@ -113,4 +115,4 @@ npm run doc:check    # 门禁自测 + 源级对账 + 类型检查 + 构建 + 站
 
 ## 发布与版本
 
-当前版本为 `v0.7.0`（首发公开 tag 为 `v0.1.0`），采用 Apache License 2.0（见 `LICENSE`）。分发形式为源码与 Go module（GitHub Release 附源码归档与发行说明），在 pre-1.0 版本不分发未公证 `.app`。内置 `kite build` 已支持 `.app` 打包、`universal2` 合并与 ad-hoc/指定 identity 的 codesign 签名校验；Developer ID 公证、DMG、签名 Release 流水线与自动更新尚未集成。后续 P1–P3 版本迭代方案见 `.plans/roadmap-v0-2-v1.md`。
+当前版本为 `v0.8.0`（首发公开 tag 为 `v0.1.0`），采用 Apache License 2.0（见 `LICENSE`）。分发形式以源码与 Go module 为基础；仓库已内置 `kite build`（hardened runtime/timestamp/entitlements、Info.plist 合并、默认 `LSMinimumSystemVersion=12.0`、真实 icns 校验与 rename+备份回滚严格原子替换）、`kite dmg`（HFS+/APFS DMG 与 `/Applications` 链接）、`kite notarize`（keychain profile 或 App Store Connect API Key，拒绝明文 `--password`，有界 `notarytool` 提交/wait/info Accepted/stapler/spctl 链路与 submission ID 续查）以及 `.github/workflows/release.yml`（`push` tag 且通过 preflight 与 dry-run 后使用 GitHub Environment `release` 签名公证发布，手动 `workflow_dispatch` 只跑无证书 dry-run）。没有 Apple Developer ID 证书和公证凭据的环境只能标 `不可验证`，不得把伪工具契约测试写成真实公证通过；自动更新尚未实现（留待 v1.0）。后续 P1–P3 版本迭代方案见 `.plans/roadmap-v0-2-v1.md`。

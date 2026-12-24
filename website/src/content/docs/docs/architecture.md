@@ -39,7 +39,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 `ui` 不导入任何 macOS 包；`internal/macos` 只依赖 `purego`、系统框架与 `ui` 的公开类型（`Scene`、`KeyEvent`、`Color`、`FontWeight`、`TextMetrics`）。第三方无法导入 `internal/macos`，自定义后端可以直接实现 `ui.TextMeasurer` 并消费 `ui.Scene`。
 
-打包工具链独立于运行时：`internal/bundle`（纯 Go 标准库）与 `cmd/kite` 只在构建机器上运行，通过 `os/exec` 调用 Go 工具链（强制 `CGO_ENABLED=0`）生成二进制、写入转义后的 `Info.plist`（含 `NSHighResolutionCapable=true`），并在 staging 目录完成 `codesign` 与 `codesign --verify --strict` 后替换 `.app`；它们不会链接进最终应用，也不给应用引入 cgo。
+打包与分发工具链独立于运行时：`internal/bundle`（纯 Go 标准库）与 `cmd/kite` 只在构建/发布机器上运行，通过 `os/exec` 调用 Go 工具链（强制 `CGO_ENABLED=0`）生成二进制、合并自定义 XML `Info.plist`（含 `NSHighResolutionCapable=true` 与默认 `LSMinimumSystemVersion=12.0`），在 staging 目录完成 `codesign`（支持 hardened runtime、entitlements 与 timestamp）与 `codesign --verify --deep --strict` 后用同文件系统 rename+备份回滚替换 `.app`；`kite dmg` 生成含 `/Applications` 链接的 HFS+/APFS DMG，`kite notarize` 调 `xcrun notarytool`/`stapler`/`spctl` 做非明文密码的有界公证 staple，受保护的 `.github/workflows/release.yml` 负责签名分发。它们不会链接进最终应用，也不给应用引入 cgo。
 
 ## 响应式模型
 
