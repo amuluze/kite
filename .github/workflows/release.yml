@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           export CGO_ENABLED=0
-          go run ./cmd/kite build -universal -sign - -version 0.8.0 -build-version 1 -o dist/dry-run/KiteCounter.app ./examples/counter
+          go run ./cmd/kite build -universal -sign - -name KiteCounter -id com.amuluze.kite.counter.dryrun -version 0.8.0 -build-version 1 -o dist/dry-run/KiteCounter.app ./examples/counter
           go run ./cmd/kite dmg -o dist/dry-run/KiteCounter-unsigned-universal2.dmg -volname "Kite Counter" dist/dry-run/KiteCounter.app
           lipo dist/dry-run/KiteCounter.app/Contents/MacOS/KiteCounter -verify_arch arm64
           lipo dist/dry-run/KiteCounter.app/Contents/MacOS/KiteCounter -verify_arch x86_64

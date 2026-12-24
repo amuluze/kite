@@ -127,6 +127,11 @@ func TestReleaseWorkflowStaticSecurityContract(t *testing.T) {
 			t.Fatalf("build-signed block missing %q", want)
 		}
 	}
+	// dry-run hardcodes Contents/MacOS/KiteCounter in lipo; build must pin -name KiteCounter
+	// (default package-derived name is lowercase "counter", which broke tag run 51552090369).
+	if strings.Contains(dryBlock, "Contents/MacOS/KiteCounter") && !strings.Contains(dryBlock, "-name KiteCounter") {
+		t.Fatal("dry-run lipo expects MacOS/KiteCounter but kite build lacks -name KiteCounter")
+	}
 }
 
 func TestReleaseSignedStepScriptTrapAndSecretSafety(t *testing.T) {
