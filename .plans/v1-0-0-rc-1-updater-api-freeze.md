@@ -1,6 +1,6 @@
 # v1.0.0-rc.1 — 纯 Go 自动更新、全证据矩阵与 API 冻结
 
-> 状态: done（2026-12-24 完成 WP1–WP6 代码、TDD、跨语言向量、真实进程更新/回滚演练、伪工具+真实 `updatetool` 流水线契约、反向覆盖/代码块编译/sitemap 门禁、原生与 `ui` 泄漏基线、6 路破坏性变异、真实浏览器预览冒烟与文档版本收口；本轮用户仅要求「按路线图开始实现 v1.0.0-rc.1」，commit/push/PR/tag/Release 未授权标 `未执行`。`v1.0.0-rc.1` 为预发布候选版本（对应 Release 应为 `prerelease=true`），非正式 `v1.0.0`。）
+> 状态: done（2026-12-24 完成 WP1–WP6 代码、TDD、跨语言向量、真实进程更新/回滚演练、伪工具+真实 `updatetool` 流水线契约、反向覆盖/代码块编译/sitemap 门禁、原生与 `ui` 泄漏基线、6 路破坏性变异、真实浏览器预览冒烟与文档版本收口；本轮用户仅要求「按路线图开始实现 v1.0.0-rc.1」，commit/push/PR/tag/Release 未授权标 `未执行`。`v1.0.0-rc.1` 为预发布候选版本（对应 Release 应为 `prerelease=true`），非正式 `v1.0.0`。）后续用户已选 3 授权完整发布，结果见文末「发布结果补记」与对应证据行说明（文中早期未授权阶段的 `未执行` 标记为当时快照）。
 
 ## 实施摘要与偏差记录（相对开工时 Plan）
 
@@ -45,3 +45,16 @@
 3. **篡改/降级/中继攻击**：签名绑定完整 envelope 与排序 artifact 集合，`Check` 与 `Download` 双重验签，HTTPS 与 `LimitReader` 双层限长，zip-slip 与 symlink 二阶段创建防逃逸；公开 `Config` 无不安全开关。
 4. **门禁误伤或跨平台差异**：`Experimental:` 只放在非构建标签文件保证 macOS/Linux `go doc` 一致；生成标记用 MDX 兼容的 `{/* ... */}` JSX 注释（曾用 HTML `<!-- -->` 被 MDX 编译拦截后改正），生成描述文本转义 `<`/`>`/`{`/`}` HTML 实体避免 MDX JSX 误解析；代码块包装工具带 Go 单测并在 CI `doc:check` 无外部 secrets 运行。
 5. **私钥泄露**：`updatetool` 拒绝非 `0600`/symlink 私钥文件，CI 私钥只经 `env:` → `$WORK_DIR` `0600` 文件 → 用完即删 + trap 清理，有日志零泄漏契约测试与变异验证。
+
+## 发布结果补记（2026-12-24 · 用户选 3 授权完整发布并保留 `release.yml` tag 触发）
+
+| 环节 | 状态与回读证据 |
+| --- | --- |
+| 分支与 PR #11 | 分支 `feat/v1.0.0-rc.1-updater-api-freeze` 提交 `6818b2a8`（73 个变更文件）推送并开 PR #11；首轮 Ubuntu `docs` CI 暴露 Linux 桩 `type App struct{}` / `type Window struct{}` 单行形式不被多行 struct 正则识别而 `失败`（job `159371598465`）。修复 `check-docs.mjs` 兼容单行 `struct{}` 并加单测，推送前在本地用 `GOOS=linux` 模拟 `go doc`/`apidump` G2/G5 全过并交叉编译 93 段代码块全过后推送修复提交 `35249850b8f41bb25318e007c042ed1d9a29d8e3` |
+| PR #11 远端 CI（`35249850`） | `通过`：workflow run [`51566156896`](https://github.com/amuluze/kite/actions/runs/51566156896)——`go` job [`159373194682`](https://github.com/amuluze/kite/actions/runs/51566156896/job/159373194682)（`macos-15-intel` x86_64 原生实跑，Intel 池排队约 10 分钟后分机器，`success`）、`docs` job [`159373194158`](https://github.com/amuluze/kite/actions/runs/51566156896/job/159373194158)（`ubuntu-latest` 含 G5 反向覆盖、G6 代码块编译与 G7 sitemap 首次在 Linux 实跑，`success`） |
+| Squash 合并与合并提交 `main` CI | 于 `2026-12-24T10:45:38Z` squash 合入 `main`，合并提交 `e49b68a22365544a4e24d6693e75ada3fdcb7f49`。其 `main` CI run [`51568538855`](https://github.com/amuluze/kite/actions/runs/51568538855) `go` job [`159381209796`](https://github.com/amuluze/kite/actions/runs/51568538855/job/159381209796) 与 `docs` job [`159381210286`](https://github.com/amuluze/kite/actions/runs/51568538855/job/159381210286) 均 `success` 后，才执行打 tag |
+| Annotated tag `v1.0.0-rc.1` | tag object `395d6a40cf43bf035dbdea62d71ce94ec0c56641`，API 回读 `object.type=commit` 且 peel 精确等于合并提交 `e49b68a22365544a4e24d6693e75ada3fdcb7f49`；本地 tag 也已 fetch 同步且 peel 一致 |
+| 公开源码预发布 Release | [Kite v1.0.0-rc.1](https://github.com/amuluze/kite/releases/tag/v1.0.0-rc.1)（ID `495981298`）：回读 `prerelease=true`、`draft=false`、二进制资产 `assets=0`（仅源码归档；`zipball` 实测返回 `302`、网页源码 `tar.gz` 跟随重定向实测最终 `HTTP/2 200`）；显式 `make_latest=false` 且回读 `/releases/latest` 仍为正式 `v0.8.0`（`prerelease=false`）未被抢占；Release Notes 含迁移提示、验证摘要与 `不可验证`/`未执行` 非关键边界豁免声明 |
+| 保留触发的 `release.yml` 实跑结果 | workflow run [`51569436592`](https://github.com/amuluze/kite/actions/runs/51569436592)（`event=push` tag `v1.0.0-rc.1`）结论 `failure`：job `preflight`（[`159384185293`](https://github.com/amuluze/kite/actions/runs/51569436592/job/159384185293)）在「Verify tag ancestry CI and non-overwrite」步骤 `失败`，日志明确为 `##[error]Release v1.0.0-rc.1 already exists; refusing to overwrite published release assets`（该步前面的 semver、`origin/main` 祖先、README `当前版本` 匹配与 `go`/`docs` CI 检查均已通过）。即防覆盖守卫按设计拒绝改写已发布 Release；`dry-run`（job `159384283753`）与 `build-signed`（job `159384285631`）均 `skipped`，未触碰任何 secrets、未上传资产、未改动 tag 与 Release |
+| 分支清理与保护 | 已合并特性分支本地与远端均已删除，远端只剩 `main`；分支保护回读 `strict=true`、必需上下文 `['go', 'docs']` 不变 |
+| 收尾文档与收尾 CI | 本补记与 `website/README.md` 快照更新后复跑 `bun run doc:check`（退出 0）并在 `main` 提交收尾文档、推送；收尾提交 CI 结果回读后再核验（最终数字记录于提交与最终回复） |
