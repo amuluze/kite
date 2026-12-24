@@ -42,7 +42,8 @@ ui.Stack().Width(240).Height(120).Align(ui.AlignCenter).Justify(ui.JustifyCenter
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | Width / Height / Fill | `func (n *Node) Width(v any) *Node · Height(v any) *Node · Fill() *Node` | 指定叠层区域尺寸；也可用 .Fill() 占据父容器的可用空间。 |
-| Align / Justify | `func (n *Node) Align(a AlignMode) *Node · Justify(j JustifyMode) *Node` | 控制自然尺寸子元素在叠层区域内的水平与垂直位置。 |
+| Align / Justify | `func (n *Node) Align(a AlignMode) *Node · Justify(j JustifyMode) *Node` | 控制子元素在叠层区域内的交叉与主轴位置。 |
+| 叠层项 Margin / Min / Percent | `func (n *Node) Margin(v float64) *Node · MinWidth(v any) *Node · AlignSelf(a AlignMode) *Node` | 叠层子项支持 `Margin` 偏移、`Width(ui.Percent(...))`/`Height(ui.Percent(...))` 百分比尺寸、`Min/Max` 夹取与 `AlignSelf` 覆盖对齐；Stack 主轴不做 Grow/Shrink。 |
 
 ## 相关组件
 

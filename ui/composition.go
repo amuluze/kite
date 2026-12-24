@@ -366,11 +366,7 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 		return Rect{X: x, Y: cr.Y, W: 1, H: cr.H}, true
 	}
 
-	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-	lineH := math.Ceil(m.Ascent + m.Descent)
-	if lineH <= 0 {
-		lineH = n.st.FontSize
-	}
+	lineH, _ := e.multiLineHeight(n)
 	display := n.text
 	caret := n.caret
 	if n.marked != "" {

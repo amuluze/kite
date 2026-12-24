@@ -172,7 +172,7 @@ type richLine struct {
 func RichText(spans ...Span) *Node {
 	n := newElement(kindRichText)
 	n.spans = append([]Span(nil), spans...)
-	n.st.FontSize = 14
+	n.st.FontSize = n.resolvedTheme().Metrics.FontSizeBody
 	n.st.FontWeight = WeightRegular
 	n.st.Foreground = n.resolvedTheme().Text
 	return n
@@ -197,7 +197,7 @@ func (n *Node) baseFontSize() float64 {
 	if n.st.FontSize > 0 {
 		return n.st.FontSize
 	}
-	return 14
+	return n.resolvedTheme().Metrics.FontSizeBody
 }
 
 func richSpanFont(sp Span, defSize float64) (float64, FontWeight) {

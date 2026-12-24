@@ -34,7 +34,7 @@ ui.Column().Gap(10).Children(func() {
 
 ## 外观、度量与弹出实现
 
-- 外观类似输入框：默认内边距 `10×6 pt`、6 pt 圆角、`Field` 背景、1 pt `Border` 边框（聚焦变 `Focus`），右侧绘制双线段下箭头 `Muted`；文字与箭头区域共用内容区 `OpClip` 裁剪。悬停/按下时绘制 `Hover`/`Pressed` 浅层叠色（禁用时关闭）。
+- 外观类似输入框：默认内边距 `10×6 pt`、默认圆角 `Theme.Metrics.RadiusControl`（6 pt）、默认字号 `FontSizeBody`（14 pt）、`Field` 背景、1 pt `Border` 边框（聚焦变 `Focus`），右侧绘制双线段下箭头 `Muted`；文字与箭头区域共用内容区 `OpClip` 裁剪。悬停/按下时绘制 `Hover`/`Pressed` 浅层叠色（禁用时关闭）。
 - 自然宽度根据**所有选项中最长文字**加右侧箭头空间计算（最小外宽 120 pt），不会因切换选项而改变控件自然宽度；显式 `Width` / `FillWidth` 覆盖宽度。内容高度按字行高度加默认内边距计算。
 - macOS 后端通过 `KiteView` 的 `ui.Engine` 注册 `SetSelectPopupHandler` 回调，在菜单跟踪模态循环中同步返回用户选择；菜单项仍走统一的 `KiteAppDelegate.kiteMenuItemAction:` tag 回调路由，弹出结束即清理临时 tag 与 NSMenu。原生菜单属于 AppKit 窗口层，不进入 `ui.Scene`。
 

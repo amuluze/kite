@@ -102,11 +102,7 @@ func (e *Engine) staticLineInfos(n *Node) []staticLineInfo {
 	}
 
 	lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis, n.ellipsisMarker())
-	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
-	lineH := math.Ceil(m.Ascent + m.Descent)
-	if lineH <= 0 {
-		lineH = n.st.FontSize
-	}
+	lineH, m := e.multiLineHeight(n)
 	srcRunes := []rune(n.text)
 	cursor := 0
 	out := make([]staticLineInfo, 0, len(lines))

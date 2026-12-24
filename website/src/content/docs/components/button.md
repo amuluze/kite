@@ -3,7 +3,7 @@ title: "Button 按钮"
 description: "可点击的原生按钮，区分普通与强调两种外观。"
 ---
 
-Button 与 PrimaryButton 创建可点击按钮。标签可以是字符串、信号、memo 或函数；OnClick 在按下与释放都位于按钮内时触发。按钮使用默认内边距 14×7 pt、7 pt 圆角与系统字体，悬停与按下状态由引擎自动绘制。
+Button 与 PrimaryButton 创建可点击按钮。标签可以是字符串、信号、memo 或函数；OnClick 在按下与释放都位于按钮内时触发。按钮默认水平内边距取 `Theme.Metrics.SpaceMD`（14 pt）、垂直内边距 7 pt，默认圆角取 `RadiusControl`（6 pt）、字号取 `FontSizeBody`（14 pt）、自然最小外高取 `max(ControlHeight, 行高+14)`（默认 ControlHeight=28 pt）；显式 `.Pad`、`.Radius`、`.FontSize` 覆盖后 `SetTheme` 不覆盖这些显式项。按钮使用系统字体，悬停与按下状态由引擎自动绘制。
 
 [页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go)
 
@@ -86,6 +86,7 @@ ui.PrimaryButton(func() string {
 | Disabled | `func (n *Node) Disabled(disabled ...bool) *Node` | 标记按钮及其后代禁用或恢复可用；也可用响应式 `ui.Disabled(v)` 属性。 |
 | Key | `func (n *Node) Key(k string) *Node` | 为控件设置稳定查找键，测试与自动化可用 Tester.FindKey / ClickKey 定位。 |
 | Style / Fill / Width / Height | `func (n *Node) Style(attrs ...Attr) *Node · Fill() *Node · Width(v any) *Node · Height(v any) *Node` | 覆盖按钮样式，例如 .Background(...)、.Foreground(...)、.Radius(...)、.Pad(...)。 |
+| Min/Max、Margin 与 Flex | `func (n *Node) MinWidth(v any) *Node · MaxWidth(v any) *Node · Margin(v float64) *Node · Grow(weight ...float64) *Node` | 在 `Row`/`Column`/`Flow` 中约束按钮外框尺寸、设置外边距与伸缩权重；横向收缩的默认 `min-width:auto` 下限为按钮文字宽加水平内边距（可用显式 `MinWidth` 覆盖）。 |
 
 ## 相关组件
 

@@ -19,6 +19,9 @@ const (
 	// Fill expands to the parent's available space; in a linear container's
 	// main axis it shares leftover space with siblings.
 	DimFill
+	// DimPercent resolves to Value percent of the parent's content-box size on
+	// a definite axis. On an unbounded main axis it degrades to natural size.
+	DimPercent
 )
 
 // Px returns a fixed dimension.
@@ -26,6 +29,17 @@ func Px(v float64) Dim { return Dim{Mode: DimFixed, Value: v} }
 
 // FillDim is the fill dimension.
 var FillDim = Dim{Mode: DimFill}
+
+// Percent returns a dimension that resolves to p percent of the parent's
+// content-box size on that axis (Percent(50) is 50%). Negative or NaN input
+// clamps to 0. In a Scroll container's unbounded main axis it degrades to
+// natural content size.
+func Percent(p float64) Dim {
+	if p != p || p < 0 {
+		p = 0
+	}
+	return Dim{Mode: DimPercent, Value: p}
+}
 
 // Align is a cross-axis alignment.
 type AlignMode uint8
@@ -45,6 +59,8 @@ const (
 	JustifyCenter
 	JustifyEnd
 	JustifySpaceBetween
+	JustifyAround
+	JustifyEvenly
 )
 
 // FontWeight selects a system font weight.
@@ -85,6 +101,20 @@ const (
 	stylePropWidth
 	stylePropHeight
 	stylePropIndeterminate
+	stylePropMinWidth
+	stylePropMaxWidth
+	stylePropMinHeight
+	stylePropMaxHeight
+	stylePropPaddingTop
+	stylePropPaddingRight
+	stylePropPaddingBottom
+	stylePropPaddingLeft
+	stylePropMarginTop
+	stylePropMarginRight
+	stylePropMarginBottom
+	stylePropMarginLeft
+	stylePropGap
+	stylePropRadius
 )
 
 // LengthValue is what Width and Height accept: a Dim, a point number (int or
@@ -170,6 +200,11 @@ func (n *Node) ownsStyleProp(p styleProp, layer uint32) bool {
 	return n.styleOwners[p] == layer
 }
 
+func (n *Node) hasStyleProp(p styleProp) bool {
+	_, ok := n.styleOwners[p]
+	return ok
+}
+
 // Style applies attrs to the element and returns it for chaining.
 func (n *Node) Style(attrs ...Attr) *Node {
 	n.applyAttrs(attrs...)
@@ -181,6 +216,15 @@ type styleState struct {
 	Width  Dim
 	Height Dim
 
+	MinWidth, MaxWidth, MinHeight, MaxHeight Dim
+	Basis                                    Dim
+	GrowWeight, ShrinkWeight                 float64
+	growSet, shrinkSet                       bool
+	AlignSelf                                AlignMode
+	alignSelfSet                             bool
+	flowWrap                                 bool
+
+	MarginTop, MarginRight, MarginBottom, MarginLeft     float64
 	PaddingTop, PaddingRight, PaddingBottom, PaddingLeft float64
 	Gap                                                  float64
 
@@ -200,13 +244,17 @@ type styleState struct {
 
 func defaultStyleFor(th *Theme) styleState {
 	foreground := Color{}
+	fontSize := 14.0
 	if th != nil {
 		foreground = th.Text
+		if th.Metrics.FontSizeBody > 0 {
+			fontSize = th.Metrics.FontSizeBody
+		}
 	}
 	return styleState{
 		Foreground: foreground,
 		Background: ColorClear,
-		FontSize:   14,
+		FontSize:   fontSize,
 	}
 }
 
@@ -225,17 +273,33 @@ func Height[V LengthValue](v V) Attr {
 }
 
 func lengthAttr(prop styleProp, name string, v any) Attr {
+	isConstraint := prop == stylePropMinWidth || prop == stylePropMaxWidth || prop == stylePropMinHeight || prop == stylePropMaxHeight
 	setDim := func(n *Node, d Dim) {
-		if prop == stylePropWidth {
+		if isConstraint && d.Mode == DimFill {
+			panic(fmt.Sprintf("ui: %s: \"fill\" is not a constraint (use Px, Percent, or Dim{} to clear)", name))
+		}
+		switch prop {
+		case stylePropWidth:
 			n.st.Width = d
-		} else {
+		case stylePropHeight:
 			n.st.Height = d
+		case stylePropMinWidth:
+			n.st.MinWidth = d
+		case stylePropMaxWidth:
+			n.st.MaxWidth = d
+		case stylePropMinHeight:
+			n.st.MinHeight = d
+		case stylePropMaxHeight:
+			n.st.MaxHeight = d
 		}
 		n.styleChanged()
 	}
 	if isStaticLength(v) {
 		d := staticDim(v, name)
 		return Attr{apply: func(n *Node) {
+			if isConstraint && d.Mode == DimFill {
+				panic(fmt.Sprintf("ui: %s: \"fill\" is not a constraint (use Px, Percent, or Dim{} to clear)", name))
+			}
 			n.claimStyleProp(prop)
 			setDim(n, d)
 		}}
@@ -272,6 +336,20 @@ func lengthAttr(prop styleProp, name string, v any) Attr {
 		})
 	}}
 }
+
+// MinWidth sets the minimum border-box width (points, Dim, Percent or reactive).
+// Dim{} clears it back to the widget's automatic minimum. "fill" panics.
+func MinWidth[V LengthValue](v V) Attr { return lengthAttr(stylePropMinWidth, "MinWidth", v) }
+
+// MaxWidth sets the maximum border-box width (Dim{}, Px or Percent). If smaller
+// than MinWidth, MinWidth wins. "fill" panics.
+func MaxWidth[V LengthValue](v V) Attr { return lengthAttr(stylePropMaxWidth, "MaxWidth", v) }
+
+// MinHeight sets the minimum border-box height; accepted values match MinWidth.
+func MinHeight[V LengthValue](v V) Attr { return lengthAttr(stylePropMinHeight, "MinHeight", v) }
+
+// MaxHeight sets the maximum border-box height; accepted values match MaxWidth.
+func MaxHeight[V LengthValue](v V) Attr { return lengthAttr(stylePropMaxHeight, "MaxHeight", v) }
 
 func isStaticLength(v any) bool {
 	switch v.(type) {
@@ -328,35 +406,198 @@ func FillHeight() Attr {
 	}}
 }
 
-// Padding sets padding on all sides, in points.
-func Padding(v float64) Attr {
+func edgeNumberApply[V NumberValue](prop styleProp, v V, set func(n *Node, x float64)) func(*Node) {
+	return func(n *Node) {
+		layer := n.bindStyleProp(prop)
+		bindNumber(v, func(x float64) {
+			if n.ownsStyleProp(prop, layer) {
+				set(n, x)
+				n.styleChanged()
+			}
+		})
+	}
+}
+
+// Padding sets all four paddings; accepts NumberValue (number, function,
+// Signal or Memo). Reactive bindings respect later per-edge declarations.
+func Padding[V NumberValue](v V) Attr {
 	return Attr{apply: func(n *Node) {
-		n.st.PaddingTop, n.st.PaddingRight, n.st.PaddingBottom, n.st.PaddingLeft = v, v, v, v
+		props := [4]styleProp{stylePropPaddingTop, stylePropPaddingRight, stylePropPaddingBottom, stylePropPaddingLeft}
+		var layers [4]uint32
+		for i, p := range props {
+			layers[i] = n.bindStyleProp(p)
+		}
+		bindNumber(v, func(x float64) {
+			changed := false
+			if n.ownsStyleProp(props[0], layers[0]) {
+				n.st.PaddingTop = x
+				changed = true
+			}
+			if n.ownsStyleProp(props[1], layers[1]) {
+				n.st.PaddingRight = x
+				changed = true
+			}
+			if n.ownsStyleProp(props[2], layers[2]) {
+				n.st.PaddingBottom = x
+				changed = true
+			}
+			if n.ownsStyleProp(props[3], layers[3]) {
+				n.st.PaddingLeft = x
+				changed = true
+			}
+			if changed {
+				n.styleChanged()
+			}
+		})
+	}}
+}
+
+// PaddingXY sets horizontal and vertical padding with NumberValue inputs.
+func PaddingXY[X NumberValue, Y NumberValue](x X, y Y) Attr {
+	return Attr{apply: func(n *Node) {
+		edgeNumberApply[X](stylePropPaddingLeft, x, func(n *Node, v float64) { n.st.PaddingLeft = v })(n)
+		edgeNumberApply[X](stylePropPaddingRight, x, func(n *Node, v float64) { n.st.PaddingRight = v })(n)
+		edgeNumberApply[Y](stylePropPaddingTop, y, func(n *Node, v float64) { n.st.PaddingTop = v })(n)
+		edgeNumberApply[Y](stylePropPaddingBottom, y, func(n *Node, v float64) { n.st.PaddingBottom = v })(n)
+	}}
+}
+
+// PaddingLTRB sets left, top, right and bottom padding with NumberValue inputs.
+func PaddingLTRB[L NumberValue, T NumberValue, R NumberValue, B NumberValue](l L, t T, r R, b B) Attr {
+	return Attr{apply: func(n *Node) {
+		edgeNumberApply[L](stylePropPaddingLeft, l, func(n *Node, v float64) { n.st.PaddingLeft = v })(n)
+		edgeNumberApply[T](stylePropPaddingTop, t, func(n *Node, v float64) { n.st.PaddingTop = v })(n)
+		edgeNumberApply[R](stylePropPaddingRight, r, func(n *Node, v float64) { n.st.PaddingRight = v })(n)
+		edgeNumberApply[B](stylePropPaddingBottom, b, func(n *Node, v float64) { n.st.PaddingBottom = v })(n)
+	}}
+}
+
+// Gap sets spacing between children; accepts NumberValue for reactive spacing.
+func Gap[V NumberValue](v V) Attr {
+	return Attr{apply: edgeNumberApply(stylePropGap, v, func(n *Node, x float64) { n.st.Gap = x })}
+}
+
+// Margin sets all four outer margins; accepts NumberValue (reactive-capable).
+func Margin[V NumberValue](v V) Attr {
+	return Attr{apply: func(n *Node) {
+		props := [4]styleProp{stylePropMarginTop, stylePropMarginRight, stylePropMarginBottom, stylePropMarginLeft}
+		var layers [4]uint32
+		for i, p := range props {
+			layers[i] = n.bindStyleProp(p)
+		}
+		bindNumber(v, func(x float64) {
+			changed := false
+			if n.ownsStyleProp(props[0], layers[0]) {
+				n.st.MarginTop = x
+				changed = true
+			}
+			if n.ownsStyleProp(props[1], layers[1]) {
+				n.st.MarginRight = x
+				changed = true
+			}
+			if n.ownsStyleProp(props[2], layers[2]) {
+				n.st.MarginBottom = x
+				changed = true
+			}
+			if n.ownsStyleProp(props[3], layers[3]) {
+				n.st.MarginLeft = x
+				changed = true
+			}
+			if changed {
+				n.styleChanged()
+			}
+		})
+	}}
+}
+
+// MarginXY sets horizontal and vertical outer margins.
+func MarginXY[X NumberValue, Y NumberValue](x X, y Y) Attr {
+	return Attr{apply: func(n *Node) {
+		edgeNumberApply[X](stylePropMarginLeft, x, func(n *Node, v float64) { n.st.MarginLeft = v })(n)
+		edgeNumberApply[X](stylePropMarginRight, x, func(n *Node, v float64) { n.st.MarginRight = v })(n)
+		edgeNumberApply[Y](stylePropMarginTop, y, func(n *Node, v float64) { n.st.MarginTop = v })(n)
+		edgeNumberApply[Y](stylePropMarginBottom, y, func(n *Node, v float64) { n.st.MarginBottom = v })(n)
+	}}
+}
+
+// MarginLTRB sets left, top, right and bottom outer margins.
+func MarginLTRB[L NumberValue, T NumberValue, R NumberValue, B NumberValue](l L, t T, r R, b B) Attr {
+	return Attr{apply: func(n *Node) {
+		edgeNumberApply[L](stylePropMarginLeft, l, func(n *Node, v float64) { n.st.MarginLeft = v })(n)
+		edgeNumberApply[T](stylePropMarginTop, t, func(n *Node, v float64) { n.st.MarginTop = v })(n)
+		edgeNumberApply[R](stylePropMarginRight, r, func(n *Node, v float64) { n.st.MarginRight = v })(n)
+		edgeNumberApply[B](stylePropMarginBottom, b, func(n *Node, v float64) { n.st.MarginBottom = v })(n)
+	}}
+}
+
+// AlignSelf overrides the parent's cross-axis Align for this item.
+func AlignSelf(a AlignMode) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.AlignSelf = a
+		n.st.alignSelfSet = true
 		n.styleChanged()
 	}}
 }
 
-// PaddingXY sets horizontal and vertical padding.
-func PaddingXY(x, y float64) Attr {
+// Grow sets the flex-grow weight (default 1 when omitted). Non-positive weights
+// disable growing for this item.
+func Grow(weight ...float64) Attr {
+	w := 1.0
+	if len(weight) > 0 {
+		w = weight[0]
+	}
+	if w != w || w < 0 {
+		w = 0
+	}
 	return Attr{apply: func(n *Node) {
-		n.st.PaddingLeft, n.st.PaddingRight = x, x
-		n.st.PaddingTop, n.st.PaddingBottom = y, y
+		n.st.GrowWeight = w
+		n.st.growSet = true
 		n.styleChanged()
 	}}
 }
 
-// PaddingLTRB sets padding on each side.
-func PaddingLTRB(l, t, r, b float64) Attr {
+// Shrink sets the flex-shrink weight (default 1 when omitted). Shrink(0) disables
+// shrinking for this item.
+func Shrink(weight ...float64) Attr {
+	w := 1.0
+	if len(weight) > 0 {
+		w = weight[0]
+	}
+	if w != w || w < 0 {
+		w = 0
+	}
 	return Attr{apply: func(n *Node) {
-		n.st.PaddingLeft, n.st.PaddingTop, n.st.PaddingRight, n.st.PaddingBottom = l, t, r, b
+		n.st.ShrinkWeight = w
+		n.st.shrinkSet = true
 		n.styleChanged()
 	}}
 }
 
-// Gap sets spacing between linear children.
-func Gap(v float64) Attr {
+// NoShrink disables shrinking (default true when called without arguments).
+// NoShrink(false) clears an explicit Shrink override back to the item default
+// (0 for DimFixed sizes, 1 otherwise).
+func NoShrink(on ...bool) Attr {
+	v := true
+	if len(on) > 0 {
+		v = on[0]
+	}
 	return Attr{apply: func(n *Node) {
-		n.st.Gap = v
+		if v {
+			n.st.ShrinkWeight = 0
+			n.st.shrinkSet = true
+		} else {
+			n.st.ShrinkWeight = 1
+			n.st.shrinkSet = false
+		}
+		n.styleChanged()
+	}}
+}
+
+// Basis sets the flex base size on the parent's main axis (Px, Percent, FillDim
+// or Dim{} to clear back to automatic basis).
+func Basis(v Dim) Attr {
+	return Attr{apply: func(n *Node) {
+		n.st.Basis = v
 		n.styleChanged()
 	}}
 }
@@ -501,9 +742,10 @@ func BorderWidth(w float64) Attr {
 	}}
 }
 
-// Radius sets the corner radius.
+// Radius sets the corner radius and overrides Theme.Metrics default radii.
 func Radius(v float64) Attr {
 	return Attr{apply: func(n *Node) {
+		n.bindStyleProp(stylePropRadius)
 		n.st.Radius = v
 		n.paintChanged()
 	}}
@@ -543,14 +785,45 @@ func TextAlignment(a TextAlign) Attr {
 
 func (n *Node) Width(v any) *Node           { return n.Style(lengthAttr(stylePropWidth, "Width", v)) }
 func (n *Node) Height(v any) *Node          { return n.Style(lengthAttr(stylePropHeight, "Height", v)) }
+func (n *Node) MinWidth(v any) *Node        { return n.Style(lengthAttr(stylePropMinWidth, "MinWidth", v)) }
+func (n *Node) MaxWidth(v any) *Node        { return n.Style(lengthAttr(stylePropMaxWidth, "MaxWidth", v)) }
+func (n *Node) MinHeight(v any) *Node       { return n.Style(lengthAttr(stylePropMinHeight, "MinHeight", v)) }
+func (n *Node) MaxHeight(v any) *Node       { return n.Style(lengthAttr(stylePropMaxHeight, "MaxHeight", v)) }
 func (n *Node) Fill() *Node                 { return n.Style(Fill()) }
 func (n *Node) FillWidth() *Node            { return n.Style(FillWidth()) }
 func (n *Node) FillHeight() *Node           { return n.Style(FillHeight()) }
 func (n *Node) Pad(v float64) *Node         { return n.Style(Padding(v)) }
 func (n *Node) PadXY(x, y float64) *Node    { return n.Style(PaddingXY(x, y)) }
 func (n *Node) Gap(v float64) *Node         { return n.Style(Gap(v)) }
-func (n *Node) Align(a AlignMode) *Node     { return n.Style(Align(a)) }
-func (n *Node) Justify(j JustifyMode) *Node { return n.Style(Justify(j)) }
+func (n *Node) Margin(v float64) *Node      { return n.Style(Margin(v)) }
+func (n *Node) MarginXY(x, y float64) *Node { return n.Style(MarginXY(x, y)) }
+func (n *Node) MarginLTRB(l, t, r, b float64) *Node {
+	return n.Style(MarginLTRB(l, t, r, b))
+}
+func (n *Node) Align(a AlignMode) *Node      { return n.Style(Align(a)) }
+func (n *Node) AlignSelf(a AlignMode) *Node  { return n.Style(AlignSelf(a)) }
+func (n *Node) Justify(j JustifyMode) *Node  { return n.Style(Justify(j)) }
+func (n *Node) Grow(weight ...float64) *Node { return n.Style(Grow(weight...)) }
+func (n *Node) Shrink(weight ...float64) *Node {
+	return n.Style(Shrink(weight...))
+}
+func (n *Node) NoShrink(on ...bool) *Node { return n.Style(NoShrink(on...)) }
+func (n *Node) Basis(v Dim) *Node         { return n.Style(Basis(v)) }
+
+// Flow enables (default true) or disables horizontal wrapping on a box container
+// and switches the box to Horizontal direction when enabled.
+func (n *Node) Flow(on ...bool) *Node {
+	v := true
+	if len(on) > 0 {
+		v = on[0]
+	}
+	if v && n.kind == kindBox {
+		n.dir = Horizontal
+	}
+	n.st.flowWrap = v
+	n.styleChanged()
+	return n
+}
 func (n *Node) Center() *Node {
 	return n.Style(Align(AlignCenter), Justify(JustifyCenter))
 }
