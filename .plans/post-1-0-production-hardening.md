@@ -1,6 +1,6 @@
 # post-1.0 生产硬化 — API 冻结门禁、原生 smoke 与真实签名验证
 
-> 状态: in_progress（2026-12-24 本地完成 WP1–WP4：G8 公开 API 冻结基线门禁、原生主线程 smoke 扩展、本机真实 Developer ID 硬签/验签与签名 DMG 证据、文档与证据矩阵同步；Apple 公证凭据 / `release` Environment secrets / 干净 macOS 12 与 Intel 测试机仍缺，真实公证分发、Gatekeeper 与正式签名更新演练继续 `不可验证`/`未执行`；本轮未获提交/PR/推送授权，改动保留在工作树）
+> 状态: done（2026-12-25 随 `v1.1.0` PR #13 提交并发布：本地完成 G8 公开 API 冻结基线门禁、原生主线程 smoke 扩展、本机真实 Developer ID 硬签/验签与签名 DMG 证据、文档与证据矩阵同步；Apple 公证凭据 / `release` Environment secrets / 干净 macOS 12 与 Intel 测试机仍缺，真实公证分发、Gatekeeper 与正式签名更新演练按 2026-12-24 签字豁免继续 `不可验证`/`未执行`，未冒充通过）
 > task-id: post-1-0-production-hardening
 > 基线: `main` `75641c37b6489205d2e9d1cac541c215129b59c7`（`v1.0.0` 正式源码 Release 已发布；工作树干净）
 > 来源: 对 `v1.0.0` 实现进度的深入分析结论（优先级 1 分发闭环、2 原生验证、3 1.0 API 治理、5 性能/可维护性度量）；规范 `DOCUMENT.md`/`TEST.md`/`AGENTS.md`。
