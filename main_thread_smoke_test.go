@@ -19,22 +19,22 @@ import (
 	"github.com/amuluze/kite/ui"
 )
 
-const rootMainSmokeEnv = "KITE_ROOT_V07_MAIN_SMOKE"
+const rootMainSmokeEnv = "KITE_ROOT_MAIN_SMOKE"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(rootMainSmokeEnv) == "1" {
 		runtime.LockOSThread()
-		if err := runRootMainThreadV07Smoke(); err != nil {
-			fmt.Fprintln(os.Stderr, "KITE_ROOT_V07_SMOKE_FAIL:", err)
+		if err := runRootMainThreadSmoke(); err != nil {
+			fmt.Fprintln(os.Stderr, "KITE_ROOT_SMOKE_FAIL:", err)
 			os.Exit(1)
 		}
-		fmt.Println("KITE_ROOT_V07_SMOKE_OK")
+		fmt.Println("KITE_ROOT_SMOKE_OK")
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }
 
-func TestRootMainThreadDesktopV07Smoke(t *testing.T) {
+func TestRootMainThreadSmoke(t *testing.T) {
 	type res struct {
 		out string
 		err error
@@ -56,7 +56,7 @@ func TestRootMainThreadDesktopV07Smoke(t *testing.T) {
 	}
 }
 
-func runRootMainThreadV07Smoke() error {
+func runRootMainThreadSmoke() error {
 	ptr, err := purego.Dlsym(purego.RTLD_DEFAULT, "objc_msgSend")
 	if err != nil {
 		return err
@@ -124,7 +124,7 @@ func runRootMainThreadV07Smoke() error {
 	dm := false
 	pos := Point{X: 150, Y: 110}
 	w, err := a.NewWindow(Config{
-		Title:                          "V07Root",
+		Title:                          "RootSmoke",
 		Width:                          360,
 		Height:                         240,
 		Resizable:                      true,
@@ -177,7 +177,7 @@ func runRootMainThreadV07Smoke() error {
 
 	// Frame save/restore to caller-specified path only.
 	tmp := os.TempDir()
-	dir, err := os.MkdirTemp(tmp, "kite-v07-frame-*")
+	dir, err := os.MkdirTemp(tmp, "kite-root-frame-*")
 	if err != nil {
 		return err
 	}

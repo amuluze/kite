@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // G6: compile every non-no-compile ```go code block in the documentation site
-// inside a temporary module via internal/docblockwrap (AST wrapper) and a single
+// inside a temporary module via internal/tools/docblockwrap (AST wrapper) and a single
 // `go build ./...`. Blocks marked ```go no-compile <reason> must carry a non-empty
 // reason and are counted and listed in the gate summary.
 
@@ -126,7 +126,7 @@ export function runGoCodeBlockGate({
 
     let wrapStdout;
     try {
-      wrapStdout = execFileSync('go', ['run', './internal/docblockwrap', '-out', blocksDir], {
+      wrapStdout = execFileSync('go', ['run', './internal/tools/docblockwrap', '-out', blocksDir], {
         cwd: repoRoot,
         env,
         input: JSON.stringify(extracted.compilable),

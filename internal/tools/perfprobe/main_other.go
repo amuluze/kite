@@ -8,6 +8,6 @@ import (
 )
 
 func main() {
-	fmt.Fprintln(os.Stderr, "p2perf measures native AppKit lifecycle metrics on macOS only")
+	fmt.Fprintln(os.Stderr, "perfprobe measures native AppKit lifecycle metrics on macOS only")
 	os.Exit(1)
 }

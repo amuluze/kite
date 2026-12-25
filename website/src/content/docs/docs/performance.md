@@ -9,7 +9,7 @@ Kite 只有一条 CoreGraphics + CoreText 的 CPU 绘制路径（无 Metal/GPU �
 2. **后端重放**：`macos.PaintScene` 把 `Scene` 的矩形/路径/文字/图像等 Op 通过 CoreGraphics/CoreText 画进 CGContext；
 3. **系统合成与上屏**：AppKit `drawRect:` 与 WindowServer 合成（不在进程内 benchmark 里）。
 
-本页给出可复现命令与一次带日期的实测快照。**基准数字不是通用 SLA**；下面的应用/窗口实测只在指定机器、主题与 `CGO_ENABLED=0` 条件下成立。相关源码：[引擎与列表基准（ui/bench_test.go）](https://github.com/amuluze/kite/blob/main/ui/bench_test.go)、[分层 Scene 基准（ui/bench_perf_p2_test.go）](https://github.com/amuluze/kite/blob/main/ui/bench_perf_p2_test.go)、[原生绘制基准（internal/macos/bench_p2_perf_test.go）](https://github.com/amuluze/kite/blob/main/internal/macos/bench_p2_perf_test.go)、[窗口生命周期指标工具（internal/tools/p2perf/main_darwin.go）](https://github.com/amuluze/kite/blob/main/internal/tools/p2perf/main_darwin.go)。
+本页给出可复现命令与一次带日期的实测快照。**基准数字不是通用 SLA**；下面的应用/窗口实测只在指定机器、主题与 `CGO_ENABLED=0` 条件下成立。相关源码：[引擎与列表基准（ui/bench_test.go）](https://github.com/amuluze/kite/blob/main/ui/bench_test.go)、[分层 Scene 基准（ui/scene_tree_bench_test.go）](https://github.com/amuluze/kite/blob/main/ui/scene_tree_bench_test.go)、[原生绘制基准（internal/macos/paint_tree_bench_test.go）](https://github.com/amuluze/kite/blob/main/internal/macos/paint_tree_bench_test.go)、[窗口生命周期指标工具（internal/tools/perfprobe/main_darwin.go）](https://github.com/amuluze/kite/blob/main/internal/tools/perfprobe/main_darwin.go)。
 
 ## 复现测量命令
 
@@ -26,13 +26,13 @@ CGO_ENABLED=0 go test ./internal/macos -run '^$' \
   -benchmem -benchtime=400ms -count=5
 ```
 
-启动到首帧、空闲 CPU/绘制/唤醒与过渡帧间隔由独立的 `p2perf` 工具测量（先编译一次再运行，避免子进程重复编译）：
+启动到首帧、空闲 CPU/绘制/唤醒与过渡帧间隔由独立的 `perfprobe` 工具测量（位于 `internal/tools/perfprobe`，先编译一次再运行，避免子进程重复编译）：
 
 ```bash
 # 工作目录：仓库根目录（macOS）
 # 会连续启动 8 个子进程做隔离冷启动测量；过渡阶段每个子进程短暂显示一个 360x240 小窗口约 0.5 秒
-CGO_ENABLED=0 go build -o /tmp/kite-p2perf ./internal/tools/p2perf
-/tmp/kite-p2perf -runs 8
+CGO_ENABLED=0 go build -o /tmp/kite-perfprobe ./internal/tools/perfprobe
+/tmp/kite-perfprobe -runs 8
 ```
 
 二进制体积基准（输出原始 `go build` 与 `kite build -universal` 打包后两种尺寸）：

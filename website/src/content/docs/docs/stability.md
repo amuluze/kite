@@ -46,9 +46,17 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | v1.0.0 | 相对 `v1.0.0-rc.1` 无破坏性导出 API 变化；将 rc.1 的 API 冻结候选转为正式稳定承诺（仅版本/文档收口，无新增签名） | 正常升级 `go get github.com/amuluze/kite@v1.0.0` 即可；rc.1 用户无需改代码 |
 | v1.1.0 | 新增 `ui.Grid(columns int)` 固定列数等宽网格容器（隐式自动行、Gap、Align/Justify、Fill/Percent 高度，纯增量 API）；新增 G8 公开 API 冻结基线门禁（`website/scripts/api-freeze.json`，809 个非 Experimental 符号）；post-1.0 生产硬化（原生主线程 smoke 扩展与本机真实 Developer ID 硬签/DMG 验证记录） | 无需迁移：既有 Column/Row/Flow/Stack 默认行为不变；按需采用 [Grid 组件页](/components/grid/)，后续导出符号变更需按 G8 显式更新基线并通过 `doc:check` |
 
+## v1.1.0 之后的 `main` 未发布增量（截至 2026-12-25）
+
+`v1.1.0` tag 之后，以下增量已合入 `main` 但**尚未打新 tag 发布**（当前仓库 `version.go` / `README.md` 与 `release.yml` preflight 对齐的 `当前版本` 仍为 `v1.1.0`）：
+
+- **组件与弹层 `Experimental:` 增量**：`Table`、`Tree`、`Combobox`、`FormField`、`Splitter`、`RadioGroup`、`Tooltip`、`Title`，以及 `(*Node).Dialog`、`(*Node).Popover`、`ui.NewToaster`（含对应 `Options` struct）等——全部在 GoDoc 首行标注 `Experimental:`，单列在 [API 参考 · 实验区](/api/)，**不进入 G8 稳定基线**。
+- **测试与诊断 `Experimental:` 增量**：`Tester` 的 `Remakes`/`ViewRuns`/`Untracked`/`OwnedWrites`/`StaticEffects`/`FindAX`/`PressAX`（及 `Remake` 类型）与 `(*Engine).WriteClipboardText` 同样标注 `Experimental:`。
+- **稳定面未变**：非 `Experimental:` 导出签名未发生删除或修改，G8 公开 API 冻结基线保持 **809** 个符号不变（`v1.1.0` 有意从 808 增为 809 仅因 `ui.Grid`）。使用 `main` 分支而非正式 tag 的消费方仍可能遇到 `Experimental:` 签名或行为在后续 minor 发布前微调；生产依赖请钉正式 tag。上述增量随后续版本发布时应补对应迁移行与 Release Notes，再移除本节“未发布”标注。
+
 ## 本版验证与全量实机证据矩阵（`TEST.md` §8.1 四态）
 
-验证环境基线：开发机 macOS 27.2.1 arm64（Apple M1 Pro）、Go 1.25.12、Node 22.22.2、Bun 1.4.2；远端 CI `go` job 在 GitHub 托管 `macos-15-intel`（原生 x86_64 macOS 15）执行，`docs` job 在 `ubuntu-latest` 执行。日期：2026-12-24（v1.0.0） / 2026-12-25（v1.1.0 增量，后续重跑以 `.plans/v1-1-0-grid-layout.md`、`.plans/post-1-0-production-hardening.md`、`.plans/v1-0-0-final.md` 与 CI run 为准）。
+验证环境基线：开发机 macOS 27.2.1 arm64（Apple M1 Pro）、Go 1.25.12、Node 22.22.2、Bun 1.4.2；远端 CI `go` job 在 GitHub 托管 `macos-15-intel`（原生 x86_64 macOS 15）执行，`docs` job 在 `ubuntu-latest` 执行。日期：2026-12-24（v1.0.0） / 2026-12-25（v1.1.0 增量，后续重跑以 `.plans/archive/v1-1-0-grid-layout.md`、`.plans/archive/post-1-0-production-hardening.md`、`.plans/archive/v1-0-0-final.md` 与 CI run 为准）。
 
 | 矩阵项 | 状态 | 证据、命令与路径 / 阻塞原因 |
 | --- | --- | --- |

@@ -369,7 +369,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 
 ## 完整导出符号参考
 
-本区由 `node website/scripts/generate-api-reference.mjs` 从 `go run ./internal/apidump`（Go AST 解析并与 `go doc` 核对）确定性生成；`check-docs.mjs` 对每条签名与 `go doc` 精确核对（含接收者类型），并要求所有公开导出函数、方法、类型与 struct 导出字段全部在此或组件页中出现（反向覆盖 G5，初始 allowlist 为空）。
+本区由 `node website/scripts/generate-api-reference.mjs` 从 `go run ./internal/tools/apidump`（Go AST 解析并与 `go doc` 核对）确定性生成；`check-docs.mjs` 对每条签名与 `go doc` 精确核对（含接收者类型），并要求所有公开导出函数、方法、类型与 struct 导出字段全部在此或组件页中出现（反向覆盖 G5，初始 allowlist 为空）。
 
 {/* BEGIN GENERATED API REFERENCE */}
 ### 包 `github.com/amuluze/kite`
@@ -424,7 +424,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `App.NewWindow` | `func (a *App) NewWindow(cfg Config, view func()) (*Window, error)` |  |
 | `App.NotificationAuthorizationStatus` | `func (a *App) NotificationAuthorizationStatus() (<-chan NotificationAuthResult, error)` | NotificationAuthorizationStatus queries UserNotifications authorization and delivers one NotificationAuthResult to the returned buffered channel. In unbundled binaries it returns an ErrNotificationsUnavailable error instead. |
 | `App.Notify` | `func (a *App) Notify(opts NotifyOptions) error` | Notify delivers a local user notification request. In unbundled binaries (go run / go test without a .app bundle identifier) it returns an error matching errors.Is(err, ErrNotificationsUnavailable) without triggering any system exception or showing a prompt. Delivery requires notification authorization (see RequestNotificationAuthorization). |
-| `App.Quit` | `func (a *App) Quit()` | Quit asks the application to terminate. It is a no-op on a failed NewApp handle. |
+| `App.Quit` | `func (a *App) Quit()` | Quit asks the application to terminate. It is a no-op on a failed NewApp handle. When the NSApplication event loop is not running, AppKit's terminate: may exit the process directly without returning to the caller (later Go defers or prints do not run); flush required output before calling Quit. |
 | `App.RequestNotificationAuthorization` | `func (a *App) RequestNotificationAuthorization() (<-chan NotificationAuthResult, error)` | RequestNotificationAuthorization asynchronously requests Alert+Sound local notification authorization (only meaningful in a bundled, signed .app). Returns ErrNotificationsUnavailable in unbundled environments without prompting the user. |
 | `App.Run` | `func (a *App) Run() error` | Run starts the AppKit event loop and blocks until the app terminates. It returns the NewApp initialization error if NewApp ran off the main thread. |
 | `App.SetDefaultMenu` | `func (a *App) SetDefaultMenu(enabled bool) error` | SetDefaultMenu enables or disables Kite's standard main menu (DefaultMainMenu) on the application menu bar. Must run on the main thread. Disabling installs an empty main menu; a later SetMenu replaces either with custom menus. |
@@ -934,8 +934,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `Tester.AssertTexts` | `func (t *Tester) AssertTexts(want ...string) bool` | AssertTexts reports whether the currently drawn text strings (t.Texts(), in scene order) exactly equal want. It performs no sleeping; pair with Pump or WaitFor when expecting asynchronous updates. |
 | `Tester.Click` | `func (t *Tester) Click(x, y float64)` | Click dispatches a single-click press and release at (x, y). |
 | `Tester.ClickCount` | `func (t *Tester) ClickCount(x, y float64, count int)` | ClickCount dispatches a press and release with a platform click count, allowing word (2) and line (3) selection tests. |
-| `Tester.ClickKey` | `func (t *Tester) ClickKey(key string) bool` | ClickKey clicks the center of the widget with the given key. |
-| `Tester.ClickText` | `func (t *Tester) ClickText(text string) bool` | ClickText clicks the center of the first interactive widget labeled text. It returns false if no such widget is laid out. |
+| `Tester.ClickKey` | `func (t *Tester) ClickKey(key string) bool` | ClickKey clicks the center of the widget with the given key. Pending posted tasks and dirty layout are flushed before reading bounds so newly mounted or moved widgets are clicked at their current position (including overlays). |
+| `Tester.ClickText` | `func (t *Tester) ClickText(text string) bool` | ClickText clicks the center of the first interactive widget labeled text. Pending posted tasks and dirty layout are flushed before reading bounds so clicks land on the widget's current position. Returns false if not laid out. |
 | `Tester.ClickWithMods` | `func (t *Tester) ClickWithMods(x, y float64, mods Modifiers)` | ClickWithMods dispatches a press and release with keyboard modifiers at (x, y). ModShift on text fields extends selection from the current anchor. |
 | `Tester.ClockNow` | `func (t *Tester) ClockNow() time.Time` | ClockNow returns the Tester's current virtual clock time when SetClock or Advance has activated the manual clock; otherwise it returns the Engine's current clock source (time.Now by default). |
 | `Tester.Drag` | `func (t *Tester) Drag(x1, y1, x2, y2 float64)` | Drag dispatches a press at (x1, y1), moves to (x2, y2), and releases. |
