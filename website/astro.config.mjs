@@ -45,7 +45,7 @@ export default defineConfig({
         },
         {
           label: '指南',
-            items: ['docs/layout', 'docs/styling', 'docs/custom-components', 'docs/input', 'docs/testing', 'docs/performance', 'docs/packaging', 'docs/updating', 'docs/stability'],
+            items: ['docs/layout', 'docs/styling', 'docs/custom-components', 'docs/input', 'docs/testing', 'docs/performance', 'docs/real-app', 'docs/packaging', 'docs/updating', 'docs/stability'],
         },
         {
           label: '原理',
@@ -76,7 +76,14 @@ export default defineConfig({
             },
             {
               label: '操作',
-              items: ['components/button', 'components/tabs', 'components/tooltip'],
+              items: [
+                'components/button',
+                'components/tabs',
+                'components/tooltip',
+                'components/dialog',
+                'components/popover',
+                'components/toast',
+              ],
             },
             {
               label: '表单',

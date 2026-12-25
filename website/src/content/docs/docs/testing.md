@@ -51,8 +51,8 @@ func TestCounter(t *testing.T) {
 | `NewTester(view, w, h)` | 构建视图并完成初始布局；使用确定性启发式文本度量。 |
 | `Scene()` / `Texts()` | 重建并返回当前显示列表 / 所有绘制文本。 |
 | `HasText(s)` / `HasTextContaining(s)` | 断言文本完全匹配 / 包含子串。 |
-| `FindKey(key)` / `FindText(text)` | 按 `Key` 或可交互控件标签查找节点；`FindKey(...).Bounds()` 返回最近一次布局的绝对矩形。 |
-| `ClickText(text)` / `ClickKey(key)` | 点击目标控件中心；未找到或未布局返回 `false`。 |
+| `FindKey(key)` / `FindText(text)` | 按 `Key` 或可交互控件标签查找节点（优先查找最上层的 Dialog/Popover 等窗口弹层再查页面树，因此 `ClickKey`/`ClickText` 可直接点击弹窗内按钮）；`FindKey(...).Bounds()` 返回最近一次布局的绝对矩形。 |
+| `ClickText(text)` / `ClickKey(key)` | 点击目标控件中心（内部先排空投递并刷新脏布局再读坐标，刚移动或弹层内按钮也准确）；未找到或未布局返回 `false`。 |
 | `Click(x, y)` / `Move(x, y)` | 派发点击（移动 + 按下 + 释放）或悬停移动。 |
 | `Drag(x1, y1, x2, y2)` | 派发按下、移动、释放，用于滑块拖拽。 |
 | `Type(text)` | 向当前聚焦输入框插入文本。 |
@@ -60,6 +60,7 @@ func TestCounter(t *testing.T) {
 | `FocusedKey()` | 返回当前聚焦节点的 `Key`。 |
 | `Resize(w, h)` | 修改视口并重新布局。 |
 | `Pump()` | 排空 `ui.Post` 队列并重建场景。 |
+| `WaitFor(cond, step, timeout...)` | 用 `Pump` + 虚拟时钟 `Advance` 轮询等待条件，无墙钟 sleep；`timeout` 是**虚拟时钟预算**而非墙钟秒数，适合虚拟计时器/信号测试。等待真实 git 子进程或磁盘/网络 I/O 时请改用墙钟 deadline + `Pump()`（加 1–5ms 墙钟睡眠）的轮询循环，避免虚拟预算在几毫秒墙钟内空转耗尽。 |
 | `Scroll(dy)` / `ScrollKey(key, dy)` / `ScrollDeltaKey(key, dx, dy)` | 向视口中心或指定滚动容器派发垂直或二维滚轮增量并刷新场景；按滚动容器主轴与边界状态路由。 |
 | `Engine()` | 访问底层 `*ui.Engine`，用于高级断言或驱动自定义后端。 |
 
