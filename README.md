@@ -214,7 +214,7 @@ _ = tt.FindKey("name").Bounds() // 绝对布局矩形
 
 ## 打包为 .app
 
-仓库内置纯 Go 打包工具 `cmd/kite`，提供 `kite build`、`kite dmg` 与 `kite notarize` 三个子命令，强制 `CGO_ENABLED=0` 编译，外部命令以独立 argv 调用、不经 shell：
+仓库内置纯 Go 打包与资源工具 `cmd/kite`，提供 `kite build`、`kite dmg`、`kite notarize`（构建侧强制 `CGO_ENABLED=0` 编译，外部命令以独立 argv 调用、不经 shell）以及构建期 SVG 资源编译子命令 `kite icon`（把 SVG 子集编译为纯 Go `ui.Path` 源码，运行时零 XML 解析、无额外依赖；用法、支持子集与 `-check` CI 校验见 [Icon 组件页](https://github.com/amuluze/kite/blob/main/website/src/content/docs/components/icon.md)）：
 
 ```sh
 # 1. 本地 ad-hoc 签名（适合本机运行，无需证书）
@@ -239,7 +239,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 - 严格原子替换：staging 构建验签通过后先把旧 `.app` `Rename` 到同级备份目录再 `Rename` 新包，发布失败立即回滚旧包（回滚再失败则保留备份并在错误中给出路径），不会覆盖没有 `Contents/Info.plist` 标记的目录或符号链接。DMG 生成只创建固定指向 `/Applications` 的符号链接并原子替换已存在的普通 `.dmg` 文件。
 - `.github/workflows/release.yml` 提供 tag 祖先/CI/README（可用 `README_VERSION_CHECK=0` 关闭）preflight 与 `workflow_dispatch` 无证书 dry-run。tag push 在 preflight 通过后总会跑真实 ad-hoc universal2 `dry-run`；仅当仓库 Variable `KITE_SIGNED_RELEASE=true` 时才进入绑定 GitHub Environment `release` 的 `build-signed` 签名公证发布。同名 Release 不存在时由流水线 `gh release create`；已存在但没有任何资产（纯源码 Release）时用无 `--clobber` 的 `gh release upload` 首次上传资产且不改动既有 Release Notes；已有任意资产则拒绝覆盖。产物名前缀 `APP_SLUG` 与包路径 `APP_PACKAGE` 等通过 job `env` 配置，appcast 下载地址指向当前应用仓库自身。
 
-完整 30 个 CLI 参数、默认值（由 `doc:check` 自动与 CLI 对账）与 `release.yml` secrets 说明见文档站“打包、签名与公证分发”页（站点路径 `/docs/packaging/`，源文件 `website/src/content/docs/docs/packaging.md`）。
+打包命令完整 30 个 CLI 参数、默认值（由 `doc:check` 自动与 CLI 对账）与 `release.yml` secrets 说明见文档站“打包、签名与公证分发”页（站点路径 `/docs/packaging/`，源文件 `website/src/content/docs/docs/packaging.md`）；`kite icon` 参数另见 Icon 组件页。
 
 ## 架构
 
@@ -300,7 +300,7 @@ npm run preview      # http://localhost:4321
 ├── internal/macos/                         AppKit/CoreGraphics/CoreText 后端（purego）
 ├── examples/counter/                       参考应用（计数器/文本框/勾选/滑块/Show）
 ├── examples/gallery/                       综合组件示例（Tabs/Select/Switch/Step/Progress/富文本链接/文本选择/右键菜单）
-├── cmd/kite/                               纯 Go 打包 CLI 入口（kite build / dmg / notarize）
+├── cmd/kite/                               纯 Go 打包与资源 CLI 入口（kite build / dmg / notarize / icon）
 ├── internal/bundle/                        打包分发实现（.app、universal2、签名硬化、DMG、公证、原子替换）
 ├── version.go                              根包 Version 变量与 ResolveVersion()
 ├── website/                                Astro + Starlight 默认预设文档站（指南、组件、API、案例）

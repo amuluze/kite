@@ -11,11 +11,12 @@ import (
 )
 
 type viewState struct {
-	callbacks    Callbacks
-	window       *Window
-	axArr        id
-	axElems      []id
-	axCacheValid bool
+	callbacks        Callbacks
+	window           *Window
+	axArr            id
+	axElems          []id
+	axCacheValid     bool
+	needsPaintOnShow bool
 }
 
 var viewStates sync.Map // map[uintptr]*viewState keyed by the view's objc.ID
@@ -81,12 +82,21 @@ func registerViewClass() {
 		// Called on the main thread by Invalidate when the caller is elsewhere.
 		method("kiteInvalidate:", func(self id, _ objc.SEL, arg id) {
 			if st := lookupView(self); st != nil {
+				// Clear the coalescing flag before OnWake so Invalidates arriving
+				// during OnWake enqueue a fresh wakeup instead of being lost.
+				if st.window != nil {
+					st.window.invalidatePending.Store(false)
+				}
 				st.axCacheValid = false
 				if st.callbacks.OnWake != nil {
 					st.callbacks.OnWake()
 				}
+				if st.window != nil {
+					requestViewRedraw(st.window)
+				} else {
+					send(self, "setNeedsDisplay:", 1)
+				}
 			}
-			send(self, "setNeedsDisplay:", 1)
 		}),
 		method("drawRect:", func(self id, _ objc.SEL, dirty NSRect) {
 			st := lookupView(self)

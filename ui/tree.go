@@ -224,14 +224,14 @@ func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, 
 
 	switch x := any(roots).(type) {
 	case func() []T:
-		NewEffect(func() { rootsSig.Set(append([]T(nil), x()...)) })
+		derivedEffect(func() { rootsSig.Set(append([]T(nil), x()...)) })
 	case *Signal[[]T]:
-		NewEffect(func() { rootsSig.Set(append([]T(nil), x.Get()...)) })
+		derivedEffect(func() { rootsSig.Set(append([]T(nil), x.Get()...)) })
 	case *Memo[[]T]:
-		NewEffect(func() { rootsSig.Set(append([]T(nil), x.Get()...)) })
+		derivedEffect(func() { rootsSig.Set(append([]T(nil), x.Get()...)) })
 	}
 
-	NewEffect(func() {
+	derivedEffect(func() {
 		src := rootsSig.Get()
 		ver.Get()
 		flatSig.Set(flatten(src))
@@ -239,7 +239,7 @@ func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, 
 
 	// selIdx -> selected (user clicks / keyboard navigation). Uses Peek on
 	// flatSig so flatten refreshes never mis-map a stale row index.
-	NewEffect(func() {
+	derivedEffect(func() {
 		idx := selIdx.Get()
 		if selected == nil || idx < 0 {
 			return
@@ -257,7 +257,7 @@ func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, 
 	// selected + flat -> selIdx. Collapsing away or removing the selected key
 	// clears only selIdx and leaves the external selected signal untouched.
 	if selected != nil {
-		NewEffect(func() {
+		derivedEffect(func() {
 			k := selected.Get()
 			flat := flatSig.Get()
 			found := -1

@@ -64,7 +64,12 @@ func (s *Signal[T]) Get() T {
 }
 
 // Peek returns the value without subscribing anything to it.
-func (s *Signal[T]) Peek() T { return s.value }
+func (s *Signal[T]) Peek() T {
+	if current != nil {
+		noteUntrackedPeek()
+	}
+	return s.value
+}
 
 // Set changes the value and runs what reads it. Calling Set inside a Node.Draw
 // or Node.DrawOver callback panics; read with Peek there and trigger updates
@@ -72,6 +77,9 @@ func (s *Signal[T]) Peek() T { return s.value }
 func (s *Signal[T]) Set(v T) {
 	if paintCallbackDepth > 0 {
 		panic("ui: Signal.Set is not allowed inside Draw/DrawOver callbacks; use Peek() to read and Effect plus Repaint() to update")
+	}
+	if current != nil || curBuilder != nil {
+		noteSignalSet()
 	}
 	if s.equal != nil && s.equal(s.value, v) {
 		return
@@ -147,6 +155,9 @@ func (m *Memo[T]) Get() T {
 // Peek returns the value without subscribing.
 func (m *Memo[T]) Peek() T {
 	m.ensure()
+	if current != nil {
+		noteUntrackedPeek()
+	}
 	return m.value
 }
 
@@ -400,6 +411,7 @@ func NewEffect(fn func()) *Effect {
 	}()
 	c.execute()
 	completed = true
+	noteStaticEffect(c, completed)
 	return &Effect{c: c}
 }
 
