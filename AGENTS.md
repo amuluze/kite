@@ -25,7 +25,7 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `website/README.md` | 文档站维护手册（命令、页面契约、默认预设约束、品牌资产、容器部署与验证记录） |
 | `website/src/content/docs/` | 文档站内容源：指南 `docs/`、组件页 `components/`、`api.mdx`、`docs.mdx`、`components.mdx` |
 | `.github/workflows/ci.yml` | CI（`go` 在 `macos-15-intel`：原生 x86_64 AppKit 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`-race ./ui ./update`、darwin/arm64 及 linux/windows 交叉构建；`docs` 在 `ubuntu-latest`：bun 锁定安装与 `doc:check`） |
-| `.omp/skills/` | 从本地 skills 仓库安装的 Agent 技能集（domain、brainstorm、plan、implement、finish 等） |
+| `.omp/skills/`（`.gitignore` 本地目录） | 从本地 skills 仓库安装的 Agent 技能集（domain、brainstorm、plan、implement、finish 等）；被 `.gitignore` 忽略、不随 git 分发，在干净 CI checkout 中不存在，因此不写进 `README.md` 与关键目录的受管目录地图 |
 
 ## 文档健康
 
@@ -55,7 +55,6 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `website/` | Astro 6 + Starlight 0.40 默认预设中文文档站：首页、指南、组件目录/详情、API、案例；内容在 `src/content/docs/` |
 | `website/README.md` | 文档站命令、Starlight 内容维护、链接门禁、容器部署与品牌资产约定 |
 | `.github/workflows/` | GitHub Actions：`ci.yml`（Go 检查与文档站 `doc:check`）与 `release.yml`（tag preflight、无证书 dry-run、`release` Environment 签名公证发布） |
-| `.omp/skills/` | 已安装的 Agent 技能集（domain、brainstorm、plan、implement、finish 等） |
 
 ## 开发命令
 

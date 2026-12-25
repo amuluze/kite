@@ -316,6 +316,5 @@ npm run preview      # http://localhost:4321
 ├── .github/workflows/ci.yml                CI：Go 无 cgo 构建/测试与文档站 doc:check
 ├── .github/workflows/release.yml           受保护的签名公证与 Release 流水线（含无证书 dry-run）
 ├── AGENTS.md / DESIGN.md                   项目协作入口与设计意图
-├── DOCUMENT.md / TEST.md                   Kite 文档规范与测试验证规范
-└── .omp/skills/                            已安装的 Agent 技能集
+└── DOCUMENT.md / TEST.md                   Kite 文档规范与测试验证规范
 ```

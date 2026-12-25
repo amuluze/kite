@@ -66,7 +66,7 @@
 | 检查项 | 结果 | 实际命令与证据 |
 | --- | --- | --- |
 | `checkRepoLayout` 在真实仓库上的 RED → GREEN | `通过` | 迁移目录后未更新文档时直接调用 `checkRepoLayout` 精确报出 `AGENTS.md 关键目录表登记的目录不存在：internal/apidump/` 与 `internal/docblockwrap/`；更新 `AGENTS.md`/`README.md` 后为 0 errors |
-| 门禁正反例自测 | `通过` | `website/`：`node --test scripts/*.test.mjs` → **22 pass / 0 fail**（含 `checkRepoLayout` 正例、6 类反例与 `runDocChecks` 集成反例；临时目录夹具自动清理） |
+| 门禁正反例自测 | `通过` | `website/`：`node --test scripts/*.test.mjs` → **23 pass / 0 fail**（含 `checkRepoLayout` 正例、6 类反例、`runDocChecks` 集成反例与 `.gitignore` 本地忽略目录反例；临时目录夹具自动清理）。首轮 PR #18 CI 暴露 `.omp/skills/` 在本地存在（被 git 忽略）而在 CI 干净 checkout 不存在导致 `checkRepoLayout` 误用 `fs.existsSync` 分歧，已将存在性与顶层覆盖判断改为 `git ls-files --cached --others --exclude-standard` 候选跟踪集并移除目录地图中的 `.omp/skills/`，本地复跑与 CI 同逻辑通过 |
 | 格式化与零 cgo、Go 构建/静态检查 | `通过` | 根目录：`find . -name '*.go' -not -path './.git/*' -exec gofmt -l {} +` 无输出；全源码无 `import "C"`；`CGO_ENABLED=0 go build ./...` 与 `go vet ./...` 退出 0 |
 | 全量 Go 测试（含移动后的 `update/internal/testapp` 真实更新 E2E） | `通过` | 根目录：`CGO_ENABLED=0 go test ./... -count=1` 全部包 `ok`（`update` 6.250s，`internal/tools/apidump` 1.495s、`docblockwrap` 0.013s，原 `internal/apidump`、`internal/docblockwrap` 目录已不在包列表中）；`go run ./cmd/kite icon ... -check` 输出 `icon: up to date` |
 | 竞态与四平台交叉构建 | `通过` | 根目录：`CGO_ENABLED=0 go test -race ./ui ./update -count=1` 通过（与 CI 一致）；`darwin/arm64`、`darwin/amd64`、`linux/amd64`、`windows/amd64` 均 `CGO_ENABLED=0 go build ./...` 通过（`perfprobe` 非 darwin 桩正常） |

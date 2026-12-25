@@ -286,9 +286,43 @@ function sectionBody(text, title) {
   return lines.slice(start + 1, end).join('\n');
 }
 
+// loadCandidatePaths returns git's candidate tracked tree (index entries plus
+// untracked non-ignored files) so layout checks behave identically on developer
+// machines with git-ignored local dirs (e.g. .omp/) and on clean CI checkouts.
+// Returns null when repoRoot is not a git repository (synthetic test fixtures).
+function loadCandidatePaths(repoRoot) {
+  try {
+    const raw = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const files = new Set();
+    const dirs = new Set();
+    for (const rel of raw.split('\0')) {
+      if (!rel) continue;
+      const norm = rel.split(path.sep).join('/');
+      files.add(norm);
+      const parts = norm.split('/');
+      for (let i = 1; i < parts.length; i++) {
+        dirs.add(parts.slice(0, i).join('/') + '/');
+      }
+    }
+    return { files, dirs };
+  } catch {
+    return null;
+  }
+}
+
 export function checkRepoLayout({ repoRoot }) {
   const errors = [];
   const stats = { layoutDirs: 0, readmeTreePaths: 0, activePlans: 0, archivedPlans: 0 };
+  const cand = loadCandidatePaths(repoRoot);
+  const isTrackedDir = (cleanWithSlash) => {
+    if (cand) return cand.dirs.has(cleanWithSlash);
+    const abs = path.join(repoRoot, cleanWithSlash);
+    return fs.existsSync(abs) && fs.statSync(abs).isDirectory();
+  };
 
   const agentsPath = path.join(repoRoot, 'AGENTS.md');
   if (fs.existsSync(agentsPath)) {
@@ -309,9 +343,8 @@ export function checkRepoLayout({ repoRoot }) {
             errors.push(`AGENTS.md 关键目录表包含非法相对路径：${raw}`);
             continue;
           }
-          const abs = path.join(repoRoot, clean);
-          if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) {
-            errors.push(`AGENTS.md 关键目录表登记的目录不存在：${clean}`);
+          if (!isTrackedDir(clean)) {
+            errors.push(`AGENTS.md 关键目录表登记的目录不存在或不在 git 跟踪集内（被 .gitignore 忽略的本地目录不应写入）：${clean}`);
           } else {
             coveredTopDirs.add(clean.split('/')[0]);
           }
@@ -319,10 +352,21 @@ export function checkRepoLayout({ repoRoot }) {
       }
       if (listedPaths.length > 0) {
         stats.layoutDirs = listedPaths.length;
-        for (const entry of fs.readdirSync(repoRoot, { withFileTypes: true })) {
-          if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-          if (!coveredTopDirs.has(entry.name)) {
-            errors.push(`AGENTS.md 关键目录表未覆盖顶层目录 ${entry.name}/（新增或移动目录必须同步目录地图）`);
+        const topNames = new Set();
+        if (cand) {
+          for (const d of cand.dirs) topNames.add(d.split('/')[0]);
+          for (const top of topNames) {
+            if (top.startsWith('.') || top === 'node_modules') continue;
+            if (!coveredTopDirs.has(top)) {
+              errors.push(`AGENTS.md 关键目录表未覆盖顶层目录 ${top}/（新增或移动目录必须同步目录地图）`);
+            }
+          }
+        } else {
+          for (const entry of fs.readdirSync(repoRoot, { withFileTypes: true })) {
+            if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+            if (!coveredTopDirs.has(entry.name)) {
+              errors.push(`AGENTS.md 关键目录表未覆盖顶层目录 ${entry.name}/（新增或移动目录必须同步目录地图）`);
+            }
           }
         }
       }
@@ -347,9 +391,13 @@ export function checkRepoLayout({ repoRoot }) {
           for (const t of tokens) {
             if (t.includes('<') || t.includes('*')) continue;
             stats.readmeTreePaths++;
-            const targetRel = path.join(path.relative(repoRoot, parentDir), t);
-            if (!fs.existsSync(path.join(repoRoot, targetRel))) {
-              errors.push(`README.md 目录树包含不存在的路径：${t}`);
+            const parentRel = path.relative(repoRoot, parentDir).split(path.sep).join('/');
+            const relPosix = (parentRel ? parentRel + '/' : '') + t;
+            const exists = cand
+              ? cand.files.has(relPosix.replace(/\/$/, '')) || cand.dirs.has(relPosix.replace(/\/?$/, '/'))
+              : fs.existsSync(path.join(repoRoot, relPosix));
+            if (!exists) {
+              errors.push(`README.md 目录树包含不存在或不在 git 跟踪集内的路径：${t}`);
             }
           }
           if (tokens.length === 1 && tokens[0].endsWith('/')) {
