@@ -121,6 +121,8 @@ func (n *Node) FieldHelp(help any) *Node {
 	defer func() { currentOwner = prevOwner }()
 	bindAny[string](help, func(s string) {
 		if st.helpGen == gen {
+			done := derivedWriteScope()
+			defer done()
 			st.helpSig.Set(s)
 		}
 	})
@@ -148,6 +150,8 @@ func (n *Node) FieldError(err any) *Node {
 	defer func() { currentOwner = prevOwner }()
 	bindAny[string](err, func(s string) {
 		if st.errGen == gen {
+			done := derivedWriteScope()
+			defer done()
 			st.errSig.Set(s)
 		}
 	})

@@ -22,6 +22,7 @@ Usage:
   kite build [flags] [package]
   kite dmg [flags] <App.app> [more App.app ...]
   kite notarize [flags] <App.app|file.dmg>
+  kite icon [flags] <file.svg ...>
 
 build:
   Builds a pure-Go macOS .app bundle (CGO_ENABLED=0) and optionally signs it.
@@ -38,12 +39,20 @@ notarize:
   Credentials: --keychain-profile OR --key/--key-id/--issuer. A plaintext
   password flag is intentionally not supported to keep secrets out of ps argv.
 
+icon:
+  Compiles SVG fill geometry at build time into pure-Go ui.Path functions in a
+  single .go file (no runtime XML parsing, no new dependencies, no cgo). Pure
+  stroke-only shapes (fill="none") and <line> are rejected; convert strokes to
+  outlines first. Colors are chosen by ui.Icon(path, size).Foreground(...).
+
 Examples:
   kite build -o dist/Counter.app -name Counter -id com.example.counter -sign - ./examples/counter
   kite build -universal -sign "Developer ID Application: Org (TEAM)" -o dist/App.app .
   kite dmg -o dist/App.dmg -volname MyApp -sign "Developer ID Application: Org (TEAM)" dist/App.app
   kite notarize --keychain-profile my-profile dist/App.dmg
   kite notarize --key AuthKey.p8 --key-id KEYID --issuer ISSUER-UUID dist/App.dmg
+  kite icon -o internal/icons/icons.go -pkg icons -dir assets/icons
+  kite icon -o internal/icons/icons.go -check
 `
 
 // optionalBool implements a tri-state bool flag whose default representation is
@@ -177,6 +186,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runDMG(ctx, args[1:], stdout, stderr)
 	case "notarize":
 		return runNotarize(ctx, args[1:], stdout, stderr)
+	case "icon":
+		return runIcon(args[1:], stdout, stderr)
 	case "__flags-json":
 		return writeFlagSpecsJSON(stdout)
 	default:

@@ -92,6 +92,8 @@ func runMainThreadUnitCheck(selector string) error {
 		return checkCursorObjects(a)
 	case "window-close":
 		return checkWindowShouldClose(a)
+	case "lifecycle-conformance":
+		return checkLifecycleConformance(a)
 	default:
 		return fmt.Errorf("unknown main-thread unit selector %q", selector)
 	}

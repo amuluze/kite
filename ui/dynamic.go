@@ -6,6 +6,7 @@ package ui
 // removed and the previous branch and its owner stay mounted.
 type dynamicRunner struct {
 	n     *Node
+	kind  string
 	owner *owner
 	nodes []*Node
 }
@@ -34,8 +35,16 @@ func (r *dynamicRunner) run(build func()) {
 	build()
 	completed = true
 	newNodes := append([]*Node(nil), n.children[start:]...)
+	wasBuilt := r.owner != nil
 	oldNodes, oldOwner := r.nodes, r.owner
 	r.nodes = newNodes
+	if n.engine != nil && n.engine.remakeCapture {
+		kind := r.kind
+		if kind == "" {
+			kind = "Dynamic"
+		}
+		n.engine.remakes = append(n.engine.remakes, remakeRecord{kind: kind, initial: !wasBuilt, nodes: len(newNodes)})
+	}
 	r.owner = childOwner
 	n.children = newNodes
 	for _, c := range oldNodes {
@@ -58,7 +67,7 @@ func (r *dynamicRunner) run(build func()) {
 func Dynamic(fn func()) *Node {
 	n := newElement(kindDynamic)
 	n.dir = Vertical
-	r := &dynamicRunner{n: n}
+	r := &dynamicRunner{n: n, kind: "Dynamic"}
 	NewEffect(func() { r.run(fn) })
 	return n
 }
@@ -70,7 +79,7 @@ func Dynamic(fn func()) *Node {
 func DynamicOn[K comparable](key func() K, fn func(K)) *Node {
 	n := newElement(kindDynamic)
 	n.dir = Vertical
-	r := &dynamicRunner{n: n}
+	r := &dynamicRunner{n: n, kind: "DynamicOn"}
 	var lastKey K
 	hasKey := false
 	NewEffect(func() {
@@ -90,7 +99,7 @@ func DynamicOn[K comparable](key func() K, fn func(K)) *Node {
 func DynamicOnFunc[K any](key func() K, equal func(a, b K) bool, fn func(K)) *Node {
 	n := newElement(kindDynamic)
 	n.dir = Vertical
-	r := &dynamicRunner{n: n}
+	r := &dynamicRunner{n: n, kind: "DynamicOn"}
 	var lastKey K
 	hasKey := false
 	NewEffect(func() {

@@ -144,10 +144,23 @@ func (n *Node) ellipsisMarker() string {
 	return "…"
 }
 
-// Textf formats text with fmt.Sprintf, reading reactive arguments and
-// following them.
+// Textf formats text with fmt.Sprintf, reading reactive arguments (signals and
+// memos, which implement fmt.Formatter) and following them. When no argument
+// implements fmt.Formatter the formatted string is computed once directly
+// without allocating a static Effect that could never re-run.
 func Textf(format string, args ...any) *Node {
 	n := newElement(kindText)
+	hasReactive := false
+	for i := range args {
+		if _, ok := args[i].(fmt.Formatter); ok {
+			hasReactive = true
+			break
+		}
+	}
+	if !hasReactive {
+		n.setText(fmt.Sprintf(format, args...))
+		return n
+	}
 	NewEffect(func() {
 		n.setText(fmt.Sprintf(format, args...))
 	})

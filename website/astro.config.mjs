@@ -45,7 +45,7 @@ export default defineConfig({
         },
         {
           label: '指南',
-          items: ['docs/layout', 'docs/styling', 'docs/custom-components', 'docs/input', 'docs/testing', 'docs/packaging', 'docs/updating', 'docs/stability'],
+            items: ['docs/layout', 'docs/styling', 'docs/custom-components', 'docs/input', 'docs/testing', 'docs/performance', 'docs/packaging', 'docs/updating', 'docs/stability'],
         },
         {
           label: '原理',

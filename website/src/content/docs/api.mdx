@@ -321,6 +321,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | 包 | 符号 | 精确签名 | 说明 |
 | --- | --- | --- | --- |
 | `github.com/amuluze/kite` | `FormModalHandle.Engine` | `func (h *FormModalHandle) Engine() *ui.Engine` | Experimental: direct child engine handle is exposed mainly for testing and white-box control. |
+| `github.com/amuluze/kite/ui` | `Remake` | `type Remake struct { Kind string; Initial bool; Nodes int }` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `TableColumn` | `type TableColumn[T any] struct { Title string; Weight float64; Value func(T) string; Less func(a, b T) bool; Sortable bool }` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Combobox` | `func Combobox(options any, selected *Signal[string]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `FormField` | `func FormField(label string, control *Node) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
@@ -339,6 +340,13 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `github.com/amuluze/kite/ui` | `Node.TableSort` | `func (n *Node) TableSort(column int, descending ...bool) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.Tooltip` | `func (n *Node) Tooltip(text string) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.TooltipDelay` | `func (n *Node) TooltipDelay(d time.Duration) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Tester.FindAX` | `func (t *Tester) FindAX(role AXRole, label string) []AXNode` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Tester.OwnedWrites` | `func (t *Tester) OwnedWrites() []string` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Tester.PressAX` | `func (t *Tester) PressAX(role AXRole, label string) bool` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Tester.Remakes` | `func (t *Tester) Remakes() []Remake` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Tester.StaticEffects` | `func (t *Tester) StaticEffects() []string` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Tester.Untracked` | `func (t *Tester) Untracked() []string` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Tester.ViewRuns` | `func (t *Tester) ViewRuns() int` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/update` | `EncodeManifestJSON` | `func EncodeManifestJSON(m Manifest) ([]byte, error)` | Experimental: convenience serializer; callers can use encoding/json on Manifest directly. |
 {/* END EXPERIMENTAL API */}
 
@@ -654,7 +662,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `TextField` | `func TextField(value *Signal[string]) *Node` | TextField is an alias for TextInput. |
 | `TextFieldBase` | `func TextFieldBase(value *Signal[string]) *Node` | TextFieldBase returns a single-line text field bound to value with transparent background, no border/radius and minimal padding. It reuses the exact TextInput text editing, selection, undo and IME state machine; style it with BaseStyle, Style or StyleWhen (for example Focused() border). |
 | `TextInput` | `func TextInput(value *Signal[string]) *Node` | TextInput returns a single-line text field bound to value. Clicking it focuses it; typed characters and Backspace edit the signal. |
-| `Textf` | `func Textf(format string, args ...any) *Node` | Textf formats text with fmt.Sprintf, reading reactive arguments and following them. |
+| `Textf` | `func Textf(format string, args ...any) *Node` | Textf formats text with fmt.Sprintf, reading reactive arguments (signals and memos, which implement fmt.Formatter) and following them. When no argument implements fmt.Formatter the formatted string is computed once directly without allocating a static Effect that could never re-run. |
 | `Translate` | `func Translate(dx, dy float64) AffineTransform` | Translate returns a translation by (dx, dy) in points. |
 | `URLLinkSpan` | `func URLLinkSpan(text, url string) Span` | URLLinkSpan returns a convenience hyperlink Span with Accent color and URL. Clicking it opens the URL through the Engine's URL opener (macOS NSWorkspace by default in kite apps) when no OnClick override is set on the Span. |
 | `UTF16IndexFromRuneIndex` | `func UTF16IndexFromRuneIndex(text string, runeIndex int) int` | UTF16IndexFromRuneIndex converts a rune index in text (clamped to [0, GraphemeCount runes total], i.e. len([]rune(text))) to its UTF-16 code-unit offset for NSTextInputClient (TextRange, replacementRange, selectedRange). Boundary positions map back exactly via RuneIndexFromUTF16Index. |

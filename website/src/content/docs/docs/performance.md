@@ -1,0 +1,132 @@
+---
+title: 性能基线与生命周期指标
+description: Kite CPU 绘制路径的测量方法、可复现命令、带日期的基线数据与数据驱动优化结论。
+---
+
+Kite 只有一条 CoreGraphics + CoreText 的 CPU 绘制路径（无 Metal/GPU 主路径，最终合成由 WindowServer 完成）。讨论性能时需要区分三段成本：
+
+1. **引擎构建显示列表**：`Engine.Scene` 在脏状态下遍历树生成 `ui.Op` 列表（纯 Go）；
+2. **后端重放**：`macos.PaintScene` 把 `Scene` 的矩形/路径/文字/图像等 Op 通过 CoreGraphics/CoreText 画进 CGContext；
+3. **系统合成与上屏**：AppKit `drawRect:` 与 WindowServer 合成（不在进程内 benchmark 里）。
+
+本页给出可复现命令与一次带日期的实测快照。**基准数字不是通用 SLA**；下面的应用/窗口实测只在指定机器、主题与 `CGO_ENABLED=0` 条件下成立。相关源码：[引擎与列表基准（ui/bench_test.go）](https://github.com/amuluze/kite/blob/main/ui/bench_test.go)、[分层 Scene 基准（ui/bench_perf_p2_test.go）](https://github.com/amuluze/kite/blob/main/ui/bench_perf_p2_test.go)、[原生绘制基准（internal/macos/bench_p2_perf_test.go）](https://github.com/amuluze/kite/blob/main/internal/macos/bench_p2_perf_test.go)、[窗口生命周期指标工具（internal/tools/p2perf/main_darwin.go）](https://github.com/amuluze/kite/blob/main/internal/tools/p2perf/main_darwin.go)。
+
+## 复现测量命令
+
+所有 Go benchmark 必须在**没有其他编译/测试并发运行**的机器上执行；正式对比时关闭占用 CPU 的后台任务。`-benchtime` 与 `-count` 可按需调整（基线快照用的是 `-benchtime=300ms -count=5` 与 `-benchtime=400ms -count=5`）：
+
+```bash
+# 工作目录：仓库根目录
+CGO_ENABLED=0 go test ./ui -run '^$' \
+  -bench 'Benchmark(SceneCleanTreeScale|ScenePaintOnlyTreeScale|SceneClean$|ScenePaintOnlyChange|SceneLayoutChange|Layout$|List20kFirstScreen|List20kSingleRowTextChange)' \
+  -benchmem -benchtime=300ms -count=5
+
+CGO_ENABLED=0 go test ./internal/macos -run '^$' \
+  -bench 'Benchmark(PaintSceneTreeScale|SceneAndPaintTreeScale|CoreTextLayoutAndPaint|PaintSceneRich)' \
+  -benchmem -benchtime=400ms -count=5
+```
+
+启动到首帧、空闲 CPU/绘制/唤醒与过渡帧间隔由独立的 `p2perf` 工具测量（先编译一次再运行，避免子进程重复编译）：
+
+```bash
+# 工作目录：仓库根目录（macOS）
+# 会连续启动 8 个子进程做隔离冷启动测量；过渡阶段每个子进程短暂显示一个 360x240 小窗口约 0.5 秒
+CGO_ENABLED=0 go build -o /tmp/kite-p2perf ./internal/tools/p2perf
+/tmp/kite-p2perf -runs 8
+```
+
+二进制体积基准（输出原始 `go build` 与 `kite build -universal` 打包后两种尺寸）：
+
+```bash
+# 工作目录：仓库根目录；临时目录用完后删除
+d=$(mktemp -d)
+CGO_ENABLED=0 go build -o "$d/counter-arm64" ./examples/counter
+CGO_ENABLED=0 GOARCH=amd64 go build -o "$d/counter-amd64" ./examples/counter
+lipo -create "$d/counter-arm64" "$d/counter-amd64" -output "$d/counter-universal"
+stat -f '%N %z' "$d/counter-arm64" "$d/counter-amd64" "$d/counter-universal"
+rm -rf "$d"
+```
+
+生命周期一致性（空闲零绘制零唤醒、洪泛合帧、隐藏不绘制恢复后补帧）由 CI 测试自动断言，命令见 [无窗口测试指南](/docs/testing/) 中的生命周期一致性说明。
+
+## 2026-12-25 基线快照（历史数据）
+
+> **历史快照，非当前固定承诺**：环境为 Apple M1 Pro（arm64）、macOS 27.2.1、Go 1.25.12、`CGO_ENABLED=0`；中位数取各次 `-count=5` 的 median（窗口生命周期指标取 8 个独立子进程的中位数）。所有微基准在同一安静顺序下串行执行（未并行跑编译任务）。分层树测试节点由多层 `Column`/`Row` 组合而成，规模标称值为约数。
+
+### 引擎 Scene 与虚拟列表（微基准，不含 CoreGraphics 绘制）
+
+| Benchmark | 中位数 ns/op | min–max ns/op | B/op（中位） | allocs/op |
+| --- | --- | --- | --- | --- |
+| `BenchmarkSceneClean`（基线小视图无变更调用 `Scene`） | 93.7 | 92.5–95.1 | 0 | 0 |
+| `SceneCleanTreeScale` nodes=100 | 94.5 | 92.5–95.5 | 0 | 0 |
+| `SceneCleanTreeScale` nodes=500 | 94.4 | 94.0–103.4 | 0 | 0 |
+| `SceneCleanTreeScale` nodes=2000 | 94.8 | 92.4–95.9 | 0 | 0 |
+| `BenchmarkScenePaintOnlyChange`（基线小视图改前景色） | 2,983 | 2,947–3,011 | 192 | 1 |
+| `BenchmarkSceneLayoutChange`（基线小视图改文本） | 4,700 | 4,661–4,702 | 225 | 3 |
+| `ScenePaintOnlyTreeScale` nodes=100 | 8,645 | 8,535–9,809 | 193 | 1 |
+| `ScenePaintOnlyTreeScale` nodes=500 | 42,148 | 41,886–43,870 | 214 | 1 |
+| `ScenePaintOnlyTreeScale` nodes=2000 | 171,206 | 168,092–172,647 | 640 | 1 |
+| `BenchmarkLayout`（既有全量布局基准） | 84,638 | 83,897–85,083 | 0 | 0 |
+| `List20k` 首屏挂载（`List20kFirstScreen`） | 601,997 | 589,132–613,210 | 244,429 | 1,475 |
+| `List20k` 单行文本变更（`List20kSingleRowTextChange`） | 9,893 | 9,746–10,009 | 384 | 2 |
+
+干净状态调用 `Scene()` 在 100 到 2000 节点下都是约 94 ns、0 分配（命中缓存，O(1)）。脏状态下的 paint-only `Scene` 重建随可见节点数线性增长，约每千节点 80–85 µs，且只产生 1 次堆分配（约 200–640 B）。
+
+### CoreGraphics/CoreText 重放与端到端帧构建（离屏 640×480 CGBitmapContext）
+
+| 规模 | 仅 `PaintScene` 重放 median | `Scene` 变更重建 + `PaintScene` 组合 median | 组合 B/op / allocs/op | `Scene` 重建本身约占组合比例 |
+| --- | --- | --- | --- | --- |
+| 100 节点级树 | 256,410 ns（~0.26 ms） | 268,602 ns（~0.27 ms） | 35,431 B / 1,443 | ~3.2%（8.6 µs / 268.6 µs） |
+| 500 节点级树 | 1,190,406 ns（~1.19 ms） | 1,248,639 ns（~1.25 ms） | 175,168 B / 7,143 | ~3.4%（42.1 µs / 1,248.6 µs） |
+| 2000 节点级树 | 10,521,513 ns（~10.52 ms） | 10,850,023 ns（~10.85 ms） | 1,379,970 B / 46,162 | ~1.6%（171 µs / 10,850 µs） |
+
+其它既有原生基准：`BenchmarkCoreTextLayoutAndPaint` median 133,866 ns（~134 µs，19,628 B、797 allocs/op）；`BenchmarkPaintSceneRich` median 11,452,743 ns（~11.45 ms，534,448 B、23,327 allocs/op，含大量阴影/渐变/富图元图元重放）。
+
+注：这里的 `PaintScene` 画进的是离屏 CGBitmapContext（位图缓冲回写成本计入），与画进 `NSView` `drawRect:` 的真实窗口 backing store 不完全相同，因此只用于同口径对比，不直接等同于可见窗口帧耗时。
+
+### 二进制体积（`examples/counter`）
+
+| 产物 | 字节数 | 约合 MiB |
+| --- | --- | --- |
+| `CGO_ENABLED=0 go build` arm64 单架构可执行文件（默认 ldflags） | 5,330,322 | 5.08 MiB |
+| `CGO_ENABLED=0 go build -ldflags='-s -w'` arm64 单架构 | 3,663,538 | 3.49 MiB |
+| `GOARCH=amd64` x86_64 单架构（默认 ldflags） | 5,568,960 | 5.31 MiB |
+| `lipo` 合并 universal2（默认 ldflags） | 10,917,266 | 10.41 MiB |
+| `kite build -universal -sign -` 产出的 `.app` 内可执行文件（ad-hoc 签名） | 10,935,568 | 10.43 MiB（x86_64 + arm64） |
+
+### 启动、空闲与过渡帧间隔（8 个独立子进程实测）
+
+| 指标 | 中位数 | min–max | 测量口径说明 |
+| --- | --- | --- | --- |
+| 子进程总 wall time（含所有人为泵送等待） | 2,104 ms | 2,052–2,180 ms | 含约 1.58s 固定 runloop 等待窗口，**不是启动时间** |
+| `main` 入口到首次 `OnPaint` | 201.9 ms | 184.0–242.4 ms | 含 purego/AppKit 初始化、建窗、布局、首次 CoreText/Scene 构建与 `drawRect`；窗口首帧先在屏幕外坐标（-2600, 120）绘制 |
+| 调用 `NewWindow` 前到首次 `OnPaint` | 70.5 ms | 59.7–95.1 ms | 纯建窗到首帧上屏阶段（不含 `NewApp` 与符号加载预热） |
+| 空闲窗口 1s 内进程 CPU 时间增量 | 1.49 ms/s | 0.94–2.99 ms | `getrusage(RUSAGE_SELF)` user+sys 差值；8 次测量合计 **0 次 `OnPaint`、0 次 `OnWake`** |
+| 过渡动画相邻绘制间隔 p50（每轮中位数的中位） | 17.05 ms | 16.81–17.43 ms | 280 ms `TransitionBackground` 过渡期间统计 |
+| 过渡动画相邻绘制间隔 p95 | 18.74 ms | 17.11–20.49 ms | 同上 |
+| 过渡动画最大相邻间隔（各轮最大值的典型值） | 20.36 ms | 17.49–22.23 ms | 同上 |
+
+注：首帧先在屏幕外坐标绘制可用 `isVisible` 窗口完成首次 backing store 绘制；WindowServer 对持续位于所有屏幕外的窗口会抑制后续显示驱动绘制，所以过渡帧率测量阶段工具会短暂把测试窗口放到屏幕内 `(20,20)` 测 0.5s 后隐藏。过渡节奏在本机 120Hz ProMotion 屏幕上实测中位间隔约 17 ms，即约 60 Hz 节奏（由 16 ms `time.AfterFunc` 定时器加窗口合帧驱动），而不是 120 Hz vsync 锁相。
+
+## 数据驱动的优化决策
+
+本批按上面实测证据选择改动，**不为看起来高级而做无收益的复杂优化**：
+
+- **做了（直接减少无用功）**：
+  - 原生跨线程 `Window.Invalidate` 合并（CAS pending 标志，同一时刻最多 1 个排队的 `kiteInvalidate:`，洪泛 400 次实测合并为约 1 次唤醒、2 次绘制）与隐藏/最小化窗口只唤醒不请求绘制、`Show` 补帧；
+  - `Textf` 在所有参数都不实现 `fmt.Formatter` 时直接格式化写文本，不再为常量标签分配永不重跑的 Effect；
+  - `Tester` 诊断把纯计算写信号、未订阅 Peek 与零依赖静态 Effect 变成可测试的回归防线。
+- **明确不做（数据证明收益太小或风险大于收益）**：
+  - **不做子树级 Scene 缓存/Op 拼接**：paint-only 全树 `Scene` 重建在 2000 节点下仅 ~171 µs，只占端到端 Scene+Paint 的 **~1.6–3.4%**（干净帧更是 ~95 ns 直接返回）。做跨帧子树 Op 拼接要维护变换/裁剪/图层栈偏移，复杂度远高于能省下的几个百分点。
+  - **暂不把 `Transition` 的 16 ms `time.AfterFunc` 换成 `CVDisplayLink`/`CADisplayLink`**：当前过渡 p50 ≈17.05 ms、p95 ≈18.74 ms，对设置面板类短时颜色/透明度反馈已稳定且空闲即停。若未来要做高刷动画/自绘画布，再单独设计 vsync 回调的主线程跳转与空闲零唤醒契约。
+- **数据表明真正值得后续 profiling 的方向**：`PaintScene` CPU 重放本身。500 节点重放约 1.19 ms 且有 **7,142 次分配/op（~174 KB/op）**，2000 节点约 10.52 ms、46,161 次分配——文字属性/CTLine 对象等重放期分配与全量重绘才是 CPU 绘制的真实大头。若后续要优化大表格/长列表滚动帧率，应先用 Instruments/采样 profiler 定位 CoreGraphics 重放分配热点，再考虑缓存 CTLine/属性字典与脏矩形局部失效，而不是优化只占 2% 的显示列表遍历。
+
+## 本批未覆盖或不可验证的指标
+
+| 指标 | 四态 | 原因 |
+| --- | --- | --- |
+| arm64 本机安静条件下启动/空闲/微基准 | `通过` | 本次已按上表实测 |
+| CI Intel macOS runner 的同口径基线数值 | `未执行` | CI 负责正确性门禁；托管 runner 负载不稳定，不把 CI 单次耗时写成基线台账 |
+| 120 Hz vsync 锁相过渡帧率（`CVDisplayLink` 等） | `未执行` | 本批未引入 vsync 泵，实测记录的是现有 16ms timer 路径 |
+| 真实打包 `.app` 双击 Gatekeeper 冷启动到首屏 | `未执行` | 未做带启动计时的用户双击实测；上表为进程内直接调用建窗测量 |
+| 2 小时以上长时间空闲 soak 的累计 CPU 与内存曲线 | `未执行` | 超出本批短时基线测量范围（短时 1s×8 已证 0 绘制/0 唤醒） |

@@ -544,10 +544,11 @@ type Window struct {
 	minHeight int
 	// closed is set on the main thread and read from any goroutine that
 	// invalidates or closes the window.
-	closed          atomic.Bool
-	closing         atomic.Bool
-	mouseEvMu       sync.Mutex
-	lastMouseDownEv id // retained NSEvent of last left mouseDown for StartFileDrag
+	closed            atomic.Bool
+	closing           atomic.Bool
+	invalidatePending atomic.Bool
+	mouseEvMu         sync.Mutex
+	lastMouseDownEv   id // retained NSEvent of last left mouseDown for StartFileDrag
 }
 
 func (w *Window) show() {
@@ -570,11 +571,29 @@ func (w *Window) Invalidate() {
 		if w.state != nil {
 			w.state.axCacheValid = false
 		}
-		send(w.view, "setNeedsDisplay:", 1)
+		requestViewRedraw(w)
+		return
+	}
+	if !w.invalidatePending.CompareAndSwap(false, true) {
 		return
 	}
 	send(w.view, "performSelectorOnMainThread:withObject:waitUntilDone:",
 		uintptr(sel("kiteInvalidate:")), 0, 0)
+}
+
+// requestViewRedraw marks the view dirty on the main thread when the window can
+// be drawn. Hidden or miniaturized windows defer drawing until Show so wake
+// callbacks can drain posted work without painting invisible frames.
+func requestViewRedraw(w *Window) {
+	if w == nil || w.state == nil || w.view == 0 {
+		return
+	}
+	if w.ns == 0 || !sendBool(w.ns, "isVisible") || sendBool(w.ns, "isMiniaturized") {
+		w.state.needsPaintOnShow = true
+		return
+	}
+	w.state.needsPaintOnShow = false
+	send(w.view, "setNeedsDisplay:", 1)
 }
 
 // Resize sets the window's content size in points (clamped to minimum size).
