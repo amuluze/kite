@@ -1,6 +1,6 @@
 # v1.1.1 发布（lineCache LRU、updater/lifecycle 加固、Experimental 增量收口）
 
-> 状态: in_progress（版本与文档收口；待 PR/CI → squash 合并 → main CI 双绿 → tag → Release）
+> 状态: done（2026-12-25 完成版本/文档收口、PR #20 CI 双绿合并、main CI 双绿、annotated tag `v1.1.1`、`release.yml` 首次全绿与公开源码 Release 创建回读；发布后收尾提交记录见文末补记）
 > task-id: v1-1-1-release
 > 基线: `main` `316d74b`（PR #19 squash 合并；本地 `git status` 干净）
 > 授权: 用户指令「继续推进 v1.1.1 发布」。
@@ -43,3 +43,14 @@
 - **文档泄漏/漂移**：所有 version 引用与迁移表、状态段、边界声明同步更新；`doc:check` 与 `checkRepoLayout` 兜底。
 - **失败清理**：若 tag 已推但 Release 创建失败，不删除已公开 tag；重试 `gh release create` 补齐 notes 与回读。
 - **不做**：不修改已发布 `v1.1.0` 及更早 tag/Release；不启用 `KITE_SIGNED_RELEASE`（无 Apple 公证凭据，保持纯源码 Release + 无证书 dry-run）。
+
+## 发布结果补记（2026-12-25）
+
+| 环节 | 状态与回读证据 |
+| --- | --- |
+| PR #20 与 PR CI | 分支 `chore/v1.1.1-release` 提交 `e5b359b1ba4bdd2c0e3cee240b4888ae38d0254d`（5 文件）；PR #20 CI run [`51746192000`](https://github.com/amuluze/kite/actions/runs/51746192000)：`docs` job `159968305744`（`pass` 39s）与 `go` job `159968306071`（`pass` 1m22s）双绿 |
+| Squash 合并与 main CI | squash 合入 `main` 为 `36fdd2b4ed764124dd4d220c94c6fc2aec3af6cc`；合并提交 `main` CI run [`51747107481`](https://github.com/amuluze/kite/actions/runs/51747107481)：`docs` job `159971234008`（`pass` 46s）、`go` job `159971234301`（`pass` 1m39s）双绿后才打 tag；特性分支远端已删除 |
+| Annotated tag `v1.1.1` | tag object `c2ebf3afed72b3c00632194edac859874eeec636`；GitHub ref API 回读 `object.type=tag`，tag object API 回读 peel 为 `36fdd2b4ed764124dd4d220c94c6fc2aec3af6cc`（合并提交） |
+| 公开正式源码 Release | [Kite v1.1.1](https://github.com/amuluze/kite/releases/tag/v1.1.1)（REST ID `497061828`）：`publishedAt=2026-12-25T07:30:18Z`、`draft=false`、`prerelease=false`、`assets=0`（仅源码归档，`archive/refs/tags/v1.1.1.tar.gz` 实测 HTTP 200）；`/releases/latest` 回读指向 `v1.1.1`；Release Notes 写入变更概要、验证摘要并沿用 2026-12-24 签字豁免 |
+| tag 触发 `release.yml` 实跑 | workflow run [`51747405802`](https://github.com/amuluze/kite/actions/runs/51747405802)（`event=push` tag `v1.1.1`）结论 `success`：`preflight` job `159972195055` `success`（6s），`dry-run` job `159972280828` `success`（1m33s，无证书 universal2 `kite build`+`kite dmg`+lipo/codesign/hdiutil 校验），`build-signed` job `159972987897` `skipped`（`KITE_SIGNED_RELEASE` 未启用；首次不再因旧 preflight 拒绝） |
+| 发布后收尾记录 | 本补记、`stability.md` 与 `website/README.md` 验证记录更新后复跑 `cd website && npm run doc:check` 通过并在收尾 PR 合并（结果见最终记录） |
