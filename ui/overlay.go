@@ -18,12 +18,17 @@ const (
 
 // overlayEntry tracks one floating overlay panel mounted in Engine.overlayLayer.
 type overlayEntry struct {
-	anchor    *Node
-	panel     *Node
-	owner     *owner
-	position  func(anchor Rect, winW, winH float64, panel *Node) Rect
-	onDismiss func(overlayDismissReason)
-	closed    bool
+	anchor           *Node
+	panel            *Node
+	owner            *owner
+	position         func(anchor Rect, winW, winH float64, panel *Node) Rect
+	onDismiss        func(overlayDismissReason)
+	modal            bool
+	dismissOnOutside bool
+	dismissOnEscape  bool
+	dismissOnBlur    bool
+	restoreFocus     *Node
+	closed           bool
 }
 
 func (e *Engine) initOverlayLayer() {
@@ -91,7 +96,10 @@ func (e *Engine) mountOverlay(anchor *Node, scope *owner, position func(anchor R
 	}
 	panel := e.overlayLayer.children[before]
 	panel.ensureInter().overlayPanel = true
-	entry := &overlayEntry{anchor: anchor, panel: panel, owner: oo, position: position, onDismiss: onDismiss}
+	entry := &overlayEntry{
+		anchor: anchor, panel: panel, owner: oo, position: position, onDismiss: onDismiss,
+		dismissOnOutside: true, dismissOnEscape: true, dismissOnBlur: true,
+	}
 	panel.inter.overlayEntry = entry
 	// If the enclosing owner scope is disposed directly (for example a Show
 	// branch removal), tear down overlay bookkeeping too. finishOverlayClose
@@ -120,6 +128,7 @@ func finishOverlayClose(e *Engine, entry *overlayEntry, reason overlayDismissRea
 	}
 	entry.closed = true
 	panel := entry.panel
+	hadFocus := e.focused != nil && nodeWithinSubtree(panel, e.focused)
 	e.overlayLayer.children = removeChildNode(e.overlayLayer.children, panel)
 	if e.pointerCapture != nil && nodeWithinSubtree(panel, e.pointerCapture) {
 		e.releasePointerCapture()
@@ -133,6 +142,12 @@ func finishOverlayClose(e *Engine, entry *overlayEntry, reason overlayDismissRea
 		// immediately sees entry.closed and returns).
 		entry.owner.dispose()
 		e.dropDetached()
+		if hadFocus && entry.restoreFocus != nil {
+			rf := entry.restoreFocus
+			if !rf.detached && nodeAttached(e.root, rf) && !rf.effectiveDisabled() && e.topmostModalOverlay() == nil {
+				e.setFocused(rf)
+			}
+		}
 		if e.overlayLayer != nil {
 			e.overlayLayer.layoutDirty = true
 		}
@@ -232,21 +247,41 @@ func (e *Engine) dismissOverlaysForEscape() bool {
 		return false
 	}
 	// Close the topmost non-passthrough overlay first; otherwise dismiss an
-	// active tooltip bubble.
+	// active tooltip bubble. Entries with dismissOnEscape=false are skipped.
 	for pass := 0; pass < 2; pass++ {
 		for i := len(e.overlayLayer.children) - 1; i >= 0; i-- {
 			panel := e.overlayLayer.children[i]
 			if panel == nil || panel.detached || panel.inter == nil || panel.inter.overlayEntry == nil {
 				continue
 			}
-			if panel.inter.overlayPassthrough != (pass == 1) {
+			entry := panel.inter.overlayEntry
+			if entry.closed || !entry.dismissOnEscape || panel.inter.overlayPassthrough != (pass == 1) {
 				continue
 			}
-			finishOverlayClose(e, panel.inter.overlayEntry, overlayDismissEscape)
+			finishOverlayClose(e, entry, overlayDismissEscape)
 			return true
 		}
 	}
 	return false
+}
+
+// topmostModalOverlay returns the panel of the highest open non-passthrough
+// modal overlay, or nil when no modal overlay is open.
+func (e *Engine) topmostModalOverlay() *Node {
+	if e == nil || e.overlayLayer == nil {
+		return nil
+	}
+	for i := len(e.overlayLayer.children) - 1; i >= 0; i-- {
+		panel := e.overlayLayer.children[i]
+		if panel == nil || panel.detached || panel.inter == nil || panel.inter.overlayEntry == nil {
+			continue
+		}
+		entry := panel.inter.overlayEntry
+		if !entry.closed && entry.modal && !panel.inter.overlayPassthrough && e.isOverlayOpen(panel) {
+			return panel
+		}
+	}
+	return nil
 }
 
 func (e *Engine) dismissAllOverlays(reason overlayDismissReason) {
@@ -273,24 +308,92 @@ func (e *Engine) onPointerDownOverlays(x, y float64) {
 	if e.overlayLayer == nil {
 		return
 	}
+	// Passthrough overlays (tooltips) keep their legacy dismiss-on-press behavior.
 	snapshot := append([]*Node(nil), e.overlayLayer.children...)
 	for _, panel := range snapshot {
 		if panel == nil || panel.detached || panel.inter == nil || panel.inter.overlayEntry == nil {
 			continue
 		}
 		entry := panel.inter.overlayEntry
-		if entry.closed {
+		if entry.closed || !panel.inter.overlayPassthrough {
 			continue
 		}
-		if panel.inter.overlayPassthrough {
-			finishOverlayClose(e, entry, overlayDismissProgrammatic)
+		finishOverlayClose(e, entry, overlayDismissProgrammatic)
+	}
+
+	// Non-passthrough overlays follow stacking order: pressing inside a higher
+	// panel (or its anchor) must not dismiss modal or non-modal overlays below it.
+	children := e.overlayLayer.children
+	inside := make([]bool, len(children))
+	entries := make([]*overlayEntry, len(children))
+	topHit := -1
+	for i, panel := range children {
+		if panel == nil || panel.detached || panel.inter == nil || panel.inter.overlayEntry == nil {
 			continue
 		}
+		entry := panel.inter.overlayEntry
+		if entry.closed || panel.inter.overlayPassthrough {
+			continue
+		}
+		entries[i] = entry
 		insidePanel := e.nodeContainsViewPoint(panel, x, y)
 		insideAnchor := entry.anchor != nil && e.nodeContainsViewPoint(entry.anchor, x, y)
-		if !insidePanel && !insideAnchor {
+		inside[i] = insidePanel || insideAnchor
+		if inside[i] {
+			topHit = i
+		}
+	}
+
+	var toClose []*overlayEntry
+	if topHit >= 0 {
+		for i := topHit + 1; i < len(children); i++ {
+			entry := entries[i]
+			if entry == nil || entry.closed || inside[i] || entry.modal || !entry.dismissOnOutside {
+				continue
+			}
+			toClose = append(toClose, entry)
+		}
+	} else {
+		for i := len(children) - 1; i >= 0; i-- {
+			entry := entries[i]
+			if entry == nil || entry.closed {
+				continue
+			}
+			if entry.modal {
+				if !entry.dismissOnOutside {
+					break
+				}
+				toClose = append(toClose, entry)
+				continue
+			}
+			if entry.dismissOnOutside {
+				toClose = append(toClose, entry)
+			}
+		}
+	}
+	for _, entry := range toClose {
+		if !entry.closed && e.isOverlayOpen(entry.panel) {
 			finishOverlayClose(e, entry, overlayDismissOutsidePress)
 		}
+	}
+}
+
+// dismissOverlaysOnBlur closes overlays that opt into dismissal on window focus
+// loss (dismissOnBlur, default true), leaving modal dialogs in place.
+func (e *Engine) dismissOverlaysOnBlur() {
+	if e == nil || e.overlayLayer == nil {
+		return
+	}
+	snapshot := append([]*Node(nil), e.overlayLayer.children...)
+	for _, panel := range snapshot {
+		if panel == nil || panel.detached || panel.inter == nil || panel.inter.overlayEntry == nil {
+			continue
+		}
+		entry := panel.inter.overlayEntry
+		if entry.closed || !entry.dismissOnBlur || !e.isOverlayOpen(panel) {
+			continue
+		}
+		finishOverlayClose(e, entry, overlayDismissFocusLoss)
 	}
 }
 

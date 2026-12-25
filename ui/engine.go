@@ -1108,12 +1108,19 @@ func (e *Engine) setFocused(n *Node) {
 }
 
 func (e *Engine) focusables() []*Node {
+	traverseRoot := e.root
+	if mp := e.topmostModalOverlay(); mp != nil {
+		traverseRoot = mp
+	}
 	var out []*Node
-	traverseVisible(e.root, nil, func(n *Node) {
+	traverseVisible(traverseRoot, nil, func(n *Node) {
 		if n.focusable() && !isDisposed(n) {
 			out = append(out, n)
 		}
 	})
+	if traverseRoot != e.root && len(out) == 0 && !traverseRoot.detached {
+		return []*Node{traverseRoot}
+	}
 	return out
 }
 

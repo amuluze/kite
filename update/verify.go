@@ -29,7 +29,7 @@ type artifactVerifier interface {
 
 const (
 	gatekeeperStaplerOrSPCTL = 0
-	gatekeeperCodesignOnly   = 1 // unexported local ad-hoc test policy only
+	gatekeeperCodesignOnly   = 1 // ad-hoc codesign-only policy (no Apple ticket/Gatekeeper)
 )
 
 // macVerifier checks code signature integrity, TeamIdentifier equality with
@@ -116,8 +116,13 @@ func (m *macVerifier) VerifyBundle(ctx context.Context, appPath string, cur curr
 	} else {
 		return errors.New("update: current code identity is neither TeamID nor ad-hoc")
 	}
-	// 3. Offline stapled ticket or spctl assessment.
-	if m.gatekeeperMode == gatekeeperCodesignOnly {
+	// 3. Offline stapled ticket or spctl assessment. Ad-hoc signed bundles
+	// cannot carry Apple notarization tickets or pass Gatekeeper assessment.
+	// Once an ad-hoc current process is updating from an ad-hoc candidate
+	// (already enforced above), deep strict codesign verification plus identity
+	// match is the complete policy, matching verifyInstallLocalBundle on the
+	// helper side.
+	if m.gatekeeperMode == gatekeeperCodesignOnly || (cur.adHoc && id.adHoc) {
 		return nil
 	}
 	outStapler, errStapler := runner(ctx, "xcrun", "stapler", "validate", appPath)

@@ -359,7 +359,7 @@ func (e *Engine) releasePointerCapture() {
 func (e *Engine) HandleFocusLoss() {
 	e.CancelActiveGestures()
 	if e != nil {
-		e.dismissAllOverlays(overlayDismissFocusLoss)
+		e.dismissOverlaysOnBlur()
 	}
 }
 
