@@ -17,7 +17,7 @@ func counterView() func() {
 
 	return func() {
 		ui.Column().Fill().Pad(24).Gap(14).Children(func() {
-			ui.Text("Kite Counter").FontSize(26).Bold()
+			ui.Title("Kite Counter")
 			ui.Text("Pure Go · no cgo · native macOS UI").FontSize(12).Foreground(ui.ThemeMuted)
 
 			ui.Row().FillWidth().Align(ui.AlignCenter).Gap(10).Children(func() {

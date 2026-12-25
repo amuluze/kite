@@ -357,6 +357,18 @@ func defaultThemeFontSize(th *Theme) float64 {
 	return defaultFontSizeBody
 }
 
+func nodeDefaultFontSize(n *Node, th *Theme) float64 {
+	if n != nil && n.inter != nil && th != nil {
+		switch n.inter.roles.fontRole {
+		case 1:
+			return th.Metrics.FontSizeCaption
+		case 2:
+			return th.Metrics.FontSizeTitle
+		}
+	}
+	return defaultThemeFontSize(th)
+}
+
 func defaultThemeRadius(kind Kind, th *Theme) float64 {
 	if th == nil {
 		th = activeThemeSnapshot()
@@ -374,10 +386,30 @@ func (n *Node) applyTheme(th *Theme) {
 	}
 	n.theme = th
 	if !n.hasStyleProp(stylePropFontSize) {
-		n.st.FontSize = defaultThemeFontSize(th)
+		n.st.FontSize = nodeDefaultFontSize(n, th)
 	}
 	if !n.hasStyleProp(stylePropRadius) {
-		n.st.Radius = defaultThemeRadius(n.kind, th)
+		if n.inter != nil && n.inter.roles.radiusLarge {
+			n.st.Radius = th.Metrics.RadiusLarge
+		} else {
+			n.st.Radius = defaultThemeRadius(n.kind, th)
+		}
+	}
+	if n.inter != nil {
+		if n.inter.roles.gapSpaceXS && !n.hasStyleProp(stylePropGap) {
+			n.st.Gap = th.Metrics.SpaceXS
+		}
+		if n.inter.roles.marginBottomLG && !n.hasStyleProp(stylePropMarginBottom) {
+			n.st.MarginBottom = th.Metrics.SpaceLG
+		}
+		if n.inter.roles.paddingYSpaceXS {
+			if !n.hasStyleProp(stylePropPaddingTop) {
+				n.st.PaddingTop = th.Metrics.SpaceXS
+			}
+			if !n.hasStyleProp(stylePropPaddingBottom) {
+				n.st.PaddingBottom = th.Metrics.SpaceXS
+			}
+		}
 	}
 	if n.kind == kindButton {
 		if !n.hasStyleProp(stylePropPaddingLeft) {
@@ -398,6 +430,8 @@ func (n *Node) applyTheme(th *Theme) {
 		if n.foreground.isToken {
 			n.st.Foreground = th.color(n.foreground.token)
 		}
+	} else if n.inter != nil && n.inter.roles.errorFg {
+		n.st.Foreground = th.Error
 	} else {
 		n.st.Foreground = defaultThemeForeground(n, th)
 	}
