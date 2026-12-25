@@ -3,7 +3,7 @@
 > 状态: done（2026-12-24 完成 WP1–WP4 实现与全部本地门禁；用户随后选 3 走完整发布流程，PR #8 squash 合入 `main`、合并提交 `main` CI 双绿、annotated tag `v0.7.0` 与公开源码 GitHub Release 均已发布并回读核验）
 > task-id: v0-7-0-desktop-shell-transitions
 > 基线: `main` `523e82de525d7ca2139840e9462e590fa1802608`（v0.6.0 已发布），工作树干净；参考机 Apple M1 Pro、`BenchmarkLayout` 基线中位 `90,313 ns/op`（5 次值 88780/89256/90313/90417/91655，`0 B/op, 0 allocs/op`）。
-> 来源: `.plans/roadmap-v0-2-v1.md` §3.6 与 §4.1–4.4；设计约束 `DESIGN.md`（WP4 先改「禁止无意义动画」条目）；规范 `DOCUMENT.md` / `TEST.md` / `AGENTS.md`。
+> 来源: `.plans/archive/roadmap-v0-2-v1.md` §3.6 与 §4.1–4.4；设计约束 `DESIGN.md`（WP4 先改「禁止无意义动画」条目）；规范 `DOCUMENT.md` / `TEST.md` / `AGENTS.md`。
 
 ## 范围与硬约束
 

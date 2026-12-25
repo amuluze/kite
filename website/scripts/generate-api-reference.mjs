@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Deterministically generates the complete exported-symbol reference section and
-// Experimental section in website/src/content/docs/api.mdx from internal/apidump
+// Experimental section in website/src/content/docs/api.mdx from internal/tools/apidump
 // AST inventory (cross-checked with `go doc`). Run after changing public symbols:
 //   node website/scripts/generate-api-reference.mjs
 

@@ -3,7 +3,7 @@
 > 状态: done
 > task-id: v0-4-0-data-async
 > 最后更新: 2026-12-24
-> 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.4.0」；规格为 `.plans/roadmap-v0-2-v1.md` §3.3（无独立 Task/Domain Spec，稳定不变量回写 `programming-model.md` 与 `api.mdx`）。已经只读 `V04PlanReviewer` 复核并按 P0/P1/P2 修订（见风险与关键契约）。用户选 3 后已完成 PR #4/#5 合并与源码 Release `v0.4.0` 发布（annotated tag 指向 `main` CI 全绿提交 `50541703`）。
+> 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.4.0」；规格为 `.plans/archive/roadmap-v0-2-v1.md` §3.3（无独立 Task/Domain Spec，稳定不变量回写 `programming-model.md` 与 `api.mdx`）。已经只读 `V04PlanReviewer` 复核并按 P0/P1/P2 修订（见风险与关键契约）。用户选 3 后已完成 PR #4/#5 合并与源码 Release `v0.4.0` 发布（annotated tag 指向 `main` CI 全绿提交 `50541703`）。
 
 ## 范围与硬约束
 

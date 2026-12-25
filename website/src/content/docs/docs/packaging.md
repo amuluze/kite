@@ -217,7 +217,7 @@ lipo dist/MyApp.app/Contents/MacOS/* -verify_arch x86_64
 hdiutil verify dist/MyApp-universal2.dmg
 ```
 
-测试覆盖矩阵（遵循 `TEST.md` 四态，详细证据见仓库 `.plans/v0-8-0-distribution-release.md`）：
+测试覆盖矩阵（遵循 `TEST.md` 四态，详细证据见仓库 `.plans/archive/v0-8-0-distribution-release.md`）：
 
 - **已通过自动化测试覆盖**：Info.plist 合并优先级与类型保留、非法 entitlements 拒绝、默认 `LSMinimumSystemVersion=12.0` 与 `<12.0` 拒绝、`icns` magic/长度与 `iconutil` 双重校验、原子替换三次 rename（移动旧包/发布新包/回滚）逐级失败注入、DMG 伪工具顺序与失败保留旧镜像、真实 `hdiutil` 生成/校验/只读挂载并在挂载卷内运行可执行文件、公证凭据互斥与伪 `notarytool`/`stapler`/`spctl` 顺序和短路、超时 submission ID 传递、临时 keychain 脚本清理与秘密零泄漏契约、CLI 参数与 `packaging.md` 门禁对账。
 - **不可验证（当前环境不具备条件）**：真实 `Developer ID Application` 证书签名后的 Apple 公证服务提交、真实 `stapler staple` 票据下载、在带 quarantine 属性的干净 macOS 用户或虚拟机上双击 DMG 后 Gatekeeper 直接放行，以及在 Intel Mac 与 Apple Silicon（含 Rosetta）上分别实跑正式分发产物。这些步骤需要有效的 Apple Developer Program 证书与公证凭据（以及受保护的 `release` Environment secrets），无凭据环境绝不能写成已通过。源码 `go test` 与 dry-run 通过不代表公证产物已通过 Gatekeeper。

@@ -1,6 +1,6 @@
 # 优先级 2：生命周期一致性、Tester 诊断、性能基线与 `kite icon` 工具
 
-> 状态: done（2026-12-25 本地完成实现、原生生命周期一致性、Tester 诊断、kite icon、性能实测基线与文档门禁；按用户本轮指令未提交/未推送）
+> 状态: done（2026-12-25 完成实现、原生生命周期一致性、Tester 诊断、kite icon、性能实测基线与文档门禁，经用户授权 PR #16 squash 合并至 `main`（提交 `0a89e13`），远端 CI 双绿；已归档至 `.plans/archive/`）
 > task-id: priority-2-conformance-diag-icon
 > 分支: `feat/priority-2-conformance-diag-icon`（本地分支，提交/推送/合并须用户明确授权）
 > 基线: `main` `b2650d0`（PR #15 已合并，工作树开始时干净）

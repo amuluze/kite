@@ -89,7 +89,7 @@ func runChild() (childMetrics, error) {
 	eng := ui.NewEngine(func() {
 		ui.Column().Fill().Pad(16).Children(func() {
 			ui.Column().Width(180).Height(40).Radius(8).Background(bg).Transition(280*time.Millisecond, ui.TransitionBackground)
-			ui.Text("p2perf window")
+			ui.Text("perfprobe window")
 		})
 	}, 360, 240)
 	defer eng.Close()
@@ -125,7 +125,7 @@ func runChild() (childMetrics, error) {
 	}
 	tBeforeWin := time.Now()
 	win, err := a.NewWindow(macos.WindowOptions{
-		Title: "p2perf", Width: 360, Height: 240, Resizable: false,
+		Title: "perfprobe", Width: 360, Height: 240, Resizable: false,
 		HasPosition: true, InitialX: -2600, InitialY: 120,
 	}, cb)
 	if err != nil {
@@ -203,7 +203,7 @@ func main() {
 	if *child {
 		m, err := runChild()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "p2perf child error: %v\n", err)
+			fmt.Fprintf(os.Stderr, "perfprobe child error: %v\n", err)
 			os.Exit(1)
 		}
 		b, _ := json.Marshal(m)
@@ -211,7 +211,7 @@ func main() {
 		return
 	}
 
-	fmt.Printf("p2perf (runs=%d, %s/%s, %s)\n", *runs, runtime.GOOS, runtime.GOARCH, runtime.Version())
+	fmt.Printf("perfprobe (runs=%d, %s/%s, %s)\n", *runs, runtime.GOOS, runtime.GOARCH, runtime.Version())
 	var metrics []childMetrics
 	var walls []float64
 	for i := 0; i < *runs; i++ {

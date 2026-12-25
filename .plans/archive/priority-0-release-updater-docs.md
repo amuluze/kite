@@ -1,6 +1,6 @@
 # Priority 0：发布闭环、updater 安全与文档漂移修复
 
-> 状态: done（2026-12-25 本地完成发布闭环、updater 安全与原生/UI 稳定性修复及文档同步；未提交/未推送/未打 tag，真实 tag push 与云端公证未执行）
+> 状态: done（2026-12-25 完成实现与验证，经 PR #14 squash 合并至 `main`（提交 `37f1ab8`），远端 CI 双绿；真实 Apple 云端公证与未打 tag 边界按原豁免记录保持四态标注）
 > task-id: priority-0-release-updater-docs
 > 基线: `main` `86df5ec`（`v1.1.0` 收尾提交；本地 `git status` 干净）
 > 来源: 2026-12-25 深入实现审计「优先级 0（止血与治理修正）」；用户指令：发布闭环、updater 安全和文档漂移一起处理。

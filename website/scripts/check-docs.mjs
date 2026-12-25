@@ -269,6 +269,181 @@ export function checkStructure({ repoRoot, websiteDir }) {
   return { errors, stats };
 }
 
+// checkRepoLayout reconciles repository directory structure and plan lifecycle
+// layout with the documented maps in AGENTS.md and README.md. Optional sections
+// absent from minimal synthetic fixtures are skipped cleanly.
+function sectionBody(text, title) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => new RegExp(`^##\\s+${title}\\s*$`).test(l));
+  if (start < 0) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^##\s+/.test(lines[i])) {
+      end = i;
+      break;
+    }
+  }
+  return lines.slice(start + 1, end).join('\n');
+}
+
+// loadCandidatePaths returns git's candidate tracked tree (index entries plus
+// untracked non-ignored files) so layout checks behave identically on developer
+// machines with git-ignored local dirs (e.g. .omp/) and on clean CI checkouts.
+// Returns null when repoRoot is not a git repository (synthetic test fixtures).
+function loadCandidatePaths(repoRoot) {
+  try {
+    const raw = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const files = new Set();
+    const dirs = new Set();
+    for (const rel of raw.split('\0')) {
+      if (!rel) continue;
+      const norm = rel.split(path.sep).join('/');
+      files.add(norm);
+      const parts = norm.split('/');
+      for (let i = 1; i < parts.length; i++) {
+        dirs.add(parts.slice(0, i).join('/') + '/');
+      }
+    }
+    return { files, dirs };
+  } catch {
+    return null;
+  }
+}
+
+export function checkRepoLayout({ repoRoot }) {
+  const errors = [];
+  const stats = { layoutDirs: 0, readmeTreePaths: 0, activePlans: 0, archivedPlans: 0 };
+  const cand = loadCandidatePaths(repoRoot);
+  const isTrackedDir = (cleanWithSlash) => {
+    if (cand) return cand.dirs.has(cleanWithSlash);
+    const abs = path.join(repoRoot, cleanWithSlash);
+    return fs.existsSync(abs) && fs.statSync(abs).isDirectory();
+  };
+
+  const agentsPath = path.join(repoRoot, 'AGENTS.md');
+  if (fs.existsSync(agentsPath)) {
+    const body = sectionBody(fs.readFileSync(agentsPath, 'utf8'), '关键目录');
+    if (body !== null) {
+      const listedPaths = [];
+      const coveredTopDirs = new Set();
+      for (const line of body.split('\n')) {
+        if (!line.startsWith('|')) continue;
+        const cells = line.split('|');
+        const firstCell = cells[1] || '';
+        if (/^\s*:?-{2,}/.test(firstCell)) continue;
+        const tokens = [...firstCell.matchAll(/`([^`]+)`/g)].map((x) => x[1]).filter((t) => t.endsWith('/'));
+        for (const raw of tokens) {
+          const clean = raw.replace(/\\/g, '/');
+          listedPaths.push(clean);
+          if (clean.startsWith('/') || clean.split('/').includes('..')) {
+            errors.push(`AGENTS.md 关键目录表包含非法相对路径：${raw}`);
+            continue;
+          }
+          if (!isTrackedDir(clean)) {
+            errors.push(`AGENTS.md 关键目录表登记的目录不存在或不在 git 跟踪集内（被 .gitignore 忽略的本地目录不应写入）：${clean}`);
+          } else {
+            coveredTopDirs.add(clean.split('/')[0]);
+          }
+        }
+      }
+      if (listedPaths.length > 0) {
+        stats.layoutDirs = listedPaths.length;
+        const topNames = new Set();
+        if (cand) {
+          for (const d of cand.dirs) topNames.add(d.split('/')[0]);
+          for (const top of topNames) {
+            if (top.startsWith('.') || top === 'node_modules') continue;
+            if (!coveredTopDirs.has(top)) {
+              errors.push(`AGENTS.md 关键目录表未覆盖顶层目录 ${top}/（新增或移动目录必须同步目录地图）`);
+            }
+          }
+        } else {
+          for (const entry of fs.readdirSync(repoRoot, { withFileTypes: true })) {
+            if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+            if (!coveredTopDirs.has(entry.name)) {
+              errors.push(`AGENTS.md 关键目录表未覆盖顶层目录 ${entry.name}/（新增或移动目录必须同步目录地图）`);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const readmePath = path.join(repoRoot, 'README.md');
+  if (fs.existsSync(readmePath)) {
+    const sec = sectionBody(fs.readFileSync(readmePath, 'utf8'), '目录');
+    if (sec !== null) {
+      const fence = sec.match(/```[^\n]*\n([\s\S]*?)```/);
+      if (fence) {
+        const dirStack = [repoRoot];
+        for (const line of fence[1].split('\n')) {
+          const branch = line.match(/^(?:[\s│]*)(├──|└──)\s+(.*)$/);
+          if (!branch) continue;
+          const prefixLen = line.indexOf(branch[1]);
+          const depth = Math.floor(prefixLen / 4);
+          const entry = branch[2].trimEnd().split(/\s{2,}/)[0];
+          const parentDir = depth > 0 ? dirStack[depth - 1] || repoRoot : repoRoot;
+          const tokens = entry.split(/\s+\/\s+/).map((t) => t.trim()).filter(Boolean);
+          for (const t of tokens) {
+            if (t.includes('<') || t.includes('*')) continue;
+            stats.readmeTreePaths++;
+            const parentRel = path.relative(repoRoot, parentDir).split(path.sep).join('/');
+            const relPosix = (parentRel ? parentRel + '/' : '') + t;
+            const exists = cand
+              ? cand.files.has(relPosix.replace(/\/$/, '')) || cand.dirs.has(relPosix.replace(/\/?$/, '/'))
+              : fs.existsSync(path.join(repoRoot, relPosix));
+            if (!exists) {
+              errors.push(`README.md 目录树包含不存在或不在 git 跟踪集内的路径：${t}`);
+            }
+          }
+          if (tokens.length === 1 && tokens[0].endsWith('/')) {
+            dirStack[depth] = path.join(parentDir, tokens[0]);
+            dirStack.length = depth + 1;
+          }
+        }
+      }
+    }
+  }
+
+  const statusOf = (text) => {
+    const m = text.match(/^>\s*状态:\s*(planned|in_progress|done|dropped)(?![a-z_])/m);
+    return m ? m[1] : null;
+  };
+  const plansDir = path.join(repoRoot, '.plans');
+  if (fs.existsSync(plansDir) && fs.statSync(plansDir).isDirectory()) {
+    for (const entry of fs.readdirSync(plansDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+      const rel = `.plans/${entry.name}`;
+      const status = statusOf(fs.readFileSync(path.join(plansDir, entry.name), 'utf8'));
+      if (!status) {
+        errors.push(`${rel}: 缺少有效的 "> 状态: planned|in_progress|done|dropped" 元数据`);
+      } else if (status === 'done' || status === 'dropped') {
+        errors.push(`${rel}: 状态为 ${status} 的已完成/废弃 Plan 应移入 .plans/archive/`);
+      } else {
+        stats.activePlans++;
+      }
+    }
+    const archiveDir = path.join(plansDir, 'archive');
+    if (fs.existsSync(archiveDir) && fs.statSync(archiveDir).isDirectory()) {
+      for (const entry of fs.readdirSync(archiveDir, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+        const status = statusOf(fs.readFileSync(path.join(archiveDir, entry.name), 'utf8'));
+        if (status !== 'done' && status !== 'dropped') {
+          errors.push(`.plans/archive/${entry.name}: 归档 Plan 的 "> 状态:" 必须为 done 或 dropped（当前为 ${status || '缺失'}）`);
+        } else {
+          stats.archivedPlans++;
+        }
+      }
+    }
+  }
+
+  return { errors, stats };
+}
+
 function normalizeSignature(sig) {
   const withoutReceiver = sig.trim().replace(/^func\s*\([^)]*\)\s*/, 'func ');
   return withoutReceiver
@@ -550,7 +725,7 @@ export function loadCLIFlagSpecs(repoRoot, runFlagSpecs) {
 export function loadAPISymbolInventory(repoRoot, runInventory) {
   const raw = runInventory
     ? runInventory()
-    : execFileSync('go', ['run', './internal/apidump'], {
+    : execFileSync('go', ['run', './internal/tools/apidump'], {
         cwd: repoRoot,
         env: { ...process.env, CGO_ENABLED: '0' },
         encoding: 'utf8',
@@ -864,6 +1039,14 @@ export function runDocChecks({
 } = {}) {
   const structure = checkStructure({ repoRoot, websiteDir });
   const errors = [...structure.errors];
+  let layoutStats = { layoutDirs: 0, readmeTreePaths: 0, activePlans: 0, archivedPlans: 0 };
+  try {
+    const layout = checkRepoLayout({ repoRoot });
+    errors.push(...layout.errors);
+    layoutStats = layout.stats;
+  } catch (err) {
+    errors.push(`目录/计划布局门禁执行失败：${err.message}`);
+  }
   let apiStats = {
     checkedFuncs: 0,
     checkedStructs: 0,
@@ -916,7 +1099,7 @@ export function runDocChecks({
   } catch (err) {
     errors.push(err.message);
   }
-  return { errors, stats: { ...structure.stats, ...apiStats } };
+  return { errors, stats: { ...structure.stats, ...apiStats, ...layoutStats } };
 }
 
 const invoked = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
@@ -949,7 +1132,8 @@ if (invoked) {
           `${stats.checkedStructs} 个结构体、${stats.cliFlags} 个 CLI 参数；` +
           `反向覆盖 ${stats.checkedSymbols} 个导出符号（缺失 ${stats.missingSymbols}、豁免 ${stats.allowlistedSymbols}）、` +
           `API 冻结基线 ${stats.frozenSymbols} 个符号、` +
-          `${stats.githubLinks} 个 GitHub 源码链接、${stats.localLinks} 个本地链接`,
+          `${stats.githubLinks} 个 GitHub 源码链接、${stats.localLinks} 个本地链接、` +
+          `目录地图 ${stats.layoutDirs} 项/目录树 ${stats.readmeTreePaths} 项（活动计划 ${stats.activePlans}、归档计划 ${stats.archivedPlans}）`,
       );
     }
   }

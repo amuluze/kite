@@ -25,10 +25,10 @@ func buildFixtureExecutable(t *testing.T) string {
 	}
 	dir := realTempDir(t)
 	out := filepath.Join(dir, "fixture")
-	cmd := exec.Command("go", "build", "-o", out, "github.com/amuluze/kite/internal/updatetestapp")
+	cmd := exec.Command("go", "build", "-o", out, "github.com/amuluze/kite/update/internal/testapp")
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build updatetestapp fixture failed: %v\n%s", err, b)
+		t.Fatalf("build update/internal/testapp fixture failed: %v\n%s", err, b)
 	}
 	builtFixturePath = out
 	return out

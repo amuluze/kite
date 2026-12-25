@@ -3,7 +3,7 @@
 > 状态: done
 > task-id: v0-2-0-layout-metrics
 > 最后更新: 2026-12-24
-> 来源: 用户 2026-12-23 要求按 `.plans/roadmap-v0-2-v1.md` §3.1 实现 v0.2.0；2026-12-24 用户在本地门禁全过后明确选择方案 3「提交推送开 PR，CI 通过后合并并发布 v0.2.0」；未建独立 `.specs/tasks/`，以路线图 §3.1 与 §4 作为验收规格来源，无 Domain Spec（约束落点见 `README.md`、`DESIGN.md`、`website/src/content/docs/docs/layout.md` 与 `styling.md`）。
+> 来源: 用户 2026-12-23 要求按 `.plans/archive/roadmap-v0-2-v1.md` §3.1 实现 v0.2.0；2026-12-24 用户在本地门禁全过后明确选择方案 3「提交推送开 PR，CI 通过后合并并发布 v0.2.0」；未建独立 `.specs/tasks/`，以路线图 §3.1 与 §4 作为验收规格来源，无 Domain Spec（约束落点见 `README.md`、`DESIGN.md`、`website/src/content/docs/docs/layout.md` 与 `styling.md`）。
 > 进度说明: 已按用户授权完成分支提交、PR #2（CI 通过）squash 合并到 `main`、annotated tag `v0.2.0` 与公开 GitHub Release 发布及全部回读核验，2026-12-24 收口为 `done`。
 
 ## 范围与硬约束

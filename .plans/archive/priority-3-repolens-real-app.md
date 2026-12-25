@@ -1,6 +1,6 @@
 # 优先级 3：非示例真实应用（RepoLens）与弹层模型 dogfooding
 
-> 状态: done（2026-12-25 完成 RepoLens 真实 Git 工作台、公开弹层模型、9 项 dogfooding 框架缺陷修复、真实签名更新闭环与全部本地门禁；按用户本轮指令未推送/未开 PR）
+> 状态: done（2026-12-25 完成 RepoLens 真实 Git 工作台、公开弹层模型、dogfooding 框架缺陷修复、真实签名更新闭环与全部门禁，经用户授权 PR #17 squash 合并至 `main`（提交 `8a9fe10`，合并前 CI 双绿）；已归档至 `.plans/archive/`）
 > 分支: `feat/priority-3-repolens-real-app`（基线 `main` `0a89e13`，PR #16 合并后；不授权前不推送/不开 PR）
 > 来源: 2026-12-25 深入审计「优先级 3：用一个非示例真实应用打破自产自销」（原文检索自本会话压缩前审计回复 entry `70dbdbb1`）。
 

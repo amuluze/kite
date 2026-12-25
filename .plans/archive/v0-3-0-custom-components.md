@@ -3,7 +3,7 @@
 > 状态: done
 > task-id: v0-3-0-custom-components
 > 最后更新: 2026-12-24
-> 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.3.0」；规格为 `.plans/roadmap-v0-2-v1.md` §3.2 与 §4（无独立 Task/Domain Spec）。
+> 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.3.0」；规格为 `.plans/archive/roadmap-v0-2-v1.md` §3.2 与 §4（无独立 Task/Domain Spec）。
 
 ## 范围与硬约束
 
