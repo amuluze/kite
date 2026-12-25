@@ -10,7 +10,7 @@ Kite 的自动更新能力由显式导入的独立包 `github.com/amuluze/kite/u
 更新分为三个显式步骤，由应用自行决定何时调用、如何展示 UI，框架**绝不偷偷重启用户未保存的应用**：
 
 1. **`Check(ctx)`**：通过 HTTPS 拉取静态 JSON manifest（不解析 XML RSS），严格解码 JSON、验证 Ed25519 签名与 `key_id`、检查 `min_os`、用严格 SemVer 2.0.0 拒绝低于（`ErrDowngrade`）或等于（`ErrUpToDate`）当前版本的版本。
-2. **`Download(ctx, release, progress)`**：再次验证 `release` 的签名（防止绕过 `Check` 在内存中伪造 `Release`），将匹配当前架构的 artifact 下载到缓存目录 `UserCacheDir()/kite-updates/<bundleid>/staging-*`（目录权限 `0700`、文件 `0600`），边下边算 SHA-256 并用 `LimitReader(size+1)` 限长，核对字节数与 hash 后解压 ZIP（或只读挂载 DMG 拷贝 `.app`），执行 `codesign --verify --deep --strict`、与当前进程完全一致的 `TeamIdentifier` 比对（ad-hoc 本地包只接受同为 ad-hoc 有效签名包）以及离线票据 `xcrun stapler validate` 或 `spctl -a -t exec` 验证。任一步失败或 `ctx` 取消都会清理 `.part` 与 staging 目录，不留下可安装状态。
+2. **`Download(ctx, release, progress)`**：再次验证 `release` 的签名（防止绕过 `Check` 在内存中伪造 `Release`），将匹配当前架构的 artifact 下载到缓存目录 `UserCacheDir()/kite-updates/<bundleid>/staging-*`（目录权限 `0700`、文件 `0600`），边下边算 SHA-256 并用 `LimitReader(size+1)` 限长，核对字节数与 hash 后解压 ZIP（或只读挂载 DMG 拷贝 `.app`），执行 `codesign --verify --deep --strict`、与当前进程完全一致的 `TeamIdentifier` 比对（ad-hoc 本地包只接受同为 ad-hoc 有效签名包）以及离线票据 `xcrun stapler validate` 或 `spctl -a -t exec` 验证（仅 TeamID 正式签名包；ad-hoc 目标更新自 ad-hoc 包时按设计跳过 stapler/spctl，与 helper 侧策略一致，只做 codesign 深度验签与身份匹配）。任一步失败或 `ctx` 取消都会清理 `.part` 与 staging 目录，不留下可安装状态。
 3. **`InstallAndRelaunch()`**：要求调用前已成功 `Download`，且当前进程可执行文件解析符号链接后位于真实 `<App>.app/Contents/MacOS/` 内（`go run`、`go test` 二进制或符号链接逃逸返回 `ErrNotAppBundle`；非 macOS 返回 `ErrUnsupportedPlatform`）。通过后启动脱离会话的纯 Go helper 进程并立即返回；随后应用正常调用 `app.Quit()` 走 `NSApplication terminate:`（尊重 `OnShouldClose`——若用户取消退出，helper 等 PID 超时后自动放弃，不覆盖任何文件）。
 
 安全硬约束：

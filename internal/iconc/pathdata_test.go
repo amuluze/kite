@@ -135,14 +135,18 @@ func refArc(x1, y1, rx, ry, phiDeg float64, fa, fs bool, x2, y2 float64) (cx, cy
 		rx *= s
 		ry *= s
 	}
-	num := rx*rx*ry*ry - rx*rx*yp*yp - ry*ry*xp*xp
-	den := rx*rx*yp*yp + ry*ry*xp*xp
-	coef := math.Sqrt(math.Max(0, num/den))
+	u := xp / rx
+	v := yp / ry
+	r2 := u*u + v*v
+	coef := 0.0
+	if d := 1 - r2; d > 1e-12 || d < -1e-12 {
+		coef = math.Sqrt(math.Max(0, d/r2))
+	}
 	if fa == fs {
 		coef = -coef
 	}
-	cxp := coef * (rx * yp / ry)
-	cyp := coef * (-ry * xp / rx)
+	cxp := coef * rx * v
+	cyp := -coef * ry * u
 	cx = cosP*cxp - sinP*cyp + (x1+x2)/2
 	cy = sinP*cxp + cosP*cyp + (y1+y2)/2
 	u1x, u1y := (xp-cxp)/rx, (yp-cyp)/ry
@@ -319,5 +323,37 @@ func TestPathDataArcDegenerateAndErrors(t *testing.T) {
 		if err == nil || strings.Contains(err.Error(), "not implemented") {
 			t.Errorf("expected finite error for rect %s, got %v", attr, err)
 		}
+	}
+}
+
+func TestArcDiametralHalfCircleSegmentsAndSubQuantumStability(t *testing.T) {
+	// Half-circle (exact diameter chord) must always be 2 cubic segments of <=90°,
+	// never 3 segments of 60°, and must be immune to ~1e-15 FMA residual noise in
+	// the center/radius solver (arm64 vs amd64).
+	cases := []string{
+		`M10 5.4A4.6 4.6 0 1 0 10 14.6`,
+		`M10 5.4A4.6 4.6 0 1 1 10 14.6`,
+		`M10 14.6A4.6 4.6 0 1 0 10 5.4`,
+		`M12 3.5A8.5 8.5 0 1 1 12 20.5`,
+		`M10 3A7 7 0 1 1 10 17`,
+	}
+	for _, d := range cases {
+		p, err := CompileSVG(`<svg><path d="` + d + `"/></svg>`)
+		if err != nil {
+			t.Fatalf("%s: %v", d, err)
+		}
+		cmds := p.Commands()
+		if len(cmds) != 3 || cmds[1].Kind != ui.PathCmdCubic || cmds[2].Kind != ui.PathCmdCubic {
+			t.Fatalf("%s: expected MoveTo + 2 CubicTo, got %d commands", d, len(cmds))
+		}
+	}
+	// Two half-arcs forming a full circle must produce MoveTo + 4 CubicTo + Close.
+	p, err := CompileSVG(`<svg><path d="M10 5.4A4.6 4.6 0 1 0 10 14.6A4.6 4.6 0 1 0 10 5.4Z"/></svg>`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// MoveTo + 4 CubicTo + Close = 6 commands
+	if got := len(p.Commands()); got != 6 {
+		t.Fatalf("full circle from two diametral arcs: got %d commands, want 6 (MoveTo + 4 CubicTo + Close)", got)
 	}
 }

@@ -340,6 +340,9 @@ func (a *App) Run() error {
 }
 
 // Quit asks the application to terminate. It is a no-op on a failed NewApp handle.
+// When the NSApplication event loop is not running, AppKit's terminate: may exit
+// the process directly without returning to the caller (later Go defers or
+// prints do not run); flush required output before calling Quit.
 func (a *App) Quit() {
 	if a == nil || a.app == nil {
 		return

@@ -30,7 +30,7 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 ## 文档健康
 
 - 状态：代码以 `CGO_ENABLED=0 go test ./...` 与 `CGO_ENABLED=0 go build ./...` 退出码为准；文档站以 `cd website && npm run doc:check` 退出码为准（CI 在 `.github/workflows/ci.yml` 自动执行两者）
-- 检查目标：`ui`、`internal/macos`、`cmd/kite`、根 API、`examples/counter`、`examples/gallery` 与 `website/`
+- 检查目标：`ui`、`internal/macos`、`cmd/kite`、根 API、`examples/counter`、`examples/gallery`、`apps/repolens`（含主线程原生冒烟、import 边界与真实 `kite build` 打包测试）与 `website/`
 - `doc:check` 覆盖内容：门禁反例自测（`scripts/*.test.mjs`）→ 源级结构、`go doc` 与 CLI 参数对账（`check-docs.mjs`：sidebar/卡片双向覆盖、页面契约、源码/本地链接、函数签名与 struct 字段，`kite __flags-json` 参数名/默认值与 `packaging.md` 三张表逐项核对，`apidump` AST 清单驱动的公开符号反向覆盖 G5（要求 0 缺失，`api.mdx` 实验区单列 `Experimental:`）以及非 Experimental 导出符号/签名与 `website/scripts/api-freeze.json` 的 API 冻结基线对比 G8（增删改必须显式更新基线，`node scripts/check-docs.mjs --update-api-freeze` 仅用于有意变更））→ 代码块编译门禁（`check-code-blocks.mjs`，经 `internal/docblockwrap` 在临时 module 实编译全部非 `no-compile` 块并核对带理由的 `no-compile` 清单）→ `astro check` → `astro build` → 产物链接与 `#` 锚点扫描（`check-links.mjs`）→ `check-sitemap.mjs`（校验 `sitemap.xml` 与 `robots.txt`）
 - 建议：`ui` 行为变化先补 `Tester` 用例；原生后端变化运行 `internal/macos` 测试并实机启动示例；文档、公开 API 或站点内容变化在 `website/` 运行 `npm run doc:check`
 
@@ -49,6 +49,7 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `internal/iconc/` | 纯标准库 SVG 子集 → `ui.Path` 构建期编译器（路径/arc 三次贝塞尔拆段、形状、仿射变换、`go/format` 确定性源码生成；纯描边 `fill="none"` 与 `<line>` 明确报错不静默画错），由 `kite icon` 调用 |
 | `examples/counter/` | 参考应用，覆盖计数、文本输入、勾选、滑块与 `Show` |
 | `examples/gallery/` | 综合示例应用，覆盖 Tabs、Select、Slider.Step、Progress、混合态 Checkbox、RichText 链接、静态文本选择与菜单栏/右键菜单 |
+| `apps/repolens/` | 非示例真实产品检验应用：本地 Git 仓库工作台（三栏 Splitter + Table/Tree/Combobox、Async diff、新建分支 Dialog/Popover/Toast、主菜单/快捷键/StatusItem、双窗口设置与持久化、Ed25519 自动更新）；只准 import 公开 `kite`/`ui`/`update` 与标准库（由 AST import 门禁守护） |
 | `website/` | Astro 6 + Starlight 0.40 默认预设中文文档站：首页、指南、组件目录/详情、API、案例；内容在 `src/content/docs/` |
 | `website/README.md` | 文档站命令、Starlight 内容维护、链接门禁、容器部署与品牌资产约定 |
 | `.github/workflows/` | GitHub Actions：`ci.yml`（Go 检查与文档站 `doc:check`）与 `release.yml`（tag preflight、无证书 dry-run、`release` Environment 签名公证发布） |

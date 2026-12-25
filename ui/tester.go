@@ -110,43 +110,84 @@ func (t *Tester) HasTextContaining(s string) bool {
 	return false
 }
 
-// FindKey returns the node with key k, if any.
+// FindKey returns the node with key k, if any. Window overlay panels (Dialog,
+// Popover, Toast, dropdowns) are searched from topmost to bottom-most before the
+// page root tree, matching what is visually and interactively on top.
 func (t *Tester) FindKey(k string) *Node {
+	if t == nil || t.e == nil {
+		return nil
+	}
 	var found *Node
-	traverse(t.e.root, func(n *Node) {
-		if found == nil && n.key == k {
-			found = n
+	if ol := t.e.overlayLayer; ol != nil {
+		for i := len(ol.children) - 1; i >= 0 && found == nil; i-- {
+			traverse(ol.children[i], func(n *Node) {
+				if found == nil && n.key == k {
+					found = n
+				}
+			})
 		}
-	})
+	}
+	if found == nil && t.e.root != nil {
+		traverse(t.e.root, func(n *Node) {
+			if found == nil && n.key == k {
+				found = n
+			}
+		})
+	}
 	return found
 }
 
-// FindText returns the first interactive node whose label equals text.
+// FindText returns the first interactive node whose label equals text, giving
+// topmost window overlays priority over page content.
 func (t *Tester) FindText(text string) *Node {
+	if t == nil || t.e == nil {
+		return nil
+	}
 	var found *Node
-	traverse(t.e.root, func(n *Node) {
+	match := func(n *Node) {
 		if found == nil && n.interactive() && n.text == text {
 			found = n
 		}
-	})
+	}
+	if ol := t.e.overlayLayer; ol != nil {
+		for i := len(ol.children) - 1; i >= 0 && found == nil; i-- {
+			traverse(ol.children[i], match)
+		}
+	}
+	if found == nil && t.e.root != nil {
+		traverse(t.e.root, match)
+	}
 	return found
 }
 
 // ClickText clicks the center of the first interactive widget labeled text.
-// It returns false if no such widget is laid out.
+// Pending posted tasks and dirty layout are flushed before reading bounds so
+// clicks land on the widget's current position. Returns false if not laid out.
 func (t *Tester) ClickText(text string) bool {
+	if t == nil || t.e == nil {
+		return false
+	}
+	t.e.DrainPosted()
+	t.e.ensureLayout()
 	n := t.FindText(text)
-	if n == nil || n.abs.W <= 0 || n.abs.H <= 0 {
+	if n == nil || n.detached || n.abs.W <= 0 || n.abs.H <= 0 {
 		return false
 	}
 	t.Click(n.abs.X+n.abs.W/2, n.abs.Y+n.abs.H/2)
 	return true
 }
 
-// ClickKey clicks the center of the widget with the given key.
+// ClickKey clicks the center of the widget with the given key. Pending posted
+// tasks and dirty layout are flushed before reading bounds so newly mounted or
+// moved widgets are clicked at their current position (including overlays).
 func (t *Tester) ClickKey(key string) bool {
+	if t == nil || t.e == nil {
+		return false
+	}
+	t.e.DrainPosted()
+	t.e.ensureLayout()
 	n := t.FindKey(key)
-	if n == nil || n.abs.W <= 0 || n.abs.H <= 0 {
+	if n == nil || n.detached || n.abs.W <= 0 || n.abs.H <= 0 {
 		return false
 	}
 	t.Click(n.abs.X+n.abs.W/2, n.abs.Y+n.abs.H/2)

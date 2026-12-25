@@ -406,17 +406,25 @@ func appendArc(p *dParser, x2, y2, rx, ry, phiDeg float64, largeArc, sweep bool)
 		rx *= s
 		ry *= s
 	}
-	num := rx*rx*ry*ry - rx*rx*yp*yp - ry*ry*xp*xp
-	den := rx*rx*yp*yp + ry*ry*xp*xp
+	// Work in radius-normalized coordinates (u, v) to avoid catastrophic
+	// cancellation in rx²ry² - ... on long/diametral chords.
+	u := xp / rx
+	v := yp / ry
+	r2 := u*u + v*v
 	coef := 0.0
-	if den > 0 {
-		coef = math.Sqrt(math.Max(0, num/den))
+	// On near-exact diametral chords (r2≈1), 1e-15 FMA rounding residuals in 1-r2
+	// amplify to ~1e-8 in sqrt (shifting atan2 by ~1e-8 rad and flipping nSeg
+	// between e.g. 2 and 3 segments on arm64 vs amd64). Snap within 1e-12 to an
+	// exact diametral chord whose center is the midpoint; and snap segment count
+	// to an integer when dtheta is within 1e-9 of an exact quarter-turn multiple.
+	if d := 1 - r2; d > 1e-12 || d < -1e-12 {
+		coef = math.Sqrt(math.Max(0, d/r2))
 	}
 	if largeArc == sweep {
 		coef = -coef
 	}
-	cxp := coef * (rx * yp / ry)
-	cyp := coef * -(ry * xp / rx)
+	cxp := coef * rx * v
+	cyp := -coef * ry * u
 	cx := cosP*cxp - sinP*cyp + (x1+x2)/2
 	cy := sinP*cxp + cosP*cyp + (y1+y2)/2
 	u1x, u1y := (xp-cxp)/rx, (yp-cyp)/ry
@@ -431,7 +439,11 @@ func appendArc(p *dParser, x2, y2, rx, ry, phiDeg float64, largeArc, sweep bool)
 	if !finiteAll(cx, cy, theta1, dtheta, rx, ry) {
 		return fmt.Errorf("arc parameterization produced non-finite values")
 	}
-	nSeg := int(math.Ceil(math.Abs(dtheta)/(math.Pi/2) - 1e-12))
+	segs := math.Abs(dtheta) / (math.Pi / 2)
+	nSeg := int(math.Ceil(segs))
+	if nearest := math.Round(segs); math.Abs(segs-nearest) < 1e-9 {
+		nSeg = int(nearest)
+	}
 	if nSeg < 1 {
 		nSeg = 1
 	}
