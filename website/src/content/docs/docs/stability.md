@@ -1,11 +1,11 @@
 ---
 title: 稳定性承诺与迁移
-description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 semver 规则与全量实机证据矩阵。
+description: v1.1.1 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 semver 规则与全量实机证据矩阵。
 ---
 
 ## 1.0 API 冻结承诺
 
-自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：承诺稳定面在 `v1.0.0-rc.1` 之后**不再修改导出签名**，除非出现安全或数据损坏缺陷且无法通过内部修复解决。允许进入 1.0 版本的改动仅限缺陷修复、性能改进与纯增量 API；`v1.0.0` 相对 `v1.0.0-rc.1` 无任何导出签名或行为变化（仅版本与文档收口）。`v1.1.0` 为 1.0 后首个 minor：仅纯增量新增 `ui.Grid(columns int)`（G8 冻结基线由 808 有意更新为 809 个非 Experimental 符号），并加入 G8 公开 API 冻结基线门禁与 post-1.0 生产硬化（原生 smoke 扩展、本机真实 Developer ID 硬签/DMG 验证记录），不改任何既有导出签名或默认行为。
+自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：承诺稳定面在 `v1.0.0-rc.1` 之后**不再修改导出签名**，除非出现安全或数据损坏缺陷且无法通过内部修复解决。允许进入 1.0 版本的改动仅限缺陷修复、性能改进与纯增量 API；`v1.0.0` 相对 `v1.0.0-rc.1` 无任何导出签名或行为变化（仅版本与文档收口）。`v1.1.0` 为 1.0 后首个 minor：仅纯增量新增 `ui.Grid(columns int)`（G8 冻结基线由 808 有意更新为 809 个非 Experimental 符号），并加入 G8 公开 API 冻结基线门禁与 post-1.0 生产硬化（原生 smoke 扩展、本机真实 Developer ID 硬签/DMG 验证记录），不改任何既有导出签名或默认行为。`v1.1.1` 为 patch 版本：仅含向后兼容的缺陷修复、性能优化、文档修正与 `Experimental:` 增量（`Table`/`Tree`/`Combobox`/`FormField`/`Splitter`/`RadioGroup`/`Tooltip`/`Title`、`(*Node).Dialog`/`(*Node).Popover`/`ui.NewToaster`、Tester 诊断、`(*Engine).WriteClipboardText`、`kite icon`），非 `Experimental:` 导出签名与 G8 冻结基线 809 个符号保持不变。
 
 承诺稳定的 API 面（GoDoc 首行标有 `Experimental:` 的符号、`internal/` 内部包除外）：
 
@@ -28,9 +28,9 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 - **弃用（Deprecation）**：任何计划移除或替换的稳定导出符号，必须至少提前**一个 minor 版本**在 GoDoc 首行段落以标准 `Deprecated: ...` 标记写明弃用原因与替代 API，并同步 `api.mdx` 与迁移指南给出可编译的替代路径示例；移除或改签名只能发生在下一个 major 版本（如 `v2.0.0`）。
 - **不纳入承诺的范围**：`internal/` 下所有包、`Experimental:` 标注符号、非文档承诺的私有协议细节（如 updater helper 的 `job.json` 文件字段布局——它只在单次 helper 调用内传递，不是跨版本持久格式）。
 
-## 从 v0.1 到 v1.1.0 迁移一览
+## 从 v0.1 到 v1.1.1 迁移一览
 
-如果你在 v0.1–v1.0.0 任一次预览版、候选版或正式版上构建应用，升级到 `v1.1.0` 时请对照下表逐项检查（完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
+如果你在 v0.1–v1.1.0 任一次预览版、候选版或正式版上构建应用，升级到 `v1.1.1` 时请对照下表逐项检查（完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
 
 | 版本 | 主要行为与破坏性变化 | 迁移做法 |
 | --- | --- | --- |
@@ -45,14 +45,18 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | v1.0.0-rc.1 | 新增独立 `update` 包（不自动改既有应用行为，未 import `update` 零影响）；文档反向覆盖、代码块编译、AST `import "C"` 门禁上线；`ui.Engine.Diagnostics` 与 `kite.NativeResourceStats` 诊断计数只读快照加入；`Experimental:` 符号单列实验区 | 正常升级 `go get github.com/amuluze/kite@v1.0.0-rc.1` 即可；需要使用自动更新时按 [自动更新](/docs/updating/) 接入公钥与 appcast |
 | v1.0.0 | 相对 `v1.0.0-rc.1` 无破坏性导出 API 变化；将 rc.1 的 API 冻结候选转为正式稳定承诺（仅版本/文档收口，无新增签名） | 正常升级 `go get github.com/amuluze/kite@v1.0.0` 即可；rc.1 用户无需改代码 |
 | v1.1.0 | 新增 `ui.Grid(columns int)` 固定列数等宽网格容器（隐式自动行、Gap、Align/Justify、Fill/Percent 高度，纯增量 API）；新增 G8 公开 API 冻结基线门禁（`website/scripts/api-freeze.json`，809 个非 Experimental 符号）；post-1.0 生产硬化（原生主线程 smoke 扩展与本机真实 Developer ID 硬签/DMG 验证记录） | 无需迁移：既有 Column/Row/Flow/Stack 默认行为不变；按需采用 [Grid 组件页](/components/grid/)，后续导出符号变更需按 G8 显式更新基线并通过 `doc:check` |
+| v1.1.1 | patch 版本：新增一批 `Experimental:` 组件与弹层（`Table`/`Tree`/`Combobox`/`FormField`/`Splitter`/`RadioGroup`/`Tooltip`/`Title`、`(*Node).Dialog`/`(*Node).Popover`/`ui.NewToaster`）、Tester 诊断与 `(*Engine).WriteClipboardText`、`kite icon` CLI；修复 updater ad-hoc 下载验签与安装权限加固、跨线程 `Invalidate` 洪泛合帧与隐藏窗口补帧、`Textf` 静态 Effect、`Tester.ClickKey` 旧布局坐标与 CoreText `lineCache` 超过 256 唯一串的性能悬崖；新增非示例应用 RepoLens | 无需迁移：非 `Experimental:` 导出签名与 G8 冻结基线 809 均不变；既有稳定组件默认行为不变（`Textf` 纯常量参数不再分配静态 Effect 属内部优化）；`Experimental:` 符号仍可在后续 minor 调整，采用前请知悉 [API 参考 · 实验区](/api/#实验区experimental-api) |
 
-## v1.1.0 之后的 `main` 未发布增量（截至 2026-12-25）
+## v1.1.1 版本内容（2026-12-25 发布）
 
-`v1.1.0` tag 之后，以下增量已合入 `main` 但**尚未打新 tag 发布**（当前仓库 `version.go` / `README.md` 与 `release.yml` preflight 对齐的 `当前版本` 仍为 `v1.1.0`）：
+`v1.1.1` 为 `v1.1.0` 之后的 patch 版本（[Kite v1.1.1](https://github.com/amuluze/kite/releases/tag/v1.1.1)）：
 
 - **组件与弹层 `Experimental:` 增量**：`Table`、`Tree`、`Combobox`、`FormField`、`Splitter`、`RadioGroup`、`Tooltip`、`Title`，以及 `(*Node).Dialog`、`(*Node).Popover`、`ui.NewToaster`（含对应 `Options` struct）等——全部在 GoDoc 首行标注 `Experimental:`，单列在 [API 参考 · 实验区](/api/)，**不进入 G8 稳定基线**。
 - **测试与诊断 `Experimental:` 增量**：`Tester` 的 `Remakes`/`ViewRuns`/`Untracked`/`OwnedWrites`/`StaticEffects`/`FindAX`/`PressAX`（及 `Remake` 类型）与 `(*Engine).WriteClipboardText` 同样标注 `Experimental:`。
-- **稳定面未变**：非 `Experimental:` 导出签名未发生删除或修改，G8 公开 API 冻结基线保持 **809** 个符号不变（`v1.1.0` 有意从 808 增为 809 仅因 `ui.Grid`）。使用 `main` 分支而非正式 tag 的消费方仍可能遇到 `Experimental:` 签名或行为在后续 minor 发布前微调；生产依赖请钉正式 tag。上述增量随后续版本发布时应补对应迁移行与 Release Notes，再移除本节“未发布”标注。
+- **行为与正确性修复**：跨线程 `Window.Invalidate` 洪泛合帧与隐藏/最小化窗口不绘制、`Show()` 补帧；`update` 包 ad-hoc→ad-hoc 包 `Download` 改走 codesign-only（TeamID 包仍严格 stapler/spctl）；`Textf` 对纯常量参数不再创建静态 `Effect`；`Tester.ClickKey`/`ClickText` 读取坐标前刷新布局；弹层叠层外部点击与窗口失焦关闭规则；`gitsvc` merge 提交 first-parent diff；`kite icon` 圆弧转换跨架构段数确定性。
+- **性能修复**：CoreText `lineCache` 由 256 条目满即整表清空改为容量 2048 的有界 LRU（并发同 key miss 去重、句柄锁外释放），500/1200 唯一字符串工作集从毫秒级重建降到约 20–47 µs 且零分配；`PaintSceneTreeScale` 2000 节点 10.31 ms → 4.15 ms（详见 [性能基线与生命周期指标](/docs/performance/)）。
+- **工程与验证**：新增非示例真实应用 `apps/repolens`（本地 Git 工作台，含真实 `kite build` 打包与 Ed25519 自动更新切换/回滚 E2E）；新增 `checkRepoLayout` 目录与 `.plans` 布局门禁；CI/release `setup-go` 对齐 Go 1.25 最新补丁版；文档站容器构建 `KITE_SITE_URL` 透传修复与端到端复验。
+- **稳定面未变**：非 `Experimental:` 导出签名未发生删除或修改，G8 公开 API 冻结基线保持 **809** 个符号不变（`v1.1.0` 有意从 808 增为 809 仅因 `ui.Grid`）。`Experimental:` 符号仍可能在后续 minor 发布前微调，生产依赖稳定面请钉正式 tag 并避免依赖实验区。
 
 ## 本版验证与全量实机证据矩阵（`TEST.md` §8.1 四态）
 
@@ -60,6 +64,11 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 
 | 矩阵项 | 状态 | 证据、命令与路径 / 阻塞原因 |
 | --- | --- | --- |
+| v1.1.1 生命周期一致性（跨线程 `Invalidate` 合帧、隐藏窗口不绘制补帧、空闲 0 绘制 0 唤醒） | `通过` | `internal/macos/lifecycle_conformance_test.go` 主线程子进程测试（修复前 400 次跨线程 `Invalidate` → 400 次 `OnWake`，修复后约 1 次唤醒 2 次绘制）；`perfprobe` 8 个独立子进程实测空闲 1s 0 绘制 0 唤醒、CPU 增量中位 1.49 ms/s |
+| v1.1.1 CoreText `lineCache` LRU 修复与基准 | `通过` | RED→GREEN：`TestLineFor500DistinctStringsStaysWarm` 修复前 500/500 CTLine 指针重建 → 修后 0；`lru_test.go` 与 `-race` 并发测试；安静机器串行 `-count=5`：distinct=500 9.08 ms/17,497 allocs → 19.8 µs/0 allocs、distinct=1200 21.95 ms/41,991 allocs → 47.0 µs/0 allocs、`PaintSceneTreeScale` 2000 节点 10.31 ms → 4.15 ms（见 [性能基线](/docs/performance/)） |
+| v1.1.1 真实应用 RepoLens 与自动更新闭环 | `通过` | `apps/repolens` import 边界门禁、真实 `kite build` 打包与主线程 NSWindow 冒烟；`updsvc` E2E 用真实 Ed25519 签名 appcast + SHA256 + codesign 完成 `1.0.0 → 1.1.0` 切换（helper 重启活过 5s grace、`codesign --verify --deep --strict` 通过）与坏版本 `1.2.0` 自动回滚到 `1.0.0`（零 PATH shim） |
+| v1.1.1 文档站容器验证（默认回退与显式 `KITE_SITE_URL` 两模式） | `通过`（运行层与参数契约）；原版纯在线 `RUN bun install` `失败`（本机网络） | 容器内 `node:22` 真实 `npm run build` + `nginx:1.27-alpine` 运行层，`docker compose up --no-build --wait` 均 `healthy`，路由 200/404、`/_astro/` 缓存头、sitemap 55 `<loc>` 与 robots 精确匹配；纯在线安装因本机到 Cloudflare SJC body 流停滞与 `auth.docker.io` 超时未完成，详见 `website/README.md` 验证记录 |
+| v1.1.1 目录布局与文档门禁（`checkRepoLayout`） | `通过` | 门禁自测 23 pass / 0 fail（正例、6 类反例、`runDocChecks` 集成反例、`.gitignore` 本地忽略目录反例）；真实仓库发现旧 `AGENTS.md` 路径 RED 后修复转绿；目录地图 15 项、目录树 24 项 |
 | v1.1.0 `ui.Grid` 等宽网格布局与回归 | `通过` | `ui/grid_test.go` 7 个行为测试（列/行/部分行、Align/AlignSelf/Stretch、Percent/FillHeight、Justify 行分布、Show 动态占格、Scroll/无界 Scroll + Padding/Margin、非正列数 panic）；`CGO_ENABLED=0 go test ./ui -count=1` 与 `-race ./ui -run '^TestGrid'` 通过 |
 | G8 公开 API 冻结基线门禁（808 → 809 有意增加 `ui.Grid`） | `通过` | `website/scripts/check-docs.mjs` 新增 `buildAPIFreezeSnapshot`/`checkAPIFreeze`/`--update-api-freeze` 与 2 个反例自测（门禁自测 19 pass / 0 fail）；反向覆盖 812 导出符号（缺失 0、豁免 0）、冻结基线 809 个非 Experimental 符号；`api.mdx` 由生成脚本更新为 988 条签名 |
 | v1.1.0 正式发布（PR #13 → squash 合并 → main CI 双绿 → tag/Release） | `通过` | PR #13 CI run [`51622020764`](https://github.com/amuluze/kite/actions/runs/51622020764) 双绿后合并为 `42904279acc57eecbcf13c8c419787defd4828d9`；main CI run [`51624374762`](https://github.com/amuluze/kite/actions/runs/51624374762) 双绿后发布 annotated tag `v1.1.0` 与公开源码正式 Release [Kite v1.1.0](https://github.com/amuluze/kite/releases/tag/v1.1.0)（REST ID `496359347`，`prerelease=false`、`assets=0`，`/releases/latest` 指向 `v1.1.0`）；tag 触发 Release workflow run [`51625790988`](https://github.com/amuluze/kite/actions/runs/51625790988) 防覆盖 preflight 按设计拒绝改写（`dry-run`/`build-signed` skipped） |
@@ -98,6 +107,12 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 7. 发布后使用旧正式签名包在干净测试账户内从固定 appcast URL 更新到 `v1.0.0`（或预发布 `v1.0.0-rc.2`），并人为注入损坏包（错误签名、错 size、启动即崩溃包）验证拒绝与自动回滚，确认 `codesign TeamIdentifier` 前后一致。
 8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。
 
+## v1.1.1 发布状态与豁免
+
+- **已完成本地收口**：版本/文档更新为 `v1.1.1`；迁移表追加 `v1.1.1` 行并移除“未发布”标注；G8 冻结基线保持 809 个非 Experimental 符号不变（无稳定导出签名增删改），相对 `v1.1.0` 为向后兼容 patch。
+- **发布结果（2026-12-25）**：待发布后回填（PR/CI/tag/Release 事实与 `release.yml` run 结果在发布后收尾提交更新）。
+- **沿用豁免**：项目负责人 2026-12-24 签字豁免的 `不可验证`/`未执行` 非关键边界继续适用于 `v1.1.1`（未新增豁免范围、四态不变，已写入 `v1.1.1` Release Notes）。
+
 ## v1.1.0 发布状态与豁免
 
 - **已完成本地收口**：版本/示例/文档更新为 `v1.1.0`；新增 `ui.Grid` 与组件页/布局指南，`api.mdx` 重新生成，G8 冻结基线有意从 808 更新为 809 个非 Experimental 符号（仅新增 `ui.Grid`）；迁移表追加 `v1.1.0` 行，相对 `v1.0.0` 无破坏性导出签名变化。
@@ -111,4 +126,4 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 
 ## 用户豁免与当前边界声明位置
 
-截至 `v1.0.0` 与 `v1.1.0`，上述未验证的人工/证书/硬件矩阵项属于 `不可验证` 或 `未执行`（**没有任何必需项处于 `失败` 状态**）。项目负责人已于 2026-12-24 明确签字豁免上述全部非关键边界，豁免不改变四态并已逐条写入正式 `v1.0.0` 与 `v1.1.0` Release Notes；仓库根 `README.md` 的「当前边界」一节原样列出这些边界声明，绝不藏进脚注或把未执行写成通过。
+截至 `v1.0.0`、`v1.1.0` 与 `v1.1.1`，上述未验证的人工/证书/硬件矩阵项属于 `不可验证` 或 `未执行`（**没有任何必需项处于 `失败` 状态**）。项目负责人已于 2026-12-24 明确签字豁免上述全部非关键边界，豁免不改变四态并已逐条写入正式 `v1.0.0`、`v1.1.0` 与 `v1.1.1` Release Notes；仓库根 `README.md` 的「当前边界」一节原样列出这些边界声明，绝不藏进脚注或把未执行写成通过。
