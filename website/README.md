@@ -46,7 +46,7 @@ bun run preview
 
 ## 容器镜像与部署
 
-`Dockerfile` 是多阶段构建：`oven/bun:1` 按 `bun.lock` 安装依赖，`node:22-bookworm-slim` 执行 `npm run build`，运行时只保留 `nginx:1.27-alpine` 与 `dist/` 静态文件。`nginx.conf` 提供目录路由、404 回退与 `/_astro/` 长缓存；`compose.yml` 默认将容器 80 端口映射到宿主机 4321，可用 `KITE_WEBSITE_PORT` 覆盖，并内置对首页的 `wget` 健康检查。
+`Dockerfile` 是多阶段构建：`oven/bun:1.4.2` 按 `bun.lock` 安装依赖，`node:22-bookworm-slim` 执行 `npm run build`，运行时只保留 `nginx:1.27-alpine` 与 `dist/` 静态文件。`nginx.conf` 提供目录路由、404 回退与 `/_astro/` 长缓存；`compose.yml` 默认将容器 80 端口映射到宿主机 4321，可用 `KITE_WEBSITE_PORT` 覆盖，并内置对首页的 `wget` 健康检查。
 
 ```sh
 # 构建并在后台运行：http://localhost:4321
@@ -56,10 +56,15 @@ docker compose down
 # 自定义宿主机端口
 KITE_WEBSITE_PORT=8080 docker compose up --build -d
 
+# 指定正式站点域名（构建期 build arg 传入，决定 sitemap.xml 与 robots.txt 的绝对 URL）
+KITE_SITE_URL=https://docs.example.com docker compose up --build -d
+
 # 不使用 Compose 时单独构建/运行镜像
-docker build -t kite-website .
+docker build --build-arg KITE_SITE_URL=https://docs.example.com -t kite-website .
 docker run --rm -p 4321:80 kite-website
 ```
+
+`Dockerfile` 的 `build` 阶段声明 `ARG KITE_SITE_URL`（默认空串，此时回退到 `http://localhost:4321` 生成 `sitemap.xml`/`robots.txt` 并保持 `site` 未设置）并传给 `npm run build`；`compose.yml` 通过 `build.args` 从环境变量 `KITE_SITE_URL` 透传。部署到正式域名时务必在构建时传入该变量（仅运行时 `docker run -e` 不会改变已静态生成的 `dist/` 文件）。
 
 ## 目录
 
@@ -71,11 +76,7 @@ website/
 ├── nginx.conf               静态路由、404 回退与 /_astro/ 缓存
 ├── .dockerignore             构建上下文排除项
 ├── package.json
-├── scripts/
-│   ├── check-docs.mjs        源级门禁：sidebar/卡片双向覆盖、页面契约、链接与 go doc 签名/字段对账
-│   ├── check-docs.test.mjs   源级门禁自测（临时目录 + 合成 go doc 正反例）
-│   ├── check-links.mjs       构建产物站内 href/src 文件目标与 # 片段锚点扫描
-│   └── check-links.test.mjs  链接扫描门禁自测（临时目录夹具）
+├── scripts/                  门禁脚本与 .test.mjs 自测：check-docs（含目录/计划布局）、check-code-blocks、check-links、check-sitemap 与 api-freeze.json、generate-api-reference.mjs
 ├── public/
 │   ├── favicon.svg            强调色圆角方块 + 白色鸢（站点 icon）
 │   └── apple-touch-icon.png   iOS/macOS 主屏幕图标
@@ -175,6 +176,13 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 ## 验证记录
 
 以下列表中的页面数、组件数与链接数为对应执行日期的**历史快照**，不代表当前固定预期值；当前对账数以门禁运行时输出为准。
+
+- 2026-12-25 · macOS 27.2.1 arm64（Apple M1 Pro）· Docker client/server 29.8.2（OrbStack）· Go 1.25.12（本地）· 工作目录 `website/` 与仓库根 · CTLine `lineCache` LRU 修复、CI Go 补丁版本对齐与容器复验 — `doc:check` 结果：`通过`（退出码 0）：门禁自测 23 pass / 0 fail；55 内容页、54 侧边栏项、37 组件页、13 篇指南，1062 签名、87 结构体、30 CLI 参数；反向覆盖 878 导出符号（缺失 0、豁免 0），G8 冻结基线 **809 不变**；52 个 GitHub 链接、239 个本地链接，目录地图 15 项、目录树 24 项全部通过；代码块与 sitemap 链路全绿。本地全量 `CGO_ENABLED=0 go build/vet/test ./...`、`-race ./ui ./update` 与 LRU 并发 `-race` 测试、四平台交叉构建全部 `通过`。
+  - **LRU 性能证据**：新增 `TestLineFor500DistinctStringsStaysWarm` 在旧 256 整表清空缓存上 **失败**（500/500 CTLine 指针第二轮重建），改 2048 容量 LRU 后 **通过**（0 重建）且 `-race` 并发无数据竞争；`BenchmarkLineCacheDistinctWorkingSet`（安静机器串行 `-count=5` 中位数）distinct=500 从 9.08 ms / 17,497 allocs 降到 19.8 µs / 0 allocs，distinct=1200 从 21.95 ms / 41,991 allocs 降到 47.0 µs / 0 allocs；`PaintSceneTreeScale` nodes=2000 从 10.31 ms / 46,161 allocs 降到 4.15 ms / 28,517 allocs（完整对比写入 `src/content/docs/docs/performance.md`）。
+  - **CI 配置**：`ci.yml`（go/docs）与 `release.yml` 的 `setup-go` 改为 `go-version: '1.25'` + `check-latest: true`（`go.mod` 保持 `go 1.25.0`），YAML 解析通过；远端 GitHub Actions 验证因本轮未获提交推送授权标 `未执行`。
+  - **容器验证（区分运行层与原版在线安装两态）**：
+    - 容器内 `npm run build`、生产 `nginx:1.27-alpine` 运行层与 `compose` 健康检查/路由/缓存契约 — `通过`：使用经 lockfile 校验的 Linux arm64 依赖（宿主机 Bun `--offline` 缓存安装 + 唯一缺失的 `@esbuild/linux-arm64` 经 sha512 比对 `bun.lock` 后下载补齐）与镜像站 FROM 构建验证镜像（去除临时 Dockerfile 的 `# syntax` 外网拉取，跟踪的 `Dockerfile` 原文件保持官方 FROM 与 `RUN bun install --frozen-lockfile` 不变；另修复 `Dockerfile` 未声明 `ARG KITE_SITE_URL` 与 `compose.yml` 未传 `build.args` 的缺陷）。在容器内 `node:22` 实际执行 `npm run build` 成功后，两种模式分别经真实 `docker compose up -d --no-build --wait` 启动：均 `healthy`；`/`、`/docs/architecture/`、`/docs/stability/`、`/components/dialog/`、`/api/`、`/sitemap.xml`、`/robots.txt` 全部 200，不存在路由返回 404，`/_astro/*.css` 带 `max-age=31536000, immutable`；默认模式 sitemap 55 条 `http://localhost:4321` URL，显式 `KITE_SITE_URL=https://docs.example.com` 模式 55 条对应自定义域名 URL 且 `robots.txt` 的 `Sitemap:` 指向自定义域名。验证容器/网络/临时镜像/临时目录已全部清理，本机原有 `kite-website:local` 镜像及其他容器未受影响。
+    - 未改原版 `RUN bun install --frozen-lockfile` 在本机网络下的纯在线容器构建 — `失败`：直连 `auth.docker.io` 超时，BuildKit 经镜像站拉取基础层后 `bun install` 在线请求落到 Cloudflare `SJC` 节点且响应 body 流停滞（240s 观察仍卡在约 188 个包）；使用宿主代理（`127.0.0.1:7897` 容器内不可达，改 `host.orb.internal` 亦被代理端拒连/断流）也未成功。归因为本机网络链路问题，非 `Dockerfile`/`bun.lock` 代码缺陷；已做 compose 配置解析与上述运行层实测，未把预装依赖构建冒充原版纯在线构建通过。
 
 - 2026-12-25 · macOS 27.2.1 arm64（Apple M1 Pro）· Go 1.25.12 · Node 22.22.2 · 工作目录 `website/` 与仓库根 · 仓库目录结构调整与文档系统对齐（`internal/apidump`、`internal/docblockwrap` 迁入 `internal/tools/`，`p2perf` 改名 `perfprobe`，`updatetestapp` 迁至 `update/internal/testapp`，19 个已完成/历史路线图 Plan 全部归档至 `.plans/archive/`）— `doc:check` 结果：`通过`（退出码 0）：门禁自测 **23 pass / 0 fail**（新增 `checkRepoLayout` 正例、6 类反例、`runDocChecks` 集成反例与 `.gitignore` 本地忽略目录反例）；`check-docs.mjs` 55 内容页、54 侧边栏项、37 组件页、13 篇指南，1062 条函数签名、87 个结构体、30 个 CLI 参数；反向覆盖 878 个导出符号（缺失 0、豁免 0），G8 冻结基线 **809 不变**；新增 G1 目录与计划布局对账（基于 `git ls-files --cached --others --exclude-standard` 候选跟踪集，排除 `.omp/` 等本地 git-ignored 目录以保证本地与干净 CI checkout 判定一致；15 项目录地图、24 项 README 目录树路径、0 活动计划、19 归档计划）；代码块 120 段中 119 段经新路径 `internal/tools/docblockwrap` 实编译通过 + 1 段既有 `no-compile`；`astro check` 0 errors，构建 56 页，站内链接 5565 个 `href`/`src`（含锚点）0 缺失，`sitemap.xml` 55 个 URL 与 `robots.txt` 通过。根目录 `gofmt`、零 `import "C"`、`CGO_ENABLED=0 go build/vet/test ./...`、`go test -race ./ui ./update`（与 CI 一致）以及 darwin/arm64、darwin/amd64、linux/amd64、windows/amd64 交叉构建全部退出 0；`kite icon -check` 通过。Chromium 对 `/docs/architecture/`、`/docs/input/`、`/docs/performance/`、`/docs/stability/` 桌面/移动 × 明/暗共 16 组检查全部无横向溢出、0 JS 错误。本地验证完成时远端 CI 尚未执行；随后用户授权连同根目录 3 个 `v07` 测试文件名清理（`desktop_shell_test.go`/`menu_default_test.go`/`main_thread_smoke_test.go`）一起提交推送开 PR，远端 `go`/`docs` 结果以对应 PR 页为准（本行记录时为历史快照口径）。
 
