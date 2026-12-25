@@ -164,9 +164,7 @@ func TestPaintSceneStackBalanceAssertions(t *testing.T) {
 func TestOpTextColorDecoupledFromCTLineCache(t *testing.T) {
 	load()
 	// Inspect lineCache and lineFor with color removed from key.
-	lineMu.Lock()
-	baseLen := len(lineCache)
-	lineMu.Unlock()
+	cacheKey := lineKey{text: "ColorProbe", size: 28, weight: ui.WeightBold}
 
 	drawText := func(col ui.Color) *nativeBitmap {
 		b := newNativeBitmap(t, 240, 80)
@@ -179,19 +177,16 @@ func TestOpTextColorDecoupledFromCTLineCache(t *testing.T) {
 	redB := drawText(ui.RGB(255, 0, 0))
 	defer redB.release()
 	redPtr := lineFor("ColorProbe", 28, ui.WeightBold)
-	lineMu.Lock()
-	afterFirst := len(lineCache)
-	lineMu.Unlock()
+	afterFirst := lineCache.len()
+	cachedAfterRed, okAfterRed := lineCache.get(cacheKey)
 
 	blueB := drawText(ui.RGB(0, 0, 255))
 	defer blueB.release()
 	bluePtr := lineFor("ColorProbe", 28, ui.WeightBold)
-	lineMu.Lock()
-	afterSecond := len(lineCache)
-	lineMu.Unlock()
+	afterSecond := lineCache.len()
 
-	if afterFirst != baseLen+1 {
-		t.Fatalf("first colored draw added %d cache entries, want 1 (was len=%d)", afterFirst-baseLen, baseLen)
+	if !okAfterRed || cachedAfterRed != redPtr || afterFirst < 1 {
+		t.Fatalf("first colored draw did not store CTLine in cache: len=%d cached=%x ok=%v", afterFirst, cachedAfterRed, okAfterRed)
 	}
 	if afterSecond != afterFirst {
 		t.Fatalf("changing text color grew CTLine cache from %d to %d (color still in cache key?)", afterFirst, afterSecond)
