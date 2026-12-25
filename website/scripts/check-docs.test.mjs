@@ -11,6 +11,7 @@ import {
   checkCLIFlagTables,
   checkExperimentalSection,
   checkGoApiSpans,
+  checkRepoLayout,
   checkReverseSymbolCoverage,
   checkStructure,
   collectGoDeclarations,
@@ -481,4 +482,89 @@ test('go doc reconciliation catches signature, unknown symbol and struct field d
       .errors.length,
     0,
   );
+});
+
+test('repo layout gate accepts consistent directory maps, README tree and plan lifecycle layout', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-layout-ok-'));
+  try {
+    const files = {
+      'AGENTS.md':
+        '# A\n\n## 关键目录\n\n|目录|职责|\n|---|---|\n| `ui/` | UI |\n| `cmd/kite/` | CLI |\n\n## 其他\n\n忽略 `not-a-dir/`。\n',
+      'README.md':
+        '# R\n\n## 目录\n\n```text\n.\n├── ui/        UI 包\n├── cmd/     命令\n│   └── kite/  CLI\n└── go.mod     模块文件\n```\n\n## 结尾\n\n无。\n',
+      '.plans/active.md': '# Active\n\n> 状态: in_progress\n',
+      '.plans/archive/old-plan.md': '# Done\n\n> 状态: done（已合并）\n',
+      '.plans/archive/dropped-plan.md': '# Dropped\n\n> 状态: dropped\n',
+      'go.mod': 'module example\n',
+    };
+    for (const [rel, body] of Object.entries(files)) {
+      const full = path.join(root, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, body);
+    }
+    fs.mkdirSync(path.join(root, 'cmd', 'kite'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'ui'), { recursive: true });
+
+    const { errors, stats } = checkRepoLayout({ repoRoot: root });
+    assert.deepEqual(errors, []);
+    assert.equal(stats.layoutDirs, 2);
+    assert.equal(stats.activePlans, 1);
+    assert.equal(stats.archivedPlans, 2);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('repo layout gate rejects missing dirs, unlisted top-level dirs, stale README tree and misplaced plans', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-layout-bad-'));
+  try {
+    const files = {
+      'AGENTS.md':
+        '## 关键目录\n\n|目录|职责|\n|---|---|\n| `ui/` | UI |\n| `internal/ghost/` | 不存在 |\n',
+      'README.md':
+        '## 目录\n\n```text\n├── ui/       UI 包\n├── gone-dir/ 已删目录\n└── README.md 根说明\n```\n',
+      '.plans/finished.md': '> 状态: done\n',
+      '.plans/no-status.md': '# 没有状态\n',
+      '.plans/open.md': '> 状态: in_progress\n',
+      '.plans/archive/open-archive.md': '> 状态: planned\n',
+      '.plans/archive/bad-status.md': '> 状态: doing\n',
+    };
+    for (const [rel, body] of Object.entries(files)) {
+      const full = path.join(root, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, body);
+    }
+    fs.mkdirSync(path.join(root, 'ui'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'roguepkg'), { recursive: true });
+
+    const { errors } = checkRepoLayout({ repoRoot: root });
+    assert.ok(errors.some((e) => e.includes('internal/ghost/') && e.includes('不存在')));
+    assert.ok(errors.some((e) => e.includes('未覆盖顶层目录 roguepkg/')));
+    assert.ok(errors.some((e) => e.includes('README.md 目录树包含不存在的路径：gone-dir/')));
+    assert.ok(errors.some((e) => e.includes('.plans/finished.md') && e.includes('应移入 .plans/archive/')));
+    assert.ok(errors.some((e) => e.includes('.plans/no-status.md') && e.includes('缺少有效')));
+    assert.ok(!errors.some((e) => e.includes('.plans/open.md')));
+    assert.ok(errors.some((e) => e.includes('.plans/archive/open-archive.md') && e.includes('必须为 done 或 dropped')));
+    assert.ok(errors.some((e) => e.includes('.plans/archive/bad-status.md') && e.includes('必须为 done 或 dropped')));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('runDocChecks surfaces layout gate errors in end-to-end checks', () => {
+  const fx = makeFixture({
+    files: { '.plans/stray-done.md': '# 已完成\n\n> 状态: done\n' },
+  });
+  try {
+    const { errors } = runDocChecks({
+      repoRoot: fx.root,
+      websiteDir: fx.website,
+      runGoDoc: fx.runGoDoc,
+      runFlagSpecs: fx.runFlagSpecs,
+      runInventory: fx.runInventory,
+    });
+    assert.ok(errors.some((e) => e.includes('.plans/stray-done.md') && e.includes('.plans/archive/')));
+  } finally {
+    fx.cleanup();
+  }
 });

@@ -3,7 +3,7 @@
 > 状态: done（WP1–WP4 实现、测试、PR 合并、远端 `main` CI 与 v0.5.0 公开源码 Release 全部闭环；外部 reviewer 子代理因模型 429 配额记 `不可验证`，已由自审、基准与变异实证补足）
 > task-id: v0-5-0-list-text-tester
 > 最后更新: 2026-12-24
-> 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.5.0」；规格为 `.plans/roadmap-v0-2-v1.md` §3.4 与 §4 跨版本门禁。无独立 Task/Domain Spec，稳定契约回写组件页、`programming-model.md`、`api.mdx` 与 `docs/input.md`。
+> 来源: 用户 2026-12-24 要求「按路线图开始实现 v0.5.0」；规格为 `.plans/archive/roadmap-v0-2-v1.md` §3.4 与 §4 跨版本门禁。无独立 Task/Domain Spec，稳定契约回写组件页、`programming-model.md`、`api.mdx` 与 `docs/input.md`。
 
 ## 范围与硬约束
 

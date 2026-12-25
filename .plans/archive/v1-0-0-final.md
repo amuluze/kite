@@ -3,7 +3,7 @@
 > 状态: done（2026-12-24 完成本地版本/文档/迁移指南/稳定性承诺/边界与阻塞状态更新及全量 Go/文档门禁；项目负责人已签字豁免全部未验证/未执行非关键边界并授权发布正式版；PR #12 → squash 合并 `794845c` → `main` CI 双绿 → annotated tag `v1.0.0` 与公开源码正式 Release 已完成并回读核验，发布结果见文末补记。真实公证分发、人工实机矩阵与正式签名更新演练仍按四态保持 `不可验证`/`未执行` 且已签字豁免，未冒充通过）
 > task-id: v1-0-0-final
 > 基线: `main` `51d1123`（`v1.0.0-rc.1` 已作为预发布 Release 发布且 `release.yml` 防覆盖 preflight 按设计拒绝改写；最新正式版本为 `v0.8.0`；开工时工作树干净）
-> 来源: `.plans/roadmap-v0-2-v1.md` §3.8 `v1.0.0-rc.1 → v1.0.0` 退出条件与 §4.1–4.4；规范 `DOCUMENT.md`（§3.10）/`TEST.md`（§8.1）/`AGENTS.md`。Task Spec 未单独建文件，范围与验收以本 Plan 和路线图 §3.8 为准；本轮用户指令为「按照路线图开始实现 v1.0.0 最终计划」。
+> 来源: `.plans/archive/roadmap-v0-2-v1.md` §3.8 `v1.0.0-rc.1 → v1.0.0` 退出条件与 §4.1–4.4；规范 `DOCUMENT.md`（§3.10）/`TEST.md`（§8.1）/`AGENTS.md`。Task Spec 未单独建文件，范围与验收以本 Plan 和路线图 §3.8 为准；本轮用户指令为「按照路线图开始实现 v1.0.0 最终计划」。
 > 环境取证（2026-12-24）: `security find-identity -v -p codesigning` 现有 1 个有效身份 `Developer ID Application: wang jialong (4DWWF6YZRP)`（v1.0.0-rc.1 开工记录为 0 个）；`xcrun notarytool history --keychain-profile` 对 `kite`/`notary`/`release`/`kite-notary` 均报无 Keychain 条目，`~/.appstoreconnect/private_keys` 不存在，shell 环境无 `APPLE_*`/`NOTARY_*`/`UPDATE_ED25519_*` 变量，GitHub `release` Environment secrets 只读 API 返回 404；本机系统 bun 为 1.3.11（不识别 `bun.lock` 的 `lockfileVersion: 2`），本轮通过临时 `/tmp/bun142`（npm `bun@1.4.2`，仅临时目录不改仓库/全局工具）执行冻结安装与 `doc:check`。
 
 ## 目标、范围与非目标

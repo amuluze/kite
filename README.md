@@ -41,13 +41,14 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`、`OnCleanup`；写入相等值不触发；Memo 值未变时截断传播。Effect 每次重跑或 `Stop` 前释放本次运行创建的子 Effect/Memo 与清理回调；`Show`/`Each`/`Dynamic` 分支或行移除、窗口关闭均释放所属 owner。
 - **细粒度数据与异步模型**：`Context`/`CurrentContext` 窗口作用域上下文与窗口私有投递队列；`Watch`/`WatchOn`、`Selector`（按 `Is(k)` 翻转精确唤醒）、键级 `Set`；`Store` + `Field` 字段级缓存与按 key 复用旧引用的 `Reconcile`、`ListValueFunc`；键控 `Async`（取消、`context.Context` 传递、generation 丢弃迟到结果、同 key SWR）与 `Loading`/`Errored` 边界（普通 panic 与内部 pending 严格分离）。
 - **跨线程投递**：`Engine.Post(fn)` 与 `Context.Post(fn)` 使用窗口私有队列并只唤醒所属窗口（多窗口互不错执行、互不抢唤醒）；`ui.Post(fn)` 保留为进程级兼容队列。AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
-- **控件集**：`Column`、`Row`、`Flow`（横向换行容器，也可 `.Flow(on)` 开关）、`Grid`（固定列数等宽网格，隐式自动行）、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`ColorPicker`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`List`（固定行高虚拟列表）、`Icon`（`Path` 或 `*Image` 图标）、`ImageView`（位图组件）、`Show`、`Each`。此外提供一批以 `Experimental:` 标注的刚需组件（未纳入 1.0 冻结基线）：`RadioGroup`、`Combobox`（可输入子串过滤单选）、`Splitter`、`Table`（可排序多列虚拟表格）、`Tree`（虚拟层级树）、`Tooltip`（窗口级悬停气泡，鼠标穿透）、`FormField`（标签/帮助/错误字段容器）、`Title`（页面标题）。
+- **控件集**：`Column`、`Row`、`Flow`（横向换行容器，也可 `.Flow(on)` 开关）、`Grid`（固定列数等宽网格，隐式自动行）、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`Switch`、`Slider`、`Progress`、`ColorPicker`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`List`（固定行高虚拟列表）、`Icon`（`Path` 或 `*Image` 图标）、`ImageView`（位图组件）、`Show`、`Each`。此外提供一批以 `Experimental:` 标注的刚需组件（未纳入 1.0 冻结基线）：`RadioGroup`、`Combobox`（可输入子串过滤单选）、`Splitter`、`Table`（可排序多列虚拟表格）、`Tree`（虚拟层级树）、`Tooltip`（窗口级悬停气泡，鼠标穿透）、`FormField`（标签/帮助/错误字段容器）、`Title`（页面标题），以及应用内弹层 `(*Node).Dialog`（模态弹窗、焦点圈定、Escape/外部点击规则）、`(*Node).Popover`（锚点非模态浮层）与 `ui.NewToaster`（窗口级 Toast 通知栈）。
+
 - **样式**：`Style(attrs...)` 可复用；`Width/Height`（顶层 Attr 泛型约束 `LengthValue`，支持响应式）与 `Percent`、泛型 `MinWidth/MaxWidth/MinHeight/MaxHeight`、`Padding*`/`Gap`/`Margin*`（顶层接受 `NumberValue` 响应式，链式 `Pad`/`Gap`/`Margin` 保持 float64）、`Grow/Shrink/NoShrink/Basis/Align/AlignSelf/Justify`、`Background/Foreground/Border/BorderColor/BorderWidth/Radius/FontSize/FontWeightOf/TextAlignment`；显式 `Background` 不被通用 hover 色覆盖；`BaseStyle` + `StyleWhen`（内置 `Hovered()`/`Pressed()`/`Focused()` 或 `Condition`）提供可覆盖的状态外观层；链式样式遇到不支持的 `any` 类型在构造时 panic；`ui.Theme*` 颜色令牌随窗口主题解析，`ui.Theme.Metrics` 提供字号/圆角/间距/控件尺寸尺度；`SetTheme` 仅颜色变化只重绘，`Metrics` 变化触发重排并保留显式 `.FontSize`/`.Radius`。
 - **自定义组件协议**：任意容器可 `.Focusable()` 进入 Tab 链（`*Node` 即引用句柄，`RequestFocus`/`Blur`/`FocusedSig`）；`OnKey`/`OnPointerDown`/`OnPointerMove`/`OnPointerUp`/`OnHover` 支持向祖先冒泡、返回 `true` 消费，自定义指针捕获在移出控件但仍在窗口内持续送达、在离开窗口/窗口失焦/Escape/禁用/摘除时释放；`Role`/`AccessibilityValue`/`AccessibilityHint`/`OnAXSetValue` 自定义无障碍，原生动作闭包绑定稳定节点身份并支持原生 `setAccessibilityValue:`；提供无外观 `ButtonBase`/`CheckboxBase`/`SwitchBase`/`SliderBase`（支持垂直）/`TextFieldBase`；`Tabs`/`Select` 支持响应式 options 与通用 `SetOptions`；`PartRect`/`ItemRect` 公开子区域几何。任意节点支持 `.Draw(fn)` / `.DrawOver(fn)` 通过平台无关 `Canvas` 写自定义路径、位图、渐变、阴影、局部透明度/变换层与按尺寸缓存的 `CachedPath`（绘制回调内禁用 `Signal.Set`，用 `Peek` + 外层 `Effect` 调 `Repaint()`）；`.Transform(t)` 同步变换绘制、逆矩阵命中测试、IME `FocusedCaretRect` 与无障碍 `Bounds` 四链路，`.Opacity(v)` 做子树组透明度，奇异矩阵自动退化为恒等。详见文档站「自定义组件」指南。
 - **布局**：列/行/等宽 `Grid`/横向 `Flow` 换行/叠层/垂直与横向滚动；`Show`/`Each` 为布局透明片段（类似 CSS `display: contents`）；`Px`/自然/`Fill`/`Percent`（无界滚动主轴退化自然尺寸）、Min/Max 外框夹取；两阶段线性 Flex（Grow、按 `Shrink×Basis` 收缩、min/max 冻结重分配、横向 `min-width:auto` 内容下限、`DimFixed` 默认不收缩）；`Margin` 外占位、`JustifySpaceBetween/Around/Evenly`、`AlignSelf`；滚动容器裁剪、叠加滚动条与贴底跟随；绘制视口剔除只发射与 clip 相交的 Scroll 子树及 Wrap/TextArea 可视行文本与选区。
 - **大规模列表与文本/Tester 升级**：`List` 按 key 虚拟化行窗口（固定 `RowHeight`、默认 `overscan=3`、非 comparable `T` 可用，离窗销毁行 owner，`Index`/`Item` 信号原地更新不重建行），单/多选与方向键/Home/End、`EnsureVisible`/`ScrollToIndex`、roving focus 与 `AXRoleList`/`AXRoleRow`（`AXSelected`、1 起 `PosInSet`/`SetSize` 与原生 `AXIndex`）；`TextArea` 默认软换行（`.NoWrap()` 回退）带按段落增量行缓存；Unicode 16.0 UAX #29 grapheme 簇级光标/删除/折行与公开 rune/UTF-16/grapheme 坐标互转函数（BiDi 支持矩阵见 `docs/input.md`）；Tester 手动虚拟时钟 `SetClock`/`Advance`、定时/帧回调队列、修饰键 `HoldModifiers`/`ReleaseModifiers` 与 `Engine.HandleModifiers`（原生 `flagsChanged:` 接入）、`AssertTexts`/`WaitFor`。
 - **输入**：鼠标悬停/按下/点击（任意节点可挂 `OnClick`，指针在节点内按下并释放才触发；禁用控件吞掉按下避免穿透）、文本鼠标定位与拖选、Shift+点击扩展选区、双击选词/三击选行与按词/行拖选、滚轮滚动、右键原生上下文菜单（.ContextMenu）、滑块点击与拖拽及方向键/Home/End/PageUp/PageDown、单行/多行文本编辑（字符、Backspace、Delete、方向键、Home/End、Option 按词移动与删除、Cmd 行/文档移动与删除、Shift 选区、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Tab/Shift+Tab 焦点遍历、Escape 失焦；单行 Enter 提交，多行 Enter 换行、Cmd/Ctrl+Enter 提交）、按钮键盘激活（聚焦后按 Enter 或空格）、复选框/开关空格切换、禁用态（指针与键盘忽略、灰化绘制并级联到后代）、IME 组合输入（NSTextInputClient 预编辑/提交与候选窗定位）、剪贴板快捷键（Cmd/Ctrl+A/C/X/V）。
-- **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Click`、`ClickWithMods`、`ClickCount`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`、`Pump`；`FindKey` 返回的节点可用 `Bounds()` 读取绝对布局矩形；`SetClock`/`Advance`/`ClockNow` 驱动虚拟时间（typeahead 699ms 保留、满 700ms 重置），`HoldModifiers`/`ReleaseModifiers` 模拟修饰键按住/释放，`AssertTexts`/`WaitFor` 提供无 sleep 断言与等待。
+- **无窗口测试**：`ui.NewTester(view, w, h)` 可 `ClickText`、`ClickKey`、`Click`、`ClickWithMods`、`ClickCount`、`Drag`、`Type`、`Press`、`Texts`、`HasText`、`Scene`、`Pump`；`FindKey`/`FindText`/`ClickKey`/`ClickText` 优先搜索最上层窗口弹层并先刷新布局坐标，返回节点的 `Bounds()` 可读绝对布局矩形；`SetClock`/`Advance`/`ClockNow` 驱动虚拟时间，`HoldModifiers`/`ReleaseModifiers` 模拟修饰键，`AssertTexts`/`WaitFor` 提供断言与等待（`WaitFor` 预算为虚拟时钟时间）；`Experimental:` 诊断 `Remakes`/`ViewRuns`/`Untracked`/`OwnedWrites`/`StaticEffects` 与按无障碍角色查找的 `FindAX`/`PressAX` 仅在 `NewTester` 采集，详见文档站「无窗口测试」与「性能基线与生命周期指标」页。
 
 ## 快速开始
 
@@ -290,22 +291,28 @@ npm run doc:check    # 类型检查 + 构建 + 门禁自测 + 站内链接扫描
 npm run preview      # http://localhost:4321
 ```
 
-文档站详情、内容维护与品牌标识约定见 [`website/README.md`](website/README.md)；`doc:check` 会先跑门禁反例自测与源级对账（sidebar/总览/目录双向覆盖、页面契约、与 `go doc` 的 API 签名/字段核对），再做类型检查、构建和站内链接与 `#` 锚点扫描（需本机安装 Go 工具链供 `go doc` 与 `kite __flags-json` 参数对账使用）。需要容器化部署时使用 `website/Dockerfile`、`website/compose.yml` 与 `website/nginx.conf`（说明见该 README 的“容器镜像与部署”）。标识为一只展翅、叉尾、带钩喙的鸢（猛禽），不是纸鸢；logo 位于 `website/src/assets/logo.svg`，icon 位于 `website/public/favicon.svg` 与 `website/public/apple-touch-icon.png`。
+文档站详情、内容维护与品牌标识约定见 [`website/README.md`](website/README.md)；`doc:check` 会先跑门禁反例自测与源级对账（sidebar/总览/目录双向覆盖、目录/计划布局对账、页面契约、与 `go doc` 的 API 签名/字段核对、G5 反向覆盖、G8 API 冻结与 CLI 参数对账、文档 Go 代码块实编译），再做类型检查、构建和站内链接与 `#` 锚点及 sitemap 扫描（需本机安装 Go 工具链供 `go doc` 与 `kite __flags-json` 参数对账使用）。需要容器化部署时使用 `website/Dockerfile`、`website/compose.yml` 与 `website/nginx.conf`（说明见该 README 的“容器镜像与部署”）。标识为一只展翅、叉尾、带钩喙的鸢（猛禽），不是纸鸢；logo 位于 `website/src/assets/logo.svg`，icon 位于 `website/public/favicon.svg` 与 `website/public/apple-touch-icon.png`。
 
 ## 目录
 
 ```text
 .
-├── kite.go / app_darwin.go / app_other.go   根 API 与平台装配
-├── ui/                                     响应式、组件、布局、场景、引擎、Tester
-├── internal/macos/                         AppKit/CoreGraphics/CoreText 后端（purego）
-├── examples/counter/                       参考应用（计数器/文本框/勾选/滑块/Show）
-├── examples/gallery/                       综合组件示例（Tabs/Select/Switch/Step/Progress/富文本链接/文本选择/右键菜单）
-├── apps/repolens/                          非示例真实产品 dogfooding：本地 Git 仓库工作台（只用公开 Kite API，含弹层/设置/多窗口/真实自动更新）
-├── cmd/kite/                               纯 Go 打包与资源 CLI 入口（kite build / dmg / notarize / icon）
-├── internal/bundle/                        打包分发实现（.app、universal2、签名硬化、DMG、公证、原子替换）
+├── kite.go / app_darwin.go / app_other.go   根 API（package kite）与平台装配
 ├── version.go                              根包 Version 变量与 ResolveVersion()
-├── website/                                Astro + Starlight 默认预设文档站（指南、组件、API、案例）
+├── ui/                                     公开跨平台 UI 包（信号、组件、弹层、布局、场景、引擎、Tester）
+├── update/                                 公开自动更新包（Ed25519 appcast、验签下载、helper 原子切换与回滚；测试夹具在 update/internal/testapp）
+├── internal/                               私有包：macos、bundle、iconc、updatetool 为产品实现，tools 为开发辅助工具
+│   ├── macos/                              AppKit/CoreGraphics/CoreText 原生后端（purego，无 cgo）
+│   ├── bundle/                             打包分发实现（.app、universal2、签名硬化、DMG、公证、原子替换）
+│   ├── iconc/                              构建期 SVG 子集到 ui.Path 的纯 Go 编译器（供 kite icon 调用）
+│   ├── updatetool/                         更新签名工具（keygen / selftest / manifest）
+│   └── tools/                              辅助工具（apidump、docblockwrap、gen_grapheme、perfprobe）
+├── cmd/kite/                               纯 Go CLI 入口（kite build / dmg / notarize / icon）
+├── examples/counter/                       入门参考应用（计数器/文本框/勾选/滑块/Show）
+├── examples/gallery/                       综合组件示例（Tabs/Select/混合态 Checkbox/富文本链接/菜单）
+├── apps/repolens/                          非示例真实产品检验：本地 Git 工作台（只准 import 公开包与标准库）
+├── website/                                Astro + Starlight 默认预设文档站（指南、组件、API、门禁脚本）
+├── .plans/                                 活动 Plan（.plans/archive/ 存放已完成或废弃归档）
 ├── .github/workflows/ci.yml                CI：Go 无 cgo 构建/测试与文档站 doc:check
 ├── .github/workflows/release.yml           受保护的签名公证与 Release 流水线（含无证书 dry-run）
 ├── AGENTS.md / DESIGN.md                   项目协作入口与设计意图

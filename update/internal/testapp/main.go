@@ -1,4 +1,4 @@
-// Command updatetestapp is a test-only fixture binary used by update package
+// Command testapp is a test-only fixture binary used by update package
 // end-to-end helper tests to exercise real process launch, PID exit waiting,
 // startup marker handshake and crash rollback inside built .app bundles.
 package main

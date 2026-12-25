@@ -3,7 +3,7 @@
 > 状态: done（2026-12-24 完成 WP1–WP4 实现与全部本地门禁；用户随后选 3 走完整发布流程并指示保留 `release.yml` tag 触发：annotated tag `v0.8.0` 与公开源码 Release 已在 `main` CI 双绿合并提交 `0c519c1` 上发布，tag 触发的 `release.yml` 暴露的 dry-run 可执行名脚本笔误经 PR #10 修复合入 `main`，远端 `workflow_dispatch` dry-run run `51554123865` 实测全绿）
 > task-id: v0-8-0-distribution-release
 > 基线: `main` `73a53c0247e8ec9154cca413ee8142b51054041a`（v0.7.0 已发布，收尾 CI run `51544930976` 双绿），工作树干净；参考机 Apple M1 Pro、`BenchmarkLayout` 基线中位 `89,416 ns/op`（5 次值 89794/88857/90420/88828/89416，`0 B/op, 0 allocs/op`）。
-> 来源: `.plans/roadmap-v0-2-v1.md` §3.7 与 §4.1–4.4；规范 `DOCUMENT.md`（§3.10）/`TEST.md`（§8.1）/`AGENTS.md`。Task Spec 未单独建文件，范围/验收以本 Plan 与路线图 §3.7 为准（`implement` 允许）。
+> 来源: `.plans/archive/roadmap-v0-2-v1.md` §3.7 与 §4.1–4.4；规范 `DOCUMENT.md`（§3.10）/`TEST.md`（§8.1）/`AGENTS.md`。Task Spec 未单独建文件，范围/验收以本 Plan 与路线图 §3.7 为准（`implement` 允许）。
 > 环境取证: `security find-identity -v -p codesigning` 返回 `0 valid identities found`，本机与无 secrets 的 PR CI 均无 Developer ID 证书或公证凭据；`notarytool submit/wait/info` 支持 `--keychain-profile`、`--key`/`--key-id`/`--issuer`、`--timeout`（整数+`s`/`m`/`h`）与 `--output-format json`（submit/info）。
 
 ## 目标、范围与非目标
