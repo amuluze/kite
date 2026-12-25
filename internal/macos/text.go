@@ -56,13 +56,15 @@ type fontKey struct {
 }
 
 const (
-	maxLineCache = 256
+	// maxLineCache bounds retained CTLine handles in the LRU. 2048 comfortably
+	// covers dense 4K/5K screens of Diff lines and table cells while keeping
+	// memory bounded; eviction drops only the single least-recently-used entry.
+	maxLineCache = 2048
 	maxFontCache = 64
 )
 
 var (
-	lineMu    sync.Mutex
-	lineCache = map[lineKey]uintptr{}
+	lineCache = newLRUCache[lineKey](maxLineCache)
 
 	fontMu    sync.Mutex
 	fontCache = map[fontKey]id{}
@@ -71,27 +73,15 @@ var (
 // lineFor returns a CTLine owned by the cache, which callers must not
 // release. A line is immutable, so text that did not change reuses one line
 // across frames instead of rebuilding its string, attributes and glyphs on
-// every draw. The cache is dropped whole at maxLineCache, which keeps typing
-// in a text field from growing it without limit.
+// every draw. A bounded LRU evicts only the least-recently-used entry so
+// working sets larger than small thresholds never thrash the whole cache.
 func lineFor(text string, size float64, weight ui.FontWeight) uintptr {
 	k := lineKey{text: text, size: size, weight: weight}
-	lineMu.Lock()
-	defer lineMu.Unlock()
-	if line, ok := lineCache[k]; ok {
-		return line
-	}
-	line := makeLine(text, size, weight)
-	if line == 0 {
-		return 0
-	}
-	if len(lineCache) >= maxLineCache {
-		for _, old := range lineCache {
-			cfRelease(old)
-		}
-		clear(lineCache)
-	}
-	lineCache[k] = line
-	return line
+	return lineCache.getOrAdd(k, func() uintptr {
+		return makeLine(text, size, weight)
+	}, func(old uintptr) {
+		cfRelease(old)
+	})
 }
 
 // cachedFont returns an NSFont owned by the cache. Fonts are immutable and

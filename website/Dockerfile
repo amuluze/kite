@@ -8,6 +8,8 @@ RUN bun install --frozen-lockfile
 
 # Build with Node 22 (Astro 6 requires Node >= 22.12).
 FROM node:22-bookworm-slim AS build
+ARG KITE_SITE_URL=""
+ENV KITE_SITE_URL=${KITE_SITE_URL}
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
