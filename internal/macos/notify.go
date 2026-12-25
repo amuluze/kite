@@ -3,10 +3,14 @@
 package macos
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
@@ -127,7 +131,7 @@ func (a *App) Notify(spec NotifySpec) error {
 		send(content, "setBody:", uintptr(s))
 		release(s)
 	}
-	ident := nsString("")
+	ident := nsString(newNotificationRequestIdentifier())
 	defer release(ident)
 	req := send(class("UNNotificationRequest"), "requestWithIdentifier:content:trigger:", uintptr(ident), uintptr(content), 0)
 	if req == 0 {
@@ -141,6 +145,18 @@ func (a *App) Notify(spec NotifySpec) error {
 	send(center, "addNotificationRequest:withCompletionHandler:", uintptr(req), uintptr(blk))
 	blk.Release()
 	return nil
+}
+
+var notifyIDFallback atomic.Uint64
+
+// newNotificationRequestIdentifier returns a fresh random hex identifier so
+// each local notification enqueues separately instead of replacing a shared id.
+func newNotificationRequestIdentifier() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err == nil {
+		return hex.EncodeToString(b[:])
+	}
+	return fmt.Sprintf("%x-%x", uint64(time.Now().UnixNano()), notifyIDFallback.Add(1))
 }
 
 // NotificationAuthorizationStatus asynchronously queries UNUserNotificationCenter

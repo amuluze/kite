@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 
 	"github.com/amuluze/kite/ui"
@@ -270,9 +271,31 @@ func lookupWindowByNotification(notification id) *Window {
 	return nil
 }
 
-// NewApp initializes NSApplication and installs Kite's delegate. It locks the
-// calling goroutine to the main thread, as AppKit requires.
-func NewApp() *App {
+var (
+	newAppMainOnce      sync.Once
+	newAppPthreadMainNP uintptr
+)
+
+// onInitialMainThread checks pthread_main_np before load() has initialized
+// mainNPFn, and without locking the caller to its current (non-main) thread.
+func onInitialMainThread() bool {
+	newAppMainOnce.Do(func() {
+		newAppPthreadMainNP, _ = purego.Dlsym(purego.RTLD_DEFAULT, "pthread_main_np")
+	})
+	if newAppPthreadMainNP == 0 {
+		return false
+	}
+	r, _, _ := purego.SyscallN(newAppPthreadMainNP)
+	return int32(r) != 0
+}
+
+// NewApp initializes NSApplication and installs Kite's delegate. It must be
+// called on the initial OS main thread; it locks that thread to the calling
+// goroutine. Off-main calls return an error without touching AppKit.
+func NewApp() (*App, error) {
+	if !onInitialMainThread() {
+		return nil, errors.New("kite: NewApp must be called on the main thread")
+	}
 	runtime.LockOSThread()
 	load()
 	registerNativeClasses()
@@ -292,7 +315,7 @@ func NewApp() *App {
 			}
 		}
 	}
-	return a
+	return a, nil
 }
 
 // ReduceMotionEnabled reports macOS NSWorkspace.accessibilityDisplayShouldReduceMotion.

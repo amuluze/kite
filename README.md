@@ -1,6 +1,6 @@
 # Kite
 
-纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它同时吸收 MyGo 1.0 原生 UI 与 Viva 的优点：视图只运行一次、状态用信号绑定；组件与样式类型化、无反射、无运行时样式解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
+纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它吸收 MyGo 1.0 beta 原生 UI 的视图只运行一次与信号模型，以及 Viva 的组件链式外观与主题 token 思路：状态绑定到属性、无反射驱动视图、无运行时样式表解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
 当前版本：`v1.1.0`（1.0 后首个 minor：新增 `ui.Grid` 等宽网格与 G8 API 冻结基线门禁；相对 `v1.0.0` 无破坏性导出签名变化；未验证/未执行非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。<br>
 当前已发布正式版：`v1.1.0`（source tag；`v1.0.0` 为上一正式版，`v1.0.0-rc.1` 为预发布候选）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
@@ -24,12 +24,11 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 | 来源 | 吸收的优点 | 在 Kite 中的落点 |
 |---|---|---|
-| MyGo 1.0 | 视图只运行一次 + signals | `ui.Signal` / `ui.Memo` / `ui.Effect` / `Bind`、`Text`/`Background` 等属性自动跟随信号、`Show` 动态分支 |
-| MyGo 1.0 | 桌面端无 cgo、purego 调系统 API | `internal/macos` 用 purego + Objective-C runtime；`CGO_ENABLED=0` 可构建 |
-| MyGo 1.0 | 无窗口测试界面 | `ui.NewTester` 驱动真实布局、场景与事件，不需要打开窗口 |
-| Viva | 类型化组件与链式样式 | `ui.Column/Row/Flow/Stack/Center/Text/Wrap/RichText/Button/TextInput/TextArea/Checkbox/Select/Switch/Slider/Progress/Scroll/Divider/Spacer/Each`，`.Fill()/.Pad()/.Gap()/.Margin()/.Grow()/.Background(...)` |
-| Viva | 主题 token 与 CPU 渲染兜底 | `ui.Theme` 明暗颜色 token 成对，`ui.Theme.Metrics`（`ThemeMetrics`）统一字号/圆角/间距/控件尺寸尺度，`ui.Theme*` 颜色令牌与 Metrics 支持运行时切换；`ThemeMode` 默认跟随 macOS 明暗外观；CoreGraphics + CoreText 直接绘制，不依赖 GPU 特性或 WebView |
-| Viva | 低依赖面 | Go 侧唯一直接依赖是 `github.com/ebitengine/purego` |
+| MyGo 1.0 beta（`v1.0.0-beta.16` 系列，上游尚无正式 `v1.0.0` tag） | 视图只运行一次 + signals | `ui.Signal` / `ui.Memo` / `ui.Effect` / `Bind`、`Text`/`Background` 等属性自动跟随信号、`Show` 动态分支 |
+| MyGo 1.0 beta | 原生 UI 桌面端无 cgo、purego 调系统 API | `internal/macos` 用 purego + Objective-C runtime；`CGO_ENABLED=0` 可构建 |
+| MyGo 1.0 beta | 无窗口测试界面 | `ui.NewTester` 驱动真实布局、场景与事件，不需要打开窗口 |
+| Viva | 组件函数 + 链式样式与主题 token | `ui.Column/Row/Flow/Stack/Center/Text/Wrap/RichText/Button/TextInput/TextArea/Checkbox/Select/Switch/Slider/Progress/Scroll/Divider/Spacer/Each/Grid`，`.Fill()/.Pad()/.Gap()/.Margin()/.Grow()/.Background(...)`；`ui.Theme` 明暗颜色 token 成对，`ui.Theme.Metrics` 与 `ThemeMode` 支持运行时切换 |
+| Kite 自身取舍（与 Viva 路线不同） | 纯 Go 极低依赖与纯 CPU 绘制路径 | Go 侧唯一直接依赖是 `github.com/ebitengine/purego`（Viva 为 6 个直接依赖且在 macOS 使用 cgo，其 CPU 兜底为自研软件光栅器）；Kite 只有 CoreGraphics + CoreText CPU 绘制这一条路径（无 Metal/GPU 主路径，系统合成器上屏），不依赖 WebView |
 
 ## 特性
 
@@ -76,7 +75,7 @@ go version -m /tmp/kite-counter | grep CGO_ENABLED
 
 ```go
 a := kite.NewApp()                       // 主 goroutine
- w, err := a.NewWindow(kite.Config{
+w, err := a.NewWindow(kite.Config{
  	Title:     "Counter",
  	Width:     480,
  	Height:    520,
@@ -238,7 +237,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 - `.icns` 图标除扩展名外还会校验 `icns` magic/长度并经 `iconutil` 实转验证；`-hardened-runtime` 与 `-timestamp` 是三态开关（`auto` 默认规则：hardened runtime 仅 Developer ID Application 身份开启，timestamp 仅非空非 `-` 身份开启，可用 `=true`/`=false` 覆盖）。
 - `-info-plist` 支持类型化合并自定义键（核心受保护键与显式参数优先，其余键保留），另有 `-lsui-element`、`-document-types`（JSON 内联或文件）和 `-ldflags` 透传；根包 `Version` 变量（`var Version = ""`）与 `ResolveVersion()` 支持 `-ldflags "-X github.com/amuluze/kite.Version=..."` 注入与 BuildInfo/`dev` 回退。
 - 严格原子替换：staging 构建验签通过后先把旧 `.app` `Rename` 到同级备份目录再 `Rename` 新包，发布失败立即回滚旧包（回滚再失败则保留备份并在错误中给出路径），不会覆盖没有 `Contents/Info.plist` 标记的目录或符号链接。DMG 生成只创建固定指向 `/Applications` 的符号链接并原子替换已存在的普通 `.dmg` 文件。
-- `.github/workflows/release.yml` 提供 tag 祖先/CI/README/同名 Release 多重 preflight 校验、`workflow_dispatch` 无证书 dry-run，以及使用 GitHub Environment `release`、临时 keychain `trap` 清理、`gh release create`（无 `--clobber`）的签名公证发布流程。
+- `.github/workflows/release.yml` 提供 tag 祖先/CI/README（可用 `README_VERSION_CHECK=0` 关闭）preflight 与 `workflow_dispatch` 无证书 dry-run。tag push 在 preflight 通过后总会跑真实 ad-hoc universal2 `dry-run`；仅当仓库 Variable `KITE_SIGNED_RELEASE=true` 时才进入绑定 GitHub Environment `release` 的 `build-signed` 签名公证发布。同名 Release 不存在时由流水线 `gh release create`；已存在但没有任何资产（纯源码 Release）时用无 `--clobber` 的 `gh release upload` 首次上传资产且不改动既有 Release Notes；已有任意资产则拒绝覆盖。产物名前缀 `APP_SLUG` 与包路径 `APP_PACKAGE` 等通过 job `env` 配置，appcast 下载地址指向当前应用仓库自身。
 
 完整 30 个 CLI 参数、默认值（由 `doc:check` 自动与 CLI 对账）与 `release.yml` secrets 说明见文档站“打包、签名与公证分发”页（站点路径 `/docs/packaging/`，源文件 `website/src/content/docs/docs/packaging.md`）。
 
@@ -251,7 +250,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
   │   ├─ reactive: Signal / Memo / Effect / Bind / Batch
   │   ├─ element + widgets + style + theme
   │   ├─ layout: 自然尺寸测量 → place 绝对布局
-  │   ├─ scene: 平台无关绘制列表（OpRect/OpStrokeRect/OpLine/OpText/OpClip/OpUnclip）
+  │   ├─ scene: 平台无关绘制列表（OpRect..OpUnclip 与 OpPath..OpPopTransform，共 14 种 OpKind）
   │   └─ engine: 命中测试、焦点、输入、Tester
   └─ internal/macos（darwin && !ios）
       ├─ purego + objc runtime：NSApplication / NSWindow / KiteView
@@ -269,7 +268,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 - 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
 - `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行，`RichText` 支持多个 Span 行内混排字号、字重与颜色/主题令牌并跨片段换行；三者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），Text 与 Wrap 支持 `.Selectable()` 只读拖选与 `Cmd/Ctrl+C` 复制（RichText 支持 `LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 链接点击（默认经 `NSWorkspace openURL:` 打开 URL，可用 `Engine.SetURLOpener` 覆盖）但不支持拖选；支持 Tab 聚焦链接组并用方向键切换、Enter/Space 激活（含 URL 链接）；行内图片暂不支持）。
 - IME 预编辑/提交、`replacementRange` 精确替换（UTF-16 组合文本坐标空间）、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑、组合文本上下文查询（`attributedSubstring` 与 `selectedRange` 同下标空间）、鼠标点选字符索引（`characterIndexForPoint`）已接入；无障碍已提供语义快照并桥接原生 AppKit 无障碍树（角色、标签、值、启用状态、屏幕坐标与 Press/Increment/Decrement 动作，密码控件值以掩码暴露）；自动填充与完整 VoiceOver 实机交互覆盖（需在辅助功能权限环境验证）尚未完整实现。
-- 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（无闲置自动隐藏、惯性或回弹）；受控过渡仅覆盖背景/前景/边框色与透明度（v0.7 `Transition`）；打包侧 `kite build`/`kite dmg`/`kite notarize` 与 `release.yml` 已实现 codesign 硬化参数、DMG、notarytool/stapler 调用与受保护发布流水线，本机现具备 1 个 `Developer ID Application` 身份，并已实测 universal2 硬签 app/DMG 的 `codesign --verify --deep --strict`、`lipo` 双架构与 `hdiutil verify` 通过（`TeamIdentifier=4DWWF6YZRP`、hardened runtime + timestamp），但真实 Apple 公证、干净 Mac Gatekeeper 放行与正式签名更新链路在缺少 App Store Connect 公证凭据、`release` Environment secrets 与干净测试机的环境仍属于未验证（`不可验证`）；代码编辑器尚未实现。自动更新已由显式 opt-in 的独立包 `github.com/amuluze/kite/update` 提供（不进 `ui` 依赖闭包；Ed25519 签名 JSON appcast、HTTPS 强制、严格 SemVer 防降级、流式 size/SHA-256 核对、ZIP/DMG 提取、codesign `--deep --strict` 与 Team ID 比对及 stapler/spctl 票据校验、`__kite_updater_helper` 纯 Go 同卷 rename 切换与崩溃/非零退出自动回滚、可选 `UpdaterModel`），不含 Sparkle XPC 守护，要求应用显式 import 并主动调用 `Check`/`Download`/`InstallAndRelaunch` + `App.Quit()`。自 `v1.0.0` 起正式 API 冻结（`v1.0.0-rc.1` 起候选冻结；`Experimental:` 符号与 `internal/` 除外）。
+- 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（无闲置自动隐藏、惯性或回弹）；受控过渡仅覆盖背景/前景/边框色与透明度（v0.7 `Transition`）；打包侧 `kite build`/`kite dmg`/`kite notarize` 与 `release.yml` 已实现 codesign 硬化参数、DMG、notarytool/stapler 调用与受保护发布流水线，本机现具备 1 个 `Developer ID Application` 身份，并已实测 universal2 硬签 app/DMG 的 `codesign --verify --deep --strict`、`lipo` 双架构与 `hdiutil verify` 通过（`TeamIdentifier=4DWWF6YZRP`、hardened runtime + timestamp），但真实 Apple 公证、干净 Mac Gatekeeper 放行与正式签名更新链路在缺少 App Store Connect 公证凭据、`release` Environment secrets 与干净测试机的环境仍属于未验证（`不可验证`）；代码编辑器尚未实现。自动更新已由显式 opt-in 的独立包 `github.com/amuluze/kite/update` 提供（不进 `ui` 依赖闭包；Ed25519 签名 JSON appcast、HTTPS 强制、严格 SemVer 防降级、流式 size/SHA-256 核对、ZIP/DMG 提取、codesign `--deep --strict` 与 Team ID 比对及 stapler/spctl 票据校验、`__kite_updater_helper` 纯 Go 同卷 rename 切换与崩溃/非零退出自动回滚；helper 安装前校验 `0600` job 文件/`0700` 目录与结果路径边界，并在切换前按现有目标包身份复核新包 codesign、TeamID/ad-hoc 与 BundleID），另提供可选 `UpdaterModel`，不含 Sparkle XPC 守护，要求应用显式 import 并主动调用 `Check`/`Download`/`InstallAndRelaunch` + `App.Quit()`。自 `v1.0.0` 起正式 API 冻结（`v1.0.0-rc.1` 起候选冻结；`Experimental:` 符号与 `internal/` 除外）。
 
 以下 `v1.0.0` / `v1.1.0` 全量实机矩阵的非关键边界按 `TEST.md` §8.1 四态如实标为 `不可验证` 或 `未执行`（**无任何必需项处于 `失败`**）。项目负责人已于 2026-12-24 明确签字豁免以下全部未验证/未执行非关键边界，该豁免继续适用于 `v1.1.0`，豁免不改变四态且已逐条写入 `v1.1.0` Release Notes；本版本正式分发以源码与 Go module 为主（GitHub Release 无二进制资产）（不藏脚注，完整逐项环境/日期/证据路径见文档站 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)）：
 

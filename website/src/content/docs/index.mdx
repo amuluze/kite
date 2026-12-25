@@ -18,7 +18,7 @@ hero:
 
 import { Card, CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
 
-Kite 同时吸收 MyGo 1.0 的“视图只运行一次 + 信号”模型与 Viva 的类型化组件、主题 token 和 CPU 兜底绘制——没有 WebView，没有 cgo，没有前端构建链。
+Kite 吸收 MyGo 1.0 beta（上游 `v1.0.0-beta` 系列）的“视图只运行一次 + 信号”模型与 Viva 的组件链式外观、主题 token 思路；渲染与 FFI 由 Kite 自建：纯 purego 调 AppKit（无 cgo）、CoreGraphics 与 CoreText CPU 绘制（无 GPU 主路径）、没有 WebView，也没有前端构建链。
 
 ## 为什么是 Kite
 

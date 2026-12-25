@@ -378,8 +378,10 @@ Kite 过程产物使用 `.plans/<task-id>.md`（计划）与可选 `.specs/tasks
 | G1 源级结构检查 | sidebar ↔ 内容页双向覆盖（豁免 `index`/`404`/草稿）、`docs.mdx` 指南卡片覆盖、`components.mdx` 组件卡片双向覆盖、frontmatter `title`/`description`、正文无重复 `#`、组件页 `## API` 与 GitHub 源码链接存在、GitHub `blob/tree` 路径在本地存在、本地 Markdown 相对链接目标存在 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（构建前运行，快速失败） |
 | G1 产物链接检查 | 构建产物全部 `.html` 的非外部 `href`/`src` 目标文件存在（含目录 `index.html`、相对路径、URL 解码），以及 `#fragment` 对应 HTML `id` 存在（含同页 `#x` 与跨页 `/x/#y`） | `website/scripts/check-links.mjs`（自测 `check-links.test.mjs`） | 是（`astro build` 后运行） |
 | G2 事实对账（Kite 范围） | `api.mdx` 与组件页中行内 `` `func ...` `` 函数/方法签名（含 `·` 串联的同接收者方法简写）与 `` `type X struct { ... }` `` 字段，对照 `CGO_ENABLED=0 go doc -all`（包 `kite` 与 `ui`）逐字规范化比对 | `website/scripts/check-docs.mjs` | 是（缺 `go` 工具链或 `go doc` 失败即非零退出） |
+| G5 公开符号反向覆盖与 `Experimental:` 分区 | AST（`apidump`）与 `go doc` 导出的函数/方法（精确到接收者）/类型/导出字段必须在 `api.mdx` 或组件页出现；`Experimental:` 符号单列在 `api.mdx` 实验区，allowlist 必须显式非空理由 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是 |
 | G8 公开 API 冻结基线 | 非 `Experimental:` 导出函数/方法/类型/struct 字段的规范化快照对照 `website/scripts/api-freeze.json`：删除、接收者或签名/字段变更、未记录的新增符号都判失败；有意 minor 增量用 `--update-api-freeze` 显式更新基线 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（复用 G5 同一 `apidump` 清单） |
-| G3 执行验证 | 门禁自测（`node:test` 临时目录夹具）、`astro check` 类型检查、`astro build` 与 Pagefind 索引构建；Go 侧 `build`/`vet`/`test`（`CGO_ENABLED=0`）由 CI `go` job 执行 | `package.json` `doc:check`、`.github/workflows/ci.yml` | `doc:check` 含前四项；Go 命令在根目录/CI 运行 |
+| CLI 参数对账 | `kite __flags-json` 导出的参数名与默认值与 `packaging.md` 参数表逐项一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（需本机 Go 构建/运行 `cmd/kite`） |
+| G3 执行验证 | 门禁自测（`node:test` 临时目录夹具）、文档非 `no-compile` Go 代码块在临时 module 实编译、`astro check` 类型检查、`astro build` 与 Pagefind 索引构建、构建产物链接与 `#` 锚点扫描、`sitemap.xml`/`robots.txt` 检查；Go 侧 `build`/`vet`/`test`（`CGO_ENABLED=0`）由 CI `go` job 执行 | `package.json` `doc:check`、`website/scripts/check-code-blocks.mjs`、`check-links.mjs`、`check-sitemap.mjs`、`.github/workflows/ci.yml` | `doc:check` 含上述全部文档门禁；Go 命令在根目录/CI 运行 |
 
 门禁实现约束（沿用通用规范并已在 Kite 落地）：
 
@@ -391,8 +393,8 @@ Kite 过程产物使用 `.plans/<task-id>.md`（计划）与可选 `.specs/tasks
 
 ### 8.3 门禁不证明什么
 
-- 不证明文档描述的业务语义、键盘边界或性能结论正确；只证明覆盖的签名/字段/文件/链接一致。
-- 不证明代码块内的 Go 示例片段本身能编译通过（示例块通常依赖外层 `ui`/变量上下文；门禁只对行内反引号签名与 struct 做精确对账）。
+- 不证明文档描述的业务语义、键盘边界、跨包事实摘要或性能结论正确；只证明覆盖的签名/字段/CLI 参数/文件/链接一致（因此架构页与边界表仍需随源码变更人工同步）。
+- 文档代码块中标注 `no-compile` 的片段不在批量编译范围内（须在清单登记理由），代码块能编译也不证明运行时行为或实机交互正确；行内反引号签名与 struct 由 `go doc` 对账。
 - 不证明视觉与 `DESIGN.md` 一致；视觉验收必须使用真实浏览器检查。
 - 不校验外部 URL（如 `https://github.com/...` 在线可访问性或外部页面锚点）的远端可达性；也不校验纯 `#hash` Markdown 链接在 GitHub 网页渲染后的 slug 是否存在。
 - 不证明未执行的实机 IME、VoiceOver 或代码签名公证流程通过；历史失败与未执行项如实保留，不得改写成通过。

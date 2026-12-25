@@ -154,11 +154,19 @@ Go `flag` 解析器同时接受单横线 `-key` 与双横线 `--key` 两种写�
 - **触发方式**：仅 `push` tag `v*` 与手动 `workflow_dispatch`（输入 `dry_run`，默认 `true`）。**没有 `pull_request` 触发器**，fork PR 永远无法运行发布 job。
 - **三个 job 与权限隔离**：
   - 顶层 `permissions` 默认 `contents: read`。
-  - `preflight`（`ubuntu-latest`，`contents: read`）：在 `push` tag 事件下校验严格 semver（支持 `v0.8.0` 与 `v0.8.0-alpha.1` 这类预发布 semver，拒绝 `vlatest`）、tag commit 是 `origin/main` 的祖先、`README.md` 中 ``当前版本：`tag` `` 与 tag 完全一致、该 commit 上 `go` 与 `docs` 两个必需 CI check 的最新状态均为 `completed` + `success`、同名 GitHub Release 不存在（存在即失败，拒绝静默覆盖已发布资产）。手动 `workflow_dispatch` 跳过 tag 检查，只跑 dry-run。
-  - `dry-run`（`macos-15-intel`，`contents: read`）：跑 `internal/bundle` 与 `cmd/kite` 的伪工具契约测试，并真实构建 ad-hoc universal2 `.app` 和未签名 DMG、执行 `lipo -verify_arch`、`codesign --verify --deep --strict`、`hdiutil verify` 和 `SHA256SUMS`。**不导入证书、不创建公开 Release**，用于验证打包流水线本身可用。
-  - `build-signed`（`macos-15-intel`，`needs: [preflight, dry-run]`，`if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')`）：绑定 GitHub Environment `release`（建议在仓库 Settings → Environments → `release` 配置必需维护者审批与 tag 保护规则）并拥有 `contents: write` 权限；只有 `push` tag 事件且通过前两道门禁才运行。
+  - `preflight`（`ubuntu-latest`，`contents: read`）：在 `push` tag 事件下校验严格 semver（支持 `v0.8.0` 与 `v0.8.0-alpha.1` 这类预发布 semver，拒绝 `vlatest`）、tag commit 是 `origin/main` 的祖先、`README.md` 中 ``当前版本：`tag` `` 与 tag 完全一致（job `env` 设 `README_VERSION_CHECK: "0"` 可关闭此项以适配下游应用 README 格式）、该 commit 上 `go` 与 `docs` 两个必需 CI check 的最新状态均为 `completed` + `success`。同名 GitHub Release **已存在但 `assets` 为 0**（预先建好的纯源码 Release）时**允许继续**，以便后续首次上传二进制资产；只有已存在且含任意资产时才失败退出，防止覆盖已发布产物。手动 `workflow_dispatch` 跳过 tag 检查，只跑 dry-run。
+  - `dry-run`（`macos-15-intel`，`contents: read`）：跑 `internal/bundle` 与 `cmd/kite` 的契约测试，并按 tag（非 tag 触发用 `0.0.0`）派生的 `SHORT_VERSION` 与 job `env` 的 `APP_SLUG`/`APP_PACKAGE`/`APP_BUNDLE_ID` 真实构建 ad-hoc universal2 `.app` 和未签名 DMG，自动定位 `Contents/MacOS/` 下可执行文件执行 `lipo -verify_arch`，再执行 `codesign --verify --deep --strict`、`hdiutil verify` 和 `SHA256SUMS`。**不导入证书、不创建公开 Release**，用于验证打包流水线本身可用。
+  - `build-signed`（`macos-15-intel`，`needs: [preflight, dry-run]`，`if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.KITE_SIGNED_RELEASE == 'true'`）：绑定 GitHub Environment `release`（建议在仓库 Settings → Environments → `release` 配置必需维护者审批与 tag 保护规则）并拥有 `contents: write` 权限；**必须同时满足** `push` tag、通过前两道门禁且仓库 Actions Variable `KITE_SIGNED_RELEASE` 设为字符串 `true` 才运行。未开启该 Variable 的纯源码框架仓在 tag push 时只跑 preflight + 无证书 dry-run，`build-signed` 记为 `skipped`，整个 workflow 以 `success` 正常结束而不会因缺 secrets 报错。
 
-**`release` Environment 需要配置的 secrets**：
+**仓库 Variable 与 `release` Environment secrets**：
+
+要启用签名公证二进制分发，先在 GitHub 仓库 **Settings → Secrets and variables → Actions → Variables** 新增 Repository variable `KITE_SIGNED_RELEASE=true`（框架仓 `amuluze/kite` 保持默认不发二进制），再在 **Settings → Environments → `release`** 配置以下 secrets：
+
+| 配置项 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `KITE_SIGNED_RELEASE` | Repository Variable（非 secret） | 启用二进制发布时必填 `true` | 字符串 `true` 才触发 tag push 的 `build-signed`；未设或非 `true` 时 tag push 只做无证书构建验证 |
+
+**`release` Environment secrets 列表**：
 
 | Secret 名 | 必填 | 说明 |
 | --- | --- | --- |
@@ -175,11 +183,24 @@ Go `flag` 解析器同时接受单横线 `-key` 与双横线 `--key` 两种写�
 - 临时 keychain 建在 `$RUNNER_TEMP/kite-release`（权限 `0700`）内，密码由每次运行的 `openssl rand -hex 32` 随机生成且从不打印；解码的 `.p12`、`.p8`、entitlements 也放在该私有目录内。导入证书后执行 `security set-key-partition-list -S apple-tool:,apple:` 避免非交互 codesign 弹出钥匙串授权框。
 - 清理使用 shell `trap cleanup EXIT` 兜底：无论构建、签名、公证还是 `spctl` 哪一步失败退出，都会 `security delete-keychain` 删除临时 keychain 并 `rm -rf` 整个临时目录。紧随其后的 `Assert temporary keychain removed` 步骤带 `if: always()`，再次断言临时目录已不存在且 keychain 不在 user 搜索列表中。
 - 公证完成后脚本还会对 `.app` 运行 `stapler staple`/`validate`（向 Apple 服务器拉取该已签发票据，不重复上传），产出 `.dmg` 与 `.zip` 两种安装包，并用 `go version -m` 生成 `sbom.txt`、用 `shasum -a 256` 生成 `SHA256SUMS`。
-- `Publish GitHub Release from verified artifacts` 独立步骤在成功后才运行（`if: success()`），执行前再次检查同名 Release 是否存在（存在即退出失败），调用 `gh release create` 时**绝不带 `--clobber`**。含 `-` 的 tag（如 `v0.8.0-alpha.1`）自动加 `--prerelease`。上传文件为 `Kite-<version>-universal2.dmg`、`Kite-<version>-universal2.zip`、`SHA256SUMS`、`sbom.txt`。
-- 无 Apple 证书时，`.github/workflows/release.yml` 的安全性由 `internal/bundle/release_workflow_test.go` 在常规 `ci.yml` 的 `go test ./...` 中守护：测试静态断言权限与 secrets 隔离、无 `--clobber`/`--password`，并提取上述实际 bash 步骤脚本在伪工具环境中实跑，验证成功与注入失败两种情况下临时 keychain 和 `.p12` 都被清理、输出不含秘密内容、同名 Release 存在时不调用 `gh release create`。
-- 手动 dry-run 触发方式（需已登录有权限的 `gh` 并获授权）：`gh workflow run release.yml --ref main -f dry_run=true`。正式分发 tag 需先确认 `main` 对应提交 CI 全绿且 `README.md` 版本已对齐。
+- `Publish GitHub Release from verified artifacts` 独立步骤在成功后才运行（`if: success()`），发布前再次核对资产数量且**绝不带 `--clobber`**：① Release 不存在时调用 `gh release create` 创建并附带产物与自动生成的 Release Notes（含 `-` 的 tag 自动加 `--prerelease`）；② Release 已存在但 `assets` 为 0（先建源码 Release 再推 tag 的常见流程）时调用 `gh release upload` 首次上传产物，**保留维护者原有 Release Notes 不覆盖**；③ Release 已含任意资产时立即报错退出。上传文件为 `<APP_SLUG>-<version>-universal2.dmg`、`<APP_SLUG>-<version>-universal2.zip`、`appcast.json`、`SHA256SUMS`、`sbom.txt`。
+- 无 Apple 证书时，`.github/workflows/release.yml` 的安全性由 `internal/bundle/release_workflow_test.go` 在常规 `ci.yml` 的 `go test ./...` 中守护：测试静态断言权限与 secrets 隔离、无 `--clobber`/`--password`，并提取上述实际 bash 步骤脚本在伪工具环境中实跑，覆盖成功与注入失败时临时 keychain 和 `.p12` 都被清理、输出不含秘密内容、appcast 产物 URL/大小/SHA-256 与下游 `APP_SLUG` 和仓库归属一致，以及 preflight/publish 在 Release 不存在、0 资产源码 Release、已有资产 Release 三种状态下的分支与拒绝覆盖行为；`dry-run` 步骤脚本也在临时目录下以伪 `go`/`lipo` 等工具实跑核对参数派生与可执行文件查找。
+- 手动 dry-run 触发方式（需已登录有权限的 `gh` 并获授权）：`gh workflow run release.yml --ref main -f dry_run=true`。正式分发 tag 需先确认 `main` 对应提交 CI 全绿（开启 README 检查时 `README.md` 版本已对齐）。
 
-`build-signed` 还会把 stapled 后的 `.app` 打成 `Kite-<VERSION>-universal2.zip`（纯 Go `update` 包的下载安装包格式），并在 `$WORK_DIR` 内用 `internal/updatetool` 对 Ed25519 更新密钥做配对自测（`UPDATE_ED25519_PRIVATE_KEY` / `UPDATE_ED25519_PUBLIC_KEY` 两个 Environment secret，均为 base64 编码原始密钥字节；同样先检查非空、只经 `env:` 与 `0600` 文件传递、签名后立即删除文件并受 `trap` 清理保护），生成随 Release 一起上传的 `appcast.json` 并计入 `SHA256SUMS`。同名 Release 已存在时仍拒绝发布；`appcast.json` 在首次 `gh release create` 时作为初始资产上传，无 `--clobber` 覆盖。应用侧接入见 [自动更新](/docs/updating/)。
+`build-signed` 还会把 stapled 后的 `.app` 打成 `<APP_SLUG>-<VERSION>-universal2.zip`（纯 Go `update` 包的下载安装包格式），并在 `$WORK_DIR` 内用 `internal/updatetool` 对 Ed25519 更新密钥做配对自测（`UPDATE_ED25519_PRIVATE_KEY` / `UPDATE_ED25519_PUBLIC_KEY` 两个 Environment secret，均为 base64 编码原始密钥字节；同样先检查非空、只经 `env:` 与 `0600` 文件传递、签名后立即删除文件并受 `trap` 清理保护），生成 `appcast.json` 并计入 `SHA256SUMS`，最后经 `gh release create`（新建 Release）或 `gh release upload`（0 资产既有源码 Release 首次上传）发布。应用侧接入见 [自动更新](/docs/updating/)。
+
+### 下游应用仓库复用 `release.yml` 的约定
+
+`release.yml` 默认打包的是本仓示例 `./examples/counter`（便于框架自测更新链路），**框架仓自身以 Go module 源码 tag 分发，不提供 Kite 框架的 `appcast.json`**。下游桌面应用复制该 workflow 到**应用自己的仓库**后，按以下清单修改 `build-signed`（以及对应 `dry-run`）job 的 `env` 与仓库配置：
+
+- `APP_PACKAGE`：应用 `main` 包路径（如 `.` 或 `./cmd/myapp`）。
+- `APP_NAME`：应用显示名（用作 `CFBundleName` 与 DMG 卷名）。
+- `APP_SLUG`：产物文件名前缀（如 `MyApp` → `MyApp-1.2.3-universal2.dmg` / `.zip`，决定 `appcast.json` 里的下载文件名）。脚本会在 `Contents/MacOS/` 下自动查找可执行文件做 `lipo` 和 SBOM，无需与 `APP_NAME` 的去空格形式一致。
+- `APP_BUNDLE_ID`：应用 Bundle ID（如 `com.example.myapp`）。ad-hoc 与正式包、安装更新前后的 `CFBundleIdentifier` 必须保持一致，否则 updater 复核会拒绝替换。
+- `README_VERSION_CHECK`：默认 `"1"` 要求 README 含 ``当前版本：`vX.Y.Z` ``；应用 README 无此格式时设为 `"0"`。同时 preflight 默认检查名为 `go` 和 `docs` 的 CI check-runs，应用仓库需有同名 CI job 或同步修改 preflight 的检查名。
+- 在应用仓库创建 Environment `release`、填入上表 secrets，并把应用内嵌的 Ed25519 公钥与该 Environment 的 `UPDATE_ED25519_PUBLIC_KEY` 配对；最后设仓库 Variable `KITE_SIGNED_RELEASE=true`。
+
+配置完成后，`appcast.json` 的 artifact URL 与固定更新地址会自动落在**应用仓库自己的 Releases**（`https://github.com/<应用owner>/<应用repo>/releases/...`），与 Kite 框架仓解耦。
 
 ## 验证方式与当前边界
 
