@@ -94,6 +94,8 @@ func runMainThreadUnitCheck(selector string) error {
 		return checkWindowShouldClose(a)
 	case "lifecycle-conformance":
 		return checkLifecycleConformance(a)
+	case "alert-config":
+		return checkAlertConfiguration()
 	default:
 		return fmt.Errorf("unknown main-thread unit selector %q", selector)
 	}

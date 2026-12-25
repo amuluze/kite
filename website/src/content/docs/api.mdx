@@ -321,21 +321,33 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | 包 | 符号 | 精确签名 | 说明 |
 | --- | --- | --- | --- |
 | `github.com/amuluze/kite` | `FormModalHandle.Engine` | `func (h *FormModalHandle) Engine() *ui.Engine` | Experimental: direct child engine handle is exposed mainly for testing and white-box control. |
+| `github.com/amuluze/kite/ui` | `DialogCloseReason` | `type DialogCloseReason uint8` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `DialogOptions` | `type DialogOptions struct { Title string; Width, Height float64; DisableEscape bool; CloseOnScrim bool; HideCloseButton bool; OnClose func(reason DialogCloseReason) }` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `PopoverCloseReason` | `type PopoverCloseReason uint8` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `PopoverOptions` | `type PopoverOptions struct { Placement PopoverPlacement; Width, Height float64; Offset float64; DisableOutsideClose bool; DisableEscapeClose bool; OnClose func(reason PopoverCloseReason) }` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `PopoverPlacement` | `type PopoverPlacement uint8` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Remake` | `type Remake struct { Kind string; Initial bool; Nodes int }` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `TableColumn` | `type TableColumn[T any] struct { Title string; Weight float64; Value func(T) string; Less func(a, b T) bool; Sortable bool }` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `ToastKind` | `type ToastKind uint8` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `ToastOptions` | `type ToastOptions struct { Kind ToastKind; Duration time.Duration }` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Toaster` | `type Toaster struct { }` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Combobox` | `func Combobox(options any, selected *Signal[string]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `FormField` | `func FormField(label string, control *Node) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `NewToaster` | `func NewToaster(host *Node) *Toaster` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `RadioGroup` | `func RadioGroup(options any, selected *Signal[string]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Splitter` | `func Splitter(dir Direction, first, second *Node, ratio *Signal[float64]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Table` | `func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[K]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Title` | `func Title[V StringValue](v V) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Tree` | `func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, key func(T) K, label func(T) string, selected *Signal[K]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Canvas.CachedPath` | `func (c *Canvas) CachedPath(key string, build func() Path) Path` | Experimental: cache key semantics and eviction limits are not part of the 1.0 frozen contract. |
+| `github.com/amuluze/kite/ui` | `Engine.WriteClipboardText` | `func (e *Engine) WriteClipboardText(text string) bool` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.CollapseAll` | `func (n *Node) CollapseAll() *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.Dialog` | `func (n *Node) Dialog(open *Signal[bool], opts DialogOptions, content func()) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.ExpandAll` | `func (n *Node) ExpandAll() *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.FieldError` | `func (n *Node) FieldError(err any) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.FieldHelp` | `func (n *Node) FieldHelp(help any) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.MinPane` | `func (n *Node) MinPane(minFirst, minSecond float64) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.Popover` | `func (n *Node) Popover(open *Signal[bool], opts PopoverOptions, content func()) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.RadioDirection` | `func (n *Node) RadioDirection(dir Direction) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.TableSort` | `func (n *Node) TableSort(column int, descending ...bool) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Node.Tooltip` | `func (n *Node) Tooltip(text string) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
@@ -347,6 +359,11 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `github.com/amuluze/kite/ui` | `Tester.StaticEffects` | `func (t *Tester) StaticEffects() []string` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Tester.Untracked` | `func (t *Tester) Untracked() []string` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Tester.ViewRuns` | `func (t *Tester) ViewRuns() int` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Toaster.Clear` | `func (t *Toaster) Clear()` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Toaster.Close` | `func (t *Toaster) Close()` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Toaster.Count` | `func (t *Toaster) Count() int` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Toaster.Dismiss` | `func (t *Toaster) Dismiss(id string) bool` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Toaster.Push` | `func (t *Toaster) Push(message string, opts ...ToastOptions) string` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/update` | `EncodeManifestJSON` | `func EncodeManifestJSON(m Manifest) ([]byte, error)` | Experimental: convenience serializer; callers can use encoding/json on Manifest directly. |
 {/* END EXPERIMENTAL API */}
 
@@ -923,8 +940,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `Tester.ClockNow` | `func (t *Tester) ClockNow() time.Time` | ClockNow returns the Tester's current virtual clock time when SetClock or Advance has activated the manual clock; otherwise it returns the Engine's current clock source (time.Now by default). |
 | `Tester.Drag` | `func (t *Tester) Drag(x1, y1, x2, y2 float64)` | Drag dispatches a press at (x1, y1), moves to (x2, y2), and releases. |
 | `Tester.Engine` | `func (t *Tester) Engine() *Engine` | Engine exposes the underlying engine for advanced assertions or custom backends. |
-| `Tester.FindKey` | `func (t *Tester) FindKey(k string) *Node` | FindKey returns the node with key k, if any. |
-| `Tester.FindText` | `func (t *Tester) FindText(text string) *Node` | FindText returns the first interactive node whose label equals text. |
+| `Tester.FindKey` | `func (t *Tester) FindKey(k string) *Node` | FindKey returns the node with key k, if any. Window overlay panels (Dialog, Popover, Toast, dropdowns) are searched from topmost to bottom-most before the page root tree, matching what is visually and interactively on top. |
+| `Tester.FindText` | `func (t *Tester) FindText(text string) *Node` | FindText returns the first interactive node whose label equals text, giving topmost window overlays priority over page content. |
 | `Tester.FocusedKey` | `func (t *Tester) FocusedKey() string` | FocusedKey returns the key of the focused node, or "". |
 | `Tester.HasText` | `func (t *Tester) HasText(s string) bool` | HasText reports whether any drawn text equals s. |
 | `Tester.HasTextContaining` | `func (t *Tester) HasTextContaining(s string) bool` | HasTextContaining reports whether any drawn text contains s. |

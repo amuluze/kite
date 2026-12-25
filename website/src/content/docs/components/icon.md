@@ -55,6 +55,8 @@ kite icon -o internal/icons/icons.go -pkg icons arrow-up.svg square.svg
 
 退出码约定：成功为 `0`（正常生成时向 stdout 打印输出文件路径）；`-h`/`--help` 为 `0`；参数用法错误（flag 解析失败、缺 `-o`、`-pkg`/`-name` 非法、`-name` 对应多个输入、无输入文件、派生符号重名）为 `2`；SVG 解析或编译失败（含纯描边报错）、文件读写失败与 `-check` 不一致为 `1`，错误信息输出到 stderr 并带 `kite icon:` 前缀。
 
+为保证跨 CPU 架构的 `-check` 字节级一致性（Apple Silicon arm64 编译器默认融合 FMA 乘加，与 amd64 的非融合浮点运算在弧线/三角函数计算上会有约 `1e-15` 的舍入差），生成的所有坐标统一量化到 **4 位小数网格**（最大误差 `0.00005` 单位，对 24×24 图标不可感知），近零负噪声统一输出为 `0`。
+
 ### CI 一致性门禁（`-check`）
 
 把 `kite icon` 加进生成步骤后，可在 CI 用 `-check` 防止源码图标改动后忘记重新生成：

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/format"
 	"go/token"
+	"math"
 	"strconv"
 	"strings"
 	"unicode"
@@ -197,10 +198,16 @@ func sanitizeComment(s string) string {
 }
 
 func formatNumber(v float64) string {
-	if v == 0 {
+	// Quantize coordinates to a 1e-4 grid (0.00005 max error) so sub-nanounit
+	// differences from arm64 FMA fusion vs unfused amd64 arithmetic in arc and
+	// transform math never change emitted source text. Multiplication and
+	// division are single IEEE-754 operations (never fused multiply-add), so
+	// rounding and FormatFloat are byte-identical across architectures.
+	q := math.Round(v*10000) / 10000
+	if q == 0 {
 		return "0"
 	}
-	return strconv.FormatFloat(v, 'f', -1, 64)
+	return strconv.FormatFloat(q, 'f', -1, 64)
 }
 
 func formatCommand(c ui.PathCommand) string {

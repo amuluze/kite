@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -105,6 +106,38 @@ func TestBuildSourceDeterminismOrderingAndPurity(t *testing.T) {
 	}
 	if fnCount != 2 {
 		t.Fatalf("expected 2 exported functions, got %d", fnCount)
+	}
+}
+
+func TestFormatNumberQuantizesArchFloatingPointNoise(t *testing.T) {
+	// FMA fusion on arm64 vs separate mul+add on amd64 (and polynomial trig
+	// rounding) perturbs derived SVG coordinates by ~1e-15; generated source
+	// must quantize to a fixed 1e-4 grid so -check is byte-identical across CPUs.
+	pairs := [][2]float64{
+		{8.1569, 8.156899999999997},
+		{8.1569, 8.156900000000003},
+		{3.141592653589793, 3.141592653589792},
+		{12 + 1e-15, 12},
+	}
+	for _, p := range pairs {
+		if formatNumber(p[0]) != formatNumber(p[1]) {
+			t.Fatalf("sub-quantum arch noise changed output: formatNumber(%v)=%q, formatNumber(%v)=%q",
+				p[0], formatNumber(p[0]), p[1], formatNumber(p[1]))
+		}
+	}
+	if got := formatNumber(-1e-9); got != "0" {
+		t.Fatalf("near-zero negative noise must format as 0, got %q", got)
+	}
+	if got := formatNumber(8.15691234); got != "8.1569" {
+		t.Fatalf("expected 4-decimal quantization, got %q", got)
+	}
+	// Quantization must never exceed 5e-5.
+	for _, v := range []float64{0.1234567, -6.7890123, 19.99999, 0.00004} {
+		out := formatNumber(v)
+		parsed, err := strconv.ParseFloat(out, 64)
+		if err != nil || math.Abs(parsed-v) > 5e-5+1e-12 {
+			t.Fatalf("quantization error too large for %v: %q (%v)", v, out, err)
+		}
 	}
 }
 

@@ -96,6 +96,11 @@ func (t *Tester) AssertTexts(want ...string) bool {
 // and yields via runtime.Gosched() so background goroutines can post results.
 // step <= 0 is normalized to 1ms to guarantee forward progress. Returns true
 // when cond holds, false once the virtual time budget is exhausted.
+//
+// Note: timeout is virtual clock time, not wall-clock time. The loop does not
+// sleep, so background goroutines that do real I/O (such as spawning external
+// subprocesses) may not finish before a small virtual budget is consumed; for
+// subprocess or real I/O waits use a wall-clock deadline loop calling Pump().
 func (t *Tester) WaitFor(cond func() bool, step time.Duration, timeout ...time.Duration) bool {
 	if cond == nil || t == nil || t.e == nil {
 		return false

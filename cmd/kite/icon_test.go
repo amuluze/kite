@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -312,4 +313,30 @@ func TestGeneratedIconsDrawPaths(t *testing.T) {
 		t.Fatalf("external go test on generated icons failed: %v\n%s", err, combined)
 	}
 	t.Logf("external generated-code compile+render test output:\n%s", combined)
+}
+
+func TestIconCheckMismatchPrintsDiffSummary(t *testing.T) {
+	td := t.TempDir()
+	svg := filepath.Join(td, "a.svg")
+	if err := os.WriteFile(svg, []byte(`<svg><rect width="10" height="10"/></svg>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(td, "out.go")
+	if code := runIcon([]string{"-o", out, "-pkg", "icons", svg}, io.Discard, io.Discard); code != 0 {
+		t.Fatalf("generate failed: %d", code)
+	}
+	b, _ := os.ReadFile(out)
+	modified := strings.Replace(string(b), "LineTo(10, 0)", "LineTo(99, 0)", 1)
+	if modified == string(b) {
+		t.Fatal("expected LineTo(10, 0) in generated source")
+	}
+	os.WriteFile(out, []byte(modified), 0o644)
+	var errBuf bytes.Buffer
+	code := runIcon([]string{"-o", out, "-pkg", "icons", "-check", svg}, io.Discard, &errBuf)
+	if code != 1 {
+		t.Fatalf("expected exit 1 on mismatch, got %d", code)
+	}
+	if !strings.Contains(errBuf.String(), "LineTo(10, 0)") || !strings.Contains(errBuf.String(), "LineTo(99, 0)") {
+		t.Fatalf("expected diff lines in mismatch stderr, got:\n%s", errBuf.String())
+	}
 }

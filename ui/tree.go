@@ -118,11 +118,15 @@ func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, 
 			}
 			walk(rootsSig.Peek(), map[K]bool{})
 			expanded = next
+			endScope := derivedWriteScope()
 			ver.Set(ver.Peek() + 1)
+			endScope()
 		},
 		collapseAll: func() {
 			expanded = make(map[K]bool)
+			endScope := derivedWriteScope()
 			ver.Set(ver.Peek() + 1)
+			endScope()
 		},
 	}
 

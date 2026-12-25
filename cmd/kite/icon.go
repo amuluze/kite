@@ -111,7 +111,7 @@ func runIcon(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		if !bytes.Equal(existing, data) {
-			fmt.Fprintf(stderr, "kite icon: %s is out of date (run kite icon without -check to regenerate)\n", outPath)
+			fmt.Fprintf(stderr, "kite icon: %s is out of date (run kite icon without -check to regenerate)\n%s\n", outPath, diffSummary(string(existing), string(data)))
 			return 1
 		}
 		fmt.Fprintf(stdout, "icon: up to date: %s\n", outPath)
@@ -128,6 +128,48 @@ func runIcon(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stdout, outPath)
 	return 0
+}
+
+// diffSummary returns bounded unified-style context for the first differing
+// lines between existing and expected generated content.
+func diffSummary(existing, generated string) string {
+	ea := strings.Split(existing, "\n")
+	ga := strings.Split(generated, "\n")
+	n := len(ea)
+	if len(ga) < n {
+		n = len(ga)
+	}
+	first := -1
+	for i := 0; i < n; i++ {
+		if ea[i] != ga[i] {
+			first = i
+			break
+		}
+	}
+	if first < 0 {
+		if len(ea) == len(ga) {
+			return ""
+		}
+		first = n
+	}
+	var b strings.Builder
+	start := first - 2
+	if start < 0 {
+		start = 0
+	}
+	end := first + 6
+	if end > n {
+		end = n
+	}
+	fmt.Fprintf(&b, "--- existing (lines %d-%d of %d)\n+++ generated (lines %d-%d of %d)", start+1, end, len(ea), start+1, end, len(ga))
+	for i := start; i < end; i++ {
+		if ea[i] != ga[i] {
+			fmt.Fprintf(&b, "\n%d - %s\n%d + %s", i+1, ea[i], i+1, ga[i])
+		} else {
+			fmt.Fprintf(&b, "\n%d   %s", i+1, ea[i])
+		}
+	}
+	return b.String()
 }
 
 // collectIconInputs merges top-level .svg files from dir (if set) with positional

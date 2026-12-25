@@ -60,6 +60,7 @@ CGO_ENABLED=0 go build ./...
 CGO_ENABLED=0 go test ./...
 CGO_ENABLED=0 go run ./examples/counter
 CGO_ENABLED=0 go run ./examples/gallery   # 组件库、富文本链接、菜单与上下文菜单示例
+CGO_ENABLED=0 go run ./apps/repolens -repo .   # 非示例真实 Git 工作台（在当前仓库上运行；详见 website/src/content/docs/docs/real-app.md）
 ```
 
 验证产物确实没有 cgo：
@@ -300,6 +301,7 @@ npm run preview      # http://localhost:4321
 ├── internal/macos/                         AppKit/CoreGraphics/CoreText 后端（purego）
 ├── examples/counter/                       参考应用（计数器/文本框/勾选/滑块/Show）
 ├── examples/gallery/                       综合组件示例（Tabs/Select/Switch/Step/Progress/富文本链接/文本选择/右键菜单）
+├── apps/repolens/                          非示例真实产品 dogfooding：本地 Git 仓库工作台（只用公开 Kite API，含弹层/设置/多窗口/真实自动更新）
 ├── cmd/kite/                               纯 Go 打包与资源 CLI 入口（kite build / dmg / notarize / icon）
 ├── internal/bundle/                        打包分发实现（.app、universal2、签名硬化、DMG、公证、原子替换）
 ├── version.go                              根包 Version 变量与 ResolveVersion()
