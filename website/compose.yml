@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        KITE_SITE_URL: "${KITE_SITE_URL:-}"
     image: kite-website:local
     ports:
       - "${KITE_WEBSITE_PORT:-4321}:80"

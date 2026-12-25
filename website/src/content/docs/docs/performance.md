@@ -24,6 +24,10 @@ CGO_ENABLED=0 go test ./ui -run '^$' \
 CGO_ENABLED=0 go test ./internal/macos -run '^$' \
   -bench 'Benchmark(PaintSceneTreeScale|SceneAndPaintTreeScale|CoreTextLayoutAndPaint|PaintSceneRich)' \
   -benchmem -benchtime=400ms -count=5
+
+# CTLine 行缓存工作集测试（200/500/1200 个全唯一文本串，检验容量与淘汰策略）
+CGO_ENABLED=0 go test ./internal/macos -run '^$' \
+  -bench 'BenchmarkLineCacheDistinctWorkingSet' -benchmem -benchtime=300ms -count=5
 ```
 
 启动到首帧、空闲 CPU/绘制/唤醒与过渡帧间隔由独立的 `perfprobe` 工具测量（位于 `internal/tools/perfprobe`，先编译一次再运行，避免子进程重复编译）：
@@ -108,6 +112,27 @@ rm -rf "$d"
 
 注：首帧先在屏幕外坐标绘制可用 `isVisible` 窗口完成首次 backing store 绘制；WindowServer 对持续位于所有屏幕外的窗口会抑制后续显示驱动绘制，所以过渡帧率测量阶段工具会短暂把测试窗口放到屏幕内 `(20,20)` 测 0.5s 后隐藏。过渡节奏在本机 120Hz ProMotion 屏幕上实测中位间隔约 17 ms，即约 60 Hz 节奏（由 16 ms `time.AfterFunc` 定时器加窗口合帧驱动），而不是 120 Hz vsync 锁相。
 
+## 2026-12-25 CTLine 行缓存 LRU 修复实测（历史快照）
+
+同一天后续 profiling 发现：CoreText 行缓存原先上限只有 **256** 条，且容量满时直接 `clear(lineCache)` **整表清空**（见旧 `internal/macos/text.go`）。500 行 Diff、密集表格或 2000 节点分层测试（其中 `nodes=2000` 恰好含 500 个不同的 `item-<r>` 字符串）一旦单屏不同字符串超过 256 条，每帧都会把马上还要用的行反复全部释放并重建 `NSString`/`NSMutableDictionary`/`NSAttributedString`/`CTLine`，缓存有效命中率趋近于 0。
+
+行为回归证据：`TestLineFor500DistinctStringsStaysWarm` 在旧实现上两轮查询 500 个不同文本串，`500/500` 的 CTLine 指针在第二轮全部重建（`0%` 有效命中）；改为基于 `container/list` 的有界 LRU（`internal/macos/lru.go`，命中移到 MRU、满时仅淘汰最久未用单项并在锁外 `cfRelease`，容量上调到 `2048`）后全部指针保持不变（0 重建），相关并发测试在 `-race` 下通过。源码见 [lru.go](https://github.com/amuluze/kite/blob/main/internal/macos/lru.go) 与 [line_cache_bench_test.go](https://github.com/amuluze/kite/blob/main/internal/macos/line_cache_bench_test.go)。
+
+测量条件与上方快照一致：2026-12-25 · Apple M1 Pro（arm64）· macOS 27.2.1 · Go 1.25.12 · `CGO_ENABLED=0`，同机安静环境下修复前后严格串行 `-count=5` 取中位数：
+
+| Benchmark（子项） | 修复前 median（min–max） | 修复后 median（min–max） | 加速/变化 | B/op（前 → 后） | allocs/op（前 → 后） |
+| --- | --- | --- | --- | --- | --- |
+| `LineCacheDistinctWorkingSet` distinct=200 | 5,761 ns（5,554–6,243） | 7,448 ns（6,830–7,462） | 两边均 100% 命中 0 分配；每次 LRU 链表移动约 +8.4 ns/串的常数代价（200 串合计 +1.69 µs） | 0 → 0 | 0 → 0 |
+| `LineCacheDistinctWorkingSet` distinct=500 | 9,081,627 ns（9,039,525–9,201,507） | 19,846 ns（19,282–19,990） | **约 458× 提速**（9.08 ms → 19.8 µs） | 656,240 → 0 | 17,497 → **0** |
+| `LineCacheDistinctWorkingSet` distinct=1200 | 21,950,906 ns（21,815,381–22,042,581） | 47,032 ns（45,603–49,433） | **约 467× 提速**（21.95 ms → 47.0 µs） | 1,575,016 → 0 | 41,991 → **0** |
+| `PaintSceneTreeScale` nodes=100 | 247,665 ns（246,008–252,737） | 249,625 ns（247,682–253,322） | 小工作集无实质回退（差 <1%） | 35,213 → 35,212 | 1,442 → 1,442 |
+| `PaintSceneTreeScale` nodes=500 | 1,151,719 ns（1,141,279–1,156,899） | 1,177,151 ns（1,161,915–1,191,914） | 基本不变（差 ~2%） | 174,466 → 174,464 | 7,142 → 7,142 |
+| `PaintSceneTreeScale` nodes=2000（含 500 个唯一文本） | 10,306,588 ns（10,093,200–10,392,592） | 4,151,330 ns（4,080,289–4,167,729） | **提速约 2.48×（耗时降 59.7%）**，500→2000 恢复近线性增长（4× 节点对应约 3.5× 耗时，不再是 9× 跳变） | 1,357,981 → 696,558 | 46,161 → 28,517 |
+
+边界与后续热点：
+- 纯文本行缓存工作集 `distinct=200` 本身的查找开销因维护 `list.List` MRU 顺序从 5.76 µs 微升到 7.45 µs（每串多约 8 ns 指针移动，仍 **0 B/0 allocs**），换来 500–1200 串工作集从每帧上万次重建降到 **0 allocs** 的确定性收益。
+- 修复后 `PaintSceneTreeScale` nodes=2000 剩余的 **28,517 allocs / 0.70 MB** 不再来自文本行重建，而来自非文本图元（圆角矩形、阴影、路径等 CoreGraphics/purego 调用）的重放分配；后续若要进一步压低 CPU 重放成本，应先对这部分非文本绘制做采样/pprof，而不是再调文本行缓存。
+
 ## 数据驱动的优化决策
 
 本批按上面实测证据选择改动，**不为看起来高级而做无收益的复杂优化**：
@@ -119,7 +144,7 @@ rm -rf "$d"
 - **明确不做（数据证明收益太小或风险大于收益）**：
   - **不做子树级 Scene 缓存/Op 拼接**：paint-only 全树 `Scene` 重建在 2000 节点下仅 ~171 µs，只占端到端 Scene+Paint 的 **~1.6–3.4%**（干净帧更是 ~95 ns 直接返回）。做跨帧子树 Op 拼接要维护变换/裁剪/图层栈偏移，复杂度远高于能省下的几个百分点。
   - **暂不把 `Transition` 的 16 ms `time.AfterFunc` 换成 `CVDisplayLink`/`CADisplayLink`**：当前过渡 p50 ≈17.05 ms、p95 ≈18.74 ms，对设置面板类短时颜色/透明度反馈已稳定且空闲即停。若未来要做高刷动画/自绘画布，再单独设计 vsync 回调的主线程跳转与空闲零唤醒契约。
-- **数据表明真正值得后续 profiling 的方向**：`PaintScene` CPU 重放本身。500 节点重放约 1.19 ms 且有 **7,142 次分配/op（~174 KB/op）**，2000 节点约 10.52 ms、46,161 次分配——文字属性/CTLine 对象等重放期分配与全量重绘才是 CPU 绘制的真实大头。若后续要优化大表格/长列表滚动帧率，应先用 Instruments/采样 profiler 定位 CoreGraphics 重放分配热点，再考虑缓存 CTLine/属性字典与脏矩形局部失效，而不是优化只占 2% 的显示列表遍历。
+- **已验证并落地的文本缓存优化（见上方 LRU 节）**：此前 2000 节点重放约 10.5 ms、46,161 次分配中的文本抖动部分，根因已查明为旧 256 条整表清空缓存（并非所有文本属性缓存都缺失——CTLine 与字体早已有缓存，问题在于上限与整表淘汰策略）。改用 2048 容量 O(1) LRU 后该档降到 ~4.15 ms、28,517 次分配、0 次文本重建分配；剩下的非文本 CoreGraphics 重放分配与全量重绘才是下一个值得用采样 profiler 定位的方向，而不是优化只占 2% 的显示列表遍历。
 
 ## 本批未覆盖或不可验证的指标
 

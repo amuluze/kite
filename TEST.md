@@ -77,7 +77,7 @@ CI 通过标准以 `CGO_ENABLED=0` 构建与测试退出码为准；`purego/inte
 
 Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用官方标签 `macos-15-intel`；`docs` 用 `ubuntu-latest`）。选择 Intel macOS runner 的原因：2026-12-23 两个独立 workflow 的 `macos-latest`（arm64）job 均在 15m1s 后以 GitHub 注释 `The job was not acquired by Runner of type hosted even after multiple attempts` 被取消（0 步骤执行）。改用 Intel 池原生执行 x86_64 AppKit/purego 测试并在同一 job 交叉编译 `darwin/arm64`，避免 arm64 池排队阻塞门禁；arm64 本机测试在开发机执行，arm64 原生 CI job 在托管容量恢复后按路线图恢复：
 
-- `go` job：checkout、`setup-go`（读取 `go.mod`）后执行 gofmt 检查、无 `import "C"` 扫描、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui ./update`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
+- `go` job：checkout、`setup-go`（`go-version: '1.25'` + `check-latest: true` 解析最新 Go 1.25.x 补丁版；`go.mod` 保持 `go 1.25.0` 最低版本声明不抬高下游门槛）后执行 gofmt 检查、无 `import "C"` 扫描、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui ./update`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
 - `docs` job：checkout、`setup-go`（供 `go doc` 对账使用）、`setup-node`（Node 22）、`setup-bun`（1.4.2）后，在 `website/` 执行 `bun install --frozen-lockfile`（锁定 `bun.lock`，与 Dockerfile 一致）与 `bun run doc:check`。
 - `main` 分支保护要求通过 PR 且 `go`、`docs` 两个必需 status check 成功（strict 要求分支最新；0 审批人数；`enforce_admins=false` 保留管理员紧急绕过）；远端检查未成功不得合并后打正式 tag。
 
