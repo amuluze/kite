@@ -56,7 +56,7 @@ ui.Column().Width(240).Gap(6).Children(func() {
 - 可选中 Text **不加入 Tab 焦点链**（与 macOS 只读标签一致，仍可用鼠标点击聚焦后进行键盘复制）；`Selectable(false)` 清除选区、释放焦点并恢复普通点击穿透（例如外层卡片带 `OnClick` 时，未开启 Selectable 的 Text 点击仍会触发父容器回调）。开启 Selectable 的 Text 悬停时光标为 I 型。
 - 需要单行省略号时使用 `.MaxLines(1)`（对 Text 传任意大于 0 的数值都按 1 行处理），并用 `Width` 或 `FillWidth` 限定宽度：超宽文本以 `…` 结尾并在内容区内 `OpClip` 裁剪，节点高度保持一行，底层文本本身不改写。传 `.MaxLines(1, false)` 只硬裁剪不加省略号，`.MaxLines(0)` 清除限制。内容宽度足够时不添加省略号；默认省略号为 `…`，可用 `.Ellipsis(symbol)` 自定义（例如 `.Ellipsis("...")`，传空字符串恢复 `…`）。需要改行数、开关或省略符时重新调用对应链式方法。
 - 默认字号 14 pt、字重 Regular、颜色取主题 Text token；字号与颜色变化会触发重新布局与绘制。
-- Textf 的插值遵循 fmt 规则：%d、%s、%.0f、%v 都可用；信号与 memo 通过 Format 方法被读取并自动订阅。
+- Textf 的插值遵循 fmt 规则：%d、%s、%.0f、%v 都可用；信号与 memo 通过 Format 方法被读取并自动订阅。若所有参数都不实现 `fmt.Formatter`（纯常量/普通值），`Textf` 直接格式化一次并写入文本，不创建静态 Effect（省掉永不重跑的计算与订阅开销，Tester 的 `StaticEffects()` 也不会报它）。
 - 若需要复杂字符串拼接，可传入函数：ui.Text(func() string { return ... })，函数内读取的信号会被追踪。
 
 ## 页面标题 Title

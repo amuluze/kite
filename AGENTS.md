@@ -44,8 +44,9 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `internal/updatetool/` | 纯 Go 更新签名工具（`keygen`/`selftest`/`manifest`），供本地签名与 `release.yml` 生成 `appcast.json`；私钥只经 `0600` 文件读取 |
 | `internal/apidump/`、`internal/docblockwrap/` | 文档冻结门禁辅助工具：AST 导出符号清单（与 `go doc` 交叉核对）与文档 Go 代码片段 AST 编译包装器 |
 | `internal/macos/` | purego + Objective-C Runtime 的 AppKit 窗口/事件；CoreGraphics/CoreText 绘制与度量 |
-| `cmd/kite/` | 纯 Go 打包 CLI 入口（`kite build`、`kite dmg`、`kite notarize` 子命令与共享 FlagSet 解析） |
+| `cmd/kite/` | 纯 Go 打包与资源 CLI 入口（`kite build`、`kite dmg`、`kite notarize`、`kite icon` 子命令；打包参数共享 FlagSet；`icon` 经 `internal/iconc` 在构建期把 SVG 编译为纯 Go `ui.Path`） |
 | `internal/bundle/` | 打包与分发实现：`.app`/`Info.plist` 合并、entitlements/hardened runtime/timestamp codesign、`universal2` lipo 合并、DMG（hdiutil）生成、notarytool 公证与 staple/spctl、rename+备份回滚严格原子替换与目录覆盖保护 |
+| `internal/iconc/` | 纯标准库 SVG 子集 → `ui.Path` 构建期编译器（路径/arc 三次贝塞尔拆段、形状、仿射变换、`go/format` 确定性源码生成；纯描边 `fill="none"` 与 `<line>` 明确报错不静默画错），由 `kite icon` 调用 |
 | `examples/counter/` | 参考应用，覆盖计数、文本输入、勾选、滑块与 `Show` |
 | `examples/gallery/` | 综合示例应用，覆盖 Tabs、Select、Slider.Step、Progress、混合态 Checkbox、RichText 链接、静态文本选择与菜单栏/右键菜单 |
 | `website/` | Astro 6 + Starlight 0.40 默认预设中文文档站：首页、指南、组件目录/详情、API、案例；内容在 `src/content/docs/` |
@@ -77,6 +78,7 @@ CGO_ENABLED=0 go test ./cmd/kite ./internal/bundle
 go run ./cmd/kite build -h
 go run ./cmd/kite dmg -h
 go run ./cmd/kite notarize -h
+go run ./cmd/kite icon -h
 
 # 文档站（Astro 6 + Starlight 0.40 默认预设；Node >= 22.12；CI 以 bun.lock 锁定安装；需本机 Go 供 go doc 与 CLI 参数对账）
 cd website

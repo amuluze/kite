@@ -182,16 +182,16 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 
 	switch x := any(items).(type) {
 	case func() []T:
-		NewEffect(func() { srcSig.Set(append([]T(nil), x()...)) })
+		derivedEffect(func() { srcSig.Set(append([]T(nil), x()...)) })
 	case *Signal[[]T]:
-		NewEffect(func() { srcSig.Set(append([]T(nil), x.Get()...)) })
+		derivedEffect(func() { srcSig.Set(append([]T(nil), x.Get()...)) })
 	case *Memo[[]T]:
-		NewEffect(func() { srcSig.Set(append([]T(nil), x.Get()...)) })
+		derivedEffect(func() { srcSig.Set(append([]T(nil), x.Get()...)) })
 	}
 
 	// Compute sorted copy from srcSig/sortCol/sortDesc. Never reads sortedSig,
 	// so writing sortedSig cannot re-trigger this effect.
-	NewEffect(func() {
+	derivedEffect(func() {
 		src := srcSig.Get()
 		colIdx := sortCol.Get()
 		desc := sortDesc.Get()
@@ -235,7 +235,7 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 
 	// selIdx -> selected: reads sortedSig via Peek so a re-sort never maps a
 	// stale index to a different key and overwrites the external selection.
-	NewEffect(func() {
+	derivedEffect(func() {
 		idx := selIdx.Get()
 		if selected == nil || idx < 0 {
 			return
@@ -253,7 +253,7 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 	// selected + sorted -> selIdx: remaps key position on external key change
 	// or re-sort, and clears only the row highlight when the key disappears.
 	if selected != nil {
-		NewEffect(func() {
+		derivedEffect(func() {
 			k := selected.Get()
 			sorted := sortedSig.Get()
 			found := -1

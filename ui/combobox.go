@@ -150,7 +150,7 @@ func Combobox(options any, selected *Signal[string]) *Node {
 	defer prev.restore()
 
 	firstFilter := true
-	NewEffect(func() {
+	derivedEffect(func() {
 		q := filterSig.Get()
 		if firstFilter {
 			firstFilter = false
@@ -197,7 +197,7 @@ func Combobox(options any, selected *Signal[string]) *Node {
 		})
 	})
 
-	NewEffect(func() {
+	derivedEffect(func() {
 		s := sel.Get()
 		if !c.open && !c.committing {
 			untracked(func() {

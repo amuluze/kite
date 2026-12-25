@@ -168,6 +168,56 @@ if !tt.HasText("1") {
 }
 ```
 
+## 编程模型与无障碍诊断（Experimental）
+
+借鉴 MyGo Tester 的诊断思路，`Tester` 提供一组**只报告、不改变运行时行为**的编程模型诊断接口。它们只在 `NewTester` 创建的引擎上采集（`NewEngine` 生产路径不分配诊断缓存、不记录 remake），并且全部以 `Experimental:` 标注（不纳入 1.0 冻结签名，见 [稳定性承诺](/docs/stability/)）：
+
+| 方法 / 类型 | 作用与边界 |
+| --- | --- |
+| `ViewRuns()` | 根视图函数实际执行次数。one-time view 正常恒为 `1`；即使 `Signal` 连续变化、点击或重排也不会增加（仅当首次构建 panic 被捕获后重试才会大于 1）。 |
+| `Remakes()` | 记录 `Show` / `Dynamic` / `DynamicOn` 每次**成功完成**的分支构建（`Remake.Kind` 为 `"Show"`、`"Dynamic"` 或 `"DynamicOn"`，`Initial` 表示首次构建，`Nodes` 为新分支顶层节点数）。分支构建 panic 回滚不记录。返回独立切片副本。 |
+| `Untracked()` | 返回在响应式计算（Effect/Memo）内部未包 `untracked(...)` 就直接 `Peek()` 的位置列表——这类读取不订阅信号，数据源变化不会唤醒该计算。普通事件回调或视图外的 `Peek()` 不算。 |
+| `OwnedWrites()` | 返回在视图构建体、Memo 计算或 Effect 执行体内直接调用 `Signal.Set` 的位置列表——这类写入应放在事件回调或显式状态动作中（纯计算期写信号容易触发额外轮次或重入）。框架内建组件的派生桥接信号同步已显式标记豁免。 |
+| `StaticEffects()` | 返回首跑成功完成但没有订阅到任何响应式依赖的 `NewEffect` 位置——这类 Effect 之后再也不会因数据变化而重跑（常见原因是提前 `return` 时只 `Peek` 或根本没读信号）。 |
+
+上面四个返回 `[]string` 的方法都返回新切片副本，字符串包含触发位置（`文件:行号`）；调用这些查询方法本身不会清空记录，也没有自动失败断言（是否失败由你的测试决定）。
+
+```go
+count := ui.NewSignal(0)
+tt := ui.NewTester(func() {
+	ui.Column().Children(func() {
+		ui.Textf("Count: %d", count)
+		// 正确：写信号放在 OnClick 事件回调里（不计入 OwnedWrites）
+		ui.Button("Add").OnClick(func() { count.Set(count.Peek() + 1) })
+	})
+}, 240, 120)
+defer tt.Engine().Close()
+_ = tt.ClickText("Add")
+runs := tt.ViewRuns()
+_ = runs
+```
+
+运行时硬防线与诊断报告互补：在 `.Draw`/`.DrawOver` 回调里调用 `Signal.Set` 仍然**立即 panic**（绘制中禁止改响应式状态）。而 `Untracked`/`OwnedWrites`/`StaticEffects` 只提供可检查的列表，方便按项目约定写预算断言（例如 `if len(tt.OwnedWrites()) != 0 { t.Fatalf("%v", tt.OwnedWrites()) }`）。
+
+### 按角色与标签查询/触发无障碍节点
+
+`FindAX(role, label)` 基于当前最新 `AccessibilitySnapshot()` 过滤节点：参数传空字符串表示该维度不限（`role == ""` 匹配所有角色，`label == ""` 匹配所有标签），非空时精确匹配，返回顺序与快照一致（无匹配返回非 nil 空切片）。返回的 `AXNode.Target()` 可以直接传给 `Engine.AccessibilityNodeAction` 做任意支持的动作；`PressAX(role, label)` 则是对首个匹配节点执行 `"press"` 的便捷封装。
+
+```go
+sel := ui.NewSignal("A")
+tt := ui.NewTester(func() {
+	ui.RadioGroup([]string{"A", "B"}, sel)
+}, 200, 120)
+defer tt.Engine().Close()
+ok := tt.PressAX(ui.AXRoleRadioButton, "B")
+val := sel.Peek()
+_, _ = ok, val
+```
+
+### 生命周期一致性断言（原生层）
+
+原生后端 `internal/macos` 的生命周期一致性测试随 `go test ./...` 在 macOS CI 自动运行（主 OS 线程子进程模式，隐藏/非激活窗口）：覆盖初始绘制、空闲窗口零绘制零唤醒、后台洪泛 `Invalidate` 合帧且最终状态不丢、隐藏窗口执行投递但不绘制而恢复显示后补帧、以及关闭幂等与关闭后安全忽略唤醒。可用命令单独重跑：`CGO_ENABLED=0 go test ./internal/macos -run TestLifecycleConformance -count=1 -v`。性能测量方法与基线数值见 [性能基线](/docs/performance/)。
+
 ## 与原生后端的差异
 
 - **文本度量**：Tester 使用固定的启发式度量（ASCII 约 0.52–0.56 × 字号，CJK 为字号）；原生后端使用 CoreText 度量。精确文本尺寸依赖系统字体的测试应放在 `internal/macos` 中（参见 `internal/macos/text_test.go`）。

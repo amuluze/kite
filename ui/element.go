@@ -540,6 +540,7 @@ func (n *Node) renderDynamic(show bool) {
 		return
 	}
 	checkBuildGID(n.engine)
+	wasBuilt := d.sets > 0
 	d.sets++
 	d.active = show
 	oldDispose := d.dispose
@@ -587,6 +588,9 @@ func (n *Node) renderDynamic(show bool) {
 	d.render(show)
 	completed = true
 	d.dispose = childOwner.dispose
+	if n.engine != nil && n.engine.remakeCapture {
+		n.engine.remakes = append(n.engine.remakes, remakeRecord{kind: "Show", initial: !wasBuilt, nodes: len(n.children)})
+	}
 	if n.engine != nil {
 		n.engine.dropDetached()
 		n.engine.layoutNodeChanged(n, true)

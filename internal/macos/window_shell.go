@@ -248,6 +248,10 @@ func (w *Window) Show() {
 		return
 	}
 	send(w.ns, "orderFront:", 0)
+	if w.state != nil && w.state.needsPaintOnShow {
+		w.state.needsPaintOnShow = false
+		send(w.view, "setNeedsDisplay:", 1)
+	}
 }
 
 // Hide hides the window (orderOut, does not close or release it).

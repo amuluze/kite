@@ -67,6 +67,30 @@ func TestGalleryViewRunsOnceAcrossTabAndWidgetChanges(t *testing.T) {
 	}
 }
 
+func TestGalleryAllTabsHaveCleanTesterDiagnostics(t *testing.T) {
+	for _, tab := range []string{"controls", "text", "layout", "tools"} {
+		t.Run(tab, func(t *testing.T) {
+			s := newGalleryState()
+			tt := ui.NewTester(galleryView(s, nil), 960, 700)
+			defer tt.Engine().Close()
+			s.tab.Set(tab)
+			tt.Scene()
+			if u := tt.Untracked(); len(u) != 0 {
+				t.Fatalf("tab %s untracked diagnostics: %v", tab, u)
+			}
+			if w := tt.OwnedWrites(); len(w) != 0 {
+				t.Fatalf("tab %s owned writes diagnostics: %v", tab, w)
+			}
+			if se := tt.StaticEffects(); len(se) != 0 {
+				t.Fatalf("tab %s static effects diagnostics: %v", tab, se)
+			}
+			if got := tt.ViewRuns(); got != 1 {
+				t.Fatalf("tab %s view runs = %d, want 1", tab, got)
+			}
+		})
+	}
+}
+
 func TestGalleryToolsTabComponentsAndOneTimeView(t *testing.T) {
 	s := newGalleryState()
 	builds := 0

@@ -42,6 +42,11 @@ type Engine struct {
 	overlayHoverHook func()
 	overlayPressHook func()
 
+	viewRuns      int
+	remakeCapture bool
+	remakes       []remakeRecord
+	diag          *testerDiagnostics // non-nil only for NewTester engines
+
 	width, height float64
 	textMeasure   TextMeasurer
 	textCache     map[textKey]TextMetrics
@@ -276,6 +281,7 @@ func (e *Engine) ensureBuilt() {
 			disposeOwned(nil, extraChildren, extraCleanups)
 		}()
 	}()
+	e.viewRuns++
 	e.view()
 	e.initOverlayLayer()
 	e.built = true

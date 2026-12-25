@@ -14,6 +14,8 @@ type Tester struct {
 // text measurer.
 func NewTester(view func(), width, height int) *Tester {
 	e := NewEngine(view, width, height)
+	e.diag = &testerDiagnostics{}
+	e.remakeCapture = true
 	e.textMeasure = heuristicMeasurer{}
 	e.SetInvalidator(nil)
 	e.Build()

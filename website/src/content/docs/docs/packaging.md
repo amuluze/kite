@@ -10,6 +10,7 @@ Kite 内置纯 Go 打包 CLI `cmd/kite`（`internal/bundle` 实现）。它不�
 - `kite build`：编译并组装 `.app`，可合并 `universal2`、写入合并后的 `Info.plist`、调用 `codesign` 签名并自动验签，最后以**同文件系统 rename + 备份回滚**严格原子替换旧 `.app`。
 - `kite dmg`：把已存在的 `.app` 与固定指向 `/Applications` 的符号链接打包成 DMG，执行 `hdiutil verify`，可选签名 DMG，再原子发布 `.dmg`。
 - `kite notarize`：对 `.app`（先用 `ditto` 打 zip）或 `.dmg` 调用 `notarytool` 提交并在有界超时内等待，确认状态为 `Accepted` 后执行 `stapler staple`/`validate` 和 `spctl` Gatekeeper 评估，**绝不嵌套阻塞外层应用代码、绝不接受明文密码参数**。
+- 相关资产工具 `kite icon`（同一 `cmd/kite` 二进制，不打包 `.app`；其参数独立于下方的构建/镜像/公证参数表）：在构建期把 SVG 子集编译成纯 Go `ui.Path` 源码，支持 `-check` 做生成文件一致性 CI 门禁。完整参数与支持边界见 [Icon 组件页](/components/icon/)。
 
 可以先在本仓库直接 `go run ./cmd/kite ...`，或 `go install github.com/amuluze/kite/cmd/kite` 后在任意应用仓库中运行 `kite`。
 
