@@ -143,7 +143,7 @@ firstRectFor…:  FocusedCaretRect → convertRectToScreen 定位候选窗
 
 引擎侧对应 API：`SetMarkedText(text)`、`UnmarkText()`、`CommitText(text)`、`FocusedTextState()`、`FocusedCaretRect()`；原生后端处理精确范围与预编辑子选区时使用 `SetMarkedTextRange(text, selected, replacement)`、`CommitTextRange(text, replacement)` 与 `FocusedIMERanges()`（坐标为含预编辑组合文本的 UTF-16 码元，`TextRangeNotFound` 表示无对应范围）。无窗口测试可直接调用这些方法验证预编辑、提交与选区替换。
 
-**当前边界**：基础 IME 预编辑、候选窗定位与提交已在 macOS 上用 Sogou 输入法实机验证；`replacementRange` 精确替换（局部 `setMarkedText` 编辑与 `insertText:replacementRange:`）和预编辑文本内部的 `selectedRange` 子选区已接入引擎并有无窗口测试覆盖；其他输入法与自动填充尚未完整验证。原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义；带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V/Z` 编辑文本）。
+**当前边界**：基础 IME 预编辑、候选窗定位与提交已在 macOS 上用 Sogou（第三方中文输入法）做过单点实机验证（不等于下方稳定性矩阵中的「第三方 + 日/韩 + Emoji 面板完整人工矩阵」，该完整矩阵仍记 `未执行`）；`replacementRange` 精确替换（局部 `setMarkedText` 编辑与 `insertText:replacementRange:`）和预编辑文本内部的 `selectedRange` 子选区已接入引擎并有无窗口测试覆盖；其他输入法与自动填充尚未完整验证。原生 `keyDown:` 的普通可打印键会先经 `interpretKeyEvents:`，命名导航键仍直接交给引擎以保留 Shift 选区与修饰键语义；带 Cmd 的可打印字符作为快捷键输入（`Cmd+Q` 退出应用，`Cmd+A/C/X/V/Z` 编辑文本）。
 
 ## 滑块
 

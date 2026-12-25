@@ -36,7 +36,10 @@ func runResourceBaselineMainThreadSmoke() error {
 	if !isMainThread() {
 		return fmt.Errorf("resource smoke entry is not on main OS thread")
 	}
-	a := NewApp()
+	a, err := NewApp()
+	if err != nil {
+		return err
+	}
 
 	var dateSinceFn func(obj id, s objc.SEL, interval float64) id
 	purego.RegisterFunc(&dateSinceFn, msgSendAddr)

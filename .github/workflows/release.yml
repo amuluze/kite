@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      # Downstream apps with a different README layout may set this to "0".
+      README_VERSION_CHECK: "1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,7 +48,7 @@ jobs:
               echo "::error::Tag commit $GITHUB_SHA is not on origin/main; refusing release"
               exit 1
             fi
-            if ! grep -Fq "当前版本：\`$TAG\`" README.md; then
+            if [ "${README_VERSION_CHECK:-1}" = "1" ] && ! grep -Fq "当前版本：\`$TAG\`" README.md; then
               echo "::error::README.md current version does not match tag $TAG"
               exit 1
             fi
@@ -57,8 +60,13 @@ jobs:
               exit 1
             fi
             if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-              echo "::error::Release $TAG already exists; refusing to overwrite published release assets"
-              exit 1
+              RELEASE_ASSETS_JSON="$(gh release view "$TAG" --repo "$REPO" --json assets)"
+              ASSET_COUNT="$(printf '%s' "$RELEASE_ASSETS_JSON" | jq '.assets | length')"
+              if [ "$ASSET_COUNT" != "0" ]; then
+                echo "::error::Release $TAG already has $ASSET_COUNT asset(s); refusing to overwrite published release assets"
+                exit 1
+              fi
+              echo "Release $TAG already exists with 0 uploaded assets (source-only Release); first-time binary assets may be uploaded after build"
             fi
             echo "Preflight passed for tag $TAG on commit $GITHUB_SHA"
           else
@@ -70,6 +78,11 @@ jobs:
     needs: [preflight]
     permissions:
       contents: read
+    env:
+      APP_PACKAGE: ./examples/counter
+      APP_NAME: Kite Counter
+      APP_SLUG: KiteCounter
+      APP_BUNDLE_ID: com.amuluze.kite.counter.dryrun
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -82,25 +95,47 @@ jobs:
         run: |
           set -euo pipefail
           export CGO_ENABLED=0
-          go run ./cmd/kite build -universal -sign - -name KiteCounter -id com.amuluze.kite.counter.dryrun -version 0.8.0 -build-version 1 -o dist/dry-run/KiteCounter.app ./examples/counter
-          go run ./cmd/kite dmg -o dist/dry-run/KiteCounter-unsigned-universal2.dmg -volname "Kite Counter" dist/dry-run/KiteCounter.app
-          lipo dist/dry-run/KiteCounter.app/Contents/MacOS/KiteCounter -verify_arch arm64
-          lipo dist/dry-run/KiteCounter.app/Contents/MacOS/KiteCounter -verify_arch x86_64
-          codesign --verify --deep --strict dist/dry-run/KiteCounter.app
-          hdiutil verify dist/dry-run/KiteCounter-unsigned-universal2.dmg
+          VERSION="0.0.0"
+          if [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+            VERSION="${GITHUB_REF#refs/tags/}"
+            VERSION="${VERSION#v}"
+          fi
+          SHORT_VERSION="${VERSION%%-*}"
+          APP_OUT="dist/dry-run/${APP_SLUG}.app"
+          DMG_OUT="dist/dry-run/${APP_SLUG}-unsigned-universal2.dmg"
+          go run ./cmd/kite build -universal -sign - -name "$APP_SLUG" -id "$APP_BUNDLE_ID" -version "$SHORT_VERSION" -build-version 1 -o "$APP_OUT" "$APP_PACKAGE"
+          go run ./cmd/kite dmg -o "$DMG_OUT" -volname "$APP_NAME" "$APP_OUT"
+          APP_EXEC=""
+          for f in "$APP_OUT"/Contents/MacOS/*; do
+            if [ -f "$f" ]; then APP_EXEC="$f"; break; fi
+          done
+          if [ -z "$APP_EXEC" ]; then
+            echo "::error::No executable found under $APP_OUT/Contents/MacOS"
+            exit 1
+          fi
+          lipo "$APP_EXEC" -verify_arch arm64
+          lipo "$APP_EXEC" -verify_arch x86_64
+          codesign --verify --deep --strict "$APP_OUT"
+          hdiutil verify "$DMG_OUT"
           cd dist/dry-run && shasum -a 256 *.dmg > SHA256SUMS
           echo "Unsigned dry-run artifacts verified (no Apple certificate imported, no public Release created)" >> "$GITHUB_STEP_SUMMARY"
 
   build-signed:
     runs-on: macos-15-intel
     needs: [preflight, dry-run]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    # Opt-in: framework source-only releases leave KITE_SIGNED_RELEASE unset so
+    # tag pushes finish green after unsigned dry-run. App repos that configure
+    # the `release` Environment secrets set repository Variable
+    # KITE_SIGNED_RELEASE=true to publish signed/notarized binaries.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.KITE_SIGNED_RELEASE == 'true'
     environment: release
     permissions:
       contents: write
     env:
+      # Downstream apps copy this workflow and override these four values.
       APP_PACKAGE: ./examples/counter
       APP_NAME: Kite Counter
+      APP_SLUG: KiteCounter
       APP_BUNDLE_ID: com.amuluze.kite.counter
     steps:
       - uses: actions/checkout@v7
@@ -204,7 +239,7 @@ jobs:
             APP_OUT="$("$KITE_BIN" build -universal -sign "$IDENTITY" -hardened-runtime -timestamp -name "$APP_NAME" -id "$APP_BUNDLE_ID" -version "$SHORT_VERSION" -build-version "$BUILD_NUMBER" -ldflags "-X github.com/amuluze/kite.Version=$VERSION" -o dist/build/KiteApp.app "$APP_PACKAGE")"
           fi
 
-          DMG_OUT="dist/release/Kite-${VERSION}-universal2.dmg"
+          DMG_OUT="dist/release/${APP_SLUG}-${VERSION}-universal2.dmg"
           "$KITE_BIN" dmg -o "$DMG_OUT" -volname "$APP_NAME" -sign "$IDENTITY" "$APP_OUT"
           "$KITE_BIN" notarize -key "$API_KEY_FILE" -key-id "$NOTARY_KEY_ID" -issuer "$NOTARY_ISSUER" -timeout 30m "$DMG_OUT"
 
@@ -213,8 +248,16 @@ jobs:
           xcrun stapler staple "$APP_OUT"
           xcrun stapler validate "$APP_OUT"
           codesign --verify --deep --strict "$APP_OUT"
-          lipo "$APP_OUT"/Contents/MacOS/* -verify_arch arm64
-          lipo "$APP_OUT"/Contents/MacOS/* -verify_arch x86_64
+          APP_EXEC=""
+          for f in "$APP_OUT"/Contents/MacOS/*; do
+            if [ -f "$f" ]; then APP_EXEC="$f"; break; fi
+          done
+          if [ -z "$APP_EXEC" ]; then
+            echo "::error::No executable found under $APP_OUT/Contents/MacOS"
+            exit 1
+          fi
+          lipo "$APP_EXEC" -verify_arch arm64
+          lipo "$APP_EXEC" -verify_arch x86_64
 
           # Verify Gatekeeper directly on the app inside the notarized DMG.
           hdiutil attach -readonly -nobrowse -mountpoint "$MOUNT_DIR" "$DMG_OUT"
@@ -226,7 +269,7 @@ jobs:
           spctl -a -t exec -vv "$MOUNTED_APP"
           hdiutil detach "$MOUNT_DIR"
 
-          ZIP_OUT="dist/release/Kite-${VERSION}-universal2.zip"
+          ZIP_OUT="dist/release/${APP_SLUG}-${VERSION}-universal2.zip"
           ditto -c -k --keepParent "$APP_OUT" "$ZIP_OUT"
 
           # Ed25519 update appcast signing (stdlib only via internal/updatetool).
@@ -256,7 +299,7 @@ jobs:
             -out dist/release/appcast.json
           rm -f "$UPDATE_PRIV_FILE" "$UPDATE_PUB_FILE"
 
-          go version -m "$APP_OUT"/Contents/MacOS/* > dist/release/sbom.txt 2>/dev/null || go list -m all > dist/release/sbom.txt
+          go version -m "$APP_EXEC" > dist/release/sbom.txt 2>/dev/null || go list -m all > dist/release/sbom.txt
           (cd dist/release && shasum -a 256 *.dmg *.zip appcast.json > SHA256SUMS)
           echo "Signed, notarized and stapled artifacts and signed appcast.json ready in dist/release"
 
@@ -286,28 +329,46 @@ jobs:
           set -euo pipefail
           TAG="${GITHUB_REF#refs/tags/}"
           VERSION="${TAG#v}"
+          APP_SLUG="${APP_SLUG:-Kite}"
+          APP_NAME="${APP_NAME:-Kite Counter}"
+          DMG_FILE="dist/release/${APP_SLUG}-${VERSION}-universal2.dmg"
+          ZIP_FILE="dist/release/${APP_SLUG}-${VERSION}-universal2.zip"
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            echo "::error::Release $TAG already exists; refusing to overwrite published release"
-            exit 1
+            RELEASE_ASSETS_JSON="$(gh release view "$TAG" --repo "$REPO" --json assets)"
+            ASSET_COUNT="$(printf '%s' "$RELEASE_ASSETS_JSON" | jq '.assets | length')"
+            if [ "$ASSET_COUNT" != "0" ]; then
+              echo "::error::Release $TAG already has $ASSET_COUNT asset(s); refusing to overwrite published release assets"
+              exit 1
+            fi
+            # Source-only Release created before pushing the tag: upload only the
+            # first-time binary/appcast assets without clobbering or rewriting notes.
+            gh release upload "$TAG" --repo "$REPO" \
+              "$DMG_FILE" \
+              "$ZIP_FILE" \
+              dist/release/appcast.json \
+              dist/release/SHA256SUMS \
+              dist/release/sbom.txt
+            echo "Uploaded first-time verified assets to existing source-only Release $TAG"
+            exit 0
           fi
           NOTES="$RUNNER_TEMP/kite-release-notes-$GITHUB_RUN_ID.md"
           cat > "$NOTES" <<EOF
-          Kite $TAG — signed, notarized universal2 distribution of Kite.
+          ${APP_NAME} $TAG — signed, notarized universal2 macOS application release.
 
-          - Artifacts: DMG (recommended), ZIP (.app), SHA256SUMS checksums, sbom.txt (go version -m dependency list) and Ed25519-signed appcast.json (pure-Go update manifest).
-          - Fixed HTTPS appcast URL for stable releases: https://github.com/${REPO}/releases/latest/download/appcast.json (prerelease candidates pin explicit version URLs).
-          - Compatibility and migration notes: see README.md and website/src/content/docs/docs/packaging.md on main.
+          - Artifacts: DMG (recommended), ZIP (.app), SHA256SUMS checksums, sbom.txt (go version -m dependency list) and Ed25519-signed appcast.json (pure-Go update manifest for ${APP_SLUG} in this repository).
+          - Fixed HTTPS appcast URL for this application's stable releases: https://github.com/${REPO}/releases/latest/download/appcast.json (prerelease candidates pin explicit version URLs).
+          - Compatibility and migration notes: see the release tag's README.md and release notes on main.
 
-          Source-only framework users: go get github.com/amuluze/kite@$TAG
+          Source-only library users (if publishing a Go module): go get github.com/${REPO}@$TAG
           EOF
           PRE_FLAG=""
           case "$TAG" in
             *-*) PRE_FLAG="--prerelease" ;;
           esac
           # shellcheck disable=SC2086
-          gh release create "$TAG" --repo "$REPO" --title "Kite $TAG" --notes-file "$NOTES" $PRE_FLAG \
-            "dist/release/Kite-${VERSION}-universal2.dmg" \
-            "dist/release/Kite-${VERSION}-universal2.zip" \
+          gh release create "$TAG" --repo "$REPO" --title "$APP_NAME $TAG" --notes-file "$NOTES" $PRE_FLAG \
+            "$DMG_FILE" \
+            "$ZIP_FILE" \
             dist/release/appcast.json \
             dist/release/SHA256SUMS \
             dist/release/sbom.txt

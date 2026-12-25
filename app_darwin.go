@@ -16,6 +16,7 @@ import (
 type App struct {
 	app                *macos.App
 	defaultMenuEnabled bool
+	initErr            error
 }
 
 // Window is a native window running a ui.Engine.
@@ -30,11 +31,16 @@ type Window struct {
 	closed       atomic.Bool
 }
 
-// NewApp initializes the macOS application and installs its delegate. It
-// must be called on the main goroutine.
+// NewApp initializes the macOS application and installs its delegate. It must
+// be called on the initial OS main thread. When called on another thread it
+// still returns a non-nil handle, but NewWindow and Run return the initialization
+// error without touching AppKit and Quit is a safe no-op.
 func NewApp() *App {
-	a := &App{app: macos.NewApp(), defaultMenuEnabled: true}
-	_ = a.SetDefaultMenu(true)
+	na, err := macos.NewApp()
+	a := &App{app: na, defaultMenuEnabled: err == nil, initErr: err}
+	if err == nil {
+		_ = a.SetDefaultMenu(true)
+	}
 	return a
 }
 
@@ -55,6 +61,15 @@ func themeForMode(mode ThemeMode, dark bool) ui.Theme {
 }
 
 func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
+	if a == nil || a.app == nil {
+		if a != nil && a.initErr != nil {
+			return nil, a.initErr
+		}
+		return nil, errors.New("kite: app not initialized")
+	}
+	if a.initErr != nil {
+		return nil, a.initErr
+	}
 	if cfg.Width <= 0 {
 		cfg.Width = 720
 	}
@@ -309,11 +324,28 @@ func (w *Window) ThemeMode() ThemeMode {
 	return w.mode
 }
 
-// Run starts the AppKit event loop and blocks until the app terminates.
-func (a *App) Run() error { return a.app.Run() }
+// Run starts the AppKit event loop and blocks until the app terminates. It
+// returns the NewApp initialization error if NewApp ran off the main thread.
+func (a *App) Run() error {
+	if a == nil || a.app == nil {
+		if a != nil && a.initErr != nil {
+			return a.initErr
+		}
+		return errors.New("kite: app not initialized")
+	}
+	if a.initErr != nil {
+		return a.initErr
+	}
+	return a.app.Run()
+}
 
-// Quit asks the application to terminate.
-func (a *App) Quit() { a.app.Quit() }
+// Quit asks the application to terminate. It is a no-op on a failed NewApp handle.
+func (a *App) Quit() {
+	if a == nil || a.app == nil {
+		return
+	}
+	a.app.Quit()
+}
 
 // SetMenu replaces the macOS application menu bar. Call it on the main thread
 // after NewApp. The first Menu occupies the macOS application menu position;

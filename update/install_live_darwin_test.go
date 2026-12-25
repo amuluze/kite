@@ -19,7 +19,9 @@ var builtFixturePath string
 func buildFixtureExecutable(t *testing.T) string {
 	t.Helper()
 	if builtFixturePath != "" {
-		return builtFixturePath
+		if _, err := os.Stat(builtFixturePath); err == nil {
+			return builtFixturePath
+		}
 	}
 	dir := realTempDir(t)
 	out := filepath.Join(dir, "fixture")
@@ -239,6 +241,107 @@ func TestLiveHelperUpdateHappyPathAndRollbackOnExitAndCrash(t *testing.T) {
 			}
 		})
 	}
+}
+
+func runDirectInstallExpectVerifyAbort(t *testing.T, targetApp, stagedApp, execRel string) {
+	t.Helper()
+	c := exec.Command("true")
+	if err := c.Run(); err != nil {
+		t.Fatalf("run true: %v", err)
+	}
+	jobDir := realTempDir(t)
+	if err := os.Chmod(jobDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	token := "deadbeefcafe"
+	job := installJob{
+		PID:        c.Process.Pid,
+		SourceApp:  stagedApp,
+		TargetApp:  targetApp,
+		BackupApp:  filepath.Join(filepath.Dir(targetApp), ".old-"+token),
+		ExecRel:    execRel,
+		Version:    "1.0.0-rc.2",
+		Token:      token,
+		MarkerPath: filepath.Join(jobDir, "marker"),
+		ResultPath: filepath.Join(jobDir, "result.json"),
+		WaitExitMS: 1000,
+		GraceMS:    300,
+	}
+	code := executeInstallJob(job)
+	raw, err := os.ReadFile(job.ResultPath)
+	if err != nil {
+		t.Fatalf("read result.json: %v", err)
+	}
+	var res installResult
+	if err := json.Unmarshal(raw, &res); err != nil {
+		t.Fatalf("decode result.json: %v", err)
+	}
+	if res.Status != "aborted_verify" || code == 0 {
+		t.Fatalf("expected aborted_verify non-zero exit, got code=%d status=%q reason=%q", code, res.Status, res.Reason)
+	}
+	if got := readTargetAppBundleVersion(t, targetApp); got != "1.0.0-rc.1" {
+		t.Fatalf("target version changed: %s", got)
+	}
+	entries, _ := os.ReadDir(filepath.Dir(targetApp))
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".kite-new-") || strings.HasPrefix(e.Name(), ".old-") {
+			t.Fatalf("leftover staging/backup bundle after verify abort: %s", e.Name())
+		}
+	}
+}
+
+func TestHelperPreRenameVerifyRejectsMismatchedBundleID(t *testing.T) {
+	fixtureBin := buildFixtureExecutable(t)
+	dir := realTempDir(t)
+	targetApp := makeSignedApp(t, dir, "Demo.app", "1.0.0-rc.1", "normal", fixtureBin)
+	stagedApp := makeSignedApp(t, dir, "Staged.app", "1.0.0-rc.2", "normal", fixtureBin)
+
+	plistPath := filepath.Join(stagedApp, "Contents", "Info.plist")
+	raw, err := os.ReadFile(plistPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated := strings.Replace(string(raw), "com.kite.updatetest", "com.kite.otherapp", 1)
+	if updated == string(raw) {
+		t.Fatal("CFBundleIdentifier not replaced in staged Info.plist")
+	}
+	if err := os.WriteFile(plistPath, []byte(updated), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cs := exec.Command("codesign", "--force", "--deep", "--sign", "-", stagedApp)
+	if out, err := cs.CombinedOutput(); err != nil {
+		t.Fatalf("re-sign staged app failed: %v\n%s", err, out)
+	}
+	// Sanity: staged app itself has a valid signature.
+	if out, err := exec.Command("codesign", "--verify", "--deep", "--strict", stagedApp).CombinedOutput(); err != nil {
+		t.Fatalf("staged app signature invalid after re-sign: %v\n%s", err, out)
+	}
+
+	runDirectInstallExpectVerifyAbort(t, targetApp, stagedApp, "Contents/MacOS/Demo")
+}
+
+func TestHelperPreRenameVerifyRejectsTamperedStagedBinary(t *testing.T) {
+	fixtureBin := buildFixtureExecutable(t)
+	dir := realTempDir(t)
+	targetApp := makeSignedApp(t, dir, "Demo.app", "1.0.0-rc.1", "normal", fixtureBin)
+	stagedApp := makeSignedApp(t, dir, "Staged.app", "1.0.0-rc.2", "normal", fixtureBin)
+
+	exePath := filepath.Join(stagedApp, "Contents", "MacOS", "Staged")
+	f, err := os.OpenFile(exePath, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Write([]byte("\ntampered-after-signing\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("codesign", "--verify", "--deep", "--strict", stagedApp).CombinedOutput(); err == nil {
+		t.Fatalf("expected tampered staged app to fail codesign --verify, passed: %s", out)
+	}
+
+	runDirectInstallExpectVerifyAbort(t, targetApp, stagedApp, "Contents/MacOS/Demo")
 }
 
 func spawnForTest(t *testing.T, u *Updater) (string, string) {

@@ -550,5 +550,8 @@ func copyTreeNoFollow(src, dst string) error {
 	if cpErr != nil {
 		return cpErr
 	}
-	return cerr
+	if cerr != nil {
+		return cerr
+	}
+	return copyCodeSigXattrs(src, dst)
 }

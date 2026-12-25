@@ -50,7 +50,7 @@ func counterView() func() {
 			ui.Textf("Volume: %.0f", volume).FontSize(12).Foreground(ui.ThemeMuted)
 
 			ui.Spacer()
-			ui.Text("Kite v0.1.0 · view runs once · bindings update in place").FontSize(11).Foreground(ui.ThemeMuted)
+			ui.Text("Kite · view runs once · bindings update in place").FontSize(11).Foreground(ui.ThemeMuted)
 		})
 	}
 }

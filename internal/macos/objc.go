@@ -142,6 +142,10 @@ func msgSendForStructResult(size uintptr) uintptr {
 	return msgSendAddr
 }
 
+// EnsureLoaded initializes purego framework bindings without creating or
+// touching NSApplication. Safe on any goroutine for CoreText-only callers.
+func EnsureLoaded() { load() }
+
 func load() {
 	loadOnce.Do(func() {
 		libFoundation = mustDlopen("/System/Library/Frameworks/Foundation.framework/Foundation")

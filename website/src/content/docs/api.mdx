@@ -14,7 +14,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | Config | `type Config struct { Title string; Width, Height int; Resizable bool; Background ui.Color; ThemeMode ThemeMode; MinWidth, MinHeight int; OnShouldClose func() bool; OnClosed func(); TitleBarStyle TitleBarStyle; DefaultMenu *bool; Position *Point; Center bool; Floating bool; DisableAutomaticWindowTabbing *bool; TerminateAfterLastWindowClosed *bool; OnLastWindowClosed func(); OnReopen func(); OnMagnify func(x, y, magnification float64); OnSwipe func(dir SwipeDirection) }` | 窗口配置。Width/Height 为零时使用 720×480；ThemeMode 默认 `ThemeSystem` 跟随 macOS 明暗外观（同时设置原生 NSWindow 的 NSAppearance 标题栏与菜单明暗）；Background 为零值时使用当前主题背景并跟随切换；`MinWidth`/`MinHeight` 为正数时夹取初始尺寸与 `Resize`；`OnShouldClose` 在用户主动关闭（红色关闭按钮、Cmd+W、关闭菜单项）前于主线程调用，返回 false 取消关闭（`Window.Close()` 程序关闭不经过它）；`OnClosed` 在窗口关闭后于主线程调用一次。v0.7 新增字段：`DefaultMenu`（`*bool`，nil 保持默认主菜单启用）、`Position`（`*Point` 主屏左上点坐标，nil 居中）、`Center`、`Floating`、`DisableAutomaticWindowTabbing`（nil 默认 true）、`TerminateAfterLastWindowClosed`（nil 默认 true）、`OnLastWindowClosed`、`OnReopen`（nil 默认重显已有隐藏窗口）、`OnMagnify`、`OnSwipe`（nil 默认不拦截滑动手势）。 |
 | TitleBarStyle | `TitleBarDefault · TitleBarHidden` | `TitleBarDefault`（零值）：标准不透明标题栏；`TitleBarHidden`：隐藏标题文字、标题栏透明且内容延伸至全窗口顶部（`NSFullSizeContentViewWindowMask`），左上角系统红绿灯按钮仍可见，自绘头部需预留约 72×28 pt 左上角安全区。 |
 | ThemeMode | `type ThemeMode uint8 · ThemeSystem · ThemeLight · ThemeDark` | 窗口主题来源：`ThemeSystem` 跟随系统外观，`ThemeLight` 使用 `ui.DefaultTheme`，`ThemeDark` 使用 `ui.DarkTheme`。 |
-| NewApp | `func NewApp() *App` | 初始化 NSApplication、注册 AppKit 委托并锁定当前 goroutine 到主线程，并默认安装 `DefaultMainMenu()` 标准主菜单（可在安装后用 `SetMenu` 替换或用 `SetDefaultMenu(false)` 关闭）。 |
+| NewApp | `func NewApp() *App` | 在初始 OS 主线程初始化 NSApplication、注册 AppKit 委托、`LockOSThread` 锁定当前 goroutine 并默认安装 `DefaultMainMenu()` 标准主菜单；非主线程调用不触碰 AppKit，返回的句柄调用 `NewWindow`/`Run` 会返回错误（可在安装后用 `SetMenu` 替换或用 `SetDefaultMenu(false)` 关闭）。 |
 | App.NewWindow | `func (a *App) NewWindow(cfg Config, view func()) (*Window, error)` | 创建原生窗口与 ui.Engine，安装 CoreText 度量与 AppKit 事件回调。 |
 | App.Run | `func (a *App) Run() error` | 显示已创建窗口并启动 AppKit 事件循环，阻塞直到应用退出。 |
 | App.Quit | `func (a *App) Quit()` | 请求终止应用；非主线程调用时会派发到主线程执行。 |
@@ -299,7 +299,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 
 - `kite` 根包：`Config`、`App`、`Window`、`Menu`/`MenuItem`、`AlertOptions`/`FileDialogOptions`/`Dialog` 相关类型、`ThemeMode`。
 - `ui`：`Signal`/`Memo`/`Effect`/`Bind`/`Watch`/`Context`/`OnCleanup`、布局与 `Style`/`Theme`/`Metrics`、稳定组件构造器及核心方法、`Tester`、`Scene` 与 `TextMeasurer`。
-- `Scene.Op` 布局与 `OpKind` 数值已冻结：既有字段顺序/类型与 `OpRect=0..OpUnclip=5`、`OpPath=6..OpPushTransform=13` 数值不得重排或改义。
+- `Scene.Op` 布局与 `OpKind` 数值已冻结：既有字段顺序/类型与 `OpRect=0..OpUnclip=5`、`OpPath=6..OpPopTransform=13` 数值不得重排或改义。
 
 完整稳定承诺、v0.1–v1.0.0 迁移一览与 1.0 后 semver 规则见 [稳定性承诺与迁移指南](/docs/stability/)。下方 **实验区** 单列标有 `Experimental:` 的符号，实验区符号不纳入上述稳定承诺。
 
@@ -360,7 +360,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | --- | --- | --- |
 | `DefaultMainMenu` | `func DefaultMainMenu() []Menu` | DefaultMainMenu returns Kite's standard macOS main menu structure: an application menu (About, Hide, Hide Others, Show All, Quit), an Edit menu wired to ui.MenuAction editing commands, and a Window menu (Minimize, Zoom, Close via performClose: so OnShouldClose runs, and Bring All to Front). NewApp installs this menu by default; App.SetDefaultMenu(false) or App.SetMenu(...) replaces it. Returned slices are freshly allocated per call. |
 | `NativeResourceStats` | `func NativeResourceStats() ResourceStats` | NativeResourceStats returns current native window/menu/image registry counts for leak-baseline diagnostics. |
-| `NewApp` | `func NewApp() *App` | NewApp initializes the macOS application and installs its delegate. It must be called on the main goroutine. |
+| `NewApp` | `func NewApp() *App` | NewApp initializes the macOS application and installs its delegate. It must be called on the initial OS main thread. When called on another thread it still returns a non-nil handle, but NewWindow and Run return the initialization error without touching AppKit and Quit is a safe no-op. |
 | `ResolveVersion` | `func ResolveVersion() string` | ResolveVersion returns a non-empty Version override first, then the main module version from debug.ReadBuildInfo (ignoring "(devel)"), and finally "dev" for local unversioned builds. |
 | `Run` | `func Run(cfg Config, view func()) error` | Run builds a single-window app from cfg and view and runs it until it closes. It must be called on the main goroutine. |
 
@@ -374,9 +374,9 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `App.NewWindow` | `func (a *App) NewWindow(cfg Config, view func()) (*Window, error)` |  |
 | `App.NotificationAuthorizationStatus` | `func (a *App) NotificationAuthorizationStatus() (<-chan NotificationAuthResult, error)` | NotificationAuthorizationStatus queries UserNotifications authorization and delivers one NotificationAuthResult to the returned buffered channel. In unbundled binaries it returns an ErrNotificationsUnavailable error instead. |
 | `App.Notify` | `func (a *App) Notify(opts NotifyOptions) error` | Notify delivers a local user notification request. In unbundled binaries (go run / go test without a .app bundle identifier) it returns an error matching errors.Is(err, ErrNotificationsUnavailable) without triggering any system exception or showing a prompt. Delivery requires notification authorization (see RequestNotificationAuthorization). |
-| `App.Quit` | `func (a *App) Quit()` | Quit asks the application to terminate. |
+| `App.Quit` | `func (a *App) Quit()` | Quit asks the application to terminate. It is a no-op on a failed NewApp handle. |
 | `App.RequestNotificationAuthorization` | `func (a *App) RequestNotificationAuthorization() (<-chan NotificationAuthResult, error)` | RequestNotificationAuthorization asynchronously requests Alert+Sound local notification authorization (only meaningful in a bundled, signed .app). Returns ErrNotificationsUnavailable in unbundled environments without prompting the user. |
-| `App.Run` | `func (a *App) Run() error` | Run starts the AppKit event loop and blocks until the app terminates. |
+| `App.Run` | `func (a *App) Run() error` | Run starts the AppKit event loop and blocks until the app terminates. It returns the NewApp initialization error if NewApp ran off the main thread. |
 | `App.SetDefaultMenu` | `func (a *App) SetDefaultMenu(enabled bool) error` | SetDefaultMenu enables or disables Kite's standard main menu (DefaultMainMenu) on the application menu bar. Must run on the main thread. Disabling installs an empty main menu; a later SetMenu replaces either with custom menus. |
 | `App.SetMenu` | `func (a *App) SetMenu(menus ...Menu) error` | SetMenu replaces the macOS application menu bar. Call it on the main thread after NewApp. The first Menu occupies the macOS application menu position; passing no menus installs an empty main menu. Menu callbacks run on the main thread. Nested MenuItem.Items create submenus. |
 | `App.SetTerminateAfterLastWindowClosed` | `func (a *App) SetTerminateAfterLastWindowClosed(enabled bool)` | SetTerminateAfterLastWindowClosed sets whether NSApplication terminates when its last window closes (default true). |

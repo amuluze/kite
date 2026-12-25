@@ -1,6 +1,7 @@
 // Package kite is a native desktop framework for macOS written in pure Go
-// with no cgo. It combines MyGo 1.0's one-time views and signals with Viva's
-// typed, reflection-free components and CPU fallback rendering.
+// with no cgo. It combines MyGo 1.0 beta's one-time views and signals with
+// Viva-inspired component chaining and theme tokens, drawn directly with
+// CoreGraphics and CoreText through a purego AppKit backend.
 package kite
 
 import "github.com/amuluze/kite/ui"

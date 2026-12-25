@@ -13,7 +13,7 @@
 
 1. **纯 Go 无 cgo**：源码禁止 `import "C"`，运行时、示例、打包产物与更新器在 macOS 均以 `CGO_ENABLED=0` 构建通过；依赖新增需在 PR 说明体积、许可证与维护成本，默认零新增直接依赖（`purego` 为唯一例外基线）。
 2. **依赖方向单一**：`ui` 只依赖标准库，不知道 AppKit、Metal、purego 或窗口句柄；平台后端消费 `Scene` 和 `TextMeasurer` 等接口，输入经 `Engine` 方法回流。新增平台/绘制能力优先扩展 `Scene`/接口，不在 `ui` 放 darwin 特判。
-3. **MyGo 式 retained 模型、Viva 式类型化外观**：视图函数只运行一次；状态变更走细粒度绑定与 owner 生命周期；组件保持 `Children`、链式/Attr 双入口，不引入 Viva 式“每帧重跑页面函数”第二套模型。
+3. **MyGo 式 retained 模型、Viva 式链式外观**：视图函数只运行一次；状态变更走细粒度绑定与 owner 生命周期；组件保持 `Children`、链式/Attr 双入口，不引入 Viva 式“每次重绘重跑页面声明函数（靠 Memo/Each 保留重放）”第二套模型。
 4. **无反射、无静默配置失败**：公开构造器和顶层 Attr 用泛型约束在编译期约束类型；因 Go 方法不能有自有类型参数而保留 `any` 的链式方法必须在构造时校验并对非法值 fail-fast。禁止 `any` 静默零值回退。
 5. **主题唯一来源**：颜色、字号、字重、圆角、间距、控件尺寸 metrics 进入 `ui.Theme`；light/dark 成对；显式固定值覆盖主题 token，窗口 `ThemeMode` 与原生 `NSAppearance` 保持一致。
 6. **空闲零帧**：只允许事件、信号绑定或明确的有限时交互动效请求重绘；禁止常驻 ticker 动画或呼吸循环。系统 Reduce Motion 开启时动效降级或关闭。

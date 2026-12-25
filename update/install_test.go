@@ -81,9 +81,12 @@ func TestHelperPIDWaitTimeoutNeverTouchesOldBundle(t *testing.T) {
 	}()
 
 	dir := realTempDir(t)
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	targetApp := makeFakeAppBundle(t, dir, "Target.app", "1.0.0-old")
 	sourceApp := makeFakeAppBundle(t, dir, "New.app", "1.0.0-new")
-	backupApp := filepath.Join(dir, ".Target-old-testtimeout")
+	backupApp := filepath.Join(dir, ".old-toktimeout")
 	job := installJob{
 		PID:        sleeper.Process.Pid,
 		SourceApp:  sourceApp,
@@ -136,6 +139,146 @@ func TestHelperPIDWaitTimeoutNeverTouchesOldBundle(t *testing.T) {
 	}
 }
 
+func validJobFixture(t *testing.T) (installJob, string) {
+	t.Helper()
+	dir := realTempDir(t)
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	targetApp := makeFakeAppBundle(t, dir, "Target.app", "1.0.0-old")
+	sourceApp := makeFakeAppBundle(t, dir, "Source.app", "1.0.0-new")
+	job := installJob{
+		PID:        4242,
+		SourceApp:  sourceApp,
+		TargetApp:  targetApp,
+		BackupApp:  filepath.Join(dir, ".old-abc123token"),
+		ExecRel:    "Contents/MacOS/Target",
+		Version:    "1.0.0-new",
+		Token:      "abc123token",
+		MarkerPath: filepath.Join(dir, "launch.marker"),
+		ResultPath: filepath.Join(dir, "result.json"),
+		WaitExitMS: 300,
+		GraceMS:    300,
+	}
+	jobPath := filepath.Join(dir, "job.json")
+	writeJSON0600(t, jobPath, job)
+	return job, jobPath
+}
+
+func TestValidateInstallJob(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(t *testing.T, job *installJob, jobPath *string)
+	}{
+		{"valid baseline", func(t *testing.T, job *installJob, jobPath *string) {}},
+		{"job.json symlink", func(t *testing.T, job *installJob, jobPath *string) {
+			realPath := *jobPath + ".real"
+			if err := os.Rename(*jobPath, realPath); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(realPath, *jobPath); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"job.json 0644", func(t *testing.T, job *installJob, jobPath *string) {
+			if err := os.Chmod(*jobPath, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"job dir 0755", func(t *testing.T, job *installJob, jobPath *string) {
+			if runtime.GOOS == "windows" {
+				t.Skip("POSIX dir mode bits not enforced on windows")
+			}
+			if err := os.Chmod(filepath.Dir(*jobPath), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"ResultPath outside job dir", func(t *testing.T, job *installJob, jobPath *string) {
+			job.ResultPath = filepath.Join(filepath.Dir(filepath.Dir(*jobPath)), "evil-zshrc")
+		}},
+		{"ResultPath nested subdir", func(t *testing.T, job *installJob, jobPath *string) {
+			job.ResultPath = filepath.Join(filepath.Dir(*jobPath), "sub", "result.json")
+		}},
+		{"MarkerPath outside job dir", func(t *testing.T, job *installJob, jobPath *string) {
+			job.MarkerPath = filepath.Join(filepath.Dir(filepath.Dir(*jobPath)), "marker")
+		}},
+		{"PID zero", func(t *testing.T, job *installJob, jobPath *string) { job.PID = 0 }},
+		{"PID one", func(t *testing.T, job *installJob, jobPath *string) { job.PID = 1 }},
+		{"ExecRel traversal", func(t *testing.T, job *installJob, jobPath *string) {
+			job.ExecRel = "Contents/MacOS/../../evil"
+		}},
+		{"ExecRel outside MacOS", func(t *testing.T, job *installJob, jobPath *string) {
+			job.ExecRel = "Contents/PlugIns/x"
+		}},
+		{"ExecRel inner dotdot", func(t *testing.T, job *installJob, jobPath *string) {
+			job.ExecRel = "Contents/MacOS/../Target"
+		}},
+		{"BackupApp wrong sibling", func(t *testing.T, job *installJob, jobPath *string) {
+			job.BackupApp = filepath.Join(filepath.Dir(job.TargetApp), "other.app")
+		}},
+		{"BackupApp wrong name", func(t *testing.T, job *installJob, jobPath *string) {
+			job.BackupApp = filepath.Join(filepath.Dir(job.TargetApp), ".old-wrongtoken")
+		}},
+		{"symlink TargetApp", func(t *testing.T, job *installJob, jobPath *string) {
+			dir := filepath.Dir(*jobPath)
+			realApp := filepath.Join(dir, "RealTarget.app")
+			if err := os.Rename(job.TargetApp, realApp); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(realApp, job.TargetApp); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"non-canonical TargetApp", func(t *testing.T, job *installJob, jobPath *string) {
+			job.TargetApp = filepath.Dir(*jobPath) + string(filepath.Separator) + "sub" + string(filepath.Separator) + ".." + string(filepath.Separator) + "Target.app"
+			job.BackupApp = filepath.Join(filepath.Dir(job.TargetApp), ".old-"+job.Token)
+		}},
+		{"missing Info.plist", func(t *testing.T, job *installJob, jobPath *string) {
+			if err := os.Remove(filepath.Join(job.TargetApp, "Contents", "Info.plist")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"token with slash", func(t *testing.T, job *installJob, jobPath *string) {
+			job.Token = "bad/token"
+			job.BackupApp = filepath.Join(filepath.Dir(job.TargetApp), ".old-"+job.Token)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			job, jobPath := validJobFixture(t)
+			tc.mutate(t, &job, &jobPath)
+			err := validateInstallJob(job, jobPath)
+			if tc.name == "valid baseline" {
+				if err != nil {
+					t.Fatalf("valid job rejected: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("expected validation error for %s, got nil", tc.name)
+			}
+		})
+	}
+}
+
+func TestHelperForgedResultPathOutsideJobDirNotWritten(t *testing.T) {
+	job, jobPath := validJobFixture(t)
+	forged := filepath.Join(filepath.Dir(filepath.Dir(jobPath)), "forged-outside-zshrc")
+	if filepath.Dir(forged) == filepath.Dir(jobPath) {
+		t.Fatal("forged path must be outside job dir")
+	}
+	job.ResultPath = forged
+	writeJSON0600(t, jobPath, job)
+
+	cmd := exec.Command(os.Args[0], "__kite_updater_helper", "--job", jobPath)
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("expected non-zero exit for forged ResultPath, got 0; output=%s", out)
+	}
+	if _, statErr := os.Lstat(forged); !os.IsNotExist(statErr) {
+		t.Fatalf("forged ResultPath was written (err=%v)", statErr)
+	}
+}
 func mustPub(t *testing.T) []byte {
 	t.Helper()
 	pub, _ := testVectorKeys(t)

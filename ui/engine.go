@@ -240,13 +240,38 @@ func (e *Engine) ensureBuilt() {
 		return
 	}
 	checkBuildGID(e)
-	e.built = true
 	prevCtx := captureContext()
-	currentOwner = e.root.owner
+	o := e.root.owner
+	prevRootChildren := len(e.root.children)
+	prevOwnerChildren := len(o.children)
+	prevCleanups := len(o.cleanups)
+	completed := false
+	currentOwner = o
 	curEngine = e
-	curBuilder = &builder{engine: e, parent: e.root, owner: e.root.owner, prev: curBuilder}
+	curBuilder = &builder{engine: e, parent: e.root, owner: o, prev: curBuilder}
 	defer prevCtx.restore()
+	defer func() {
+		if completed {
+			return
+		}
+		extraChildren := o.children[prevOwnerChildren:]
+		extraCleanups := o.cleanups[prevCleanups:]
+		o.children = o.children[:prevOwnerChildren]
+		o.cleanups = o.cleanups[:prevCleanups]
+		for _, child := range e.root.children[prevRootChildren:] {
+			markDetached(child)
+		}
+		e.root.children = e.root.children[:prevRootChildren]
+		e.layoutDirty = true
+		e.paintDirty = true
+		func() {
+			defer func() { _ = recover() }()
+			disposeOwned(nil, extraChildren, extraCleanups)
+		}()
+	}()
 	e.view()
+	e.built = true
+	completed = true
 }
 
 // Build runs the view function once.

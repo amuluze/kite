@@ -81,6 +81,78 @@ func writeFakeBinTool(t *testing.T, dir, name, body string) {
 	}
 }
 
+func TestReleaseDryRunStepScriptParameterized(t *testing.T) {
+	_, yamlText := readReleaseWorkflow(t)
+	script := extractWorkflowRunBlock(t, yamlText, "Build unsigned universal2 dry-run app and DMG")
+	workDir := t.TempDir()
+	fakeBin := filepath.Join(workDir, "bin")
+	os.MkdirAll(fakeBin, 0o755)
+	traceFile := filepath.Join(workDir, "dryrun.trace")
+
+	goScript := `#!/bin/sh
+printf 'go:' >> "$KITE_DRY_TRACE"
+for a in "$@"; do printf ' <%s>' "$a" >> "$KITE_DRY_TRACE"; done
+printf '\n' >> "$KITE_DRY_TRACE"
+out=""
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "-o" ]; then out="$a"; fi
+  prev="$a"
+done
+if [ "$1" = "run" ] && [ "$2" = "./cmd/kite" ] && [ "$3" = "build" ]; then
+  mkdir -p "$out/Contents/MacOS"
+  printf 'dummy-exe\n' > "$out/Contents/MacOS/Custom-DryRun"
+  chmod 755 "$out/Contents/MacOS/Custom-DryRun"
+  printf '<plist/>\n' > "$out/Contents/Info.plist"
+  exit 0
+fi
+if [ "$1" = "run" ] && [ "$2" = "./cmd/kite" ] && [ "$3" = "dmg" ]; then
+  printf 'dummy-dmg\n' > "$out"
+  exit 0
+fi
+exit 1
+`
+	lipoScript := `#!/bin/sh
+printf 'lipo:' >> "$KITE_DRY_TRACE"
+for a in "$@"; do printf ' <%s>' "$a" >> "$KITE_DRY_TRACE"; done
+printf '\n' >> "$KITE_DRY_TRACE"
+exit 0
+`
+	writeFakeBinTool(t, fakeBin, "go", goScript)
+	writeFakeBinTool(t, fakeBin, "lipo", lipoScript)
+	writeFakeBinTool(t, fakeBin, "codesign", "#!/bin/sh\nexit 0\n")
+	writeFakeBinTool(t, fakeBin, "hdiutil", "#!/bin/sh\nexit 0\n")
+
+	summaryFile := filepath.Join(workDir, "summary.md")
+	cmd := exec.Command("bash", "-c", script)
+	cmd.Dir = workDir
+	cmd.Env = []string{
+		"PATH=" + fakeBin + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"HOME=" + workDir,
+		"APP_PACKAGE=./cmd/customapp",
+		"APP_NAME=Custom Counter",
+		"APP_SLUG=CustomDryRun",
+		"APP_BUNDLE_ID=com.example.customdry",
+		"GITHUB_REF=refs/tags/v1.2.3-rc.1",
+		"GITHUB_STEP_SUMMARY=" + summaryFile,
+		"KITE_DRY_TRACE=" + traceFile,
+	}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("dry-run script failed: %v\n%s", err, out)
+	}
+	traceB, _ := os.ReadFile(traceFile)
+	trace := string(traceB)
+	if !strings.Contains(trace, "<-version> <1.2.3>") || !strings.Contains(trace, "<dist/dry-run/CustomDryRun.app>") || !strings.Contains(trace, "<dist/dry-run/CustomDryRun-unsigned-universal2.dmg>") {
+		t.Fatalf("dry-run script must derive short version and APP_SLUG paths from env/tag:\n%s", trace)
+	}
+	if strings.Count(trace, "Contents/MacOS/Custom-DryRun") < 2 || !strings.Contains(trace, "lipo: <dist/dry-run/CustomDryRun.app/Contents/MacOS/Custom-DryRun> <-verify_arch> <arm64>") {
+		t.Fatalf("dry-run lipo must target discovered executable rather than hardcoded APP_SLUG path:\n%s", trace)
+	}
+	if _, err := os.Stat(filepath.Join(workDir, "dist", "dry-run", "CustomDryRun-unsigned-universal2.dmg")); err != nil {
+		t.Fatalf("dry-run DMG not created: %v", err)
+	}
+}
+
 func TestReleaseWorkflowStaticSecurityContract(t *testing.T) {
 	_, yamlText := readReleaseWorkflow(t)
 	if strings.Contains(yamlText, "pull_request") {
@@ -125,8 +197,9 @@ func TestReleaseWorkflowStaticSecurityContract(t *testing.T) {
 	for _, want := range []string{
 		"environment: release",
 		"contents: write",
-		"if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')",
+		"if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.KITE_SIGNED_RELEASE == 'true'",
 		"needs: [preflight, dry-run]",
+		"APP_SLUG:",
 		"trap cleanup EXIT",
 		"set +x",
 	} {
@@ -134,10 +207,18 @@ func TestReleaseWorkflowStaticSecurityContract(t *testing.T) {
 			t.Fatalf("build-signed block missing %q", want)
 		}
 	}
-	// dry-run hardcodes Contents/MacOS/KiteCounter in lipo; build must pin -name KiteCounter
-	// (default package-derived name is lowercase "counter", which broke tag run 51552090369).
-	if strings.Contains(dryBlock, "Contents/MacOS/KiteCounter") && !strings.Contains(dryBlock, "-name KiteCounter") {
-		t.Fatal("dry-run lipo expects MacOS/KiteCounter but kite build lacks -name KiteCounter")
+	// App artifact names and executable lookup must be parameterized by APP_SLUG
+	// rather than hardcoding framework-specific Counter paths.
+	for name, blk := range map[string]string{"dry-run": dryBlock, "build-signed": signedBlock} {
+		if strings.Contains(blk, "Contents/MacOS/KiteCounter") {
+			t.Fatalf("%s must not hardcode Contents/MacOS/KiteCounter", name)
+		}
+	}
+	if !strings.Contains(dryBlock, "APP_SLUG:") {
+		t.Fatal("dry-run block must define APP_SLUG")
+	}
+	if !strings.Contains(preBlock, "--json assets") || !strings.Contains(preBlock, "README_VERSION_CHECK") {
+		t.Fatal("preflight must inspect existing release assets and support README_VERSION_CHECK")
 	}
 }
 
@@ -300,7 +381,8 @@ exit 0
 			upPrivB64 := base64.StdEncoding.EncodeToString(upPriv)
 			upPubB64 := base64.StdEncoding.EncodeToString(upPub)
 			env := []string{
-				"GITHUB_REPOSITORY=amuluze/kite",
+				"GITHUB_REPOSITORY=acme/sample-app",
+				"APP_SLUG=SampleApp",
 				"UPDATE_ED25519_PRIVATE_KEY=" + upPrivB64,
 				"UPDATE_ED25519_PUBLIC_KEY=" + upPubB64,
 				"KITE_UPTOOL_REAL_BIN=" + realUpdatetool,
@@ -378,7 +460,7 @@ exit 0
 				for _, e := range entries {
 					names = append(names, e.Name())
 				}
-				wantFiles := []string{"Kite-0.8.0-universal2.dmg", "Kite-0.8.0-universal2.zip", "appcast.json", "SHA256SUMS", "sbom.txt"}
+				wantFiles := []string{"SampleApp-0.8.0-universal2.dmg", "SampleApp-0.8.0-universal2.zip", "appcast.json", "SHA256SUMS", "sbom.txt"}
 				for _, wf := range wantFiles {
 					b, err := os.ReadFile(filepath.Join(relDir, wf))
 					if err != nil || len(b) == 0 {
@@ -403,13 +485,13 @@ exit 0
 				if err := update.VerifyManifest(upPub, m); err != nil {
 					t.Fatalf("appcast.json Ed25519 signature failed VerifyManifest: %v", err)
 				}
-				zipRaw, _ := os.ReadFile(filepath.Join(relDir, "Kite-0.8.0-universal2.zip"))
+				zipRaw, _ := os.ReadFile(filepath.Join(relDir, "SampleApp-0.8.0-universal2.zip"))
 				sum := sha256.Sum256(zipRaw)
 				if m.Version != "0.8.0" || len(m.Artifacts) != 1 || m.Artifacts[0].Size != int64(len(zipRaw)) || m.Artifacts[0].SHA256 != hex.EncodeToString(sum[:]) {
 					t.Fatalf("appcast artifact size/sha256 mismatch with zip: %+v (zip len %d sha %x)", m.Artifacts, len(zipRaw), sum)
 				}
-				if m.Artifacts[0].URL != "https://github.com/amuluze/kite/releases/download/v0.8.0/Kite-0.8.0-universal2.zip" {
-					t.Fatalf("unexpected appcast download URL: %s", m.Artifacts[0].URL)
+				if m.Artifacts[0].URL != "https://github.com/acme/sample-app/releases/download/v0.8.0/SampleApp-0.8.0-universal2.zip" {
+					t.Fatalf("appcast download URL must belong to the app's own repository and slug: %s", m.Artifacts[0].URL)
 				}
 				sumsRaw, _ := os.ReadFile(filepath.Join(relDir, "SHA256SUMS"))
 				if !strings.Contains(string(sumsRaw), "appcast.json") {
@@ -448,11 +530,16 @@ func TestReleasePublishAndPreflightBashGuards(t *testing.T) {
 			ghScript := `#!/bin/sh
 printf '%s\n' "$*" >> "$KITE_GH_TRACE"
 if [ "$1" = "release" ] && [ "$2" = "view" ]; then
-  if [ "$FAKE_GH_RELEASE_EXISTS" = "1" ]; then exit 0; fi
-  exit 1
+  if [ "$FAKE_GH_RELEASE_MODE" = "absent" ]; then exit 1; fi
+  for a in "$@"; do if [ "$a" = "--json" ]; then printf '%s\n' "$FAKE_GH_ASSETS_JSON"; exit 0; fi; done
+  exit 0
 fi
 if [ "$1" = "release" ] && [ "$2" = "create" ]; then
-  touch "$KITE_GH_MARKER"
+  touch "$KITE_GH_CREATE_MARKER"
+  exit 0
+fi
+if [ "$1" = "release" ] && [ "$2" = "upload" ]; then
+  touch "$KITE_GH_UPLOAD_MARKER"
   exit 0
 fi
 exit 0
@@ -462,14 +549,15 @@ exit 0
 			relDir := filepath.Join(workDir, "dist", "release")
 			os.MkdirAll(relDir, 0o755)
 			for _, suffix := range []string{".dmg", ".zip"} {
-				os.WriteFile(filepath.Join(relDir, "Kite-"+version+"-universal2"+suffix), []byte("artifact"), 0o644)
+				os.WriteFile(filepath.Join(relDir, "SampleApp-"+version+"-universal2"+suffix), []byte("artifact"), 0o644)
 			}
 			os.WriteFile(filepath.Join(relDir, "SHA256SUMS"), []byte("sums"), 0o644)
 			os.WriteFile(filepath.Join(relDir, "sbom.txt"), []byte("sbom"), 0o644)
 			os.WriteFile(filepath.Join(relDir, "appcast.json"), []byte("{}"), 0o644)
 
-			marker := filepath.Join(fakeBin, "created.marker")
-			runPub := func(exists string) error {
+			createMarker := filepath.Join(fakeBin, "created.marker")
+			uploadMarker := filepath.Join(fakeBin, "uploaded.marker")
+			runPub := func(mode, assetsJSON string) ([]byte, error) {
 				cmd := exec.Command("bash", "-c", publishScript)
 				cmd.Dir = workDir
 				cmd.Env = []string{
@@ -479,30 +567,73 @@ exit 0
 					"GITHUB_REF=refs/tags/" + tag,
 					"GITHUB_RUN_ID=77",
 					"REPO=amuluze/kite",
+					"APP_SLUG=SampleApp",
 					"KITE_GH_TRACE=" + ghTrace,
-					"KITE_GH_MARKER=" + marker,
-					"FAKE_GH_RELEASE_EXISTS=" + exists,
+					"KITE_GH_CREATE_MARKER=" + createMarker,
+					"KITE_GH_UPLOAD_MARKER=" + uploadMarker,
+					"FAKE_GH_RELEASE_MODE=" + mode,
+					"FAKE_GH_ASSETS_JSON=" + assetsJSON,
 				}
-				return cmd.Run()
+				out, err := cmd.CombinedOutput()
+				return out, err
+			}
+			readTrace := func() string {
+				b, _ := os.ReadFile(ghTrace)
+				return string(b)
 			}
 
-			// Existing release must abort before gh release create.
-			if err := runPub("1"); err == nil {
-				t.Fatal("publish succeeded even though release already existed")
+			// 1. Release already containing binary assets: refuse any create/upload.
+			out, err := runPub("has-assets", `{"assets":[{"name":"SampleApp-`+version+`-universal2.zip"}]}`)
+			if err == nil {
+				t.Fatalf("publish succeeded even though release already has assets: %s", out)
 			}
-			if _, err := os.Stat(marker); !os.IsNotExist(err) {
-				t.Fatal("gh release create was called despite existing release guard")
+			if _, err := os.Stat(createMarker); !os.IsNotExist(err) {
+				t.Fatal("gh release create was called for release with existing assets")
 			}
+			if _, err := os.Stat(uploadMarker); !os.IsNotExist(err) {
+				t.Fatal("gh release upload was called for release with existing assets")
+			}
+			os.Remove(ghTrace)
 
-			if err := runPub("0"); err != nil {
-				t.Fatalf("publish failed for new release %s: %v", tag, err)
+			// 2. Existing source-only Release (0 assets): upload first-time assets without clobber, keep notes.
+			out, err = runPub("empty", `{"assets":[]}`)
+			if err != nil {
+				t.Fatalf("publish failed to upload to existing source-only release %s: %v\n%s", tag, err, out)
 			}
-			b, _ := os.ReadFile(ghTrace)
-			lastLine := ""
-			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
-			lastLine = lines[len(lines)-1]
-			if !strings.Contains(lastLine, "release create "+tag) || strings.Contains(lastLine, "--clobber") || !strings.Contains(lastLine, "appcast.json") {
-				t.Fatalf("unexpected gh release create argv (want release create, appcast.json, no --clobber): %s", lastLine)
+			if _, err := os.Stat(createMarker); !os.IsNotExist(err) {
+				t.Fatal("gh release create must not be called for an already existing release")
+			}
+			if _, err := os.Stat(uploadMarker); err != nil {
+				t.Fatalf("expected gh release upload for existing source-only release: %v", err)
+			}
+			trace := readTrace()
+			foundUpload := false
+			for _, ln := range strings.Split(strings.TrimSpace(trace), "\n") {
+				if strings.Contains(ln, "--clobber") {
+					t.Fatalf("publish must never pass --clobber: %s", ln)
+				}
+				if strings.Contains(ln, "release upload "+tag) && strings.Contains(ln, "SampleApp-"+version+"-universal2.zip") && strings.Contains(ln, "appcast.json") {
+					foundUpload = true
+				}
+			}
+			if !foundUpload {
+				t.Fatalf("expected release upload argv with slugged zip and appcast.json: %s", trace)
+			}
+			os.Remove(ghTrace)
+			os.Remove(uploadMarker)
+
+			// 3. No existing Release: create it with assets and prerelease flag when needed.
+			out, err = runPub("absent", `{"assets":[]}`)
+			if err != nil {
+				t.Fatalf("publish failed for new release %s: %v\n%s", tag, err, out)
+			}
+			if _, err := os.Stat(uploadMarker); !os.IsNotExist(err) {
+				t.Fatal("gh release upload must not run when release was just created")
+			}
+			lines := strings.Split(strings.TrimSpace(readTrace()), "\n")
+			lastLine := lines[len(lines)-1]
+			if !strings.Contains(lastLine, "release create "+tag) || strings.Contains(lastLine, "--clobber") || !strings.Contains(lastLine, "appcast.json") || !strings.Contains(lastLine, "SampleApp-"+version+"-universal2.zip") {
+				t.Fatalf("unexpected gh release create argv: %s", lastLine)
 			}
 			if tag == "v0.8.0-alpha.1" && !strings.Contains(lastLine, "--prerelease") {
 				t.Fatalf("prerelease tag missing --prerelease flag: %s", lastLine)
@@ -515,20 +646,24 @@ exit 0
 
 	if jqErr == nil {
 		cases := []struct {
-			name        string
-			tag         string
-			ancestor    string
-			readmeMatch bool
-			ciStatus    string
-			releaseView string
-			wantOK      bool
+			name           string
+			tag            string
+			ancestor       string
+			readmeMatch    bool
+			readmeCheckOff bool
+			ciStatus       string
+			releaseView    string
+			assetsJSON     string
+			wantOK         bool
 		}{
-			{"happy path", "v0.8.0", "ok", true, "success", "absent", true},
-			{"non semver tag rejected", "vlatest", "ok", true, "success", "absent", false},
-			{"tag not ancestor of main rejected", "v0.8.0", "no", true, "success", "absent", false},
-			{"README version mismatch rejected", "v0.8.0", "ok", false, "success", "absent", false},
-			{"go CI failure rejected", "v0.8.0", "ok", true, "failure", "absent", false},
-			{"existing release rejected", "v0.8.0", "ok", true, "success", "exists", false},
+			{"happy path", "v0.8.0", "ok", true, false, "success", "absent", `{"assets":[]}`, true},
+			{"non semver tag rejected", "vlatest", "ok", true, false, "success", "absent", `{"assets":[]}`, false},
+			{"tag not ancestor of main rejected", "v0.8.0", "no", true, false, "success", "absent", `{"assets":[]}`, false},
+			{"README version mismatch rejected", "v0.8.0", "ok", false, false, "success", "absent", `{"assets":[]}`, false},
+			{"README version check disabled by env", "v0.8.0", "ok", false, true, "success", "absent", `{"assets":[]}`, true},
+			{"go CI failure rejected", "v0.8.0", "ok", true, false, "failure", "absent", `{"assets":[]}`, false},
+			{"existing empty source-only release allowed", "v0.8.0", "ok", true, false, "success", "exists", `{"assets":[]}`, true},
+			{"existing release with assets rejected", "v0.8.0", "ok", true, false, "success", "exists", `{"assets":[{"name":"app.zip"}]}`, false},
 		}
 		for _, tc := range cases {
 			t.Run("preflight "+tc.name, func(t *testing.T) {
@@ -547,8 +682,9 @@ if [ "$1" = "api" ]; then
   exit 0
 fi
 if [ "$1" = "release" ] && [ "$2" = "view" ]; then
-  if [ "$FAKE_GH_RELEASE_VIEW" = "exists" ]; then exit 0; fi
-  exit 1
+  if [ "$FAKE_GH_RELEASE_VIEW" != "exists" ]; then exit 1; fi
+  for a in "$@"; do if [ "$a" = "--json" ]; then printf '%s\n' "$FAKE_GH_ASSETS_JSON"; exit 0; fi; done
+  exit 0
 fi
 exit 0
 `
@@ -572,6 +708,10 @@ exit 0
 					"FAKE_GIT_ANCESTOR=" + tc.ancestor,
 					"FAKE_CI_GO_STATUS=" + tc.ciStatus,
 					"FAKE_GH_RELEASE_VIEW=" + tc.releaseView,
+					"FAKE_GH_ASSETS_JSON=" + tc.assetsJSON,
+				}
+				if tc.readmeCheckOff {
+					cmd.Env = append(cmd.Env, "README_VERSION_CHECK=0")
 				}
 				out, err := cmd.CombinedOutput()
 				if (err == nil) != tc.wantOK {

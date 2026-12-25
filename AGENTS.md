@@ -1,6 +1,6 @@
 # Kite
 
-纯 Go、无 cgo 的 macOS 原生桌面框架：MyGo 1.0 的 one-time views + signals，加 Viva 的类型化组件与 CPU 兜底绘制。
+纯 Go、无 cgo 的 macOS 原生桌面框架：MyGo 1.0 beta 的 one-time views + signals，加 Viva 风格的链式组件外观与主题 token，由 Kite 自身的纯 purego AppKit 桥和 CoreGraphics/CoreText CPU 路径绘制。
 
 ## 摘要
 
@@ -107,7 +107,7 @@ npm run doc:check    # 门禁自测 + 源级对账 + 类型检查 + 构建 + 站
 ## 关键约束
 
 - **无 cgo**：源码禁止 `import "C"`；构建与测试必须 `CGO_ENABLED=0` 通过。`purego/internal/fakecgo` 是 purego 的纯 Go 兼容层，不是 cgo。
-- **macOS 原生主线程**：`NewApp` 锁定调用 goroutine 到主线程；`NewWindow`、`Run` 必须在主线程调用；UI 状态写入与事件处理当前按主线程单线程模型设计。
+- **macOS 原生主线程**：`NewApp` 必须在初始 OS 主线程（主 goroutine）调用，守卫通过后才 `LockOSThread`；非初始线程调用不会触碰 AppKit，后续 `NewWindow`、`Run` 返回错误。`NewWindow`、`Run` 必须在主线程调用；UI 状态写入与事件处理当前按主线程单线程模型设计。
 - **视图只运行一次**：视图函数不得在重绘时重复执行；结构变化用 `Show`（或后续动态组件），属性变化用 `Signal`/`Memo`/`Bind`。
 - **单一场景语言**：`ui` 跨平台，只通过 `Scene` 与回调接口与后端交互；不要在 `ui` 引入 macOS 依赖。
 - **主题唯一来源**：全局颜色/圆角/字号默认值来自 `ui/theme.go` 与 `ui/style.go`；示例不得散落第二套主色。
@@ -118,4 +118,4 @@ npm run doc:check    # 门禁自测 + 源级对账 + 类型检查 + 构建 + 站
 
 ## 发布与版本
 
-当前源码版本与最新已发布正式 tag 为 `v1.1.0`（1.0 后首个 minor：新增 `ui.Grid` 等宽网格与 G8 API 冻结基线门禁；`v1.0.0` 为上一正式版，`v1.0.0-rc.1` 为已发布预发布候选，首发公开 tag 为 `v0.1.0`；沿用 2026-12-24 未验证/未执行非关键边界签字豁免并写入 Release Notes），采用 Apache License 2.0（见 `LICENSE`）。分发形式以源码与 Go module 为基础；仓库已内置 `kite build`（hardened runtime/timestamp/entitlements、Info.plist 合并、默认 `LSMinimumSystemVersion=12.0`、真实 icns 校验与 rename+备份回滚严格原子替换）、`kite dmg`（HFS+/APFS DMG 与 `/Applications` 链接）、`kite notarize`（keychain profile 或 App Store Connect API Key，拒绝明文 `--password`，有界 `notarytool` 提交/wait/info Accepted/stapler/spctl 链路与 submission ID 续查）以及 `.github/workflows/release.yml`（`push` tag 且通过 preflight 与 dry-run 后使用 GitHub Environment `release` 签名公证发布，手动 `workflow_dispatch` 只跑无证书 dry-run）。没有 Apple Developer ID 证书和公证凭据的环境只能标 `不可验证`，不得把伪工具契约测试写成真实公证通过；自动更新由显式 opt-in 独立包 `update/` 提供（Ed25519 appcast 与纯 Go helper 回滚），`release.yml` 用 `UPDATE_ED25519_PRIVATE_KEY`/`UPDATE_ED25519_PUBLIC_KEY` secrets 签名 `appcast.json`；正式版固定 appcast 地址用 `releases/latest/download/appcast.json`（只解析非预发布 Release），预发布 RC 演练钉住版本 Release URL。自 `v1.0.0-rc.1` 起非安全/数据损坏缺陷不改稳定导出签名，`Experimental:` 符号除外。1.0 迁移与四态矩阵见 `website/src/content/docs/docs/stability.md`。后续 P1–P3 版本迭代方案见 `.plans/roadmap-v0-2-v1.md`。
+当前源码版本与最新已发布正式 tag 为 `v1.1.0`（1.0 后首个 minor：新增 `ui.Grid` 等宽网格与 G8 API 冻结基线门禁；`v1.0.0` 为上一正式版，`v1.0.0-rc.1` 为已发布预发布候选，首发公开 tag 为 `v0.1.0`；沿用 2026-12-24 未验证/未执行非关键边界签字豁免并写入 Release Notes），采用 Apache License 2.0（见 `LICENSE`）。分发形式以源码与 Go module 为基础；仓库已内置 `kite build`（hardened runtime/timestamp/entitlements、Info.plist 合并、默认 `LSMinimumSystemVersion=12.0`、真实 icns 校验与 rename+备份回滚严格原子替换）、`kite dmg`（HFS+/APFS DMG 与 `/Applications` 链接）、`kite notarize`（keychain profile 或 App Store Connect API Key，拒绝明文 `--password`，有界 `notarytool` 提交/wait/info Accepted/stapler/spctl 链路与 submission ID 续查）以及 `.github/workflows/release.yml`（`push` tag 通过 preflight 后运行真实无证书 universal2 `dry-run`；只有仓库 Variable `KITE_SIGNED_RELEASE=true` 且 push tag 时才进入 GitHub Environment `release` 的 `build-signed` 签名公证发布，手动 `workflow_dispatch` 只跑无证书 dry-run）。preflight 与 publish 均拒绝覆盖已有任意资产的 Release，但允许向 0 资产的纯源码 Release 首次上传产物（`gh release upload`，无 `--clobber`，不改既有 Release Notes）。没有 Apple Developer ID 证书和公证凭据的环境只能标 `不可验证`，不得把伪工具契约测试写成真实公证通过；自动更新由显式 opt-in 独立包 `update/` 提供（Ed25519 appcast 与纯 Go helper 回滚；helper 安装前校验 `0600` job 文件/`0700` 目录与路径边界，并在同卷暂存后按目标旧包签名身份复核 staged 包的 codesign、TeamID/ad-hoc 与 BundleID），`release.yml` 用 `UPDATE_ED25519_PRIVATE_KEY`/`UPDATE_ED25519_PUBLIC_KEY` secrets 为所配置的应用 `APP_PACKAGE` 签名生成 `appcast.json`；应用固定 appcast 地址用**该应用自身仓库**的 `releases/latest/download/appcast.json`（只解析非预发布 Release；框架仓 `amuluze/kite` 默认只发源码 Release，不提供框架的 appcast），预发布 RC 演练钉住版本 Release URL。自 `v1.0.0-rc.1` 起非安全/数据损坏缺陷不改稳定导出签名，`Experimental:` 符号除外。1.0 迁移与四态矩阵见 `website/src/content/docs/docs/stability.md`。后续 P1–P3 版本迭代方案见 `.plans/roadmap-v0-2-v1.md`。

@@ -1,10 +1,10 @@
 // Package ui is Kite's architecture-independent native UI toolkit.
 //
-// The programming model follows MyGo 1.0: a view is a Go function that runs
+// The programming model follows MyGo 1.0 beta: a view is a Go function that runs
 // once, builds elements, and binds element properties to signals. State lives
 // in signals and memos; setters and effects run exactly the bindings that read
-// what changed. Components and styles follow Viva's typed, reflection-free
-// style.
+// what changed. Components use builder functions with chainable Attr styles
+// without reflection-driven view or stylesheet parsing.
 package ui
 
 import "fmt"
