@@ -610,6 +610,10 @@ func (ls *listState[T, K]) paintListFocusRing(n *Node, s *Scene) {
 // <= 0 are ignored. Only affects List containers (created by List); other nodes
 // are unchanged. Fixed row height gives O(1) offsets and exact scrollbar extent.
 func (n *Node) RowHeight(h float64) *Node {
+	if n != nil && n.inter != nil && n.inter.innerList != nil && n.listData() == nil {
+		n.inter.innerList.RowHeight(h)
+		return n
+	}
 	ls := listConfigOf(n)
 	if ls == nil || h <= 0 || ls.rowHeightValue() == h {
 		return n

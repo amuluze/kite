@@ -151,6 +151,14 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | [Show](/components/show/) | `func Show[V BoolValue](cond V, then func(), otherwise ...func()) *Node` | 条件渲染分支。 |
 | [Each](/components/each/) | `func Each[T comparable, K comparable, V ListValue[T]](items V, key func(T) K, row func(T)) *Node` | 键控动态列表：列表变化时保留未变 key 的行、重建同 key 变化项、移除并释放消失行；items 可为切片、函数、Signal 或 Memo（T 要求 comparable）。 |
 | [List](/components/list/) | `func List[T any, K comparable, V ListValue[T]](items V, key func(T) K, row func(ListRow[T])) *Node` | 固定行高虚拟列表（内部为 `kindScroll` 容器）：只挂载视口相交行 + `overscan` 行，离开行销毁 owner；`T` 不要求 comparable，同 key 行保留节点并原地更新 `Index`/`Item` 信号；`items` 切片只读使用、不做每次通知全量拷贝。 |
+| [Splitter](/components/splitter/) | `func Splitter(dir Direction, first, second *Node, ratio *Signal[float64]) *Node` · `func (n *Node) MinPane(minFirst, minSecond float64) *Node` | 两栏可拖拽/键盘调整比例的分栏容器（Experimental）。 |
+| [RadioGroup](/components/radio-group/) | `func RadioGroup(options any, selected *Signal[string]) *Node` · `func (n *Node) RadioDirection(dir Direction) *Node` | 互斥单选组，roving tabindex 整组一个 Tab 停靠点（Experimental）。 |
+| [Combobox](/components/combobox/) | `func Combobox(options any, selected *Signal[string]) *Node` | 可输入子串过滤的单选下拉输入框，窗口级虚拟列表浮层（Experimental）。 |
+| [Table](/components/table/) | `func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[K]) *Node` · `func (n *Node) TableSort(column int, descending ...bool) *Node` | 按权重分列、可排序表头与 key 选中的虚拟表格（Experimental，详见 [Table](/components/table/)）。 |
+| [Tree](/components/tree/) | `func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, key func(T) K, label func(T) string, selected *Signal[K]) *Node` · `func (n *Node) ExpandAll() *Node` · `func (n *Node) CollapseAll() *Node` | 拍平可见行的虚拟化树视图与全展开/收起方法（Experimental）。 |
+| [Tooltip](/components/tooltip/) | `func (n *Node) Tooltip(text string) *Node` · `func (n *Node) TooltipDelay(d time.Duration) *Node` | 任意节点可挂载的悬停延迟提示气泡，窗口级绘制且鼠标穿透（Experimental）。 |
+| [FormField](/components/form-field/) | `func FormField(label string, control *Node) *Node` · `func (n *Node) FieldHelp(help any) *Node` · `func (n *Node) FieldError(err any) *Node` | 标签 + 控件 + 帮助/错误提示字段容器（Experimental）。 |
+| [Title](/components/text/) | `func Title[V StringValue](v V) *Node` | 页面标题文本，默认 `FontSizeTitle` 与 Bold（Experimental）。 |
 
 ## 通用节点方法
 
@@ -313,7 +321,24 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | 包 | 符号 | 精确签名 | 说明 |
 | --- | --- | --- | --- |
 | `github.com/amuluze/kite` | `FormModalHandle.Engine` | `func (h *FormModalHandle) Engine() *ui.Engine` | Experimental: direct child engine handle is exposed mainly for testing and white-box control. |
+| `github.com/amuluze/kite/ui` | `TableColumn` | `type TableColumn[T any] struct { Title string; Weight float64; Value func(T) string; Less func(a, b T) bool; Sortable bool }` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Combobox` | `func Combobox(options any, selected *Signal[string]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `FormField` | `func FormField(label string, control *Node) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `RadioGroup` | `func RadioGroup(options any, selected *Signal[string]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Splitter` | `func Splitter(dir Direction, first, second *Node, ratio *Signal[float64]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Table` | `func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[K]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Title` | `func Title[V StringValue](v V) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Tree` | `func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, key func(T) K, label func(T) string, selected *Signal[K]) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Canvas.CachedPath` | `func (c *Canvas) CachedPath(key string, build func() Path) Path` | Experimental: cache key semantics and eviction limits are not part of the 1.0 frozen contract. |
+| `github.com/amuluze/kite/ui` | `Node.CollapseAll` | `func (n *Node) CollapseAll() *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.ExpandAll` | `func (n *Node) ExpandAll() *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.FieldError` | `func (n *Node) FieldError(err any) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.FieldHelp` | `func (n *Node) FieldHelp(help any) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.MinPane` | `func (n *Node) MinPane(minFirst, minSecond float64) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.RadioDirection` | `func (n *Node) RadioDirection(dir Direction) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.TableSort` | `func (n *Node) TableSort(column int, descending ...bool) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.Tooltip` | `func (n *Node) Tooltip(text string) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
+| `github.com/amuluze/kite/ui` | `Node.TooltipDelay` | `func (n *Node) TooltipDelay(d time.Duration) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/update` | `EncodeManifestJSON` | `func EncodeManifestJSON(m Manifest) ([]byte, error)` | Experimental: convenience serializer; callers can use encoding/json on Manifest directly. |
 {/* END EXPERIMENTAL API */}
 

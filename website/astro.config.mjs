@@ -67,6 +67,7 @@ export default defineConfig({
                 'components/divider',
                 'components/spacer',
                 'components/scroll',
+                'components/splitter',
               ],
             },
             {
@@ -75,7 +76,7 @@ export default defineConfig({
             },
             {
               label: '操作',
-              items: ['components/button', 'components/tabs'],
+              items: ['components/button', 'components/tabs', 'components/tooltip'],
             },
             {
               label: '表单',
@@ -85,10 +86,17 @@ export default defineConfig({
                 'components/checkbox',
                 'components/switch',
                 'components/select',
+                'components/combobox',
+                'components/radio-group',
                 'components/slider',
                 'components/progress',
                 'components/color-picker',
+                'components/form-field',
               ],
+            },
+            {
+              label: '数据',
+              items: ['components/table', 'components/tree'],
             },
             {
               label: '绘制与图像',
