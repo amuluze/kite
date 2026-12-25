@@ -84,6 +84,38 @@ type nodeInteraction struct {
 	imgSmoothingSet    bool
 	pathCache          map[string]cachedPathEntry
 	trans              *nodeTransitionState
+
+	// Custom widget extension hooks (used by priority-1 widgets without adding
+	// more Kind values or widening Node).
+	placeFn     func(e *Engine, n *Node, cr Rect)
+	measureFn   func(e *Engine, n *Node, maxW, maxH float64) (w, h float64, ok bool)
+	innerList   *Node              // inner virtual List for RowHeight forwarding (Table/Tree)
+	widgetState any                // per-widget controller state owned by the widget's closure/owner
+	tooltip     *tooltipController // Tooltip state (separate so Tooltip works on any widget)
+
+	cursorSet  bool
+	cursorKind CursorKind
+
+	roles nodeWidgetRoles
+
+	// Window-level overlay layer state.
+	overlayLayerRoot   bool
+	overlayPanel       bool
+	overlayPassthrough bool
+	overlayEntry       *overlayEntry
+
+	// Radio option callbacks installed by RadioGroup's builder.
+	radioActivate func()
+	radioKey      KeyHandler
+}
+
+type nodeWidgetRoles struct {
+	fontRole        uint8 // 0 body, 1 caption (FontSizeCaption), 2 title (FontSizeTitle)
+	gapSpaceXS      bool
+	marginBottomLG  bool
+	paddingYSpaceXS bool
+	radiusLarge     bool
+	errorFg         bool
 }
 
 func (n *Node) ensureInter() *nodeInteraction {
@@ -326,6 +358,9 @@ func (e *Engine) releasePointerCapture() {
 // It runs the full CancelActiveGestures cleanup.
 func (e *Engine) HandleFocusLoss() {
 	e.CancelActiveGestures()
+	if e != nil {
+		e.dismissAllOverlays(overlayDismissFocusLoss)
+	}
 }
 
 // CancelActiveGestures cancels all in-progress pointer presses, drags (slider,

@@ -17,6 +17,10 @@ func cursorObjectForKind(kind ui.CursorKind) id {
 		return send(cls, "IBeamCursor")
 	case ui.CursorPointingHand:
 		return send(cls, "pointingHandCursor")
+	case ui.CursorResizeLeftRight:
+		return send(cls, "resizeLeftRightCursor")
+	case ui.CursorResizeUpDown:
+		return send(cls, "resizeUpDownCursor")
 	default:
 		return send(cls, "arrowCursor")
 	}

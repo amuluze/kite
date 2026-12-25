@@ -59,6 +59,17 @@ ui.Column().Width(240).Gap(6).Children(func() {
 - Textf 的插值遵循 fmt 规则：%d、%s、%.0f、%v 都可用；信号与 memo 通过 Format 方法被读取并自动订阅。
 - 若需要复杂字符串拼接，可传入函数：ui.Text(func() string { return ... })，函数内读取的信号会被追踪。
 
+## 页面标题 Title
+
+`Title(v)` 是语义化的页面标题 `Text`：默认字号取 `Metrics.FontSizeTitle`（26 pt）、字重 `WeightBold`、颜色随主题 `Text`，输入接受与 `Text` 相同的 `StringValue`（字符串、函数、Signal 或 Memo）。未显式调用 `.FontSize` 时，`SetTheme` 修改 `Metrics.FontSizeTitle` 会同步更新标题字号；显式 `.FontSize(...)` 覆盖优先。`Title` 当前以 `Experimental:` 标注，不纳入 1.0 冻结基线。
+
+```go
+title := ui.NewSignal("Workspace settings")
+ui.Column().Gap(12).Children(func() {
+	ui.Title(title)
+})
+```
+
 ## API
 
 ### 函数
@@ -67,6 +78,7 @@ ui.Column().Width(240).Gap(6).Children(func() {
 | --- | --- | --- |
 | Text | `func Text[V StringValue](v V) *Node` | 创建单行文本；接受 string、func() string、*Signal[string] 或 *Memo[string]。 |
 | Textf | `func Textf(format string, args ...any) *Node` | 使用 fmt.Sprintf 格式化文本，参数中的信号/memo 会被追踪。 |
+| Title | `func Title[V StringValue](v V) *Node` | 创建页面标题文本（默认 FontSizeTitle 26 pt、Bold；Experimental）。 |
 
 ### 方法与样式
 

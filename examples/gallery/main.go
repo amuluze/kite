@@ -4,6 +4,7 @@ package main
 
 import (
 	"log"
+	"strconv"
 	"strings"
 
 	"github.com/amuluze/kite"
@@ -24,6 +25,11 @@ type galleryState struct {
 	innerTab      *ui.Signal[string]
 	dropped       *ui.Signal[string]
 	accent        *ui.Signal[ui.Color]
+	size          *ui.Signal[string]
+	city          *ui.Signal[string]
+	splitRatio    *ui.Signal[float64]
+	pkgSel        *ui.Signal[string]
+	nodeSel       *ui.Signal[string]
 }
 
 func newGalleryState() *galleryState {
@@ -42,6 +48,11 @@ func newGalleryState() *galleryState {
 		innerTab:      ui.NewSignal("General"),
 		dropped:       ui.NewSignal("尚未拖入文件"),
 		accent:        ui.NewSignal(ui.Hex("#007AFF")),
+		size:          ui.NewSignal("Medium"),
+		city:          ui.NewSignal("Shanghai"),
+		splitRatio:    ui.NewSignal(0.45),
+		pkgSel:        ui.NewSignal("ui"),
+		nodeSel:       ui.NewSignal(""),
 	}
 	s.partial = ui.NewMemo(func() bool {
 		n := 0
@@ -66,12 +77,12 @@ func galleryView(s *galleryState, builds *int) func() {
 		}
 		ui.Column().Fill().Pad(20).Gap(14).Children(func() {
 			ui.Row().FillWidth().Align(ui.AlignCenter).Gap(12).Children(func() {
-				ui.Text("Kite Gallery").FontSize(24).Bold()
+				ui.Title("Kite Gallery")
 				ui.Spacer()
 				ui.Textf("链接点击: %d", s.linkClicks).Key("link-count").FontSize(13).Foreground(ui.ThemeMuted)
 			})
 
-			ui.Tabs([]string{"controls", "text", "layout"}, s.tab).Key("tabs").FillWidth()
+			ui.Tabs([]string{"controls", "text", "layout", "tools"}, s.tab).Key("tabs").FillWidth()
 
 			ui.Show(func() bool { return s.tab.Get() == "controls" }, func() {
 				ui.Column().FillWidth().Gap(14).Children(func() {
@@ -145,6 +156,10 @@ func galleryView(s *galleryState, builds *int) func() {
 				})
 			})
 
+			ui.Show(func() bool { return s.tab.Get() == "tools" }, func() {
+				galleryToolsShowcase(s)
+			})
+
 			ui.Show(func() bool { return s.tab.Get() == "layout" }, func() {
 				ui.Column().FillWidth().Gap(12).Children(func() {
 					ui.Text("横向滚动与上下文菜单（在卡片上右键）").FontSize(13).Foreground(ui.ThemeMuted)
@@ -171,6 +186,68 @@ func galleryView(s *galleryState, builds *int) func() {
 			})
 		})
 	}
+}
+
+type galleryPkgRow struct {
+	Name string
+	Rows int
+	Info string
+}
+
+type galleryTreeNode struct {
+	id    string
+	label string
+	kids  []galleryTreeNode
+}
+
+// galleryToolsShowcase demonstrates the priority-1 components: Splitter, Table,
+// Tree, RadioGroup, Combobox, FormField validation/help and Tooltip.
+func galleryToolsShowcase(s *galleryState) *ui.Node {
+	rows := []galleryPkgRow{
+		{Name: "ui", Rows: 21009, Info: "signals + layout"},
+		{Name: "bundle", Rows: 3400, Info: "app / dmg packaging"},
+		{Name: "update", Rows: 2900, Info: "ed25519 updater"},
+		{Name: "macos", Rows: 5200, Info: "purego bridge"},
+	}
+	columns := []ui.TableColumn[galleryPkgRow]{
+		{Title: "包", Weight: 2, Sortable: true, Value: func(r galleryPkgRow) string { return r.Name }},
+		{Title: "行数", Weight: 1, Sortable: true, Value: func(r galleryPkgRow) string { return strconv.Itoa(r.Rows) }, Less: func(a, b galleryPkgRow) bool { return a.Rows < b.Rows }},
+		{Title: "职责", Weight: 2, Value: func(r galleryPkgRow) string { return r.Info }},
+	}
+	return ui.Column().FillWidth().Gap(12).Children(func() {
+		ui.Text("分栏 · 表格 · 树 · 表单与浮层（优先级 1 组件，Experimental）").FontSize(13).Bold()
+		left := ui.Table(columns, rows, func(r galleryPkgRow) string { return r.Name }, s.pkgSel).Height(220).FillWidth()
+		right := ui.Tree([]galleryTreeNode{
+			{id: "ui", label: "ui", kids: []galleryTreeNode{
+				{id: "ui/core", label: "engine.go"},
+				{id: "ui/list", label: "list.go"},
+			}},
+			{id: "docs", label: "website", kids: []galleryTreeNode{
+				{id: "docs/guide", label: "components.md"},
+			}},
+		}, func(n galleryTreeNode) []galleryTreeNode { return n.kids }, func(n galleryTreeNode) string { return n.id }, func(n galleryTreeNode) string { return n.label }, s.nodeSel).
+			Height(220).FillWidth()
+		ui.Splitter(ui.Horizontal, left, right, s.splitRatio).Key("tools-split").Width(780).Height(220).MinPane(160, 160)
+		ui.Row().FillWidth().Gap(28).Children(func() {
+			ui.FormField("尺寸档位", ui.RadioGroup([]string{"Small", "Medium", "Large"}, s.size).Key("size-radio")).
+				FieldHelp("方向键循环切换，Tab 离开整组")
+			ui.Column().Width(290).Gap(4).Children(func() {
+				ui.FormField("城市（输入过滤）", ui.Combobox([]string{"Shanghai", "Shenzhen", "Suzhou", "Hangzhou", "Beijing", "Chengdu"}, s.city).Key("city-combo").Width(260)).
+					FieldHelp("点箭头或输入文字过滤，Enter 提交").
+					FieldError(func() string {
+						if len([]rune(strings.TrimSpace(s.city.Get()))) < 2 {
+							return "城市名称至少 2 个字符。"
+						}
+						return ""
+					})
+				ui.Row().Align(ui.AlignCenter).Gap(12).Children(func() {
+					ui.Button("悬停查看提示").Key("tip-btn").Tooltip("组合组件也会复用同一套主题 token 与弹层。")
+					ui.Textf("split=%.2f", s.splitRatio).FontSize(12).Foreground(ui.ThemeMuted)
+				})
+			})
+		})
+		ui.Textf("表选中: %s · 树选中: %s · 档位: %s", s.pkgSel, s.nodeSel, s.size).FontSize(12).Foreground(ui.ThemeMuted)
+	})
 }
 
 // v06DrawShowcase renders the v0.6 primitives: precompiled Path icons, Canvas

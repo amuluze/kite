@@ -38,6 +38,10 @@ type Engine struct {
 	built bool
 	owner *owner
 
+	overlayLayer     *Node // window-level floating overlay layer, last child of root
+	overlayHoverHook func()
+	overlayPressHook func()
+
 	width, height float64
 	textMeasure   TextMeasurer
 	textCache     map[textKey]TextMetrics
@@ -153,6 +157,9 @@ func (e *Engine) setThemeSnapshot(th *Theme) {
 	metricsChanged := e.theme == nil || e.theme.Metrics != th.Metrics
 	e.theme = th
 	traverse(e.root, func(n *Node) { n.applyTheme(th) })
+	if e.overlayLayer != nil {
+		traverse(e.overlayLayer, func(n *Node) { n.applyTheme(th) })
+	}
 	if metricsChanged {
 		e.measureEpoch++
 		e.markAllLayoutDirty()
@@ -270,6 +277,7 @@ func (e *Engine) ensureBuilt() {
 		}()
 	}()
 	e.view()
+	e.initOverlayLayer()
 	e.built = true
 	completed = true
 }
@@ -326,6 +334,11 @@ func (e *Engine) LastScene() Scene { return e.scene }
 // --- pointer input ---
 
 func (e *Engine) hitTest(x, y float64) *Node {
+	if e.overlayLayer != nil && len(e.overlayLayer.children) > 0 {
+		if h := hitNodeMat(e.overlayLayer, x, y, IdentityTransform()); h != nil {
+			return h
+		}
+	}
 	return hitNode(e.root, x, y)
 }
 
@@ -345,12 +358,15 @@ func hitNodeMat(n *Node, x, y float64, mat AffineTransform) *Node {
 	if n.kind == kindScroll && !n.contentRect().Contains(lx, ly) {
 		return nil
 	}
+	if n.inter != nil && n.inter.overlayPassthrough {
+		return nil
+	}
 	for i := len(n.children) - 1; i >= 0; i-- {
 		if h := hitNodeMat(n.children[i], x, y, mn); h != nil {
 			return h
 		}
 	}
-	if n.interactive() && n.abs.Contains(lx, ly) {
+	if (n.interactive() || (n.inter != nil && n.inter.overlayPanel)) && n.abs.Contains(lx, ly) {
 		return n
 	}
 	return nil
@@ -436,6 +452,7 @@ func (e *Engine) setHovered(n *Node) {
 			next[i].onHover(true)
 		}
 	}
+	e.onHoverChainChanged()
 	e.invalidateNow()
 }
 
@@ -564,6 +581,7 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 		return
 	}
 	e.textSelMode = 0
+	e.onPointerDownOverlays(x, y)
 	if e.beginScrollbarDrag(x, y) {
 		// Scrollbar presses are chrome interactions: do not focus, press or
 		// click underlying content controls.
@@ -579,6 +597,10 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 	}
 	e.releasePointerCapture()
 	if capNode := e.bubblePointerDown(hit, x, y, button, clickCount, mods); capNode != nil {
+		if capNode.detached || !nodeAttached(e.root, capNode) {
+			e.invalidateNow()
+			return
+		}
 		e.pointerCapture = capNode
 		capNode.setPressFlag(true)
 		e.pressed = nil
@@ -604,7 +626,9 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 		}
 		e.dragText = hit
 	case kindText, kindWrap:
-		e.setFocused(hit)
+		if !(nodeInOverlayPanel(hit) && !hit.focusable()) {
+			e.setFocused(hit)
+		}
 		if !hit.textSelectable {
 			break
 		}
@@ -627,7 +651,7 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 		e.setHovered(hit)
 		e.invalidateNow()
 		return
-	case kindButton, kindCheckbox, kindSwitch:
+	case kindButton, kindCheckbox, kindRadio, kindSwitch:
 		e.setFocused(hit)
 	case kindTabs:
 		if len(hit.options) == 0 {
@@ -680,7 +704,7 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 	default:
 		if hit.focusable() {
 			e.setFocused(hit)
-		} else {
+		} else if !nodeInOverlayPanel(hit) {
 			e.setFocused(nil)
 		}
 	}
@@ -793,6 +817,9 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 	if inside && !upConsumed {
 		if p.kind == kindCheckbox || p.kind == kindSwitch {
 			e.toggleCheckbox(p)
+		}
+		if p.kind == kindRadio && p.inter != nil && p.inter.radioActivate != nil {
+			p.inter.radioActivate()
 		}
 		if p.onClick != nil {
 			p.onClick()
@@ -1353,6 +1380,10 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 			return
 		}
 	}
+	if ev.Key == "Escape" && e.dismissOverlaysForEscape() {
+		e.invalidateNow()
+		return
+	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
 		if n != nil && !n.effectiveDisabled() {
@@ -1475,6 +1506,11 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 				}
 			case kindColorPicker:
 				if e.handleColorPickerKey(n, ev) {
+					return
+				}
+			case kindRadio:
+				if n.inter != nil && n.inter.radioKey != nil && n.inter.radioKey(ev) {
+					e.invalidateNow()
 					return
 				}
 			case kindScroll:

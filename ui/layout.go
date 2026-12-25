@@ -15,6 +15,7 @@ const unconstrainedMain = math.MaxFloat64 / 4
 
 func (e *Engine) layout() {
 	e.ensureBuilt()
+	e.prepareOverlays()
 	e.layoutDirty = false
 	e.paintDirty = true
 	e.layoutGen++
@@ -30,6 +31,7 @@ func (e *Engine) layout() {
 	// The synthetic root always fills the window and stacks top-level
 	// widgets vertically, stretching their cross axis.
 	e.placeTree(e.root, Rect{X: 0, Y: 0, W: e.width, H: e.height})
+	e.placeOverlayLayer()
 }
 
 // placeTree updates the dirty part of the tree. Clean subtrees are skipped when
@@ -49,6 +51,11 @@ func (e *Engine) placeTree(n *Node, r Rect) {
 	e.layoutVisits++
 	n.abs = r
 	n.layoutDirty = false
+	if n.inter != nil && n.inter.placeFn != nil {
+		n.inter.placeFn(e, n, n.contentRect())
+		syncDynamicGroupBounds(n)
+		return
+	}
 	if n.kind == kindTextArea {
 		e.syncTextAreaScroll(n, n.textRevealCaret)
 		n.textRevealCaret = false
@@ -73,20 +80,36 @@ func (e *Engine) placeTree(n *Node, r Rect) {
 // and Gap. Nodes without dynamic children return their original slice unchanged.
 func layoutChildren(n *Node) []*Node {
 	direct := n.children
+	needsFilter := false
 	for _, c := range direct {
-		if c.kind == kindDynamic {
-			out := n.layoutKids[:0]
-			for _, child := range direct {
-				out = appendFlattened(out, child)
-			}
-			n.layoutKids = out
-			return out
+		if c.kind == kindDynamic || isOverlayLayerRoot(c) {
+			needsFilter = true
+			break
 		}
 	}
-	return direct
+	if !needsFilter {
+		return direct
+	}
+	return filterLayoutChildren(n, direct)
+}
+
+func isOverlayLayerRoot(n *Node) bool {
+	return n != nil && n.inter != nil && n.inter.overlayLayerRoot
+}
+
+func filterLayoutChildren(n *Node, direct []*Node) []*Node {
+	out := n.layoutKids[:0]
+	for _, child := range direct {
+		out = appendFlattened(out, child)
+	}
+	n.layoutKids = out
+	return out
 }
 
 func appendFlattened(out []*Node, c *Node) []*Node {
+	if isOverlayLayerRoot(c) {
+		return out
+	}
 	if c.kind == kindDynamic {
 		for _, child := range c.children {
 			out = appendFlattened(out, child)
@@ -174,6 +197,16 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		return n.measured
 	}
 	var w, h float64
+	if n.inter != nil && n.inter.measureFn != nil {
+		if mw, mh, ok := n.inter.measureFn(e, n, maxW, maxH); ok {
+			w, h = mw+n.padX(), mh+n.padY()
+			s := applyDims(n, w, h, maxW, maxH)
+			n.measured, n.measuredMaxW, n.measuredMaxH = s, maxW, maxH
+			n.measuredEpoch = e.measureEpoch
+			n.measureDirty = false
+			return s
+		}
+	}
 	switch n.kind {
 	case kindBox, kindRoot, kindDynamic:
 		childMaxW, childMaxH := maxW, maxH
@@ -366,6 +399,20 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			if h <= 0 {
 				h = n.st.FontSize
 			}
+		case kindRadio:
+			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
+			line := math.Ceil(m.Ascent + m.Descent)
+			if line <= 0 {
+				line = n.st.FontSize
+			}
+			const box = 18.0
+			gap := n.resolvedTheme().Metrics.SpaceSM
+			if n.text != "" {
+				w = box + gap + m.Width
+			} else {
+				w = box
+			}
+			h = math.Max(box, line)
 		case kindDivider:
 			w, h = 0, 1
 		case kindSpacer:

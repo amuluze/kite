@@ -91,7 +91,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 
 - `Enter` 插入 `\n`；`Cmd/Ctrl+Enter` 触发 `OnSubmit`。
 - 单击在对应的行与最近字符边界放置光标，双击选词、三击选整行（含换行符），按住或双击/三击后继续拖动可按字符、词或行跨行扩展选区；选区范围限制在文本内，拖出裁剪区域会夹紧到首尾行。
-- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、ColorPicker、List、含链接的 RichText 链接组）以及显式 `.Focusable()` 容器之间切换焦点；`Escape` 失焦。
+- `Tab` / `Shift+Tab` 在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、ColorPicker、List、含链接的 RichText 链接组）以及显式 `.Focusable()` 容器之间切换焦点；`Escape` 失焦（跨组件完整焦点链与 RadioGroup/Combobox 浮层交互见下文「当前边界」）。
 - `Up` / `Down` 沿**视觉行**移动并尽量保持行内目标横向位置（软换行下相邻视觉行也按视觉行步进）；`Home` / `End` 移到当前逻辑段落行首/行尾（`Cmd+Up`/`Cmd+Down` 移到文档首/尾）；`Backspace` / `Delete` 按 grapheme 簇删除并可跨越换行。
 - `Shift` 加方向/行首尾/词移动键扩展选区；选区跨行绘制高亮；`Cmd/Ctrl+A/C/X/V` 全选/复制/剪切/粘贴，粘贴保留换行；`Cmd+Up/Down` 跳文档首尾，`Option` 与 `Backspace/Delete` 组合按词删除。
 - 撤销/重做快捷键同样可用；每个输入框独立保存最近 100 次文本快照，只记录文本变更（纯光标移动不写入历史，新建编辑分支会清空重做栈）。外部程序直接调用 `signal.Set` 写入文本会清空历史，避免把程序化覆盖误撤回到旧输入。
@@ -241,7 +241,7 @@ ui.Column().Width(360).Height(120).Border(1, ui.ThemeBorder).Pad(12).
 - 主按钮：`Accent` → `AccentHover`（悬停）→ `AccentPressed`（按下）。
 - 释放后指针仍在节点内时回到悬停色；离开后恢复原背景。
 
-**当前边界**：Tab 焦点链包含 `Button`、`TextInput`、`TextArea`、`Checkbox`、`Switch`、`Select`、`Tabs`、`Slider`、`ColorPicker` 以及含链接的 `RichText` 链接组（`Progress` 与默认静态文本不参与焦点链）；按钮暂不支持加载中或图标 API。
+**当前边界**：Tab 焦点链包含 `Button`、`TextInput`（含 `Combobox`）、`TextArea`、`Checkbox`、`Switch`、`Select`、`Tabs`、`Slider`、`ColorPicker`、`List`（含 `Table`/`Tree` 的内嵌 List）、`RadioGroup`（整组 roving 一个停靠点）、`Splitter` 分隔条以及含链接的 `RichText` 链接组（`Progress` 与默认静态文本不参与焦点链）。`RadioGroup`/`Combobox`/`Tree`/`Table`/`Splitter`/`Tooltip` 的方向键、Escape、关闭恢复等细节以各自组件页为唯一事实源（见 [RadioGroup](/components/radio-group/)、[Combobox](/components/combobox/)、[Tree](/components/tree/)、[Table](/components/table/)、[Splitter](/components/splitter/)、[Tooltip](/components/tooltip/)）；按钮暂不支持加载中或图标 API。`Tooltip` 的悬停延迟由窗口级气泡呈现，不属于 Tab 焦点链。
 
 ## 禁用态
 

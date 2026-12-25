@@ -19,7 +19,7 @@ func TestGalleryNativeCoreTextLayoutAcrossAllTabs(t *testing.T) {
 	eng.SetTextMeasurer(macos.TextMeasurer{})
 	eng.SetTheme(ui.DefaultTheme)
 
-	for _, tab := range []string{"controls", "text", "layout"} {
+	for _, tab := range []string{"controls", "text", "layout", "tools"} {
 		s.tab.Set(tab)
 		scene := tt.Scene()
 		if len(scene.Ops) < 20 {

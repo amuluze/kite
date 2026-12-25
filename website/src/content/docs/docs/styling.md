@@ -61,17 +61,17 @@ ui.Text("Status").Foreground(func() ui.Color {
 | 字段 | 默认值 | 组件默认消费与语义 | 零值 / 非法值规则 |
 | --- | --- | --- | --- |
 | `FontSizeBody` | `14` | 未显式 `.FontSize` 的 Text/Wrap/Button/输入框/Checkbox/Switch/Select/Tabs/RichText 默认字号 | `<=0` 回退 14 |
-| `FontSizeCaption` | `12` | 字段说明/次级标签尺度 token（供 `ui.FontSize(th.Metrics.FontSizeCaption)` 等引用） | `<=0` 回退 12 |
-| `FontSizeTitle` | `26` | 标题尺度 token（供显式 `FontSize` 引用） | `<=0` 回退 26 |
+| `FontSizeCaption` | `12` | 次级/说明字号 token；`Tooltip` 气泡、`FormField` 标签/帮助/错误、`Table` 表头默认使用 | `<=0` 回退 12 |
+| `FontSizeTitle` | `26` | 页面标题字号 token；`Title` 组件默认使用（显式 `FontSize` 可覆盖） | `<=0` 回退 26 |
 | `RadiusSmall` | `4` | Checkbox 方框默认圆角（未显式 `.Radius` 时） | `<0` 归 0，`0` 直角有效 |
 | `RadiusControl` | `6` | Button、TextInput、TextArea、Select 默认圆角（未显式 `.Radius` 时） | `<0` 归 0 |
-| `RadiusLarge` | `10` | 卡片/大面板尺度 token（容器默认仍为 0 圆角） | `<0` 归 0 |
-| `SpaceXS` | `4` | 紧凑间距尺度 token | `<0` 归 0，`0` 有效 |
+| `RadiusLarge` | `10` | 卡片/大面板圆角 token（普通容器默认仍为 0 圆角）；`Combobox` 下拉浮层面板默认使用 | `<0` 归 0 |
+| `SpaceXS` | `4` | 紧凑间距尺度 token；`FormField` 内部间距、`Tooltip` 气泡垂直内边距默认使用 | `<0` 归 0，`0` 有效 |
 | `SpaceSM` | `8` | Checkbox 与 Switch 的标签间距（测量与绘制一致） | `<0` 归 0 |
 | `SpaceMD` | `14` | Button 默认水平内边距（未显式 `Padding`/`Pad` 时） | `<0` 归 0 |
-| `SpaceLG` | `24` | 页面/区块内边距尺度 token | `<0` 归 0 |
-| `ControlHeight` | `28` | Button 默认自然最小外高（取 `max(ControlHeight, 行高+上下内边距)`） | `<=0` 回退 28 |
-| `RowHeight` | `30` | Tabs 标签条自然高度 | `<=0` 回退 30 |
+| `SpaceLG` | `24` | 区块/表单节奏间距 token；`FormField` 默认下外边距使用（`.Margin` 可覆盖） | `<0` 归 0 |
+| `ControlHeight` | `28` | Button 默认自然最小外高（取 `max(ControlHeight, 行高+上下内边距)`）以及 `Table` 固定表头高度 | `<=0` 回退 28 |
+| `RowHeight` | `30` | Tabs 标签条自然高度，以及 `List`/`Table`/`Tree` 构造时的默认固定行高 | `<=0` 回退 30 |
 | `LineHeight` | `0` | Wrap / TextArea 最小行高 pt（自然高度、绘制、滚动、光标、选区与 IME 命中共用） | `0` 表示自动 `ceil(ascent+descent)`，`<0` 归 0 |
 
 未显式设置的组件尺寸会随 `Metrics` 更新；显式调用过的 `.FontSize(...)`、`.Radius(...)` 和 `.Pad(...)`/`ui.Padding...` 按属性所有权保留，不被 `SetTheme` 覆盖（Checkbox 显式 `.Radius` 也会作用于其方框圆角）。

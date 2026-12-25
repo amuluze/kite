@@ -190,6 +190,12 @@ func (e *Engine) Close() {
 	e.stopTransitionsOnClose()
 	e.clearManualClock()
 	e.SetInvalidator(nil)
+	if e.overlayLayer != nil {
+		e.dismissAllOverlays(overlayDismissProgrammatic)
+		if e.overlayLayer.owner != nil {
+			e.overlayLayer.owner.dispose()
+		}
+	}
 	if e.root != nil && e.root.owner != nil {
 		e.root.owner.dispose()
 	}

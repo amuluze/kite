@@ -109,6 +109,9 @@ func (e *Engine) buildScene() Scene {
 		Transforms: t.transforms[:0],
 	}
 	e.paintNode(e.root, &s)
+	if e.overlayLayer != nil && len(e.overlayLayer.children) > 0 {
+		e.paintNode(e.overlayLayer, &s)
+	}
 	e.sceneBufs[i] = s.Ops
 	t.paths = s.Paths
 	t.pathStyles = s.PathStyles
@@ -142,7 +145,7 @@ func intersectClipRect(a, b Rect) (Rect, bool) {
 // content within a non-Overlay parent. Overlay/Stack containers and widgets that
 // intentionally draw outside their own box (Tabs overflow) are not bounds-culled.
 func canCullChildBounds(parent, c *Node) bool {
-	if parent == nil || c == nil || parent.dir == Overlay || parent.kind == kindTabs || c.kind == kindTabs {
+	if parent == nil || c == nil || parent.dir == Overlay || parent.kind == kindTabs || c.kind == kindTabs || isOverlayLayerRoot(c) {
 		return false
 	}
 	return c.abs.W > 0 && c.abs.H > 0
@@ -288,6 +291,8 @@ func (e *Engine) paintNodeInner(n *Node, s *Scene, clip Rect, hasClip bool) {
 		e.paintTextAreaVisible(n, s, clip, hasClip)
 	case kindCheckbox:
 		e.paintCheckbox(n, s)
+	case kindRadio:
+		e.paintRadio(n, s)
 	case kindSlider:
 		e.paintSlider(n, s)
 	case kindSwitch:

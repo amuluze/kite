@@ -7,11 +7,14 @@ func pointerBlockingNode(n *Node) bool {
 	if n == nil {
 		return false
 	}
+	if n.inter != nil && (n.inter.overlayPassthrough || n.inter.overlayPanel) {
+		return n.inter.overlayPanel
+	}
 	if n.onClick != nil || n.customInteractive() || n.focusable() {
 		return true
 	}
 	switch n.kind {
-	case kindButton, kindTextInput, kindTextArea, kindCheckbox, kindSwitch, kindSlider, kindTabs, kindSelect:
+	case kindButton, kindTextInput, kindTextArea, kindCheckbox, kindRadio, kindSwitch, kindSlider, kindTabs, kindSelect:
 		return true
 	default:
 		return false
@@ -21,6 +24,11 @@ func pointerBlockingNode(n *Node) bool {
 // pointerTarget is like hitTest but also returns disabled control nodes so the
 // press dispatcher can swallow them explicitly.
 func (e *Engine) pointerTarget(x, y float64) *Node {
+	if e.overlayLayer != nil && len(e.overlayLayer.children) > 0 {
+		if hit := pointerNodeAt(e.overlayLayer, x, y); hit != nil {
+			return hit
+		}
+	}
 	return pointerNodeAt(e.root, x, y)
 }
 
@@ -35,6 +43,9 @@ func pointerNodeAtMat(n *Node, x, y float64, mat AffineTransform) *Node {
 	mn := mat.Mul(nodeTransform(n))
 	lx, ly := localPointInSpace(mn, x, y)
 	if n.kind == kindScroll && !n.contentRect().Contains(lx, ly) {
+		return nil
+	}
+	if n.inter != nil && n.inter.overlayPassthrough {
 		return nil
 	}
 	for i := len(n.children) - 1; i >= 0; i-- {

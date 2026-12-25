@@ -67,6 +67,50 @@ func TestGalleryViewRunsOnceAcrossTabAndWidgetChanges(t *testing.T) {
 	}
 }
 
+func TestGalleryToolsTabComponentsAndOneTimeView(t *testing.T) {
+	s := newGalleryState()
+	builds := 0
+	tt := ui.NewTester(galleryView(s, &builds), 960, 680)
+	tt.Scene()
+
+	s.tab.Set("tools")
+	tt.Scene()
+	if builds != 1 {
+		t.Fatalf("view must build once, got %d", builds)
+	}
+
+	// RadioGroup via label click updates size.
+	if !tt.ClickText("Large") || s.size.Peek() != "Large" {
+		t.Fatalf("click Large radio -> size=%q (click ok expected), want Large", s.size.Peek())
+	}
+
+	// Combobox keyboard filter + commit.
+	cb := tt.FindKey("city-combo")
+	cb.Focus()
+	tt.Press("Down")
+	tt.Press("Down") // highlight next option (Shenzhen)
+	tt.Press("Enter")
+	if s.city.Peek() != "Shenzhen" {
+		t.Fatalf("combobox Down+Down+Enter committed %q, want Shenzhen", s.city.Peek())
+	}
+	if builds != 1 {
+		t.Fatalf("combobox interactions rebuilt view: builds=%d", builds)
+	}
+
+	// Drag splitter divider changes ratio within MinPane bounds.
+	sp := tt.FindKey("tools-split")
+	spB := sp.Bounds()
+	ratioBefore := s.splitRatio.Peek()
+	divX := spB.X + spB.W*ratioBefore
+	tt.Drag(divX, spB.Y+40, divX-50, spB.Y+40)
+	if s.splitRatio.Peek() == ratioBefore {
+		t.Fatalf("splitter drag did not change ratio (stayed %.3f)", ratioBefore)
+	}
+	if builds != 1 {
+		t.Fatalf("splitter drag rebuilt view: builds=%d", builds)
+	}
+}
+
 func TestGalleryControlsSelectStepSliderAndProgress(t *testing.T) {
 	s := newGalleryState()
 	tt := ui.NewTester(galleryView(s, nil), 900, 700)

@@ -153,6 +153,7 @@ const (
 	kindSelect
 	kindRichText
 	kindColorPicker
+	kindRadio
 )
 
 // Direction selects a container's layout direction.
@@ -489,7 +490,7 @@ func (n *Node) focusable() bool {
 		return n.inter.focusable
 	}
 	return n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
+		n.kind == kindCheckbox || n.kind == kindRadio || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
 		n.kind == kindColorPicker || (n.kind == kindRichText && n.hasLinkSpans()) ||
 		(n.kind == kindScroll && n.listData() != nil)
 }
@@ -499,14 +500,14 @@ func (n *Node) interactive() bool {
 		return false
 	}
 	return n.customInteractive() || n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
-		n.kind == kindCheckbox || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
+		n.kind == kindCheckbox || n.kind == kindRadio || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
 		n.kind == kindColorPicker || (n.kind == kindRichText && n.hasLinkSpans()) ||
 		((n.kind == kindText || n.kind == kindWrap) && n.textSelectable) || n.clickable()
 }
 
 // clickable reports whether a press on n is tracked until the release.
 func (n *Node) clickable() bool {
-	return n.onClick != nil || n.kind == kindButton || n.kind == kindCheckbox || n.kind == kindSwitch
+	return n.onClick != nil || n.kind == kindButton || n.kind == kindCheckbox || n.kind == kindRadio || n.kind == kindSwitch
 }
 
 func (n *Node) contentRect() Rect {

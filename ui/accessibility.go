@@ -31,6 +31,11 @@ const (
 	// Virtualized List roles (v0.5.0).
 	AXRoleList AXRole = "AXList"
 	AXRoleRow  AXRole = "AXRow"
+
+	// Priority-1 composite widget roles (Experimental semantics).
+	AXRoleRadioButton AXRole = "AXRadioButton"
+	AXRoleRadioGroup  AXRole = "AXRadioGroup"
+	AXRoleSplitter    AXRole = "AXSplitter"
 )
 
 // AXNode describes one accessible widget for screen readers and other assistive
@@ -196,7 +201,7 @@ func childTextLabels(n *Node) string {
 }
 
 func axRoleIsContainer(role AXRole) bool {
-	return role == AXRoleGroup || role == AXRoleTabGroup
+	return role == AXRoleGroup || role == AXRoleTabGroup || role == AXRoleRadioGroup
 }
 
 func (n *Node) selectedOptionLabel() string {
@@ -307,6 +312,13 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 			}
 			add(AXNode{Role: AXRoleCheckBox, Label: firstNonEmpty(n.axLabel, n.text, "Checkbox"), Value: v, NumericValue: true, Enabled: enabled, Bounds: b}, n)
 			emitted = true
+		case kindRadio:
+			v := "0"
+			if n.checkedFlag {
+				v = "1"
+			}
+			add(AXNode{Role: AXRoleRadioButton, Label: firstNonEmpty(n.axLabel, n.text, "Radio"), Value: v, NumericValue: true, Enabled: enabled, Bounds: b}, n)
+			emitted = true
 		case kindSwitch:
 			v := "0"
 			if n.checkedFlag {
@@ -409,6 +421,9 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 		}
 	}
 	walk(e.root, nil)
+	if e.overlayLayer != nil && len(e.overlayLayer.children) > 0 {
+		walk(e.overlayLayer, nil)
+	}
 	e.axTargets = targets
 	return out
 }
@@ -451,6 +466,12 @@ func (e *Engine) AccessibilityNodeAction(target *Node, action string, value ...s
 		case kindCheckbox, kindSwitch:
 			e.setFocused(target)
 			e.toggleCheckbox(target)
+			return true
+		case kindRadio:
+			e.setFocused(target)
+			if target.inter != nil && target.inter.radioActivate != nil {
+				target.inter.radioActivate()
+			}
 			return true
 		case kindTextInput, kindTextArea, kindSelect, kindColorPicker:
 			e.setFocused(target)
