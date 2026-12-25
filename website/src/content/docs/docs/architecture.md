@@ -3,7 +3,7 @@ title: 架构与边界
 description: ui 场景层、purego AppKit 后端与无 cgo 约束。
 ---
 
-Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它吸收 MyGo 1.0 的“视图只运行一次 + 信号”模型与 Viva 的类型化组件、主题 token 和 CPU 兜底绘制思路，目标是在 `CGO_ENABLED=0` 下交付单个原生可执行文件。
+Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它吸收 MyGo 1.0 beta（上游 `v1.0.0-beta` 系列）的“视图只运行一次 + 信号”模型与 Viva 的组件链式外观、主题 token 思路，由 Kite 自身的纯 purego AppKit 后端与 CoreGraphics/CoreText CPU 绘制路径实现，目标是在 `CGO_ENABLED=0` 下交付单个原生可执行文件（无 Metal/GPU 主路径；Viva 自身的 CPU 兜底是自研软件光栅器而非 CoreGraphics，且在 macOS 使用 cgo）。
 
 ## 分层
 
@@ -22,7 +22,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
   │    ├─ style.go     Attr、链式样式、Dim / AlignMode / JustifyMode
   │    ├─ theme.go     Light / Dark 语义 token、ThemeColor 令牌、运行时主题广播
   │    ├─ layout.go    measure（自然尺寸）→ place（绝对坐标）
-  │    ├─ paint.go     Scene 绘制列表（OpRect / OpStrokeRect / OpLine / OpText）
+  │    ├─ paint.go     Scene 绘制列表（14 种 OpKind：矩形/文字/线段/裁剪/路径/位图/阴影/渐变/透明层/变换）
   │    ├─ text.go      TextMeasurer 接口与启发式兜底
   │    └─ engine.go    命中测试、焦点、输入、场景构建
   │
@@ -44,11 +44,11 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 ## 响应式模型
 
 - **Signal** 持有值、相等函数与订阅者集合。`Set` 用相等函数判断值是否变化，不同才通知订阅它的计算。
-- **Memo** 是带缓存的惰性计算：没有读者时依赖变化只标脏、不主动重算；有读者时在 flush 中重算，只有结果变化才唤醒下游。
+- **Memo** 是带缓存的惰性计算：没有读者时依赖变化只标脏、不主动重算；有读者时入队标脏，读者 `Get()` 也会立即拉取重算，只有结果值变化才唤醒下游（队列 flush 时若 Memo 已被读取重算干净则跳过）。
 - **Effect / Bind** 立即运行并收集读取过的 Signal / Memo；依赖变化时进入队列，由同步 `flush` 统一执行。`Bind` 的 write 以 untracked 方式运行，不跟随 write 中读取的值；计算运行期间产生的写入延后到当前计算结束再通知下游。
 - **Batch** 通过延迟队列刷新合并多次写入；`Signal.Set` 在批次外会立即刷新。
 - **Owner 与 run scope**：静态分支与 `Show`/`Each` 拥有 owner 树，每个 Effect/Memo 拥有内嵌的持久 life scope 与每次执行复用的 run scope。Effect 重跑前清空上一轮 run scope 中的子 Effect/Memo 与 `OnCleanup` 回调；`Show` 切换或 `Each` 行移除释放对应子 owner；`Effect.Stop` 或窗口关闭/`Engine.Close()` 释放整棵计算 owner 并注销窗口唤醒回调。公开 `OnCleanup(fn)` 注册到当前 owner（无 active owner 时非 nil 回调 panic），全部清理均被尝试执行后再传播首个 panic。
-- **UI 线程投递**：`ui.Post(fn)` 与 `Engine.Post(fn)` 使用互斥保护的进程级 FIFO 队列，可从任意 goroutine 调用且不内联执行；`Scene`、输入处理、`Tester.Pump` 与原生主线程唤醒都会排空队列。`Signal` 自身仍保持单线程语义，后台更新应通过 `Post` 提交。
+- **UI 线程投递**：`Engine.Post(fn)` 与 `Context.Post(fn)` 使用各 `Engine` 私有的互斥 FIFO 队列，只唤醒所属窗口，且只由该引擎排空；进程级兼容队列 `ui.Post(fn)` 会唤醒所有已注册窗口，并由首个执行 `DrainPosted`/`Scene`/输入处理/`Tester.Pump` 的引擎顺带排空。多窗口应用需要窗口归属隔离时应使用 `Engine.Post` 或 `Context.Post`。这些队列均可从任意 goroutine 调用且不内联执行；`Signal` 自身仍保持单线程语义，后台更新应通过投递队列回到 UI 线程。
 
 响应式绑定直接更新节点字段并标记失效：布局、文本或结构变化沿节点到根的路径设置 `layoutDirty`/`measureDirty`、引擎 `layoutDirty` 与 `paintDirty`，并调用 `Invalidate`；颜色、圆角、禁用等纯绘制样式只设置 `paintDirty` 并调用 `Invalidate`。绑定不重建节点树，因此视图函数不会再次运行。
 
@@ -58,11 +58,11 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 引擎在 `Scene(width, height, scale)` 时按需执行：
 
-1. `ensureBuilt()`：首次调用时运行视图函数，创建 `Node` 树并挂到合成根节点。
+1. `ensureBuilt()`：首次调用时运行视图函数，创建 `Node` 树并挂到合成根节点；仅在视图正常返回后才标记 `built=true`。若根视图构建中途 panic，本次挂载到根节点的子节点与新增 owner/cleanup 会被清理，后续 `Build`/`Scene` 可在异常被捕获后干净重试。
 2. `ensureLayout()`：仅当引擎 `layoutDirty` 时执行增量布局。`Show`/`Each` 作为布局透明片段在 `layoutChildren` 中展平为父容器直接子项（保持原节点与 parent 链不变，并同步片段并集 `Bounds`），因此子项直接参与父主轴、对齐和 Gap；`placeTree` 只进入 `layoutDirty` 或分配矩形发生变化的节点，`measure` 用 `measureDirty`、约束尺寸与测量器 epoch 校验缓存，`placeChildren` 仅重排脏路径，纯位置变化通过子树平移更新绝对坐标；结构变化（`Show`/`Each`）会把祖先路径标脏。文本测量通过 `TextMeasurer`；原生后端使用 CoreText，Tester 使用确定性启发式度量。
-3. `buildScene()`：仅当 `paintDirty` 时深度优先遍历节点，把背景、圆角、边框、文本、滑块、复选框与分隔线转换为 `ui.Op` 列表。没有变化时 `Scene` 直接复用上次结果；重建时场景坐标以点为单位、原点在左上角，引擎交替复用两块 `[]Op` 缓冲，稳态下重建不分配新的绘制列表，上一帧场景在本次重建后仍可读取。
+3. `buildScene()`：仅当 `paintDirty` 时深度优先遍历节点（Scroll 与非零面积裁剪子树做视口相交剔除），把背景、边框、文本、控件与自定义 `Draw`/`Canvas` 内容转换为 `ui.Op` 列表。没有变化时 `Scene` 直接复用上次结果；重建时场景坐标以点为单位、原点在左上角，引擎交替复用两块 `[]Op` 缓冲，稳态下重建不新分配绘制列表切片，上一帧场景在本次重建后仍可读取（注意：重建是对整棵可绘制树重新发射 Op，不做跨帧 Op diff）。
 
-场景操作：`OpRect`（填充圆角矩形）、`OpStrokeRect`（描边圆角矩形）、`OpLine`（线段与光标）、`OpText`（基线文本）、`OpClip`（保存状态并与 `Rect` 相交裁剪）与 `OpUnclip`（恢复匹配的保存状态）。原生后端不需要理解控件语义，只按顺序绘制；`OpClip`/`OpUnclip` 必须成对出现。
+场景操作共 14 种 `OpKind`（常量值固定，只许末尾追加）：`OpRect=0`（填充圆角矩形）、`OpStrokeRect=1`（描边圆角矩形）、`OpText=2`（基线文本）、`OpLine=3`（线段与光标）、`OpClip=4`（相交裁剪并保存图形状态）、`OpUnclip=5`（恢复匹配的 `OpClip` 状态）、`OpPath=6`（纯 Go 路径填充/描边）、`OpImage=7`（位图与 Fit/圆角裁剪）、`OpShadow=8`（外阴影）、`OpLinearGradient=9`（多色线性渐变）、`OpPushLayer=10` / `OpPopLayer=11`（子树组透明度透明层）、`OpPushTransform=12` / `OpPopTransform=13`（2D 仿射变换）。复杂载荷放在 `Scene` 的切片表中由 `Op.Ref` 索引。原生后端不理解控件语义，只按顺序绘制并严格检查 save/restore、clip/transform/layer 栈 LIFO 平衡。
 
 ## macOS 原生后端
 
@@ -73,7 +73,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 真实主线程窗口冒烟测试（`TestNativeMainThreadWindowLifecycleSmoke`）通过环境变量触发的子进程 `TestMain` 在初始 OS 主线程执行，验证 `NSWindow` 的 `contentMinSize` 夹取、`windowShouldClose:` 否决、标题栏样式（`FullSizeContentView`/`titleVisibility`/透明标题栏的初始与运行时切换）、`drawRect:` 中真实 `CoreText` 布局与 `PaintScene`、主菜单安装与 tag 回调以及 `windowWillClose:` 注册表清理与一次性回调。测试窗口从不 `orderFront`（断言 `isVisible == false`），不会在屏幕上闪现；同一主线程冒烟还验证真实 `KiteView` 的 IME 桥（`setMarkedText`/`selectedRange`/`attributedSubstring` 组合文本一致性/`characterIndexForPoint` 窗口与视图坐标转换/`insertText`/`unmarkText`）以及不进 `runModal` 的真实 `NSOpenPanel`/`NSSavePanel` 属性配置回读。该测试占用包内唯一的 `TestMain`，其他测试文件不要重复定义。
 - **事件循环**：`App.Run()` 调用 `AppKit` 的 `run`，阻塞主线程直到退出；窗口事件通过回调进入 `ui.Engine`。`scrollWheel:` 读取 `scrollingDeltaX`/`scrollingDeltaY` 与 `momentumPhase` 并优先经 `OnScrollPhase` 调用 `Engine.HandleScrollDeltaPhase`（未设置 `OnScrollPhase` 时回退 `OnScroll`）；`magnifyWithEvent:`/`swipeWithEvent:` 分别回调 `OnMagnify`/`OnSwipe`（默认 nil 不拦截）；Ctrl+click 在 `mouseDown:` 中路由到 `OnRightMouseDown`；窗口 resign key、视图 resign first responder 与应用失活（`applicationDidResignActive:`）统一调用 `OnFocusLoss` → `Engine.CancelActiveGestures()`；`KiteView` 遵循 `NSTextInputClient` 把 IME 预编辑/提交与 `doCommandBySelector:` 命令转回引擎，并实现 `NSDraggingDestination`（注册 `NSFilenamesPboardType` 与 `public.file-url` 文件类型）：`draggingEntered:`/`Updated:`/`Exited:` 更新 `Engine` 放置目标高亮并返回 `NSDragOperationCopy(1)` 或 `None(0)`，`performDragOperation:` 用 `NSPasteboard.readObjectsForClasses:options:` 读取文件 `NSURL` 路径（回退 `NSFilenamesPboardType`）调用目标 `.OnDropFiles` 回调；`OpClip` 通过 `CGContextSaveGState` + `CGContextClipToRect` 实现，`OpUnclip` 恢复状态。`App.Quit` 在非主线程时通过 `performSelectorOnMainThread:` 派发 `terminate:`；`App.SetMenu` 在主线程构建并替换 `mainMenu`，菜单项通过递增 tag 索引回调表，由 `KiteAppDelegate.kiteMenuItemAction:` 分发；节点右键菜单由 `rightMouseDown:` 查询 `Engine.ContextMenuAt` 后调用模态 `popUpContextMenu:`，返回时清理临时 tag 与 NSMenu。
 - **绘制**：`drawRect:` 取得 `NSGraphicsContext` 的 `CGContext`，由 `macos.PaintScene` 把左上角场景坐标翻转到 CoreGraphics 的左下角坐标；文字使用 CoreText `CTLineCreateWithAttributedString` / `CTLineDraw` 在基线位置绘制。
-- **重绘**：`Window.Invalidate` 在主线程调用 `setNeedsDisplay:`，跨线程时使用 `performSelectorOnMainThread:` 调 `kiteInvalidate:`；`kiteInvalidate:` 先执行 `OnWake` 排空 `ui.Post` 队列，再请求重绘。空闲窗口下只有状态变化、输入事件或投递唤醒才会触发；仅在有活跃 `Transition` 过渡时启动有限帧泵并在过渡结束后立即停止 timer。
+- **重绘**：`Window.Invalidate` 在主线程调用 `setNeedsDisplay:`（全视图标记重绘，未使用脏矩形 `inRect:`），跨线程时使用 `performSelectorOnMainThread:` 调 `kiteInvalidate:`；`kiteInvalidate:` 先执行 `OnWake` 调用 `Engine.DrainPosted()` 排空该窗口私有队列（及兼容全局队列），再请求重绘。空闲窗口下只有状态变化、输入事件或投递唤醒才会触发；仅在有活跃 `Transition` 过渡时启动有限帧泵（16ms `time.AfterFunc`）并在过渡结束后立即停止 timer。
 
 ## 无 cgo 约束
 
@@ -83,7 +83,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 ## 主线程与状态
 
- AppKit 要求 UI 调用在主线程。`macos.NewApp` 调用 `runtime.LockOSThread()`；`NewWindow` 与 `Run` 检查当前是否为主线程并返回错误。响应式刷新是同步的，因此事件处理器写入信号后，绑定在同一调用栈内更新节点并请求重绘；下一次 `drawRect:` 生成最新场景。后台 goroutine 不直接修改 UI 状态，而是通过 `ui.Post` / `Engine.Post` 把工作交给主线程队列；原生后端由 `kiteInvalidate:` 唤醒主线程并排空队列，无窗口测试由 `Tester.Pump` / `Scene` 排空。
+ AppKit 要求 UI 调用在主线程。`macos.NewApp` 先用 `pthread_main_np` 校验当前为初始 OS 主线程（非主线程直接返回错误且不触碰 AppKit），通过后调用 `runtime.LockOSThread()`；根包 `kite.NewApp()` 在非主线程调用时返回携带内部错误的 `*App` 句柄，其 `NewWindow` 与 `Run` 返回该错误，`NewWindow` 与 `Run` 原生入口也各自校验主线程。响应式刷新是同步的，因此事件处理器写入信号后，绑定在同一调用栈内更新节点并请求重绘；下一次 `drawRect:` 生成最新场景。后台 goroutine 不直接修改 UI 状态，而是通过 `ui.Post` / `Engine.Post` 把工作交给主线程队列；原生后端由 `kiteInvalidate:` 唤醒主线程并排空队列，无窗口测试由 `Tester.Pump` / `Scene` 排空。
 
 ## 当前边界
 
@@ -93,8 +93,8 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 | 绘制 | CoreGraphics 圆角矩形/描边/线段、纯 Go `Path`（填充规则/线帽/连接/虚线）、标准库解码位图（Fit/圆角裁剪、LRU `CGImage` 缓存）、外阴影、线性渐变、组透明度、2D 仿射变换（四链路同步）、paint-only `Transition`（尊重 Reduce Motion）；CoreText 文字（CTLine 与颜色解耦、绘制时设填充色与字距）、Retina 点坐标 | Metal 自定义管线、内阴影、全属性 spring / FLIP 布局动画 |
 | 文本 | 单行 Text、Wrap 自动换行、Text/Wrap 支持 `.Selectable()` 只读选择与剪贴板复制、RichText 多段行内混排（字号/字重/颜色与主题令牌、MaxLines 省略、`OnClick`/`LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 默认 URL 打开（NSWorkspace）、链接键盘 Tab 聚焦与 Enter/Space 激活）、Textf 响应式格式化、行数限制与省略号（MaxLines）、选区高亮、系统字体回退、CoreText 精确度量 | 行内图片与富文本编辑 |
 | 输入 | 鼠标、悬停/按下/拖拽、文本鼠标定位与拖选、双击选词与三击选行及按词/行拖选、滚轮滚动、单行/多行文本编辑（TextInput 超宽文本裁剪与随光标水平滚动、TextArea 手动横纵滚轮滚动与程序化偏移）、Shift 选区（键盘与 Shift+点击/拖动）、禁用控件吞掉点击不穿透、Option/Cmd 词/行/文档导航与删除、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Cmd/Ctrl+A/C/X/V 剪贴板、IME 预编辑/提交（含 `replacementRange` 精确替换、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑）、Tab/Shift+Tab 焦点遍历、按钮 Enter/空格激活与焦点环、Checkbox（含不确定态短横线）/Switch 空格切换、Tabs Left/Right/Home/End 切换、Select 上下/Home/End 与 Space/Enter 弹原生菜单、Slider 方向/Home/End/PageUp/PageDown、禁用态、Enter 提交 | 自动填充与高级密码自动完成、完整 VoiceOver 实机交互覆盖（原生 AX 元素桥接已接入，需辅助功能权限环境实测） |
-| 组件 | 布局/Center、文本/Wrap、按钮、TextInput/TextArea、复选框、Switch、Select、滑块、Progress、ColorPicker（HSV/可选 Alpha/预设色板/键盘子区域导航/`AXColorWell`）、Tabs、分隔线、Spacer、Scroll 与 HorizontalScroll（垂直/横向滚动与可拖拽叠加滚动条）、Show、Each、App.SetMenu 原生应用菜单栏、Node.ContextMenu 原生右键菜单、MenuAction 内置编辑菜单命令（按窗口与焦点路由 + validateMenuItem: 动态启用/禁用校验）、Window.Alert 原生警告弹窗、Window.OpenFile / SaveFile 原生文件打开与保存面板、Icon/ImageView、List、DefaultMainMenu/MenuHandle 原地更新、非阻塞 AlertSheet/OpenFileSheet/SaveFileSheet、Window.ShowFormModal 自定义表单弹窗、Window 位置/置顶/窗口透明度/frame JSON 持久化、StatusItem 状态栏菜单项、本地通知（非打包返回 ErrNotificationsUnavailable） | 日期选择等专项控件、NSPopover 内嵌引擎、跨平台托盘抽象、全局热键 |
-| 工程 | `CGO_ENABLED=0` 单文件、无窗口测试、CoreText 测试、CoreText 度量 + CoreGraphics bitmap 多控件像素/裁剪/主题切换测试（Progress/Switch/Checkbox 混合态/Selectable 高亮/滚动条拖拽/RichText 链接下划线与主题变色/省略号宽度与 OpClip 零外溢像素）、`ui.Post` 主线程投递（多生产者并发 FIFO、跨线程原生绘制排空与 Close 后丢弃）、布局/绘制失效分离、增量脏子树布局、原生 CoreText 布局/绘制基准、隐藏窗口主线程全链路冒烟（含真实 `NSAccessibilityElement` 角色/掩码/按下动作断言，子进程 `TestMain` 模式）、`KiteView` 原生 AppKit 无障碍桥接（AXGroup 子树、Press/Increment/Decrement 路由）、`cmd/kite` `.app` 打包、`-universal` universal2（lipo 合并 + 架构校验）与 codesign 签名/校验、响应式反复挂载卸载/行重建零订阅泄漏与中途拆分支手势取消测试、arm64 本机与 x86_64 CI 原生主线程窗口/IME 桥接冒烟（含 `objc_msgSend_stret` 与 SysV 参数槽） | DMG/安装器、Apple 公证与 staple、自动更新 |
+| 组件 | 布局 Column/Row/Flow/Stack/Center/`Grid`（固定列数等宽网格）、文本 Text/Wrap/RichText/Textf、按钮、TextInput/TextArea、复选框、Switch、Select、Tabs、Slider、Progress、ColorPicker、Scroll 与 HorizontalScroll（可拖拽叠加滚动条）、虚拟 `List`（固定行高、按 key 复用行 owner）、Icon/ImageView、Spacer、Divider、Show、Dynamic/DynamicOn、Each、`ButtonBase`/`CheckboxBase`/`SwitchBase`/`SliderBase`/`TextFieldBase` 无外观行为组件、`Draw`/`Canvas` 自定义绘制、`App.SetMenu` 原生应用菜单栏与 `MenuHandle` 原地更新、`Node.ContextMenu` 原生右键菜单、`MenuAction` 内置编辑命令、`Window.Alert` 原生警告框、`OpenFile`/`SaveFile` 面板、`AlertSheet`/`OpenFileSheet`/`SaveFileSheet` 非阻塞 sheet、`ShowFormModal` 自定义表单弹窗、窗口位置/置顶/全屏/透明度/frame JSON 持久化与 `WindowDrag` 自绘头部拖动、StatusItem 状态栏菜单项、本地通知（非打包返回 `ErrNotificationsUnavailable`）、`.OnDropFiles` 文件拖入与文件拖出 | Table/DataGrid、Tree、自绘 Dialog/Popover/Tooltip/Combobox、日期选择/日历、Splitter、代码编辑器、NSPopover 内嵌引擎、全局热键、Keychain 凭据、应用内 i18n 框架 |
+| 工程 | `CGO_ENABLED=0` 单文件、无窗口 `Tester`（含虚拟时钟与修饰键模拟）、CoreText 度量 + CoreGraphics 位图像素测试、`Engine.Post`/`Context.Post` 每窗口私有队列与 `ui.Post` 兼容队列、布局/绘制失效分离与脏路径增量布局、隐藏窗口主线程冒烟（子进程 `TestMain` 模式，随 `go test` 自动运行）、原生 AX 桥接、`kite build`（`.app`/universal2/hardened runtime/entitlements/原子替换）与 `kite dmg`、`kite notarize` CLI、Ed25519 签名 `update` 包（HTTPS/防降级/hash/签名/TeamID 校验、helper 复核与原子替换回滚）、G5 文档反向符号覆盖、文档 Go 代码块实编译与 G8 API 冻结基线门禁 | 真实 Apple 云端公证与干净机 Gatekeeper 双击放行（缺凭据与干净机，当前 `不可验证`）、Intel/Rosetta 2 实机运行正式公证包（`不可验证`）、bsdiff 增量更新与内置更新提示窗口、跨平台一致性套件（conformance） |
 
 这些边界不影响当前已提供 API 的稳定使用，后续新增能力应保持 `ui` 平台无关与 `Scene` 协议不变。
 

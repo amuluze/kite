@@ -1,6 +1,6 @@
 package ui
 
-// Value constraints accepted by reactive properties, matching MyGo 1.0's
+// Value constraints accepted by reactive properties, following MyGo 1.0 beta's
 // ergonomics: a plain value, a function, a signal or a memo.
 
 type StringValue interface {

@@ -20,11 +20,28 @@ import (
 	"github.com/amuluze/kite/ui"
 )
 
-const windowSmokeEnv = "KITE_NATIVE_WINDOW_SMOKE"
+const (
+	windowSmokeEnv    = "KITE_NATIVE_WINDOW_SMOKE"
+	mainThreadUnitEnv = "KITE_MAIN_THREAD_UNIT_CHECK"
+)
 
 // TestMain provides an opt-in main-OS-thread execution mode for real NSWindow
 // integration checks. Normal test runs are unchanged.
 func TestMain(m *testing.M) {
+	if selector := os.Getenv(mainThreadUnitEnv); selector != "" {
+		runtime.LockOSThread()
+		load()
+		if !isMainThread() {
+			fmt.Fprintln(os.Stderr, "KITE_MAIN_THREAD_UNIT_FAIL: not on main OS thread")
+			os.Exit(1)
+		}
+		if err := runMainThreadUnitCheck(selector); err != nil {
+			fmt.Fprintln(os.Stderr, "KITE_MAIN_THREAD_UNIT_FAIL:", err)
+			os.Exit(1)
+		}
+		fmt.Println("KITE_MAIN_THREAD_UNIT_OK")
+		os.Exit(0)
+	}
 	if os.Getenv(windowSmokeEnv) == "1" {
 		runtime.LockOSThread()
 		if err := runWindowLifecycleMainThreadSmoke(); err != nil {
@@ -44,6 +61,91 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
+}
+
+func runMainThreadUnitChild(t *testing.T, selector string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^$")
+	cmd.Env = append(os.Environ(), mainThreadUnitEnv+"="+selector)
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("main-thread unit check %q timed out: %v\n%s", selector, ctx.Err(), out)
+	}
+	if err != nil {
+		t.Fatalf("main-thread unit check %q failed: %v\n%s", selector, err, out)
+	}
+	if !strings.Contains(string(out), "KITE_MAIN_THREAD_UNIT_OK") {
+		t.Fatalf("main-thread unit check %q missing OK marker:\n%s", selector, out)
+	}
+}
+
+func runMainThreadUnitCheck(selector string) error {
+	a, err := NewApp()
+	if err != nil {
+		return err
+	}
+	defer send(a.app, "setDelegate:", 0)
+	switch selector {
+	case "cursor":
+		return checkCursorObjects(a)
+	case "window-close":
+		return checkWindowShouldClose(a)
+	default:
+		return fmt.Errorf("unknown main-thread unit selector %q", selector)
+	}
+}
+
+func TestNewAppRejectsBackgroundOSThread(t *testing.T) {
+	// Park a locked goroutine on the initial OS thread so the scheduler cannot
+	// place our background test goroutine onto pthread_main_np's thread.
+	var releases []chan struct{}
+	defer func() {
+		for _, r := range releases {
+			close(r)
+		}
+	}()
+	parkedMain := false
+	for range 50 {
+		release := make(chan struct{})
+		onMainCh := make(chan bool, 1)
+		go func() {
+			runtime.LockOSThread()
+			onMainCh <- onInitialMainThread()
+			<-release
+			runtime.UnlockOSThread()
+		}()
+		onMain := <-onMainCh
+		releases = append(releases, release)
+		if onMain {
+			parkedMain = true
+			break
+		}
+	}
+	if !parkedMain {
+		t.Fatal("could not park initial OS thread")
+	}
+
+	type result struct {
+		a   *App
+		err error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		a, err := NewApp()
+		ch <- result{a: a, err: err}
+	}()
+	select {
+	case got := <-ch:
+		if got.a != nil || got.err == nil || !strings.Contains(got.err.Error(), "main thread") {
+			t.Fatalf("background NewApp() = (%v, %v), want (nil, main thread error)", got.a, got.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("background NewApp timed out")
+	}
 }
 
 func TestNativeMainThreadWindowLifecycleSmoke(t *testing.T) {
@@ -66,7 +168,10 @@ func runWindowLifecycleMainThreadSmoke() error {
 	if !isMainThread() {
 		return fmt.Errorf("smoke entry point is not running on the main OS thread")
 	}
-	a := NewApp()
+	a, err := NewApp()
+	if err != nil {
+		return err
+	}
 
 	var getMinSizeFn func(obj id, sel objc.SEL) NSSize
 	purego.RegisterFunc(&getMinSizeFn, msgSendForStructResult(unsafe.Sizeof(NSSize{})))

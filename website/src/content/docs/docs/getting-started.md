@@ -96,7 +96,7 @@ go version -m /tmp/hello | grep CGO_ENABLED
 AppKit 要求 UI 在主线程创建和驱动：
 
 - `kite.NewApp()`、`App.NewWindow`、`App.Run` 以及便捷函数 `kite.Run` 都必须在主 goroutine 调用。
-- `kite.NewApp()` 对应的原生实现会调用 `runtime.LockOSThread()` 把主 goroutine 锁定到主线程。
+- `kite.NewApp()` 对应的原生实现先用 `pthread_main_np` 确认处于初始 OS 主线程，再调用 `runtime.LockOSThread()` 把主 goroutine 锁定到该线程；若从非初始主线程的 goroutine 调用，`NewApp` 不会触碰 AppKit（`kite.NewApp()` 签名保持返回 `*App`），之后调用 `NewWindow` 或 `Run` 会返回 `NewApp must be called on the main thread` 错误。
 - 当前的响应式写入与事件回调按主线程单线程模型设计；不要在后台 goroutine 直接 `Signal.Set` 或修改视图树。
 
 ## 未保存更改关闭确认

@@ -2,28 +2,33 @@
 
 package macos
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestWindowShouldCloseCallbackAndReentrancy(t *testing.T) {
-	a := NewApp()
-	defer send(a.app, "setDelegate:", 0)
+	runMainThreadUnitChild(t, "window-close")
+}
+
+func checkWindowShouldClose(a *App) error {
 	if !sendBool(a.delegate, "respondsToSelector:", uintptr(sel("windowShouldClose:"))) {
-		t.Fatal("KiteAppDelegate does not implement windowShouldClose:")
+		return fmt.Errorf("KiteAppDelegate does not implement windowShouldClose:")
 	}
 	if !sendBool(a.delegate, "windowShouldClose:", 0) {
-		t.Fatal("windowShouldClose for unknown window should default to true")
+		return fmt.Errorf("windowShouldClose for unknown window should default to true")
 	}
 
 	w := &Window{}
 	if !w.shouldClose() {
-		t.Fatal("window without OnShouldClose should allow closing")
+		return fmt.Errorf("window without OnShouldClose should allow closing")
 	}
 	w.state = &viewState{callbacks: Callbacks{OnShouldClose: func() bool { return false }}}
 	if w.shouldClose() {
-		t.Fatal("OnShouldClose false should veto close")
+		return fmt.Errorf("OnShouldClose false should veto close")
 	}
 	if w.closing.Load() {
-		t.Fatal("closing guard not reset after veto")
+		return fmt.Errorf("closing guard not reset after veto")
 	}
 
 	reentrantAllowed := true
@@ -34,16 +39,17 @@ func TestWindowShouldCloseCallbackAndReentrancy(t *testing.T) {
 		return true
 	}
 	if !w.shouldClose() || !outerRan {
-		t.Fatal("outer close should be allowed")
+		return fmt.Errorf("outer close should be allowed")
 	}
 	if reentrantAllowed {
-		t.Fatal("reentrant shouldClose while confirming must return false")
+		return fmt.Errorf("reentrant shouldClose while confirming must return false")
 	}
 
 	w.closed.Store(true)
 	if w.shouldClose() {
-		t.Fatal("already closed window should report false")
+		return fmt.Errorf("already closed window should report false")
 	}
+	return nil
 }
 
 func TestMinDimensionsAndClampHelpers(t *testing.T) {

@@ -21,7 +21,7 @@ Kite 的自动更新能力由显式导入的独立包 `github.com/amuluze/kite/u
 
 ## 快速接入示例
 
-发布者推荐把稳定版 `appcast.json` 放在 GitHub 原生固定地址 `https://github.com/<owner>/<repo>/releases/latest/download/appcast.json`（GitHub 只在新发布非预发布 Release 时原子切换该地址，不需要覆盖任何已发布资产；测试预发布 RC 时钉住具体版本 Release 的 `appcast.json` URL）。
+发布者推荐把稳定版 `appcast.json` 放在**该应用自身代码所在仓库**的 GitHub 原生固定地址 `https://github.com/<owner>/<app-repo>/releases/latest/download/appcast.json`（GitHub 只在新发布非预发布 Release 时原子切换该地址，不需要覆盖任何已发布资产；测试预发布 RC 时钉住具体版本 Release 的 `appcast.json` URL）。注意 `github.com/amuluze/kite` 是 Kite 框架库仓库，默认只发源码 Release、不托管下游应用的更新清单。
 
 以下两段代码都纳入文档代码块编译门禁实编译：
 
@@ -29,9 +29,9 @@ Kite 的自动更新能力由显式导入的独立包 `github.com/amuluze/kite/u
 func checkAndFetchUpdate(ctx context.Context, pub ed25519.PublicKey) (update.Release, error) {
 	u, err := update.New(update.Config{
 		PublicKey:      pub,
-		AppcastURL:     "https://github.com/amuluze/kite/releases/latest/download/appcast.json",
+		AppcastURL:     "https://github.com/example/myapp/releases/latest/download/appcast.json", // 替换为应用自身仓库地址
 		CurrentVersion: "1.1.0",
-		KeyID:          "kite-release-2026",
+		KeyID:          "myapp-release-1", // 与发布者 manifest 的 key_id 一致
 	})
 	if err != nil {
 		return update.Release{}, err
@@ -149,13 +149,15 @@ https://github.com/amuluze/kite/releases/download/v1.0.0-rc.2/Kite.app.zip
 
 ## 纯 Go 安装替换与自动回滚机制
 
-`InstallAndRelaunch` 生成 `0600` JSON job 文件并复制当前可执行文件到缓存目录作为独立 helper 二进制（避免 helper 映像位于被重命名的 `.app` 内），通过隐藏子命令 `__kite_updater_helper`（由 `update` 包 `init()` 截获，在应用 `main()` 运行前退出）启动，会话首进程（`Setsid`）使其独立于原应用会话存活。helper 流程：
+`InstallAndRelaunch` 生成 `0600` JSON job 文件并复制当前可执行文件到缓存目录作为独立 helper 二进制（避免 helper 映像位于被重命名的 `.app` 内），通过隐藏子命令 `__kite_updater_helper`（由 `update` 包 `init()` 截获，在应用 `main()` 运行前退出）启动，会话首进程（`Setsid`）使其独立于原应用会话存活。helper 不信任输入 JSON 中的路径与签名声明，流程与防线如下：
 
+0. **入口与 job 文件校验**：helper 先校验 `--job` 路径绝对干净、`job.json` 是非符号链接普通文件且权限严格 `0600`、属主为当前 euid、所在目录非符号链接且权限 `0700` 属主为当前 euid；随后检查 `PID > 1`、`Token` 合法、备份路径必须是目标同目录的 `.old-<nonce>`、`ResultPath` 与 `MarkerPath` 必须直接位于 job 目录内（防止伪造 JSON 把结果文件写到任意路径覆盖用户文件）、`ExecRel` 为干净的 `Contents/MacOS/` 内相对路径且不含 `..`、`TargetApp` 与 `SourceApp` 均为解析符号链接后等于自身且含 `Contents/Info.plist` 的真实 `.app` 目录。基础路径权限校验未通过前不写 `result.json`，直接非零退出。
 1. **等原 PID 退出**：轮询等待原进程 PID 退出（默认上限 60s）；超时未退出则写 `result.json`（`aborted_timeout`）并退出码 `2`，目标 `.app` 与备份都不触碰。因此只要 `app.Quit()` 被 `OnShouldClose` 取消，旧包绝不被覆盖。
-2. **同卷暂存**：把已验证的 staged `.app` 复制到目标 `.app` 同一父目录下的 `.kite-new-<nonce>.app`，保证随后的 `os.Rename` 在同一文件系统上，不受用户重定向缓存目录跨卷影响。
-3. **原子切换**：`Rename(target, ".old-<nonce>")` 备份旧包 → `Rename(.kite-new-<nonce>, target)` 切入新包；第二步失败立即把 `.old-<nonce>` rename 回原位。
-4. **启动存活握手**：启动新可执行文件（从 staged 包 `CFBundleExecutable` 定位），传入 `KITE_UPDATER_MARKER_FILE` 与随机 `KITE_UPDATER_LAUNCH_TOKEN`。新进程的 `update.init()` 在最早阶段写入 token 标记文件。helper 在 grace 期内（默认 5s）同时检查：子进程未提前退出（非零退出或信号崩溃都算失败）**且** token 标记文件内容与本次 nonce 完全一致。
-5. **成功或自动回滚**：确认健康后 helper 才删除 `.old-<nonce>` 备份并写 `result.json`（`status: "ok"`）退出。若新进程提前非零退出、被 `SIGKILL` 崩溃或超时无标记，helper 杀掉新进程，将失败包移到 `.failed-<nonce>` 暂存名 → `Rename(.old-<nonce>, target)` 恢复旧包 → 删除失败包暂存 → 重新启动旧版本并写 `result.json`（`status: "rolled_back"`）。**任何失败路径都不会先删除备份**；若恢复备份本身失败，会在 `result.json` 和 stderr 中保留备份绝对路径。
+2. **同卷暂存**：把 staged `.app` 复制到目标 `.app` 同一父目录下的 `.kite-new-<nonce>.app`（权限收紧为 `0700`），保证随后的 `os.Rename` 在同一文件系统上，不受用户重定向缓存目录跨卷影响。
+3. **切换前独立复核签名与身份（防止绕过下载期校验与 TOCTOU）**：在动旧包之前，从**磁盘上现有目标 `TargetApp`** 读取真实签名身份（TeamID 或 ad-hoc，不取信 job JSON 自报身份），比对暂存新包与旧包的 `CFBundleIdentifier` 非空且完全一致，并对 `.kite-new-<nonce>.app` 实跑 `codesign --verify --deep --strict`、TeamID/ad-hoc 严格匹配及 `stapler validate`/`spctl`（ad-hoc 目标只走 codesign 深度校验）。任一项不通过即写 `aborted_verify` 退出码 `4` 并清理 `.kite-new-*` 暂存目录，**绝不触碰原 `TargetApp`**。
+4. **原子切换**：`Rename(target, ".old-<nonce>")` 备份旧包 → `Rename(.kite-new-<nonce>, target)` 切入新包；第二步失败立即把 `.old-<nonce>` rename 回原位。
+5. **启动存活握手**：启动新可执行文件（从 staged 包 `CFBundleExecutable` 定位），传入 `KITE_UPDATER_MARKER_FILE` 与随机 `KITE_UPDATER_LAUNCH_TOKEN`。新进程的 `update.init()` 在最早阶段写入 token 标记文件。helper 在 grace 期内（默认 5s）同时检查：子进程未提前退出（非零退出或信号崩溃都算失败）**且** token 标记文件内容与本次 nonce 完全一致。
+6. **成功或自动回滚**：确认健康后 helper 才删除 `.old-<nonce>` 备份并写 `result.json`（`status: "ok"`）退出。若新进程提前非零退出、被 `SIGKILL` 崩溃或超时无标记，helper 杀掉新进程，将失败包移到 `.failed-<nonce>` 暂存名 → `Rename(.old-<nonce>, target)` 恢复旧包 → 删除失败包暂存 → 重新启动旧版本并写 `result.json`（`status: "rolled_back"`）。**任何失败路径都不会先删除备份**；若恢复备份本身失败，会在 `result.json` 和 stderr 中保留备份绝对路径。启动确认只证明新进程进入 `init` 并存活过 grace 窗口（默认 5s），不替代应用自身更长时间的业务健康检查。
 
 ## Release CI 生成 `appcast.json`
 
@@ -187,10 +189,10 @@ go run ./internal/updatetool manifest \
 | `UPDATE_ED25519_PRIVATE_KEY` | 64 字节 Ed25519 私钥的 base64（`updatetool keygen` 生成的 `ed25519.key` 原始字节经 base64 编码） |
 | `UPDATE_ED25519_PUBLIC_KEY` | 32 字节 Ed25519 公钥的 base64（`ed25519.pub` 原始字节经 base64 编码），用于 CI 自测配对 |
 
-`release.yml` 在 `$WORK_DIR` 内把私钥写入 `0600` 临时文件、先运行 `updatetool selftest` 校验公私钥配对，再对 stapled 后的 `.app.zip` 生成签名 `appcast.json` 并**立即删除私钥文件**；随后 `$WORK_DIR` 仍由 `trap` 兜底删除并由下一步核验。`appcast.json` 加入 `SHA256SUMS` 并随该版本新 GitHub Release 一起通过无 `--clobber` 的 `gh release create` 上传（同名 Release 已存在直接失败，绝不覆盖已发布资产）。
+`release.yml` 在 `$WORK_DIR` 内把私钥写入 `0600` 临时文件、先运行 `updatetool selftest` 校验公私钥配对，再对 stapled 后的 `.app.zip` 生成签名 `appcast.json` 并**立即删除私钥文件**；随后 `$WORK_DIR` 仍由 `trap` 兜底删除并由下一步核验。`appcast.json` 加入 `SHA256SUMS` 并随产物一起发布：Release 不存在时用 `gh release create` 创建；Release 已存在但没有任何上传资产（0 资产的纯源码 Release）时用 `gh release upload` 首次上传（无 `--clobber`，不改写既有 Release Notes）；Release 一旦已有任何资产则拒绝发布，绝不覆盖已发布资产。上述步骤只有在仓库 Variable `KITE_SIGNED_RELEASE=true` 且配置了 `release` Environment secrets 时才在 tag push 时执行。
 
 :::note 正式版固定 Appcast URL 与预发布 RC
-`https://github.com/amuluze/kite/releases/latest/download/appcast.json` 指向 GitHub 最新的**非预发布** Release 资产，天然原子切换且不覆盖旧 Release。因此在 `v1.0.0` 正式发布前，该固定地址仍指向上一正式版（如 `v0.8.0`，没有 `appcast.json` 时会返回 404，客户端 `Check` 以 HTTP 状态错误干净返回、不崩溃）；若正式 Release 通过 `release.yml` 上传了 `appcast.json`，固定地址会原子指向该版本；若 Release 仅含源码归档（如豁免二进制分发的 `v1.0.0`），该地址返回 404，客户端 `Check` 以 HTTP 状态错误干净返回、不崩溃。预发布演练（如 `v1.0.0-rc.1` → `rc.2`）或发布前测试应在旧版应用中钉住指向目标版本 Release 的显式 `AppcastURL`。
+对于**配置了 `release` Environment secrets 且开启 `KITE_SIGNED_RELEASE=true` 并上传了 `appcast.json` 的应用仓库**，`https://github.com/<应用owner>/<应用repo>/releases/latest/download/appcast.json` 指向该应用最新的**非预发布** Release 资产，天然原子切换且不覆盖旧 Release。若某次正式 Release 只含源码归档（未上传 `appcast.json`，例如未开启二进制分发的源码发布），或固定地址指向的历史 Release 尚无 `appcast.json`，该 URL 会返回 404，客户端 `Check` 以 HTTP 状态错误干净返回、不崩溃。预发布演练或发布前测试应在旧版应用中钉住指向目标版本 Release 的显式 `AppcastURL`（`releases/latest` 不会解析预发布 Release）。Kite 框架仓库 `amuluze/kite` 当前各正式 Release 均为纯源码发布（`assets=0`），不要把它的 `releases/latest/download/appcast.json` 配进应用。
 :::
 
 ## 主要导出符号速查

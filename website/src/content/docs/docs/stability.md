@@ -13,7 +13,7 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | --- | --- |
 | `github.com/amuluze/kite`（根） | `Config`、`App`、`Window`、`Menu`/`MenuItem`/`MenuHandle`、`Dialog` 与 `AlertOptions`/`FileDialogOptions`/`FormModalOptions` 相关类型、`ThemeMode`、窗口生命周期与打包公开接口 |
 | `github.com/amuluze/kite/ui` | `Signal`/`Memo`/`Effect`/`NewEffect`/`Bind`/`Watch`/`Context`/`OnCleanup`、布局与 `Style`/`Theme`/`Metrics`、稳定组件构造器及核心链式方法、`Tester`、`Scene` 与 `Op` 结构、`OpKind` 既有数值、`TextMeasurer` |
-| `Scene` 布局 | `Op` 通用字段与载荷表索引布局已在 v0.6 定稿；既有 `Op` 字段顺序/类型不变，新 `OpKind` 只允许在常量末尾追加，严禁重排 `OpRect=0..OpUnclip=5` 与 `OpPath=6..OpPushTransform=13` |
+| `Scene` 布局 | `Op` 通用字段与载荷表索引布局已在 v0.6 定稿；既有 `Op` 字段顺序/类型不变，新 `OpKind` 只允许在常量末尾追加，严禁重排 `OpRect=0..OpUnclip=5` 与 `OpPath=6..OpPopTransform=13` |
 
 - **实验区**：标有 `Experimental:` 的符号单列在 [API 参考 · 实验区](/api/#实验区experimental-api)，不纳入稳定承诺，仍可在后续 minor 版本调整。
 - **完整符号表**：所有公开导出函数、精确到接收者类型的方法、类型与 struct 导出字段（不含 `internal/`）都由 `apidump` 清单驱动生成并与 `go doc` 自动对账，见 [完整导出符号参考](/api/#完整导出符号参考)。任何文档漏写公开符号都会使 `doc:check` 反向覆盖门禁失败。
@@ -39,7 +39,7 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | v0.3.0 | 自定义组件处理器与 `Base` 无外观行为组件加入；节点自定义 AX Role 与值接口统一 | 自定义外观优先组合 `Base`/`BaseStyle`；链式与顶层 `Attr` 行为对齐 |
 | v0.4.0 | `Context`、`Watch`/`Selector`/`Set`/`DynamicOn`、`Store`/`Reconcile`、`Async`/`Loading`/`Errored` 引入 | 后台异步结果通过窗口 `Context.Post` 或 `ui.Post` 回 UI 线程；`Async` 数据源切换自动取消旧请求 |
 | v0.5.0 | 虚拟 `List` 默认只绘制可视行；`TextArea` 软换行；字符索引坐标单位严格区分（grapheme vs UTF-16 vs 字节） | 不要把 IME UTF-16 `CharacterIndex` 当 Go byte 下标或 rune 下标用；用 `ui` 提供的索引换算接口 |
-| v0.6.0 | `Scene` 新增 `OpPath`..`OpPushTransform`（6..13）与新载荷切片，`Op` 尾部追加 `Ref`/`Value`/`LetterSpacing`；新增 `Canvas`/`Draw`/`Path` | 外部自定义后端 switch `OpKind` 时新增 case；不要把 `Path` 局部坐标画到屏幕 `(0,0)`（v0.7 已修复内置 `Icon` 路径平移问题） |
+| v0.6.0 | `Scene` 新增 `OpPath`..`OpPopTransform`（6..13）与新载荷切片，`Op` 尾部追加 `Ref`/`Value`/`LetterSpacing`；新增 `Canvas`/`Draw`/`Path` | 外部自定义后端 switch `OpKind` 时新增 case；不要把 `Path` 局部坐标画到屏幕 `(0,0)`（v0.7 已修复内置 `Icon` 路径平移问题） |
 | v0.7.0 | `NewApp` 默认安装标准主菜单（`DefaultMainMenu`）；移除硬编码 Cmd+Q 退出；`MenuItem` 尾部追加 `Key`/`Selector`；窗口/sheet/`FormModal`/`Transition` 加入 | 若想保留无主菜单启动调用 `app.SetDefaultMenu(false)` 或在 `Config.DefaultMenu` 传 `false`；自定义 `OnShouldClose` 现在也会影响 Cmd+Q Quit；`Config`/`MenuItem` 用字段名字面量初始化 |
 | v0.8.0 | `LSMinimumSystemVersion` 默认写入 `12.0` 且拒绝 `<12.0`；`codesign` 验签升级为 `--deep --strict`；hardened runtime/timestamp/entitlements/DMG/notarize 加入；`.icns` 严格校验；严格 rename 原子替换 | 旧 `.app` 若依赖 macOS `<12.0` 需自行调整代码并知悉新下限（CLI 拒绝 `<12.0`）；真 `.icns` 图标文件；`bundle.Options` 用字段名构造 |
 | v1.0.0-rc.1 | 新增独立 `update` 包（不自动改既有应用行为，未 import `update` 零影响）；文档反向覆盖、代码块编译、AST `import "C"` 门禁上线；`ui.Engine.Diagnostics` 与 `kite.NativeResourceStats` 诊断计数只读快照加入；`Experimental:` 符号单列实验区 | 正常升级 `go get github.com/amuluze/kite@v1.0.0-rc.1` 即可；需要使用自动更新时按 [自动更新](/docs/updating/) 接入公钥与 appcast |
@@ -63,7 +63,7 @@ description: v1.1.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | 代码签名校验与 Team ID 比对 | `通过`（ad-hoc 本机链路与伪命令契约） | 本机真实 `codesign --force --deep --sign -` 构建签名包通过 `codesign --verify --deep --strict`，改一字节后签名验证失败；伪 `codesign`/`stapler`/`spctl` 测试证明 Team ID 不符先短路、票据验证不过不安装 |
 | 本机 ad-hoc 更新成功、非零退出回滚、SIGKILL 崩溃回滚、原 PID 未退出超时保护 | `通过` | 真实编译多版本 `updatetestapp` 写入 `.app` 并 ad-hoc codesign：helper 实跑完成切换、存活 token 确认、故障包退出码 1 与 `SIGKILL` 崩溃后自动恢复 `.old-<nonce>` 备份并重启旧版（`install_live_darwin_test.go`）；旧 PID 超时未退出时目标 `version.txt` 不变 |
 | 非 `.app`（`go run`/`go test`）与 symlink 逃逸拒绝更新 | `通过` | `InstallAndRelaunch` 返回 `ErrNotAppBundle`；`EvalSymlinks` 后不在 `<App>.app/Contents/MacOS` 一律拒绝 |
-| Release CI 签名 `appcast.json` 与私钥隔离脚本契约 | `通过`（伪外部工具 + 真实 `updatetool`） | 提取 `release.yml` 实际 bash 块执行成功/注入失败路径：私钥 0600 临时文件删除、日志零密钥泄漏、`updatetool selftest` 配对通过、`appcast.json` 公钥验签及 size/sha256 与 zip 一致、同名 Release 拒绝覆盖 |
+| Release CI 签名 `appcast.json` 与私钥隔离脚本契约 | `通过`（伪外部工具 + 真实 `updatetool`） | 提取 `release.yml` 实际 bash 块执行成功/注入失败路径：私钥 0600 临时文件删除、日志零密钥泄漏、`updatetool selftest` 配对通过、`appcast.json` 公钥验签及 size/sha256 与 zip 一致、已有资产 Release 拒绝覆盖（另补 0 资产源码 Release 首次 `upload` 与自定义 `APP_SLUG`/下游仓 URL 契约测试） |
 | 文档反向符号覆盖（含接收者精确匹配） | `通过` | 798+ 导出符号（含新增诊断与 `update` 符号）在 `api.mdx`/组件页覆盖；allowlist 初始为空；同方法名不同接收者碰撞自测覆盖 |
 | 文档 Go 代码块批量编译与 `examples/` Tester 测试 | `通过` | 全部非 `no-compile` 代码块在临时 module 实编译退出 0；`no-compile` 块均有原因并计入清单；`examples/counter` 与 `examples/gallery` 全部 `Tester` 测试通过 |
 | 泄漏基线（`Show`/`Each` 500 轮、`Effect`/`OnCleanup` 销毁、原生菜单/窗口/图片缓存回归） | `通过`（确定性缩放循环） | `ui` `Diagnostics` 500 轮后 `Owners`/`Cleanups`/`MountedNodes` 与基线完全相等、`Engine.Close` 后清零；原生主线程 smoke：100 次菜单重建 tag 数 `2→2`、清空归 0，200 次真实 `NSWindow` 开关后 `windowStates`/`viewStates`/打开窗口列表全部回基线，图片缓存注入 160 张保持 64 上限 |

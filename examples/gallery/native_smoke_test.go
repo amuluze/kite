@@ -10,8 +10,9 @@ import (
 )
 
 func TestGalleryNativeCoreTextLayoutAcrossAllTabs(t *testing.T) {
-	// Initializes purego ObjC symbols, AppKit classes, and CoreText symbols.
-	_ = macos.NewApp()
+	// Load CoreText/AppKit purego bindings without creating NSApplication or
+	// reading the real system pasteboard.
+	macos.EnsureLoaded()
 	s := newGalleryState()
 	tt := ui.NewTester(galleryView(s, nil), 820, 620)
 	eng := tt.Engine()

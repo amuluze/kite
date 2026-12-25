@@ -1,6 +1,7 @@
 package update
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -169,6 +170,9 @@ func (u *Updater) launchInstallHelperWithTimings(timings installTimings) (string
 	if err := os.MkdirAll(jobDir, 0o700); err != nil {
 		return "", err
 	}
+	if err := os.Chmod(jobDir, 0o700); err != nil {
+		return "", err
+	}
 	job.MarkerPath = filepath.Join(jobDir, "launch.marker")
 	job.ResultPath = filepath.Join(jobDir, "result.json")
 	job.PID = os.Getpid()
@@ -274,7 +278,146 @@ func runHelperCLI(args []string) int {
 		fmt.Fprintf(os.Stderr, "updater helper: decode job: %v\n", err)
 		return 2
 	}
+	if err := validateInstallJob(job, jobPath); err != nil {
+		// Never write to job.ResultPath on early validation failure: an attacker
+		// controlling job.json may have pointed ResultPath at an arbitrary file.
+		fmt.Fprintf(os.Stderr, "updater helper: invalid job: %v\n", err)
+		return 2
+	}
 	return executeInstallJob(job)
+}
+
+func validateInstallJob(job installJob, jobPath string) error {
+	if jobPath == "" || !filepath.IsAbs(jobPath) || filepath.Clean(jobPath) != jobPath {
+		return fmt.Errorf("job path must be clean and absolute")
+	}
+	st, err := os.Lstat(jobPath)
+	if err != nil {
+		return fmt.Errorf("lstat job file: %w", err)
+	}
+	if !st.Mode().IsRegular() {
+		return fmt.Errorf("job file must be a regular non-symlink file")
+	}
+	if !hasExactPerm(st, 0o600) {
+		return fmt.Errorf("job file permissions must be 0600")
+	}
+	if !fileOwnedByCurrentUser(st) {
+		return fmt.Errorf("job file must be owned by current user")
+	}
+	jobDir := filepath.Dir(jobPath)
+	dst, err := os.Lstat(jobDir)
+	if err != nil || !dst.IsDir() || dst.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("job directory must be a real non-symlink directory")
+	}
+	if !hasExactPerm(dst, 0o700) {
+		return fmt.Errorf("job directory permissions must be 0700")
+	}
+	if !fileOwnedByCurrentUser(dst) {
+		return fmt.Errorf("job directory must be owned by current user")
+	}
+
+	directChild := func(p string) bool {
+		if p == "" || !filepath.IsAbs(p) || filepath.Clean(p) != p {
+			return false
+		}
+		base := filepath.Base(p)
+		return filepath.Dir(p) == jobDir && base != "." && base != ".." && base != string(filepath.Separator)
+	}
+	if !directChild(job.ResultPath) {
+		return fmt.Errorf("result path must be a direct child of job directory")
+	}
+	if !directChild(job.MarkerPath) {
+		return fmt.Errorf("marker path must be a direct child of job directory")
+	}
+	if job.ResultPath == jobPath || job.MarkerPath == jobPath {
+		return fmt.Errorf("result/marker path must not overwrite job file")
+	}
+	if exe, err := os.Executable(); err == nil {
+		if job.ResultPath == filepath.Clean(exe) || job.MarkerPath == filepath.Clean(exe) {
+			return fmt.Errorf("result/marker path must not overwrite helper binary")
+		}
+	}
+
+	if job.PID <= 1 {
+		return fmt.Errorf("pid must be > 1")
+	}
+	if job.Token == "" || len(job.Token) > 64 {
+		return fmt.Errorf("invalid token length")
+	}
+	for _, r := range job.Token {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return fmt.Errorf("token must be alphanumeric")
+		}
+	}
+
+	for _, app := range []string{job.TargetApp, job.SourceApp} {
+		if !filepath.IsAbs(app) || !strings.EqualFold(filepath.Ext(app), ".app") {
+			return fmt.Errorf("bundle path %q must be absolute and end in .app", app)
+		}
+		ast, err := os.Lstat(app)
+		if err != nil || !ast.IsDir() || ast.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("bundle %q must be a real non-symlink directory", app)
+		}
+		real, err := filepath.EvalSymlinks(app)
+		if err != nil || real != filepath.Clean(app) {
+			return fmt.Errorf("bundle path %q is not canonical", app)
+		}
+	}
+	if job.BackupApp != filepath.Join(filepath.Dir(job.TargetApp), ".old-"+job.Token) {
+		return fmt.Errorf("backup path must be .old-<token> sibling of target")
+	}
+	if ist, err := os.Lstat(filepath.Join(job.TargetApp, "Contents", "Info.plist")); err != nil || !ist.Mode().IsRegular() {
+		return fmt.Errorf("target bundle must contain regular Contents/Info.plist")
+	}
+
+	if filepath.ToSlash(filepath.Clean(job.ExecRel)) != job.ExecRel || !strings.HasPrefix(job.ExecRel, "Contents/MacOS/") {
+		return fmt.Errorf("exec_rel must be a clean path under Contents/MacOS/")
+	}
+	for _, seg := range strings.Split(job.ExecRel, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return fmt.Errorf("exec_rel contains invalid segment")
+		}
+	}
+	macOSDir := filepath.Join(job.TargetApp, "Contents", "MacOS")
+	joined := filepath.Join(job.TargetApp, filepath.FromSlash(job.ExecRel))
+	if rel, err := filepath.Rel(macOSDir, joined); err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("exec_rel escapes Contents/MacOS")
+	}
+	return nil
+}
+
+func bundleIDFromApp(appPath string) string {
+	raw, err := os.ReadFile(filepath.Join(appPath, "Contents", "Info.plist"))
+	if err != nil {
+		return ""
+	}
+	re := regexp.MustCompile(`<key>\s*CFBundleIdentifier\s*</key>\s*<string>([^<]+)</string>`)
+	m := re.FindSubmatch(raw)
+	if len(m) < 2 {
+		return ""
+	}
+	return strings.TrimSpace(string(m[1]))
+}
+
+func verifyInstallLocalBundle(ctx context.Context, targetApp, localStage string, runner commandRunner, gatekeeperMode int) error {
+	if runner == nil {
+		runner = defaultCommandRunner()
+	}
+	targetIdentity, err := readCodeIdentityFromRunner(ctx, runner, targetApp)
+	if err != nil {
+		return err
+	}
+	targetBID := bundleIDFromApp(targetApp)
+	stageBID := bundleIDFromApp(localStage)
+	if targetBID == "" || stageBID == "" || targetBID != stageBID {
+		return fmt.Errorf("bundle identifier mismatch: target=%q staged=%q", targetBID, stageBID)
+	}
+	mode := gatekeeperMode
+	if targetIdentity.adHoc {
+		mode = gatekeeperCodesignOnly
+	}
+	v := &macVerifier{runner: runner, gatekeeperMode: mode}
+	return v.VerifyBundle(ctx, localStage, targetIdentity)
 }
 
 func executeInstallJob(job installJob) int {
@@ -329,6 +472,9 @@ func executeInstallJob(job installJob) int {
 		return fail("aborted_stage_copy", err.Error(), 3)
 	}
 	copiedLocal = true
+	if err := os.Chmod(localStage, 0o700); err != nil {
+		return fail("aborted_stage_copy", err.Error(), 3)
+	}
 	newExecRel := stagedExecRel(localStage, job.ExecRel)
 	newExeLocal := filepath.Join(localStage, filepath.FromSlash(newExecRel))
 	if st, err := os.Stat(newExeLocal); err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0o111 == 0 {
@@ -336,6 +482,16 @@ func executeInstallJob(job installJob) int {
 	}
 	if _, err := os.Lstat(job.BackupApp); err == nil {
 		return fail("aborted_backup_exists", "backup path already exists: "+job.BackupApp, 3)
+	}
+
+	// Re-verify the exact copied bundle on the target volume right before swap.
+	if runtime.GOOS == "darwin" {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		vErr := verifyInstallLocalBundle(ctx, job.TargetApp, localStage, defaultCommandRunner(), gatekeeperStaplerOrSPCTL)
+		cancel()
+		if vErr != nil {
+			return fail("aborted_verify", vErr.Error(), 4)
+		}
 	}
 
 	// 3. Atomic swap: old target -> backup, localStage -> target.
