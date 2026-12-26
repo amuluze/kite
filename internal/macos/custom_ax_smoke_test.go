@@ -83,12 +83,23 @@ func runCustomAXBridgeSmoke(a *App, w *Window) error {
 	w.state.callbacks.OnFocusLoss = func() { eng.HandleFocusLoss() }
 	w.state.axCacheValid = false
 
-	findElemByLabel := func(arr id, label string) id {
+	var findElemByLabel func(arr id, label string) id
+	findElemByLabel = func(arr id, label string) id {
+		if arr == 0 {
+			return 0
+		}
 		n := sendInt(arr, "count")
 		for i := 0; i < n; i++ {
 			el := send(arr, "objectAtIndex:", uintptr(i))
 			if goString(send(el, "accessibilityLabel")) == label {
 				return el
+			}
+		}
+		// Recurse into nested container children (AXList/AXRow, AXTabGroup/AXTab).
+		for i := 0; i < n; i++ {
+			el := send(arr, "objectAtIndex:", uintptr(i))
+			if hit := findElemByLabel(send(el, "accessibilityChildren"), label); hit != 0 {
+				return hit
 			}
 		}
 		return 0
@@ -267,16 +278,30 @@ func runCustomAXBridgeSmoke(a *App, w *Window) error {
 		arrL := send(w.view, "accessibilityChildren")
 		listFound := false
 		row2, row3, row4 := id(0), id(0), id(0)
-		nL := sendInt(arrL, "count")
+		var listEl id
+		for i := 0; i < int(sendInt(arrL, "count")); i++ {
+			el := send(arrL, "objectAtIndex:", uintptr(i))
+			if elemRole(el) == string(ui.AXRoleList) {
+				listFound = true
+				listEl = el
+				break
+			}
+		}
+		// AXRow elements are nested children of AXList (not top-level roots).
+		rowsArr := id(0)
+		if listEl != 0 {
+			rowsArr = send(listEl, "accessibilityChildren")
+		}
+		nL := sendInt(rowsArr, "count")
 		if nL > 30 || nL < 3 {
-			return fmt.Errorf("native virtual List AX children count = %d, want window-bounded (3..30)", nL)
+			return fmt.Errorf("native AXList row children count = %d, want window-bounded (3..30)", nL)
 		}
 		for i := 0; i < nL; i++ {
-			el := send(arrL, "objectAtIndex:", uintptr(i))
-			switch {
-			case elemRole(el) == string(ui.AXRoleList):
-				listFound = true
-			case elemRole(el) == string(ui.AXRoleRow):
+			el := send(rowsArr, "objectAtIndex:", uintptr(i))
+			if elemRole(el) == string(ui.AXRoleRow) {
+				if uintptr(send(el, "accessibilityParent")) != uintptr(listEl) {
+					return fmt.Errorf("nested AXRow accessibilityParent does not point to containing AXList")
+				}
 				switch lbl := goString(send(el, "accessibilityLabel")); lbl {
 				case "log-row-2":
 					row2 = el

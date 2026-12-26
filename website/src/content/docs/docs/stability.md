@@ -131,6 +131,14 @@ description: v1.4.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
   - 测试覆盖：`ui/scroll_motion_test.go` 的 `TestScrollbarKeyboardRevealOnListAndTable` 与 `TestScrollbarHoverRevealHoldAndLeaveHide`；另有 3 项破坏性变异（移除键盘 reveal 活跃、移除悬停 reveal、关闭悬停驻留顺延）均如期使测试失败并在恢复后通过。
 - **顺手修正 `wrap.md` 旧口径**：明确 `MaxLines` 截断后「拖拽定位仅在可见行命中，`Cmd/Ctrl+A` 全选并复制全部源文本」，消除与 `static_select.go` 实际 `Cmd+A` 行为及 `rich-text.md` 描述的不一致。
 
+### AX 集合层级与 `Tabs` 逐项 `AXTab`（`main`，内部桥与快照行为增强，G8 保持 **921**）
+
+紧接上一批次，原生无障碍在已完成的元素池化/实时值/通知/焦点底座上又补齐了集合内容结构，**不改变任何 G8 签名或导出集合**（G8 仍为 **921**、公开导出总数仍为 **921**、0 个 `Experimental:`；`api-freeze.json` 未改动）：
+
+- **`Tabs` 逐项 `AXTab` 子项**：`AccessibilitySnapshot` 原先对 `Tabs` 只发一个 `AXRoleTabGroup`（`AXRoleTab` 常量从未使用），屏幕阅读器无法逐标签浏览与激活。现组项后发射每个横向可视区内标签的 `AXRoleTab`（含 `Selected`、`PosInSet`/`SetSize`、裁剪后矩形，`Target()` 指向组节点）；非导出 `Engine.axSubIndex` 记录 `(组节点, 标签下标)`，由既有签名 `AccessibilityAction(index, action)` 处理分项 `"press"`（`selectTab` 写回绑定信号并聚焦组）与 `"focus"`。禁用组、摘除节点、越界下标与非支持动作安全返回 `false`。
+- **原生 `AXList`/`AXRow` 与 `AXTabGroup`/`AXTab` 父子嵌套**：`KiteAXElement` 支持自身 `accessibilityChildren`（`axActions.children` 持有 `+1` 子数组，替换与 `dealloc` 时成对释放）；`KiteView.accessibilityChildren` 只返回顶层根元素，`AXList` 的子元素是其可见 `AXRow`、`AXTabGroup` 的子元素是其 `AXTab`（普通 `AXGroup` 布局容器仍平铺为根）。子 `accessibilityParent` 回指容器元素，向上弱引用无 retain 环；多个 `AXTab` 共享组 `Target()`，原生池键改用 `(组节点, PosInSet)` 使每个标签槽位稳定复用各自的 `KiteAXElement` 实例；`app_darwin.go` 补接 `OnAXAction: eng.AccessibilityAction` 让原生 `AXTab` 动作按快照索引精确分发到对应标签，`accessibilityHitTest:` 改为按池键直接取最深命中元素。
+- **验证证据（原生 selector 级 `通过`）**：新增 `ui/accessibility_tabs_test.go` 与原生 `runAXHierarchyBridgeSmoke`（接入 `TestNativeMainThreadWindowLifecycleSmoke`），并把既有 `custom_ax_smoke_test.go` 的虚拟列表断言升级为验证「行位于 `AXList` 子数组内、`accessibilityParent` 回指列表且数量仍受窗口约束（3..30）」与递归标签查找；既有 `CFRetainCount == 1` 与池身份测试原样通过。3 项破坏性变异（`AXTab` 动作退回组 `nodeRef` 导致信号不切换、`AXRow` 不挂入 `AXList` 导致子行数为 0、`AccessibilityAction` 不调用 `selectTab`）均如期失败并恢复通过。真人开启 VoiceOver 的逐控件听读仍如实记为 `未执行`（下表 VoiceOver 行四态不变）。
+
 ### 最后 4 个 Experimental dogfooding 转正与 PageUp/PageDown（`main`，当前 G8 基线 **921**）
 
 `ScrollbarAutoHide` 批次（G8 917）之后，`main` 将剩余 4 个 `Experimental:` 符号在真实应用/示例 dogfooding 验证后**全部转正**，**未打新 tag**（最新正式 tag 仍为 `v1.4.0`，其 G8 为 901）：
@@ -167,6 +175,7 @@ description: v1.4.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | `v1.4.0` 之后（`main`）：数据控件包（`TableMulti`/`CopyText` 实验区新增 + 数据选区复制 + `ContextMenuAt` 浮层修复） | `通过` | `TableMulti` 与 `CopyText` 标 `Experimental:`（`apidump` 总导出 918，G8 冻结基线保持 **916** 不变，既有 916 项 0 删除 0 变更）；`ui/table_multi_test.go`、`ui/data_copy_test.go` 覆盖多选手势/键盘/排序映射/外部信号、TSV/label/自定义复制、让位规则、右键不改选区与 Dialog 浮层内 `ContextMenuAt`；破坏性自检（改错 `\t`/`\n` 分隔符）确认测试变红后恢复通过；RepoLens `TestCleanupBranchesMultiSelectConfirmAndDelete` 集成验证 `rl-cleanup-tree` 菜单复制（全量门禁与文档构建证据见归档计划 `.plans/archive/data-table-multi-copy.md`） |
 | `v1.4.0` 之后（`main`）：`ScrollbarAutoHide` 转正 G8（916 → 917）与键盘/悬停点亮滚动条 | `通过` | G8 `api-freeze.json` diff 恰新增 1 个方法项 `*Node.ScrollbarAutoHide`（移除 0、既有 916 项签名变更 0）；`ui/scroll_motion_test.go` 新增键盘 End/Home 点亮与重排隐藏计时、悬停 reveal 不动偏移/驻留保持/移出轨道与离窗隐藏测试全通过，3 项破坏性变异均如期失败；`TestScrollbar*` 与全量 `ui` 测试无回归 |
 | `v1.4.0` 之后（`main`）：剩余 4 个 Experimental dogfooding 转正（G8 917 → 921，Experimental 清零）与 PageUp/PageDown | `通过` | RepoLens `TableMulti`/`CopyText` 多选复制集成测试与 `assertNoDiagnostics` 通过；gallery `ScrollToSmooth`/`ScrollToXSmooth` 按钮插值与 ReduceMotion 测试通过；`ui/list_page_test.go` PageUp/PageDown 夹取/Shift/多组件覆盖通过；`api-freeze.json` diff 恰 +4（1 函数 + 3 方法）、移除 0、既有 917 项签名变更 0，G8 **921** 与总导出 **921** 相等（0 个 Experimental） |
+| `v1.4.0` 之后（`main`）：`Tabs` 逐项 `AXTab` 与 `AXList`/`AXTabGroup` 原生父子层级（G8 921 不变） | `通过` | `ui/accessibility_tabs_test.go` 与原生 `runAXHierarchyBridgeSmoke` 通过（顶层根不含散落 `AXTab`/`AXRow`、子 `accessibilityParent` 回指容器、`AXTab` 池指针跨重建稳定、原生按压切 `selected` 信号与选中态、`accessibilityHitTest` 命中 `AXTab`）；既有虚拟列表 smoke 升级验证 `AXList` 子行与父回指通过；3 项破坏性变异均如期失败；G8 `api-freeze.json` 未改动（仍 921） |
 | v1.2.0 准备：等宽字体与 ThemeSuccess/ThemeWarning | `通过` | `ui/monospace_test.go` + `internal/macos/text_mono_test.go`：等宽下 ASCII 单字宽一致、`OpTextMono` 发射与 Text/Wrap/TextInput/TextArea 布局/省略号/光标同源、`Texts()` 可读；CoreText `MeasureMonospace` 一致；Default/Dark 主题下 Success/Warning 颜色解析测试 |
 | v1.2.0 准备：DateInput | `通过` | `ui/dateinput_test.go`：格式/闰日/范围/Required 校验、内联错误、Up/Down ±1 天夹取、外部同步、诊断零误报 |
 | v1.2.0 准备：Table 可调列宽（Resizable/MinWidth） | `通过` | `ui/table_resize_test.go`：表头边界拖拽同步表头/单元格、相邻列补偿、MinWidth 夹取、非 Resizable/末列/排序/选中/滚动保持与诊断零误报 |
