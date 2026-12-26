@@ -2,8 +2,8 @@
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它吸收 MyGo 1.0 beta 原生 UI 的视图只运行一次与信号模型，以及 Viva 的组件链式外观与主题 token 思路：状态绑定到属性、无反射驱动视图、无运行时样式表解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
-当前版本：`v1.1.1`（patch：合入 `Experimental:` 组件与弹层、Tester 诊断、跨线程 `Invalidate` 合帧、updater ad-hoc 验签与安装加固、`Textf` 静态 Effect 修复、`lineCache` 有界 LRU 性能修复、RepoLens 真实应用与 `kite icon`；G8 非 Experimental 冻结基线 809 不变、无破坏性导出签名变化；未验证/未执行非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。<br>
-当前已发布正式版：`v1.1.1`（source tag；`v1.1.0` 为上一正式版，`v1.0.0` 为上一 major 正式版，`v1.0.0-rc.1` 为预发布候选）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
+当前版本：`v1.2.0`（minor：8 个原 `Experimental:` 组件符号转正纳入稳定面，G8 非 Experimental 冻结基线由 809 有意增为 817（无删除/签名变更）；新增 `Experimental:` 等宽字体/`ThemeSuccess`/`ThemeWarning`/`DateInput`/Table 列宽拖拽/`TreeMulti`/`UpdatePromptView` 与尾部追加 `OpTextMono=14`；无破坏性导出签名或既有稳定组件默认行为变化；未验证/未执行非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。<br>
+当前已发布正式版：`v1.2.0`（source tag；`v1.1.1` 为上一正式版，`v1.1.0` 为上一 minor，`v1.0.0` 为首个 major 正式版，`v1.0.0-rc.1` 为预发布候选）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
 
 ```go
 count := ui.NewSignal(0)
@@ -54,7 +54,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
 
-作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v1.1.1`；在本仓库检出中直接构建与运行：
+作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v1.2.0`；在本仓库检出中直接构建与运行：
 
 ```bash
 CGO_ENABLED=0 go build ./...
@@ -272,11 +272,11 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 - IME 预编辑/提交、`replacementRange` 精确替换（UTF-16 组合文本坐标空间）、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑、组合文本上下文查询（`attributedSubstring` 与 `selectedRange` 同下标空间）、鼠标点选字符索引（`characterIndexForPoint`）已接入；无障碍已提供语义快照并桥接原生 AppKit 无障碍树（角色、标签、值、启用状态、屏幕坐标与 Press/Increment/Decrement 动作，密码控件值以掩码暴露）；自动填充与完整 VoiceOver 实机交互覆盖（需在辅助功能权限环境验证）尚未完整实现。
 - 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（无闲置自动隐藏、惯性或回弹）；受控过渡仅覆盖背景/前景/边框色与透明度（v0.7 `Transition`）；打包侧 `kite build`/`kite dmg`/`kite notarize` 与 `release.yml` 已实现 codesign 硬化参数、DMG、notarytool/stapler 调用与受保护发布流水线，本机现具备 1 个 `Developer ID Application` 身份，并已实测 universal2 硬签 app/DMG 的 `codesign --verify --deep --strict`、`lipo` 双架构与 `hdiutil verify` 通过（`TeamIdentifier=4DWWF6YZRP`、hardened runtime + timestamp），但真实 Apple 公证、干净 Mac Gatekeeper 放行与正式签名更新链路在缺少 App Store Connect 公证凭据、`release` Environment secrets 与干净测试机的环境仍属于未验证（`不可验证`）；代码编辑器尚未实现。自动更新已由显式 opt-in 的独立包 `github.com/amuluze/kite/update` 提供（不进 `ui` 依赖闭包；Ed25519 签名 JSON appcast、HTTPS 强制、严格 SemVer 防降级、流式 size/SHA-256 核对、ZIP/DMG 提取、codesign `--deep --strict` 与 Team ID 比对及 stapler/spctl 票据校验、`__kite_updater_helper` 纯 Go 同卷 rename 切换与崩溃/非零退出自动回滚；helper 安装前校验 `0600` job 文件/`0700` 目录与结果路径边界，并在切换前按现有目标包身份复核新包 codesign、TeamID/ad-hoc 与 BundleID），另提供可选 `UpdaterModel`，不含 Sparkle XPC 守护，要求应用显式 import 并主动调用 `Check`/`Download`/`InstallAndRelaunch` + `App.Quit()`。自 `v1.0.0` 起正式 API 冻结（`v1.0.0-rc.1` 起候选冻结；`Experimental:` 符号与 `internal/` 除外）。
 
-以下 `v1.0.0` / `v1.1.0` / `v1.1.1` 全量实机矩阵的非关键边界按 `TEST.md` §8.1 四态如实标为 `不可验证` 或 `未执行`（**无任何必需项处于 `失败`**）。项目负责人已于 2026-12-24 明确签字豁免以下全部未验证/未执行非关键边界，该豁免继续适用于 `v1.1.1`，豁免不改变四态且已逐条写入 `v1.1.1` Release Notes；本版本正式分发以源码与 Go module 为主（GitHub Release 无二进制资产）（不藏脚注，完整逐项环境/日期/证据路径见文档站 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)）：
+以下 `v1.0.0` / `v1.1.0` / `v1.1.1` / `v1.2.0` 全量实机矩阵的非关键边界按 `TEST.md` §8.1 四态如实标为 `不可验证` 或 `未执行`（**无任何必需项处于 `失败`**）。项目负责人已于 2026-12-24 明确签字豁免以下全部未验证/未执行非关键边界，该豁免继续适用于 `v1.2.0`，豁免不改变四态且已逐条写入 `v1.2.0` Release Notes；本版本正式分发以源码与 Go module 为主（GitHub Release 无二进制资产）（不藏脚注，完整逐项环境/日期/证据路径见文档站 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)）：
 
 - **`不可验证`（缺公证凭据与干净测试机）**：本机核对 `security find-identity -v -p codesigning` 现有 1 个有效 `Developer ID Application: wang jialong (4DWWF6YZRP)`，但未发现 notarytool keychain profile 或 `~/.appstoreconnect/private_keys`，GitHub `release` Environment secrets 只读 API 返回 404；因此 Apple 云端公证与 `stapler staple` 真实票据、带 quarantine 的 DMG 在干净 macOS 12 / 最新 macOS 双击 Gatekeeper 放行，以及正式签名 universal2 包在 Intel 真机 / Rosetta 2 上的端到端运行均 `不可验证`（本机 ad-hoc codesign 与跨编译已通过）。
 - **`未执行`（需人工交互、辅助功能权限或物理硬件环境）**：第三方/日/韩输入法和 Emoji 面板的候选窗与重写人工截图核验；开启 VoiceOver 后的逐控件朗读与动作人工核验；多显示器外接拔插与睡眠唤醒跨屏 Retina 人工操作、跨应用真人剪贴板粘贴；连续 2 小时桌面 soak 与 Activity Monitor/`footprint` 曲线（500 轮作用域循环、200 次原生窗口开关与缓存上限确定性基线测试已 `通过`，但不等价于 2 小时 soak）。
-- **`未执行`（时序依赖公证凭据与正式签名包）**：旧 Developer ID 正式签名包在干净账户内更新到 rc 的正式链路、`v1.0.0-rc.1 → v1.0.0`（或 `rc.2`）以及 `v1.0.0 → v1.1.0` / `v1.1.0 → v1.1.1` 正式端到端更新与故障包注入演练（本机 ad-hoc 更新成功、非零退出回滚、`SIGKILL` 崩溃回滚与 PID 超时保护已实进程 `通过`）。
+- **`未执行`（时序依赖公证凭据与正式签名包）**：旧 Developer ID 正式签名包在干净账户内更新到 rc 的正式链路、`v1.0.0-rc.1 → v1.0.0`（或 `rc.2`）以及 `v1.0.0 → v1.1.0` / `v1.1.0 → v1.1.1` / `v1.1.1 → v1.2.0` 正式端到端更新与故障包注入演练（本机 ad-hoc 更新成功、非零退出回滚、`SIGKILL` 崩溃回滚与 PID 超时保护已实进程 `通过`）。
 
 ## 文档站
 
