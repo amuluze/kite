@@ -220,7 +220,7 @@ func (e *Engine) richParagraphs(n *Node) [][]richItem {
 				cur = nil
 				continue
 			}
-			m := e.measureText(string(r), sz, wt)
+			m := e.measureTextMode(string(r), sz, wt, n.st.Monospace)
 			cur = append(cur, richItem{r: r, size: sz, weight: wt, color: sp.Color, width: m.Width, spanIdx: si, underline: sp.Underline, strike: sp.Strikethrough})
 		}
 	}
@@ -251,7 +251,7 @@ func sameRichColor(a, b any) bool {
 	}
 }
 
-func (e *Engine) makeRichLine(items []richItem, defSize float64, defWeight FontWeight) richLine {
+func (e *Engine) makeRichLine(items []richItem, defSize float64, defWeight FontWeight, mono bool) richLine {
 	var line richLine
 	for i := 0; i < len(items); {
 		j := i + 1
@@ -259,8 +259,8 @@ func (e *Engine) makeRichLine(items []richItem, defSize float64, defWeight FontW
 			j++
 		}
 		text := stringRichRunes(items[i:j])
-		w := e.measureText(text, items[i].size, items[i].weight).Width
-		m := e.measureText("x", items[i].size, items[i].weight)
+		w := e.measureTextMode(text, items[i].size, items[i].weight, mono).Width
+		m := e.measureTextMode("x", items[i].size, items[i].weight, mono)
 		line.runs = append(line.runs, richRun{
 			text: text, size: items[i].size, weight: items[i].weight, color: items[i].color, width: w, spanIdx: items[i].spanIdx,
 			underline: items[i].underline, strike: items[i].strike,
@@ -275,7 +275,7 @@ func (e *Engine) makeRichLine(items []richItem, defSize float64, defWeight FontW
 		i = j
 	}
 	if line.ascent+line.descent <= 0 {
-		m := e.measureText("x", defSize, defWeight)
+		m := e.measureTextMode("x", defSize, defWeight, mono)
 		line.ascent, line.descent = m.Ascent, m.Descent
 		if line.ascent+line.descent <= 0 {
 			line.ascent, line.descent = defSize*0.8, defSize*0.2
@@ -296,11 +296,12 @@ func stringRichRunes(items []richItem) string {
 // width) and applies MaxLines/ellipsis consistently for measure and paint.
 func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 	defSize := n.baseFontSize()
+	mono := n.st.Monospace
 	paras := e.richParagraphs(n)
 	lines := make([]richLine, 0, len(paras))
 	for _, para := range paras {
 		if len(para) == 0 {
-			lines = append(lines, e.makeRichLine(nil, defSize, WeightRegular))
+			lines = append(lines, e.makeRichLine(nil, defSize, WeightRegular, mono))
 			continue
 		}
 		start, width, lastSpace := 0, 0.0, -1
@@ -308,17 +309,17 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 			rw := para[i].width
 			if maxW > 0 && width+rw > maxW && i > start {
 				if para[i].r == ' ' {
-					lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:i]), defSize, WeightRegular))
+					lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:i]), defSize, WeightRegular, mono))
 					start = i + 1
 					width, lastSpace = 0, -1
 					i++
 					continue
 				}
 				if lastSpace >= start {
-					lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:lastSpace]), defSize, WeightRegular))
+					lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:lastSpace]), defSize, WeightRegular, mono))
 					start = lastSpace + 1
 				} else {
-					lines = append(lines, e.makeRichLine(para[start:i], defSize, WeightRegular))
+					lines = append(lines, e.makeRichLine(para[start:i], defSize, WeightRegular, mono))
 					start = i
 				}
 				width, lastSpace = 0, -1
@@ -339,7 +340,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 		if start < len(para) {
 			rest := trimRightRichSpace(para[start:])
 			if len(rest) > 0 || start == 0 {
-				lines = append(lines, e.makeRichLine(rest, defSize, WeightRegular))
+				lines = append(lines, e.makeRichLine(rest, defSize, WeightRegular, mono))
 			}
 		}
 	}
@@ -359,7 +360,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 			ellSize, ellWeight, ellColor = lr.size, lr.weight, lr.color
 		}
 		mark := n.ellipsisMarker()
-		ellWidth := e.measureText(mark, ellSize, ellWeight).Width
+		ellWidth := e.measureTextMode(mark, ellSize, ellWeight, mono).Width
 		if maxW <= 0 || last.width+ellWidth <= maxW {
 			last.runs = append(last.runs, richRun{text: mark, size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1})
 		} else if ellWidth <= maxW {
@@ -381,7 +382,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 				if last.runs[ri].text == "" {
 					last.runs = last.runs[:ri]
 				} else {
-					last.runs[ri].width = e.measureText(last.runs[ri].text, last.runs[ri].size, last.runs[ri].weight).Width
+					last.runs[ri].width = e.measureTextMode(last.runs[ri].text, last.runs[ri].size, last.runs[ri].weight, mono).Width
 				}
 				last.width = 0
 				for _, r := range last.runs {
@@ -394,7 +395,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 	last.width, last.ascent, last.descent = 0, 0, 0
 	for _, r := range last.runs {
 		last.width += r.width
-		m := e.measureText("x", r.size, r.weight)
+		m := e.measureTextMode("x", r.size, r.weight, mono)
 		if m.Ascent > last.ascent {
 			last.ascent = m.Ascent
 		}
@@ -403,7 +404,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 		}
 	}
 	if last.ascent+last.descent <= 0 {
-		m := e.measureText("x", defSize, WeightRegular)
+		m := e.measureTextMode("x", defSize, WeightRegular, mono)
 		last.ascent, last.descent = m.Ascent, m.Descent
 	}
 	return out
@@ -433,7 +434,7 @@ func (e *Engine) richPlacedRuns(n *Node, cr Rect) []richPlacedRun {
 	for _, line := range lines {
 		lh := line.ascent + line.descent
 		if lh <= 0 {
-			m := e.measureText("x", n.baseFontSize(), WeightRegular)
+			m := e.measureTextMode("x", n.baseFontSize(), WeightRegular, n.st.Monospace)
 			lh = m.Ascent + m.Descent
 		}
 		x := cr.X
@@ -496,7 +497,7 @@ func (e *Engine) paintRichText(n *Node, s *Scene) {
 		}
 		if run.text != "" {
 			s.Ops = append(s.Ops, Op{
-				Kind:       OpText,
+				Kind:       textOpKind(n.st.Monospace),
 				X:          pr.x,
 				Y:          pr.baseline,
 				Text:       run.text,

@@ -1,6 +1,9 @@
 package ui
 
-import "sort"
+import (
+	"math"
+	"sort"
+)
 
 // Experimental: not covered by the 1.0 frozen API contract.
 //
@@ -8,18 +11,25 @@ import "sort"
 // weight (values <= 0 count as 1); Value supplies cell text and the default
 // lexicographical sort key (nil renders as ""); Less, when non-nil, is the
 // ascending comparator used instead of Value; Sortable enables header-click
-// sorting for the column.
+// sorting for the column; Resizable makes the column's right edge draggable in
+// the header (columns with a right neighbor only), changing this column's
+// width and compensating in the next; MinWidth is the minimum width in points
+// used while resizing (values <= 0 default to 48).
 type TableColumn[T any] struct {
-	Title    string
-	Weight   float64
-	Value    func(T) string
-	Less     func(a, b T) bool
-	Sortable bool
+	Title     string
+	Weight    float64
+	Value     func(T) string
+	Less      func(a, b T) bool
+	Sortable  bool
+	Resizable bool
+	MinWidth  float64
 }
 
 const (
-	tableCellPadX     = 8.0
-	tableArrowReserve = 16.0
+	tableCellPadX      = 8.0
+	tableArrowReserve  = 16.0
+	tableMinWidth      = 48.0
+	tableResizeHitSlop = 4.0
 )
 
 // tableState is the non-generic controller handle stored in widgetState so
@@ -36,6 +46,24 @@ func tableColumnWeight(w float64) float64 {
 		return 1
 	}
 	return w
+}
+
+func tableColumnMinWidth(w float64) float64 {
+	if w <= 0 || math.IsNaN(w) {
+		return tableMinWidth
+	}
+	return w
+}
+
+// tableResizeDrag holds the captured header resize gesture state.
+type tableResizeDrag struct {
+	active bool
+	col    int
+	startX float64
+	startW []float64
+	crW    float64
+	totalW float64
+	lastPx float64
 }
 
 // Experimental: not covered by the 1.0 frozen API contract.
@@ -63,6 +91,8 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 	if totalW <= 0 {
 		totalW = 1
 	}
+	weights := NewSignalFunc[[]float64](ws, nil)
+	var drag tableResizeDrag
 
 	var initial []T
 	switch x := any(items).(type) {
@@ -98,18 +128,31 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 			if n.effectiveDisabled() {
 				return false
 			}
+			drag = tableResizeDrag{}
 			cr := header.contentRect()
 			relX := pe.LocalX - (cr.X - header.abs.X)
 			if relX < 0 || relX >= cr.W || cr.W <= 0 {
 				return false
 			}
+			w := weights.Peek()
 			idx := -1
 			off := 0.0
 			for i := range cols {
-				cw := cr.W * ws[i] / totalW
-				if relX >= off && relX < off+cw {
+				cw := cr.W * w[i] / totalW
+				if i < len(cols)-1 && cols[i].Resizable && math.Abs(relX-(off+cw)) <= tableResizeHitSlop {
+					drag = tableResizeDrag{
+						active: true,
+						col:    i,
+						startX: pe.X,
+						startW: append([]float64(nil), w...),
+						crW:    cr.W,
+						totalW: totalW,
+						lastPx: w[i] * (cr.W / totalW),
+					}
+					return true
+				}
+				if idx < 0 && relX >= off && relX < off+cw {
 					idx = i
-					break
 				}
 				off += cw
 			}
@@ -127,14 +170,64 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 			return true
 		})
 
+		header.OnPointerMove(func(pe PointerEvent) bool {
+			if n.effectiveDisabled() || header.effectiveDisabled() {
+				return false
+			}
+			e := header.engine
+			if e == nil || e.PointerCapture() != header || !drag.active {
+				return false
+			}
+			i := drag.col
+			if i < 0 || i+1 >= len(cols) || len(drag.startW) != len(cols) {
+				return true
+			}
+			if !(drag.crW > 0) || !(drag.totalW > 0) {
+				return true
+			}
+			scale := drag.crW / drag.totalW
+			if !(scale > 0) || math.IsNaN(scale) || math.IsInf(scale, 0) {
+				return true
+			}
+			spanPx := (drag.startW[i] + drag.startW[i+1]) * scale
+			if !(spanPx > 0) || math.IsNaN(spanPx) || math.IsInf(spanPx, 0) {
+				return true
+			}
+			minI := tableColumnMinWidth(cols[i].MinWidth)
+			minJ := tableColumnMinWidth(cols[i+1].MinWidth)
+			if spanPx < minI+minJ {
+				return true
+			}
+			targetPx := drag.startW[i]*scale + (pe.X - drag.startX)
+			if math.IsNaN(targetPx) {
+				return true
+			}
+			targetPx = clamp(targetPx, minI, spanPx-minJ)
+			if targetPx == drag.lastPx {
+				return true
+			}
+			drag.lastPx = targetPx
+			next := append([]float64(nil), drag.startW...)
+			next[i] = targetPx / scale
+			next[i+1] = (spanPx - targetPx) / scale
+			weights.Set(next)
+			return true
+		})
+
+		header.OnPointerUp(func(pe PointerEvent) bool {
+			drag = tableResizeDrag{}
+			return false
+		})
+
 		header.Draw(func(c *Canvas, cr Rect) {
 			th := header.resolvedTheme()
 			e := header.engine
 			col := sortCol.Peek()
 			desc := sortDesc.Peek()
+			w := weights.Peek()
 			x := cr.X
 			for i := range cols {
-				cw := cr.W * ws[i] / totalW
+				cw := cr.W * w[i] / totalW
 				reserve := 0.0
 				if i == col {
 					reserve = tableArrowReserve
@@ -164,13 +257,18 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 			row.Children(func() {
 				for j := range cols {
 					col := cols[j]
-					pct := ws[j] * 100 / totalW
 					cell := Text(func() string {
 						if col.Value == nil {
 							return ""
 						}
 						return col.Value(r.Item())
-					}).Width(Percent(pct)).Shrink(0).MaxLines(1, true)
+					}).Width(func() Dim {
+						w := weights.Get()
+						if j >= len(w) || totalW <= 0 {
+							return Percent(0)
+						}
+						return Percent(w[j] * 100 / totalW)
+					}).Shrink(0).MaxLines(1, true)
 					cell.st.PaddingLeft = tableCellPadX
 					cell.st.PaddingRight = tableCellPadX
 				}
@@ -179,6 +277,26 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 	})
 	st.header = header
 	n.ensureInter().innerList = listNode
+
+	derivedEffect(func() {
+		_ = weights.Get()
+		if header != nil {
+			header.paintChanged()
+			if e := header.engine; e != nil {
+				e.markNodeLayout(header, false)
+			}
+		}
+		if listNode != nil {
+			listNode.paintChanged()
+			if e := listNode.engine; e != nil {
+				e.markNodeLayout(listNode, false)
+			}
+		}
+		n.layoutDirty = true
+		if e := n.engine; e != nil {
+			e.markNodeLayout(n, false)
+		}
+	})
 
 	switch x := any(items).(type) {
 	case func() []T:

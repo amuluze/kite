@@ -89,6 +89,7 @@ export default defineConfig({
               label: '表单',
               items: [
                 'components/text-input',
+                'components/date-input',
                 'components/textarea',
                 'components/checkbox',
                 'components/switch',

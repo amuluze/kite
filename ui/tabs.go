@@ -75,13 +75,13 @@ func (n *Node) Closable(onClose func(label string, index int)) *Node {
 	return n
 }
 
-func (e *Engine) tabItemWidth(label string, fontSize float64, weight FontWeight) float64 {
-	w := e.measureText(label, fontSize, weight).Width + 2*tabItemPadX
+func (e *Engine) tabItemWidth(label string, fontSize float64, weight FontWeight, mono bool) float64 {
+	w := e.measureTextMode(label, fontSize, weight, mono).Width + 2*tabItemPadX
 	return math.Max(tabMinItemW, w)
 }
 
 func (e *Engine) tabItemWidthFor(n *Node, label string) float64 {
-	w := e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight)
+	w := e.tabItemWidth(label, n.st.FontSize, n.st.FontWeight, n.st.Monospace)
 	if n.tabsClosable {
 		w += tabCloseExtra
 	}

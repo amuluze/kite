@@ -465,10 +465,21 @@ func parseCommitRecords(out string) ([]Commit, error) {
 	return commits, nil
 }
 
+// isStrictSinceDate reports whether s is a zero-padded, real YYYY-MM-DD date.
+func isStrictSinceDate(s string) bool {
+	if s == "" {
+		return false
+	}
+	t, err := time.Parse("2006-01-02", s)
+	return err == nil && t.Format("2006-01-02") == s
+}
+
 // Commits lists commits reachable from ref (default "HEAD"). limit <= 0 defaults
-// to 500 and is capped at 10000; skip < 0 becomes 0. On a repository with an
-// unborn HEAD (no commits yet) it returns an empty non-nil slice and nil error.
-func (rp *Repo) Commits(ctx context.Context, ref string, limit, skip int, authorFilter string) ([]Commit, error) {
+// to 500 and is capped at 10000; skip < 0 becomes 0. The first optional since
+// value, when a strict YYYY-MM-DD date, adds --since=<date>; empty or malformed
+// since values are ignored. On a repository with an unborn HEAD (no commits yet)
+// it returns an empty non-nil slice and nil error.
+func (rp *Repo) Commits(ctx context.Context, ref string, limit, skip int, authorFilter string, since ...string) ([]Commit, error) {
 	if err := checkArg(ref, true); err != nil {
 		return nil, fmt.Errorf("commits ref: %w", err)
 	}
@@ -502,6 +513,11 @@ func (rp *Repo) Commits(ctx context.Context, ref string, limit, skip int, author
 	}
 	if authorFilter != "" {
 		args = append(args, "--author="+authorFilter)
+	}
+	if len(since) > 0 {
+		if d := strings.TrimSpace(since[0]); isStrictSinceDate(d) {
+			args = append(args, "--since="+d)
+		}
 	}
 	args = append(args, ref, "--")
 	out, _, err := rp.git(ctx, args...)
@@ -873,6 +889,19 @@ func (rp *Repo) CreateBranch(ctx context.Context, name, startPoint string, check
 	}
 	if checkout {
 		return rp.Checkout(ctx, name)
+	}
+	return nil
+}
+
+// DeleteBranch deletes a local branch with `git branch -d`, which refuses
+// unmerged branches and the currently checked-out branch. The git stderr
+// summary is wrapped with the branch name so callers can surface a clear error.
+func (rp *Repo) DeleteBranch(ctx context.Context, name string) error {
+	if err := checkArg(name, false); err != nil {
+		return fmt.Errorf("delete branch: %w", err)
+	}
+	if _, _, err := rp.git(ctx, "branch", "-d", "--", name); err != nil {
+		return fmt.Errorf("delete branch %q: %w", name, err)
 	}
 	return nil
 }

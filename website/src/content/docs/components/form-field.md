@@ -3,7 +3,7 @@ title: FormField 表单字段
 description: 组合字段标签、控件、帮助文本与校验错误提示的纵向容器，统一消费 caption/间距 token。
 ---
 
-`FormField(label, control)` 把标签、任意控件、可选帮助文本与可选错误信息按统一节奏纵向排列。错误不仅改颜色，还同时绘制独立 `!` 标记并写入控件的无障碍提示，符合“不只靠颜色区分状态”的基线。当前以 `Experimental:` 标注。
+`FormField(label, control)` 把标签、任意控件、可选帮助文本与可选错误信息按统一节奏纵向排列。错误不仅改颜色，还同时绘制独立 `!` 标记并写入控件的无障碍提示，符合“不只靠颜色区分状态”的基线。已从实验区转正纳入稳定 API（随 `v1.2.0` 正式生效，见[稳定性承诺与迁移](/docs/stability/)）。
 
 [页面 API 源码（ui/formfield.go）](https://github.com/amuluze/kite/blob/main/ui/formfield.go)
 

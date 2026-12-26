@@ -50,6 +50,74 @@ func runGitAs(t *testing.T, dir, name, email, subject string, extra ...string) s
 	return runGit(t, dir, "rev-parse", "HEAD")
 }
 
+func runGitAsAt(t *testing.T, dir, date, name, email, subject string) {
+	t.Helper()
+	args := []string{"-C", dir, "-c", "user.name=" + name, "-c", "user.email=" + email, "commit", "-m", subject}
+	cmd := exec.Command("git", args...)
+	cmd.Env = append(os.Environ(),
+		"GIT_TERMINAL_PROMPT=0", "LC_ALL=C",
+		"GIT_AUTHOR_DATE="+date, "GIT_COMMITTER_DATE="+date,
+		"GIT_AUTHOR_NAME="+name, "GIT_AUTHOR_EMAIL="+email,
+		"GIT_COMMITTER_NAME="+name, "GIT_COMMITTER_EMAIL="+email,
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git commit failed: %v\n%s", err, out)
+	}
+}
+
+func makeDatedRepo(t *testing.T) string {
+	t.Helper()
+	gitAvailable(t)
+	dir := filepath.Join(t.TempDir(), "dated")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "init", "-b", "main")
+	commits := []struct {
+		date, name, email, subject string
+	}{
+		{"2025-01-10T12:00:00+00:00", "Alice", "alice@example.com", "Jan commit"},
+		{"2025-02-10T12:00:00+00:00", "Alice", "alice@example.com", "Feb commit"},
+		{"2025-03-10T12:00:00+00:00", "Bob", "bob@example.com", "Mar commit"},
+	}
+	for _, c := range commits {
+		if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte(c.subject+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, dir, "add", "f.txt")
+		runGitAsAt(t, dir, c.date, c.name, c.email, c.subject)
+	}
+	return repoTopLevel(t, dir)
+}
+
+func makeCleanupRepo(t *testing.T, withUnmerged bool) string {
+	t.Helper()
+	gitAvailable(t)
+	dir := filepath.Join(t.TempDir(), "cleanup")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "init", "-b", "main")
+	if err := os.WriteFile(filepath.Join(dir, "base.txt"), []byte("base\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", "base.txt")
+	runGitAs(t, dir, "TestUser", "test@example.com", "base commit")
+	runGit(t, dir, "branch", "merged-one")
+	runGit(t, dir, "branch", "merged-two")
+	if withUnmerged {
+		runGit(t, dir, "checkout", "-b", "unmerged-one")
+		if err := os.WriteFile(filepath.Join(dir, "extra.txt"), []byte("extra\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, dir, "add", "extra.txt")
+		runGitAs(t, dir, "TestUser", "test@example.com", "unmerged work")
+		runGit(t, dir, "checkout", "main")
+	}
+	return repoTopLevel(t, dir)
+}
+
 func repoTopLevel(t *testing.T, dir string) string {
 	t.Helper()
 	return runGit(t, dir, "rev-parse", "--show-toplevel")
@@ -158,10 +226,11 @@ func TestExportedConstantsAndInitialSignals(t *testing.T) {
 		m.DiffContextSig, m.DiffFontSizeSig, m.MaxCommitsChoiceSig, m.AppcastURLSig,
 		m.PublicKeyHexSig, m.SidebarRatioSig, m.DetailRatioSig, m.RepoPathSig,
 		m.RepoTitleSig, m.RepoErrorSig, m.BranchOptionsSig, m.SelectedBranchSig,
-		m.CommitsSig, m.SelectedHashSig, m.WorktreeStatusSig, m.StatusTextSig,
+		m.SinceDateSig, m.CommitsSig, m.SelectedHashSig, m.WorktreeStatusSig, m.StatusTextSig,
 		m.InFlightSig, m.NewBranchOpenSig, m.NewBranchNameSig, m.NewBranchStartSig,
 		m.NewBranchErrorSig, m.CheckoutConfirmOpenSig, m.CheckoutTargetSig,
 		m.AboutOpenSig, m.ShortcutsOpenSig, m.UpdateDialogOpenSig, m.RepoInfoOpenSig,
+		m.CleanupOpenSig, m.CleanupSelectedSig, m.CleanupConfirmOpenSig,
 	}
 	for i, s := range sigs {
 		if s == nil {
@@ -174,6 +243,9 @@ func TestExportedConstantsAndInitialSignals(t *testing.T) {
 	m.Notify("no toaster", ui.ToastInfo) // must be a safe no-op
 	if m.RepoTitleSig.Peek() != AppName {
 		t.Fatalf("initial RepoTitle = %q", m.RepoTitleSig.Peek())
+	}
+	if m.SinceDateSig.Peek() != "" {
+		t.Fatalf("initial SinceDateSig = %q, want empty", m.SinceDateSig.Peek())
 	}
 	if m.UpdaterService() == nil || m.UpdaterService().Available() {
 		t.Fatal("default updater service must be non-nil and unconfigured")

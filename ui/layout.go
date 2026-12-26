@@ -169,7 +169,7 @@ func (e *Engine) translateSubtree(n *Node, dx, dy float64) {
 // multiLineHeight returns the shared Wrap/TextArea line box height: font ascent
 // + descent rounded up, raised to Theme.Metrics.LineHeight when set.
 func (e *Engine) multiLineHeight(n *Node) (float64, TextMetrics) {
-	m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+	m := e.measureNodeText(n, "x")
 	lh := math.Ceil(m.Ascent + m.Descent)
 	if lh <= 0 {
 		lh = n.st.FontSize
@@ -240,14 +240,14 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 	default:
 		switch n.kind {
 		case kindText:
-			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
+			m := e.measureNodeText(n, n.text)
 			w = m.Width
 			h = math.Ceil(m.Ascent + m.Descent)
 			if h <= 0 {
 				h = n.st.FontSize
 			}
 		case kindButton:
-			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
+			m := e.measureNodeText(n, n.text)
 			lh := math.Ceil(m.Ascent + m.Descent)
 			if lh <= 0 {
 				lh = n.st.FontSize
@@ -291,10 +291,10 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			if n.st.Width.Mode == DimFixed {
 				maxWrap = n.st.Width.Value
 			}
-			lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, maxWrap-n.padX(), n.maxLines, n.ellipsis, n.ellipsisMarker())
+			lines := e.wrapLinesMode(n.text, n.st.FontSize, n.st.FontWeight, maxWrap-n.padX(), n.maxLines, n.ellipsis, n.st.Monospace, n.ellipsisMarker())
 			lineH, _ := e.multiLineHeight(n)
 			for _, line := range lines {
-				if lw := e.measureText(line, n.st.FontSize, n.st.FontWeight).Width; lw > w {
+				if lw := e.measureNodeText(n, line).Width; lw > w {
 					w = lw
 				}
 			}
@@ -303,7 +303,7 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			// Stable 200 pt outer natural width: long values scroll inside the
 			// field instead of resizing siblings on every keystroke.
 			w = math.Max(0, 200-n.padX())
-			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+			m := e.measureNodeText(n, "x")
 			h = math.Ceil(m.Ascent + m.Descent)
 			if h <= 0 {
 				h = n.st.FontSize
@@ -331,7 +331,7 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 				w, h = math.Max(0, cw-n.padX()), math.Max(0, ch-n.padY())
 				break
 			}
-			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
+			m := e.measureNodeText(n, n.text)
 			line := math.Ceil(m.Ascent + m.Descent)
 			if line <= 0 {
 				line = n.st.FontSize
@@ -372,9 +372,9 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			gap := n.resolvedTheme().Metrics.SpaceSM
 			w = trackW
 			if n.text != "" {
-				w += gap + e.measureText(n.text, n.st.FontSize, n.st.FontWeight).Width
+				w += gap + e.measureNodeText(n, n.text).Width
 			}
-			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+			m := e.measureNodeText(n, "x")
 			h = math.Max(trackH, math.Ceil(m.Ascent+m.Descent))
 		case kindProgress:
 			w = 180
@@ -388,19 +388,19 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		case kindSelect:
 			maxText := 0.0
 			for _, label := range n.options {
-				if tw := e.measureText(label, n.st.FontSize, n.st.FontWeight).Width; tw > maxText {
+				if tw := e.measureNodeText(n, label).Width; tw > maxText {
 					maxText = tw
 				}
 			}
 			// Content width leaves ~30 pt on the right for the chevron.
 			w = math.Max(math.Max(0, 120-n.padX()), maxText+30)
-			m := e.measureText("x", n.st.FontSize, n.st.FontWeight)
+			m := e.measureNodeText(n, "x")
 			h = math.Ceil(m.Ascent + m.Descent)
 			if h <= 0 {
 				h = n.st.FontSize
 			}
 		case kindRadio:
-			m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
+			m := e.measureNodeText(n, n.text)
 			line := math.Ceil(m.Ascent + m.Descent)
 			if line <= 0 {
 				line = n.st.FontSize
@@ -634,7 +634,7 @@ func crossMinMaxOf(c *Node, horizontal bool) (Dim, Dim) {
 func (e *Engine) autoMinMainWidth(c *Node) float64 {
 	switch c.kind {
 	case kindButton, kindText:
-		return e.measureText(c.text, c.st.FontSize, c.st.FontWeight).Width + c.padX()
+		return e.measureNodeText(c, c.text).Width + c.padX()
 	case kindWrap:
 		return e.longestWordWidth(c) + c.padX()
 	}
@@ -648,7 +648,7 @@ func (e *Engine) longestWordWidth(c *Node) float64 {
 		if word.Len() == 0 {
 			return
 		}
-		if w := e.measureText(word.String(), c.st.FontSize, c.st.FontWeight).Width; w > best {
+		if w := e.measureNodeText(c, word.String()).Width; w > best {
 			best = w
 		}
 		word.Reset()
@@ -660,7 +660,7 @@ func (e *Engine) longestWordWidth(c *Node) float64 {
 		case r >= 0x2E80:
 			// CJK and wide runes break between characters in wrapText.
 			flush()
-			if w := e.measureText(string(r), c.st.FontSize, c.st.FontWeight).Width; w > best {
+			if w := e.measureNodeText(c, string(r)).Width; w > best {
 				best = w
 			}
 		default:

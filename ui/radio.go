@@ -175,8 +175,6 @@ func (st *radioGroupController) selectIndex(n *Node, idx int) {
 	}
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // RadioGroup builds a single-select radio button group from []string, a reactive
 // []string signal/memo/closure, bound to selected (or an internal signal when nil).
 func RadioGroup(options any, selected *Signal[string]) *Node {
@@ -226,8 +224,6 @@ func RadioGroup(options any, selected *Signal[string]) *Node {
 	return n
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // RadioDirection sets the layout direction of a RadioGroup to Vertical (default)
 // or Horizontal. Other directions and non-RadioGroup nodes are ignored.
 func (n *Node) RadioDirection(dir Direction) *Node {

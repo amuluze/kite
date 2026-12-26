@@ -8,7 +8,9 @@ import (
 	"strings"
 
 	"github.com/amuluze/kite/apps/repolens/internal/gitsvc"
+	"github.com/amuluze/kite/apps/repolens/internal/updsvc"
 	"github.com/amuluze/kite/ui"
+	"github.com/amuluze/kite/update"
 )
 
 type refNode struct {
@@ -54,7 +56,7 @@ func parseDiffRows(raw string) []diffRow {
 func diffForeground(kind byte) any {
 	switch kind {
 	case '+':
-		return ui.RGB(26, 127, 55)
+		return ui.ThemeSuccess
 	case '-':
 		return ui.ThemeError
 	case '@':
@@ -104,7 +106,10 @@ func buildSidebar(m *Model) *ui.Node {
 			m.treeSelectedSig,
 		).RowHeight(26).Grow(1).FillWidth().Key("rl-refs-tree")
 		tree.ExpandAll()
-		ui.Text(func() string { return worktreeSummary(m.WorktreeStatusSig.Get()) }).Foreground(ui.ThemeMuted)
+		ui.Row().FillWidth().Gap(6).Align(ui.AlignCenter).Children(func() {
+			ui.Button("清理分支…").Key("rl-cleanup-open").OnClick(m.OpenCleanupDialog)
+			ui.Text(func() string { return worktreeSummary(m.WorktreeStatusSig.Get()) }).Foreground(ui.ThemeMuted).Grow(1).MaxLines(1, true)
+		})
 	})
 	return sidebar
 }
@@ -184,17 +189,17 @@ func (m *Model) buildToolbar() *ui.Node {
 func (m *Model) buildCommitPane() *ui.Node {
 	cols := []ui.TableColumn[gitsvc.Commit]{
 		{
-			Title: "提交说明", Weight: 5.0, Sortable: true,
+			Title: "提交说明", Weight: 5.0, Sortable: true, Resizable: true, MinWidth: 160,
 			Value: func(c gitsvc.Commit) string { return c.Subject },
 			Less:  func(a, b gitsvc.Commit) bool { return a.Subject < b.Subject },
 		},
 		{
-			Title: "作者", Weight: 1.4, Sortable: true,
+			Title: "作者", Weight: 1.4, Sortable: true, Resizable: true, MinWidth: 80,
 			Value: func(c gitsvc.Commit) string { return c.Author },
 			Less:  func(a, b gitsvc.Commit) bool { return a.Author < b.Author },
 		},
 		{
-			Title: "短哈希", Weight: 2.0,
+			Title: "短哈希", Weight: 2.0, Resizable: true, MinWidth: 80,
 			Value: func(c gitsvc.Commit) string { return c.ShortHash },
 		},
 	}
@@ -203,6 +208,10 @@ func (m *Model) buildCommitPane() *ui.Node {
 	col.Children(func() {
 		ui.Row().FillWidth().Gap(6).PadXY(6, 4).Align(ui.AlignCenter).Children(func() {
 			ui.TextInput(m.authorInputSig).Key("rl-author-filter").Placeholder("按作者过滤，回车生效").Grow(1).OnSubmit(m.applyAuthorFilter)
+			ui.DateInput(m.SinceDateSig, ui.DateInputOptions{
+				Placeholder:    "起始日期 YYYY-MM-DD",
+				InvalidMessage: "日期格式应为 YYYY-MM-DD",
+			}).Key("rl-since-date").Width(190)
 			ui.Button("清除").Key("rl-author-clear").OnClick(m.clearAuthorFilter)
 		})
 
@@ -335,10 +344,11 @@ func (m *Model) buildDiffPanel(diffAsync *ui.Async[diffPayload]) *ui.Node {
 						func(r diffRow) string { return r.Key },
 						func(r ui.ListRow[diffRow]) {
 							ui.Row().FillWidth().Gap(8).Align(ui.AlignCenter).Children(func() {
-								ui.Text(func() string { return r.Item().Num }).Width(44).Foreground(ui.ThemeMuted).FontSize(m.DiffFontSizeSig)
+								ui.Text(func() string { return r.Item().Num }).Width(44).Foreground(ui.ThemeMuted).FontSize(m.DiffFontSizeSig).Monospace()
 								ui.Text(func() string { return r.Item().Text }).
 									Foreground(diffForeground(r.Item().Kind)).
 									FontSize(m.DiffFontSizeSig).
+									Monospace().
 									MaxLines(1, false).
 									Grow(1)
 							})
@@ -592,51 +602,106 @@ func (m *Model) mountDialogs(rootCol *ui.Node) {
 		})
 	})
 
+	rootCol.Dialog(m.CleanupOpenSig, ui.DialogOptions{
+		Title: "清理本地分支", Width: 460,
+		OnClose: func(ui.DialogCloseReason) {
+			m.CleanupConfirmOpenSig.Set(false)
+			m.CleanupSelectedSig.Set([]string{})
+		},
+	}, func() {
+		ui.Column().FillWidth().Gap(8).Children(func() {
+			ui.Text("选择要删除的本地分支（当前分支不可选，仅删除已合并分支）。").Foreground(ui.ThemeMuted)
+			ui.TreeMulti(
+				m.cleanupBranchRoots,
+				func(refNode) []refNode { return nil },
+				func(n refNode) string { return n.RefName },
+				func(n refNode) string { return n.Label },
+				m.CleanupSelectedSig,
+			).RowHeight(28).Height(220).FillWidth().Key("rl-cleanup-tree")
+			ui.Text(func() string { return fmt.Sprintf("已选 %d 个分支", len(m.CleanupSelectedSig.Get())) }).Key("rl-cleanup-count")
+			ui.Row().Gap(8).Justify(ui.JustifyEnd).FillWidth().Children(func() {
+				ui.Button("取消").Key("rl-cleanup-cancel").OnClick(func() { m.CleanupOpenSig.Set(false) })
+				ui.Show(func() bool { return len(m.CleanupSelectedSig.Get()) > 0 && !m.cleanupBusySig.Get() }, func() {
+					ui.PrimaryButton("删除所选…").Key("rl-cleanup-delete").OnClick(func() { m.CleanupConfirmOpenSig.Set(true) })
+				}, func() {
+					ui.PrimaryButton("删除所选…").Key("rl-cleanup-delete").Disabled(true)
+				})
+			})
+		})
+	})
+
+	rootCol.Dialog(m.CleanupConfirmOpenSig, ui.DialogOptions{Title: "确认删除本地分支", Width: 420}, func() {
+		ui.Column().FillWidth().Gap(10).Children(func() {
+			ui.Wrap(func() string {
+				sel := m.CleanupSelectedSig.Get()
+				return fmt.Sprintf("将删除以下 %d 个本地分支：\n%s", len(sel), strings.Join(sel, "\n"))
+			})
+			ui.Wrap("仅已合并到当前分支的分支会被删除；未合并分支会失败并保留。").Foreground(ui.ThemeMuted)
+			ui.Row().Gap(8).Justify(ui.JustifyEnd).FillWidth().Children(func() {
+				ui.Button("取消").Key("rl-cleanup-confirm-cancel").OnClick(func() { m.CleanupConfirmOpenSig.Set(false) })
+				ui.PrimaryButton("确认删除").Key("rl-cleanup-confirm").OnClick(m.ConfirmCleanupBranches)
+			})
+		})
+	})
+
 	rootCol.Dialog(m.UpdateDialogOpenSig, ui.DialogOptions{Title: "软件更新", Width: 500}, func() {
 		ui.Column().FillWidth().Gap(10).Children(func() {
-			ui.Text(m.updStatusText).Key("rl-update-status")
-			ui.Text(func() string {
+			ui.Show(func() bool {
 				m.serviceGenSig.Get()
-				ms := m.UpdaterService().Model()
-				if ms != nil {
-					if v := ms.Version.Get(); v != "" {
-						return fmt.Sprintf("当前版本 %s · 目标版本 %s", m.version, v)
+				s := m.UpdaterService()
+				return s.Available() && s.Model() != nil
+			}, func() {
+				ui.DynamicOn(func() int { return m.serviceGenSig.Get() }, func(int) {
+					s := m.UpdaterService()
+					if !s.Available() || s.Model() == nil {
+						return
 					}
-				}
-				return "当前版本 " + m.version
-			})
-			ui.Row().Gap(8).Align(ui.AlignCenter).FillWidth().Children(func() {
-				ui.Progress(m.updProgress, 0, 1).Grow(1).Height(8)
-				ui.Text(func() string { return fmt.Sprintf("%d%%", progressPct(m.updProgress())) }).Width(44)
-			})
-			ui.Show(func() bool { return m.updErrorText() != "" }, func() {
-				ui.Wrap(m.updErrorText).Foreground(ui.ThemeError)
-			})
-			ui.Show(func() bool { return m.updUnavailableText() != "" }, func() {
-				ui.Wrap(m.updUnavailableText).Foreground(ui.ThemeMuted)
-			})
-			m.buildUpdaterButtons("rl-update")
-			ui.Row().Gap(8).Justify(ui.JustifyEnd).FillWidth().Children(func() {
+					update.UpdatePromptView(s.Model(), update.UpdatePromptOptions{
+						Title:          "软件更新",
+						Width:          500,
+						CurrentVersion: func() string { return m.version },
+						VersionText: func(cur, target string) string {
+							switch {
+							case cur != "" && target != "":
+								return "当前版本 " + cur + " · 目标版本 " + target
+							case cur != "":
+								return "当前版本 " + cur
+							case target != "":
+								return "目标版本 " + target
+							default:
+								return ""
+							}
+						},
+						StatusText: updsvc.StatusText,
+						OnInstall:  func() error { return m.UpdaterService().InstallAndRelaunch() },
+						OnOpenSettings: func() {
+							if fn := m.cfg.Hooks.OpenSettingsWindow; fn != nil {
+								fn()
+							}
+						},
+						Labels: update.UpdatePromptLabels{
+							Check:        "检查更新",
+							Download:     "下载更新",
+							Install:      "重启并安装",
+							Cancel:       "取消",
+							OpenSettings: "打开设置",
+						},
+						KeyPrefix: "rl-update",
+					})
+				})
+			}, func() {
+				ui.Wrap(m.updUnavailableText).Foreground(ui.ThemeMuted).Key("rl-update-unavailable")
 				ui.Button("打开设置").Key("rl-update-open-settings").OnClick(func() {
 					if fn := m.cfg.Hooks.OpenSettingsWindow; fn != nil {
 						fn()
 					}
 				})
+			})
+			ui.Row().Gap(8).Justify(ui.JustifyEnd).FillWidth().Children(func() {
 				ui.Button("关闭").Key("rl-update-close").OnClick(func() { m.UpdateDialogOpenSig.Set(false) })
 			})
 		})
 	})
-}
-
-func progressPct(p float64) int {
-	v := int(math.Round(p * 100))
-	if v < 0 {
-		return 0
-	}
-	if v > 100 {
-		return 100
-	}
-	return v
 }
 
 // MainView returns the main RepoLens window view function. It builds once;
@@ -766,6 +831,9 @@ func (m *Model) MainView() func() {
 			}
 			m.activeRefSig.Set(v)
 			m.reloadCommitsAsync()
+		})
+		ui.Watch(m.SinceDateSig.Get, func(v, _ string) {
+			m.applySinceFilter(v)
 		})
 		ui.Watch(m.ShowRemoteBranchesSig.Get, func(v, _ bool) {
 			m.BranchOptionsSig.Set(branchOptions(m.branchesSig.Peek(), v))

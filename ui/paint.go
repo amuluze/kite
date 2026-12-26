@@ -27,13 +27,18 @@ const (
 	OpPopLayer
 	OpPushTransform
 	OpPopTransform
+	// OpTextMono draws a single-line string with a monospaced font at the
+	// baseline point (X, Y).
+	//
+	// Experimental: not covered by the 1.0 frozen API contract.
+	OpTextMono
 )
 
 // Op is one backend-independent drawing command with a top-left origin. The
 // meaning of fields depends on Kind: OpRect and OpStrokeRect use Rect, Radius,
 // Color and (for stroke) Width; OpLine uses X, Y, X2, Y2, Width, Color; OpText
-// uses X, Y (baseline), Text, Color, FontSize, FontWeight, LetterSpacing; OpClip
-// uses Rect; OpUnclip takes no payload.
+// and OpTextMono use X, Y (baseline), Text, Color, FontSize, FontWeight,
+// LetterSpacing; OpClip uses Rect; OpUnclip takes no payload.
 //
 // v0.6 frozen layout contract (§4.4): the first twelve fields keep their
 // historical order and types, and Ref, Value, LetterSpacing are the final three
@@ -48,6 +53,7 @@ const (
 //   - OpPopLayer: closes the most recent unmatched OpPushLayer.
 //   - OpPushTransform: Ref indexes Scene.Transforms, closed by OpPopTransform.
 //   - OpPopTransform: closes the most recent unmatched OpPushTransform.
+//   - OpTextMono: like OpText but drawn with the platform monospaced font.
 type Op struct {
 	Kind          OpKind
 	Rect          Rect
@@ -273,7 +279,7 @@ func (e *Engine) paintNodeInner(n *Node, s *Scene, clip Rect, hasClip bool) {
 		if n.maxLines > 0 {
 			display := n.text
 			if n.ellipsis {
-				display = e.truncateLineEllipsis(display, cr.W, n.st.FontSize, n.st.FontWeight, false, n.ellipsisMarker())
+				display = e.truncateLineEllipsisMode(display, cr.W, n.st.FontSize, n.st.FontWeight, false, n.st.Monospace, n.ellipsisMarker())
 			}
 			s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
 			e.emitText(s, n, display, cr, n.st.TextAlign, fg)
@@ -395,7 +401,7 @@ func (e *Engine) paintWrapVisible(n *Node, s *Scene, clip Rect, hasClip bool) {
 	if n.effectiveDisabled() {
 		color = th.Muted
 	}
-	lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis, n.ellipsisMarker())
+	lines := e.wrapLinesMode(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis, n.st.Monospace, n.ellipsisMarker())
 	if len(lines) == 0 {
 		return
 	}
@@ -415,7 +421,7 @@ func (e *Engine) paintWrapVisible(n *Node, s *Scene, clip Rect, hasClip bool) {
 		if line == "" {
 			continue
 		}
-		lm := e.measureTrackedText(line, n.st.FontSize, n.st.FontWeight, n.letterSpacing())
+		lm := e.measureTrackedText(line, n.st.FontSize, n.st.FontWeight, n.letterSpacing(), n.st.Monospace)
 		x := cr.X
 		switch n.st.TextAlign {
 		case TextCenter:
@@ -424,7 +430,7 @@ func (e *Engine) paintWrapVisible(n *Node, s *Scene, clip Rect, hasClip bool) {
 			x += cr.W - lm.Width
 		}
 		s.Ops = append(s.Ops, Op{
-			Kind:          OpText,
+			Kind:          textOpKind(n.st.Monospace),
 			X:             x,
 			Y:             cr.Y + float64(i)*lineH + m.Ascent,
 			Text:          line,
@@ -444,7 +450,7 @@ func (e *Engine) emitText(s *Scene, n *Node, text string, cr Rect, align TextAli
 		return
 	}
 	ls := n.letterSpacing()
-	m := e.measureTrackedText(text, n.st.FontSize, n.st.FontWeight, ls)
+	m := e.measureTrackedText(text, n.st.FontSize, n.st.FontWeight, ls, n.st.Monospace)
 	lineH := math.Ceil(m.Ascent + m.Descent)
 	if lineH <= 0 {
 		lineH = n.st.FontSize
@@ -458,7 +464,7 @@ func (e *Engine) emitText(s *Scene, n *Node, text string, cr Rect, align TextAli
 		x += cr.W - m.Width
 	}
 	s.Ops = append(s.Ops, Op{
-		Kind:          OpText,
+		Kind:          textOpKind(n.st.Monospace),
 		X:             x,
 		Y:             baseline,
 		Text:          text,
@@ -469,9 +475,16 @@ func (e *Engine) emitText(s *Scene, n *Node, text string, cr Rect, align TextAli
 	})
 }
 
-func (e *Engine) measureTrackedText(text string, size float64, weight FontWeight, ls float64) TextMetrics {
-	m := e.measureText(text, size, weight)
+func (e *Engine) measureTrackedText(text string, size float64, weight FontWeight, ls float64, mono bool) TextMetrics {
+	m := e.measureTextMode(text, size, weight, mono)
 	return measureTracked(text, m, ls)
+}
+
+func textOpKind(mono bool) OpKind {
+	if mono {
+		return OpTextMono
+	}
+	return OpText
 }
 
 func (e *Engine) paintTextInput(n *Node, s *Scene) {
@@ -496,8 +509,8 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 		runes := []rune(n.text)
 		start, end := n.selectionBounds(len(runes))
 		if start < end {
-			x1 := baseX + e.measureText(runePrefix(n.text, start), n.st.FontSize, n.st.FontWeight).Width
-			x2 := baseX + e.measureText(runePrefix(n.text, end), n.st.FontSize, n.st.FontWeight).Width
+			x1 := baseX + e.measureNodeText(n, runePrefix(n.text, start)).Width
+			x2 := baseX + e.measureNodeText(n, runePrefix(n.text, end)).Width
 			if x2 > x1 {
 				s.Ops = append(s.Ops, Op{
 					Kind:  OpRect,
@@ -512,8 +525,8 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 	e.emitText(s, n, display, textRect, TextStart, fg)
 	if focused && n.marked != "" && !n.password {
 		if compEnd > compStart {
-			x1 := baseX + e.measureText(runePrefix(display, compStart), n.st.FontSize, n.st.FontWeight).Width
-			x2 := baseX + e.measureText(runePrefix(display, compEnd), n.st.FontSize, n.st.FontWeight).Width
+			x1 := baseX + e.measureNodeText(n, runePrefix(display, compStart)).Width
+			x2 := baseX + e.measureNodeText(n, runePrefix(display, compEnd)).Width
 			s.Ops = append(s.Ops, Op{
 				Kind:  OpLine,
 				X:     x1,
@@ -536,7 +549,7 @@ func (e *Engine) paintTextInput(n *Node, s *Scene) {
 			caret = len(runes)
 		}
 		prefix := runePrefix(display, caret)
-		m := e.measureText(prefix, n.st.FontSize, n.st.FontWeight)
+		m := e.measureNodeText(n, prefix)
 		x := baseX + m.Width
 		s.Ops = append(s.Ops, Op{
 			Kind:  OpLine,
@@ -592,7 +605,7 @@ func (e *Engine) paintTextAreaVisible(n *Node, s *Scene, clip Rect, hasClip bool
 			if pl == "" {
 				continue
 			}
-			lm := e.measureText(pl, n.st.FontSize, n.st.FontWeight)
+			lm := e.measureNodeText(n, pl)
 			x := cr.X
 			switch n.st.TextAlign {
 			case TextCenter:
@@ -601,7 +614,7 @@ func (e *Engine) paintTextAreaVisible(n *Node, s *Scene, clip Rect, hasClip bool
 				x += cr.W - lm.Width
 			}
 			s.Ops = append(s.Ops, Op{
-				Kind:       OpText,
+				Kind:       textOpKind(n.st.Monospace),
 				X:          x,
 				Y:          cr.Y + float64(i)*lineH + m.Ascent,
 				Text:       pl,
@@ -629,10 +642,10 @@ func (e *Engine) paintTextAreaVisible(n *Node, s *Scene, clip Rect, hasClip bool
 				if cb <= ca {
 					continue
 				}
-				lm := e.measureText(vl.text, n.st.FontSize, n.st.FontWeight)
+				lm := e.measureNodeText(n, vl.text)
 				base := cr.X - n.scrollX + textAreaLineBaseOffset(cr.W, lm.Width, n.st.TextAlign)
-				x1 := base + e.measureText(runePrefix(vl.text, ca), n.st.FontSize, n.st.FontWeight).Width
-				x2 := base + e.measureText(runePrefix(vl.text, cb), n.st.FontSize, n.st.FontWeight).Width
+				x1 := base + e.measureNodeText(n, runePrefix(vl.text, ca)).Width
+				x2 := base + e.measureNodeText(n, runePrefix(vl.text, cb)).Width
 				if x2 > x1 {
 					top := cr.Y + float64(i)*lineH - n.scrollY
 					s.Ops = append(s.Ops, Op{
@@ -649,10 +662,10 @@ func (e *Engine) paintTextAreaVisible(n *Node, s *Scene, clip Rect, hasClip bool
 		if vl.text == "" {
 			continue
 		}
-		lm := e.measureText(vl.text, n.st.FontSize, n.st.FontWeight)
+		lm := e.measureNodeText(n, vl.text)
 		x := cr.X - n.scrollX + textAreaLineBaseOffset(cr.W, lm.Width, n.st.TextAlign)
 		s.Ops = append(s.Ops, Op{
-			Kind:       OpText,
+			Kind:       textOpKind(n.st.Monospace),
 			X:          x,
 			Y:          cr.Y + float64(i)*lineH - n.scrollY + m.Ascent,
 			Text:       vl.text,

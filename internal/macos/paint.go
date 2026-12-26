@@ -89,11 +89,11 @@ func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 				cgMoveToPoint(ctx, op.X, viewH-op.Y)
 				cgAddLineToPoint(ctx, op.X2, viewH-op.Y2)
 				cgStrokePath(ctx)
-			case ui.OpText:
+			case ui.OpText, ui.OpTextMono:
 				if op.Text == "" || op.Color.A <= 0 {
 					continue
 				}
-				line := lineFor(op.Text, op.FontSize, op.FontWeight)
+				line := lineForMode(op.Text, op.FontSize, op.FontWeight, op.Kind == ui.OpTextMono)
 				if line == 0 {
 					continue
 				}

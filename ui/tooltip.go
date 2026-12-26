@@ -86,8 +86,8 @@ func (st *tooltipController) schedule() {
 	})
 }
 
-func tooltipBubbleSize(e *Engine, text string, th *Theme) (w, h float64) {
-	m := e.measureText(text, th.Metrics.FontSizeCaption, WeightRegular)
+func tooltipBubbleSize(e *Engine, text string, th *Theme, mono bool) (w, h float64) {
+	m := e.measureTextMode(text, th.Metrics.FontSizeCaption, WeightRegular, mono)
 	padX := 2 * (th.Metrics.SpaceSM + 2)
 	padY := 2 * th.Metrics.SpaceXS
 	w = m.Width + padX + 2
@@ -125,7 +125,7 @@ func (st *tooltipController) show() {
 		if cw == nil {
 			cw = n.resolvedTheme()
 		}
-		nw, nh := tooltipBubbleSize(e, text, cw)
+		nw, nh := tooltipBubbleSize(e, text, cw, n.st.Monospace)
 		w := nw
 		if maxW := winW - 16; w > maxW {
 			w = maxW
@@ -171,6 +171,7 @@ func (st *tooltipController) show() {
 		tc.ensureInter().roles.fontRole = 1
 		tc.st.FontSize = pth.Metrics.FontSizeCaption
 		tc.st.FontWeight = WeightRegular
+		tc.st.Monospace = n.st.Monospace
 	}
 	st.panel = p
 	e.markLayoutDirty()

@@ -50,13 +50,38 @@ ui.Tree(nodes, func(n Node) []Node { return n.Kids },
 - **行高与外层尺寸**：默认行高取 `Metrics.RowHeight`；在 Tree 外层调用 `.RowHeight(h)` 会转发给内层 List 并返回外层 Tree 节点。外层为 Auto 高度时使用 List 的自然高度上限，建议使用 `.Height` 或 `.Fill()` 给定视口高度。
 - **无障碍与生命周期**：行通过内嵌 List 的 `AXList`/`AXRow` 暴露 `AXSelected` 与 1 起的位置/总数（不含层级 depth 属性，后续版本再演进 `AXOutline` 映射）。Tree 随 `Show` 分支移除时，所有行 owner、展开重建订阅和选择桥接 Effect 一并释放。
 
+## 多选树 TreeMulti（Experimental）
+
+`TreeMulti(roots, childrenOf, key, label, selected)` 是 `Tree` 的多选变体：视觉、展开/收起、虚拟化、循环保护、键盘导航与 `ExpandAll`/`CollapseAll` 与 `Tree` 相同，`selected` 改为 `*Signal[[]K]`。
+
+- **选择手势**：普通点击选中该行（替换当前选区）并设为活动行；`Cmd/Ctrl+Click` 切换该行；`Shift+Click` 从锚点到该行按可见行范围选择；`Shift+Up`/`Shift+Down` 扩展活动范围。点击展开三角只切换展开，不改变选区。
+- **信号同步**：用户交互后把当前可见选中行的 key 按可见行顺序（去重）写回 `selected`；外部写入 `[]K` 会高亮匹配的可见行（忽略未知或重复 key），活动行移到第一个命中的可见行。折叠或 `roots` 更新导致选中行不可见时只移除内部高亮与选区，**不改写外部 `selected`**（与 `Tree` 单选一致）。`selected` 为 `nil` 时仅维护内部选区。
+- **键盘**：`Up`/`Down`/`Home`/`End` 移动活动行并按 List 多选语义更新选区（Shift 扩展范围）；`Left`/`Right` 与 `Tree` 相同地收起/展开或进入父/子行。
+
+```go
+import "slices"
+
+type Branch struct {
+	Name string
+}
+selected := ui.NewSignalFunc[[]string](nil, slices.Equal)
+ui.TreeMulti(
+	[]Branch{{Name: "main"}, {Name: "feature/demo"}, {Name: "fix/bug"}},
+	func(Branch) []Branch { return nil },
+	func(b Branch) string { return b.Name },
+	func(b Branch) string { return b.Name },
+	selected,
+).RowHeight(28)
+```
+
 ## API
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | Tree | `func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, key func(T) K, label func(T) string, selected *Signal[K]) *Node` | 创建虚拟化可展开树视图。 |
-| ExpandAll | `func (n *Node) ExpandAll() *Node` | 展开所有可达非叶节点（仅 Tree）。 |
-| CollapseAll | `func (n *Node) CollapseAll() *Node` | 收起全部节点（仅 Tree）。 |
+| TreeMulti | `func TreeMulti[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, key func(T) K, label func(T) string, selected *Signal[[]K]) *Node` | 创建多选虚拟化树视图（Experimental；普通点击/Cmd 切换/Shift 范围）。 |
+| ExpandAll | `func (n *Node) ExpandAll() *Node` | 展开所有可达非叶节点（Tree 与 TreeMulti）。 |
+| CollapseAll | `func (n *Node) CollapseAll() *Node` | 收起全部节点（Tree 与 TreeMulti）。 |
 | RowHeight | `func (n *Node) RowHeight(h float64) *Node` | 设置固定行高（转发内层 List 并返回外层节点）。 |
 
 ## 相关组件

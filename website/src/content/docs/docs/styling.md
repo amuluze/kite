@@ -17,7 +17,7 @@ ui.ThemeAccent                              // 语义主题令牌，按当前引
 ui.DefaultTheme.Accent.WithAlpha(0.5)       // 具体颜色可带透明度
 ```
 
-包级颜色变量有 `ui.ColorClear`、`ui.ColorWhite`、`ui.ColorBlack`。语义令牌（`ui.ThemeBackground`、`ui.ThemeSurface`、`ui.ThemeMuted`、`ui.ThemeAccent`、`ui.ThemeError` 等，共 17 个）可在 `Background` / `Foreground` / `BorderColor` / `Border` 中使用，并在运行时主题切换时自动重解析。具体 `ui.Color` 是固定值，可与信号或函数绑定用于状态驱动的颜色覆盖：
+包级颜色变量有 `ui.ColorClear`、`ui.ColorWhite`、`ui.ColorBlack`。语义令牌（`ui.ThemeBackground`、`ui.ThemeSurface`、`ui.ThemeMuted`、`ui.ThemeAccent`、`ui.ThemeError`、`ui.ThemeSuccess`、`ui.ThemeWarning` 等，共 19 个）可在 `Background` / `Foreground` / `BorderColor` / `Border` 中使用，并在运行时主题切换时自动重解析。`ThemeSuccess` 与 `ThemeWarning` 不新增 `Theme` 冻结字段，而是按当前主题背景明暗解析出可读的浅/深语义色（例如 Diff 的新增行）。具体 `ui.Color` 是固定值，可与信号或函数绑定用于状态驱动的颜色覆盖：
 
 ```go
 ok := ui.NewSignal(true)
@@ -53,6 +53,8 @@ ui.Text("Status").Foreground(func() ui.Color {
 | `Focus` / `ThemeFocus` | `#007aff` | `#0a84ff` | 输入框与普通按钮聚焦 |
 | `CheckMark` / `ThemeCheckMark` | `#ffffff` | `#ffffff` | 复选框勾线 |
 | `Error` / `ThemeError` | `#d70015` | `#ff453a` | 错误文本与校验提示 |
+| `ThemeSuccess`（追加常量，按背景明暗解析） | `#1a7f37` | `#3fb950` | 成功/新增等语义提示 |
+| `ThemeWarning`（追加常量，按背景明暗解析） | `#9a6700` | `#d29922` | 警告语义提示 |
 
 ## Theme.Metrics（尺寸、字号、圆角、间距 token）
 

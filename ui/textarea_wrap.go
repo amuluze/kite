@@ -38,6 +38,7 @@ type textAreaLineCache struct {
 	width             float64
 	fontSize          float64
 	fontWeight        FontWeight
+	mono              bool
 	paras             map[taParaKey][]paraSpan
 	rebuiltParagraphs int
 	slots             [2]taLineSlot
@@ -106,7 +107,7 @@ func trimTrailingSpaceEnd(runes []rune, lo, end int) int {
 // using grapheme cluster boundaries as the minimum break unit, mirroring
 // wrapText's word-preferring greedy behavior and returning relative rune spans
 // for each visual line.
-func (e *Engine) wrapParagraphSpans(paraRunes []rune, maxW, size float64, weight FontWeight) []paraSpan {
+func (e *Engine) wrapParagraphSpans(paraRunes []rune, maxW, size float64, weight FontWeight, mono bool) []paraSpan {
 	if len(paraRunes) == 0 {
 		return []paraSpan{{0, 0}}
 	}
@@ -122,7 +123,7 @@ func (e *Engine) wrapParagraphSpans(paraRunes []rune, maxW, size float64, weight
 	isSpace := make([]bool, m)
 	for k := 0; k < m; k++ {
 		r0, r1 := bs[k], bs[k+1]
-		clW[k] = e.measureText(string(paraRunes[r0:r1]), size, weight).Width
+		clW[k] = e.measureTextMode(string(paraRunes[r0:r1]), size, weight, mono).Width
 		isSpace[k] = r0+1 == r1 && paraRunes[r0] == ' '
 	}
 
@@ -193,6 +194,16 @@ func (e *Engine) textAreaVisualLinesWidth(n *Node, display string, width float64
 	if noWrap || wrapW <= 0 {
 		wrapW = 0 // 0 in cache key means unwrapped logical lines
 	}
+	// A font or monospace change invalidates both paragraphs and whole-line slots.
+	if c.fontSize != n.st.FontSize || c.fontWeight != n.st.FontWeight || c.mono != n.st.Monospace || c.paras == nil {
+		c.paras = make(map[taParaKey][]paraSpan)
+		c.fontSize = n.st.FontSize
+		c.fontWeight = n.st.FontWeight
+		c.mono = n.st.Monospace
+		c.slots = [2]taLineSlot{}
+		c.slotFlip = 0
+		c.lastSlot = 0
+	}
 	// Fast path: reuse most recently built slot.
 	s := &c.slots[c.lastSlot]
 	if s.valid && s.width == wrapW && s.display == display {
@@ -204,11 +215,6 @@ func (e *Engine) textAreaVisualLinesWidth(n *Node, display string, width float64
 			c.lastSlot = i
 			return s2.lines, s2.maxLineW
 		}
-	}
-	if c.fontSize != n.st.FontSize || c.fontWeight != n.st.FontWeight || c.paras == nil {
-		c.paras = make(map[taParaKey][]paraSpan)
-		c.fontSize = n.st.FontSize
-		c.fontWeight = n.st.FontWeight
 	}
 
 	runes := []rune(display)
@@ -228,7 +234,7 @@ func (e *Engine) textAreaVisualLinesWidth(n *Node, display string, width float64
 			if cached, ok := c.paras[key]; ok {
 				spans = cached
 			} else {
-				spans = e.wrapParagraphSpans(pRunes, wrapW, n.st.FontSize, n.st.FontWeight)
+				spans = e.wrapParagraphSpans(pRunes, wrapW, n.st.FontSize, n.st.FontWeight, n.st.Monospace)
 				if len(c.paras) >= 4096 {
 					clear(c.paras)
 				}
@@ -242,7 +248,7 @@ func (e *Engine) textAreaVisualLinesWidth(n *Node, display string, width float64
 			lines = append(lines, textAreaVisualLine{
 				text: lnText, startRune: sr, endRune: er, runes: er - sr,
 			})
-			if lw := e.measureText(lnText, n.st.FontSize, n.st.FontWeight).Width; lw > maxLineW {
+			if lw := e.measureNodeText(n, lnText).Width; lw > maxLineW {
 				maxLineW = lw
 			}
 		}
@@ -319,8 +325,8 @@ func (e *Engine) textAreaCaretGeometry(n *Node, lines []textAreaVisualLine, care
 	vl := lines[i]
 	col := max(0, min(int(caret)-vl.startRune, vl.runes))
 	cr := n.contentRect()
-	lw := e.measureText(vl.text, n.st.FontSize, n.st.FontWeight).Width
-	offX = textAreaLineBaseOffset(cr.W, lw, n.st.TextAlign) + e.measureText(runePrefix(vl.text, col), n.st.FontSize, n.st.FontWeight).Width
+	lw := e.measureNodeText(n, vl.text).Width
+	offX = textAreaLineBaseOffset(cr.W, lw, n.st.TextAlign) + e.measureNodeText(n, runePrefix(vl.text, col)).Width
 	return offX, i, float64(i) * lineH
 }
 
@@ -354,7 +360,7 @@ func (e *Engine) moveTextAreaVerticalCaret(n *Node, runes []rune, delta int) int
 		return lines[curI].endRune
 	}
 	vl := lines[targetI]
-	col := e.textIndexAtX([]rune(vl.text), goalX, n.st.FontSize, n.st.FontWeight)
+	col := e.textIndexAtXMode([]rune(vl.text), goalX, n.st.FontSize, n.st.FontWeight, n.st.Monospace)
 	to := vl.startRune + col
 	if to < vl.startRune {
 		to = vl.startRune
@@ -381,9 +387,9 @@ func (e *Engine) textAreaRuneIndexAtPoint(n *Node, x, y float64, display string,
 		i = len(lines) - 1
 	}
 	vl := lines[i]
-	lw := e.measureText(vl.text, n.st.FontSize, n.st.FontWeight).Width
+	lw := e.measureNodeText(n, vl.text).Width
 	baseX := cr.X - n.scrollX + textAreaLineBaseOffset(cr.W, lw, n.st.TextAlign)
-	col := e.textIndexAtX([]rune(vl.text), x-baseX, n.st.FontSize, n.st.FontWeight)
+	col := e.textIndexAtXMode([]rune(vl.text), x-baseX, n.st.FontSize, n.st.FontWeight, n.st.Monospace)
 	res := vl.startRune + col
 	runes := []rune(n.text)
 	if res < 0 {

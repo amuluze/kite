@@ -46,7 +46,7 @@ func (e *Engine) CharacterIndexForPoint(x, y float64) uint {
 
 	var runeIdx int
 	if n.kind == kindTextInput {
-		runeIdx = e.textIndexAtX(runes, x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight)
+		runeIdx = e.textIndexAtXMode(runes, x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight, n.st.Monospace)
 	} else {
 		lines := e.textAreaVisualLines(n, display)
 		lineH, _ := e.multiLineHeight(n)
@@ -61,8 +61,8 @@ func (e *Engine) CharacterIndexForPoint(x, y float64) uint {
 			li = len(lines) - 1
 		}
 		vl := lines[li]
-		baseX := cr.X - n.scrollX + textAreaLineBaseOffset(cr.W, e.measureText(vl.text, n.st.FontSize, n.st.FontWeight).Width, n.st.TextAlign)
-		col := e.textIndexAtX([]rune(vl.text), x-baseX, n.st.FontSize, n.st.FontWeight)
+		baseX := cr.X - n.scrollX + textAreaLineBaseOffset(cr.W, e.measureNodeText(n, vl.text).Width, n.st.TextAlign)
+		col := e.textIndexAtXMode([]rune(vl.text), x-baseX, n.st.FontSize, n.st.FontWeight, n.st.Monospace)
 		runeIdx = vl.startRune + col
 		runeIdx = snapGraphemeBoundaryDown(runes, runeIdx)
 	}

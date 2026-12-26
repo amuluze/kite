@@ -102,10 +102,11 @@ type listState[T any, K comparable] struct {
 	used         []bool
 	rowIdxByNode map[*Node]int
 
-	multi       bool
-	selSig      *Signal[int]
-	selectedSet map[int]struct{}
-	anchor      int
+	multi             bool
+	selSig            *Signal[int]
+	selectedSet       map[int]struct{}
+	anchor            int
+	onSelectionChange func()
 
 	pendingMode  int
 	pendingIndex int
@@ -496,6 +497,9 @@ func (ls *listState[T, K]) handleRowClick(idx int, mods Modifiers) {
 		ls.n.engine.invalidateNow()
 	}
 	ls.n.paintChanged()
+	if ls.onSelectionChange != nil {
+		ls.onSelectionChange()
+	}
 }
 
 func (ls *listState[T, K]) handleListKey(ev KeyEvent) bool {
@@ -563,7 +567,37 @@ func (ls *listState[T, K]) handleListKey(ev KeyEvent) bool {
 		e.invalidateNow()
 	}
 	ls.n.paintChanged()
+	if ls.onSelectionChange != nil {
+		ls.onSelectionChange()
+	}
 	return true
+}
+
+func (ls *listState[T, K]) setOnSelectionChange(fn func()) {
+	ls.onSelectionChange = fn
+}
+
+// setSelectionIndices replaces the internal multi-select set with the given
+// indices and moves the selection cursor to cursor (negative indices are
+// ignored, negative cursors become -1). Indices are not clamped to len(items)
+// so the bridge may run before the List item effect syncs; selectedIndices and
+// pruneSelection filter stale entries. Used by tree-style multi-select bridges;
+// never fires the user-selection callback.
+func (ls *listState[T, K]) setSelectionIndices(indices []int, cursor int) {
+	clear(ls.selectedSet)
+	for _, idx := range indices {
+		if idx >= 0 {
+			ls.selectedSet[idx] = struct{}{}
+		}
+	}
+	if cursor < 0 {
+		cursor = -1
+	}
+	ls.anchor = cursor
+	if ls.selSig.Peek() != cursor {
+		ls.selSig.Set(cursor)
+	}
+	ls.n.paintChanged()
 }
 
 func (ls *listState[T, K]) paintListSelection(e *Engine, s *Scene, clip Rect) {
