@@ -81,7 +81,7 @@ func (e *Engine) staticLineInfos(n *Node) []staticLineInfo {
 		if n.text == "" {
 			return nil
 		}
-		m := e.measureText(n.text, n.st.FontSize, n.st.FontWeight)
+		m := e.measureNodeText(n, n.text)
 		lineH := math.Ceil(m.Ascent + m.Descent)
 		if lineH <= 0 {
 			lineH = n.st.FontSize
@@ -101,7 +101,7 @@ func (e *Engine) staticLineInfos(n *Node) []staticLineInfo {
 		}}
 	}
 
-	lines := e.wrapLines(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis, n.ellipsisMarker())
+	lines := e.wrapLinesMode(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis, n.st.Monospace, n.ellipsisMarker())
 	lineH, m := e.multiLineHeight(n)
 	srcRunes := []rune(n.text)
 	cursor := 0
@@ -139,7 +139,7 @@ func (e *Engine) staticLineInfos(n *Node) []staticLineInfo {
 			cursor = len(srcRunes)
 		}
 
-		lm := e.measureText(ls, n.st.FontSize, n.st.FontWeight)
+		lm := e.measureNodeText(n, ls)
 		x := cr.X
 		switch n.st.TextAlign {
 		case TextCenter:
@@ -184,7 +184,7 @@ func (e *Engine) staticIndexAtPoint(n *Node, x, y float64) int {
 		}
 		info = infos[li]
 	}
-	col := e.textIndexAtX(info.lineRunes, x-info.x, n.st.FontSize, n.st.FontWeight)
+	col := e.textIndexAtXMode(info.lineRunes, x-info.x, n.st.FontSize, n.st.FontWeight, n.st.Monospace)
 	if col > info.srcLen {
 		col = info.srcLen
 	}
@@ -235,11 +235,11 @@ func (e *Engine) paintStaticSelectionVisible(n *Node, s *Scene, clipTop, clipBot
 		}
 		x1 := info.x
 		if ca > 0 {
-			x1 += e.measureText(string(info.lineRunes[:ca]), n.st.FontSize, n.st.FontWeight).Width
+			x1 += e.measureNodeText(n, string(info.lineRunes[:ca])).Width
 		}
 		x2 := info.x
 		if cb > 0 {
-			x2 += e.measureText(string(info.lineRunes[:cb]), n.st.FontSize, n.st.FontWeight).Width
+			x2 += e.measureNodeText(n, string(info.lineRunes[:cb])).Width
 		}
 		// Clip highlight horizontally to the content box.
 		x1 = math.Max(x1, cr.X)

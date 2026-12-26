@@ -7,8 +7,6 @@ type formFieldState struct {
 	origHint        string
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // FormField lays out a caption-sized label above control, followed by optional
 // help and validation error rows configured with FieldHelp and FieldError.
 // The container defaults to a SpaceXS gap and a SpaceLG bottom margin, both
@@ -101,8 +99,6 @@ func FormField(label string, control *Node) *Node {
 	return n
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // FieldHelp sets the help text of a FormField (a string, func() string,
 // *Signal[string] or *Memo[string]). An empty string hides the help row. Later
 // calls replace earlier bindings. It is a no-op on non-FormField nodes.
@@ -129,8 +125,6 @@ func (n *Node) FieldHelp(help any) *Node {
 	return n
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // FieldError sets the validation error of a FormField (a string, func() string,
 // *Signal[string] or *Memo[string]). Non-empty text shows an error-colored "!"
 // marker plus the message and sets the control's accessibility hint. Later
@@ -158,8 +152,6 @@ func (n *Node) FieldError(err any) *Node {
 	return n
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Title creates a bold page title text using Metrics.FontSizeTitle by default.
 // Its font size follows SetTheme metric changes unless an explicit FontSize is
 // applied, and its value accepts any StringValue (string, function, Signal, Memo).

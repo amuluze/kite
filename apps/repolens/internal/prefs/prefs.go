@@ -8,7 +8,9 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"time"
 )
 
 // Prefs holds user preferences with JSON persistence tags.
@@ -23,6 +25,7 @@ type Prefs struct {
 	SidebarRatio        float64  `json:"sidebar_ratio"`        // 0.05..0.9, default 0.24
 	ListRatio           float64  `json:"list_ratio"`           // 0.05..0.9, default 0.42
 	AuthorFilter        string   `json:"author_filter"`
+	SinceDate           string   `json:"since_date"` // "" or strict YYYY-MM-DD
 	LastRepoPath        string   `json:"last_repo_path"`
 	RecentRepos         []string `json:"recent_repos"`
 	AppcastURL          string   `json:"appcast_url"`
@@ -45,6 +48,21 @@ func Default() Prefs {
 		ListRatio:          0.42,
 		RecentRepos:        []string{},
 	}
+}
+
+// normalizeSinceDate keeps a strict zero-padded YYYY-MM-DD calendar date and
+// clears malformed or non-canonical values, so older prefs files without the
+// field load as an empty filter.
+func normalizeSinceDate(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil || t.Format("2006-01-02") != s {
+		return ""
+	}
+	return s
 }
 
 func clampInt(v, lo, hi int) int {
@@ -103,6 +121,7 @@ func (p Prefs) Normalized() Prefs {
 	default:
 		p.ThemeMode = "system"
 	}
+	p.SinceDate = normalizeSinceDate(p.SinceDate)
 	p.MaxCommits = clampInt(p.MaxCommits, 50, 5000)
 	p.DiffContextLines = clampInt(p.DiffContextLines, 0, 50)
 	p.DiffFontSize = clampFloat(p.DiffFontSize, 10, 20, 12)

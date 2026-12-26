@@ -332,6 +332,8 @@ func copyStyleProp(dst, src *styleState, p styleProp) {
 		dst.Align = src.Align
 	case stylePropJustify:
 		dst.Justify = src.Justify
+	case stylePropMonospace:
+		dst.Monospace = src.Monospace
 	case stylePropDisabled, stylePropIndeterminate:
 		// Controlled via dedicated Disabled/Indeterminate bindings, not copied here.
 	case stylePropWidth:
@@ -375,7 +377,7 @@ func isLayoutStyleProp(p styleProp) bool {
 		stylePropMinWidth, stylePropMaxWidth, stylePropMinHeight, stylePropMaxHeight,
 		stylePropPaddingTop, stylePropPaddingRight, stylePropPaddingBottom, stylePropPaddingLeft,
 		stylePropMarginTop, stylePropMarginRight, stylePropMarginBottom, stylePropMarginLeft,
-		stylePropGap, stylePropFontSize, stylePropFontWeight, stylePropAlign, stylePropJustify:
+		stylePropGap, stylePropFontSize, stylePropFontWeight, stylePropAlign, stylePropJustify, stylePropMonospace:
 		return true
 	default:
 		return false

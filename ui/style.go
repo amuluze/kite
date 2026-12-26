@@ -120,6 +120,7 @@ const (
 	stylePropTextAlign
 	stylePropAlign
 	stylePropJustify
+	stylePropMonospace
 )
 
 // LengthValue is what Width and Height accept: a Dim, a point number (int or
@@ -248,6 +249,7 @@ type styleState struct {
 	FontSize   float64
 	FontWeight FontWeight
 	TextAlign  TextAlign
+	Monospace  bool
 }
 
 func defaultStyleFor(th *Theme) styleState {
@@ -819,6 +821,27 @@ func (n *Node) Shrink(weight ...float64) *Node {
 }
 func (n *Node) NoShrink(on ...bool) *Node { return n.Style(NoShrink(on...)) }
 func (n *Node) Basis(v Dim) *Node         { return n.Style(Basis(v)) }
+
+// Experimental: not covered by the 1.0 frozen API contract.
+//
+// Monospace enables (default true) or disables monospaced text rendering for
+// this node's own text content. Like FontSize and FontWeight, it does not
+// inherit to descendants.
+func (n *Node) Monospace(on ...bool) *Node {
+	if n == nil {
+		return n
+	}
+	v := true
+	if len(on) > 0 {
+		v = on[0]
+	}
+	if n.st.Monospace == v {
+		return n
+	}
+	n.st.Monospace = v
+	n.styleChanged()
+	return n
+}
 
 // Flow enables (default true) or disables horizontal wrapping on a box container
 // and switches the box to Horizontal direction when enabled.

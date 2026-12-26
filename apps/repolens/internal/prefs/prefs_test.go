@@ -22,7 +22,7 @@ func TestDefaultValues(t *testing.T) {
 	if d.RecentRepos == nil || len(d.RecentRepos) != 0 {
 		t.Fatalf("RecentRepos must be non-nil empty slice, got %#v", d.RecentRepos)
 	}
-	if d.AuthorFilter != "" || d.AppcastURL != "" || d.UpdaterPublicKeyHex != "" || d.LastRepoPath != "" {
+	if d.AuthorFilter != "" || d.SinceDate != "" || d.AppcastURL != "" || d.UpdaterPublicKeyHex != "" || d.LastRepoPath != "" {
 		t.Fatalf("expected empty default string fields: %+v", d)
 	}
 }
@@ -40,6 +40,7 @@ func TestLoadMissingSaveAndFalseOverride(t *testing.T) {
 	custom.ShowRemoteBranches = false // explicitly override default true
 	custom.ThemeMode = "dark"
 	custom.MaxCommits = 800
+	custom.SinceDate = "2025-02-15"
 	custom.RecentRepos = []string{t.TempDir()}
 	if err := Save(path, custom); err != nil {
 		t.Fatalf("Save failed: %v", err)
@@ -52,7 +53,7 @@ func TestLoadMissingSaveAndFalseOverride(t *testing.T) {
 	if got.ShowRemoteBranches {
 		t.Fatal("ShowRemoteBranches=false was overwritten by default true")
 	}
-	if got.ThemeMode != "dark" || got.MaxCommits != 800 || !reflect.DeepEqual(got.RecentRepos, custom.RecentRepos) {
+	if got.ThemeMode != "dark" || got.MaxCommits != 800 || got.SinceDate != "2025-02-15" || !reflect.DeepEqual(got.RecentRepos, custom.RecentRepos) {
 		t.Fatalf("loaded prefs mismatch: %+v", got)
 	}
 
@@ -64,6 +65,9 @@ func TestLoadMissingSaveAndFalseOverride(t *testing.T) {
 	rawGot, err := Load(rawPath)
 	if err != nil || rawGot.ShowRemoteBranches {
 		t.Fatalf("raw false override failed: %+v err=%v", rawGot, err)
+	}
+	if rawGot.SinceDate != "" {
+		t.Fatalf("legacy prefs without since_date = %q, want empty", rawGot.SinceDate)
 	}
 }
 
@@ -97,6 +101,7 @@ func TestNormalizedClampsAndRecentRepos(t *testing.T) {
 	rel := filepath.Join("relative", "repo")
 	p := Prefs{
 		ThemeMode:        "neon",
+		SinceDate:        "2025-02-30",
 		MaxCommits:       10,
 		DiffContextLines: -3,
 		DiffFontSize:     99,
@@ -107,6 +112,9 @@ func TestNormalizedClampsAndRecentRepos(t *testing.T) {
 	n := p.Normalized()
 	if n.ThemeMode != "system" {
 		t.Fatalf("invalid ThemeMode not normalized: %q", n.ThemeMode)
+	}
+	if n.SinceDate != "" {
+		t.Fatalf("invalid SinceDate not cleared: %q", n.SinceDate)
 	}
 	if n.MaxCommits != 50 || n.DiffContextLines != 0 || n.DiffFontSize != 20 || n.SidebarRatio != 0.05 || n.ListRatio != 0.9 {
 		t.Fatalf("clamps wrong: %+v", n)
@@ -142,6 +150,7 @@ func TestSaveAtomicOverwritePermissionsAndNoTempLeftovers(t *testing.T) {
 
 	p1 := Default()
 	p1.ThemeMode = "light"
+	p1.SinceDate = " 2024-02-29 "
 	if err := Save(path, p1); err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +164,24 @@ func TestSaveAtomicOverwritePermissionsAndNoTempLeftovers(t *testing.T) {
 	got, err := Load(path)
 	if err != nil || got.ThemeMode != "dark" || got.AuthorFilter != "alice" {
 		t.Fatalf("atomic overwrite did not replace value: %+v err=%v", got, err)
+	}
+	if got.SinceDate != "" {
+		t.Fatalf("overwriting prefs kept previous SinceDate: %+v", got)
+	}
+	// A valid leap-day survives normalization and a save/load roundtrip.
+	p3 := Default()
+	p3.SinceDate = "2024-02-29"
+	if err := Save(path, p3); err != nil {
+		t.Fatal(err)
+	}
+	got3, err := Load(path)
+	if err != nil || got3.SinceDate != "2024-02-29" {
+		t.Fatalf("valid SinceDate roundtrip = %q err=%v", got3.SinceDate, err)
+	}
+	p4 := Default()
+	p4.SinceDate = "2024-2-9"
+	if n4 := p4.Normalized(); n4.SinceDate != "" {
+		t.Fatalf("unpadded SinceDate not cleared: %q", n4.SinceDate)
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {

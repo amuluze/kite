@@ -142,7 +142,7 @@ func (m *Model) SettingsView() func() {
 
 				settingsCard("外观", func() {
 					ui.FormField("主题模式",
-						ui.Select([]string{"system", "light", "dark"}, m.ThemeModeSig).Width(220).Key("rl-set-theme"),
+						ui.RadioGroup([]string{"system", "light", "dark"}, m.ThemeModeSig).RadioDirection(ui.Horizontal).Key("rl-set-theme"),
 					).FieldHelp("system 跟随系统 / light 浅色 / dark 深色")
 
 					ui.FormField("Diff 字号",

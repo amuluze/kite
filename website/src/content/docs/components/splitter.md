@@ -3,7 +3,7 @@ title: Splitter 分栏容器
 description: 可拖拽与键盘调节的两栏分栏容器，支持最小栏宽、比例信号与原生调整光标。
 ---
 
-`Splitter(dir, first, second, ratio)` 把区域分为左右（`Horizontal`）或上下（`Vertical`）两栏，中间由 9 pt 命中热区分隔条隔开，通过绑定 `ratio`（第一栏占扣除分隔条后主轴空间的比例）同步栏宽。当前以 `Experimental:` 标注。
+`Splitter(dir, first, second, ratio)` 把区域分为左右（`Horizontal`）或上下（`Vertical`）两栏，中间由 9 pt 命中热区分隔条隔开，通过绑定 `ratio`（第一栏占扣除分隔条后主轴空间的比例）同步栏宽。已从实验区转正纳入稳定 API（随 `v1.2.0` 正式生效，见[稳定性承诺与迁移](/docs/stability/)）。
 
 [页面 API 源码（ui/splitter.go）](https://github.com/amuluze/kite/blob/main/ui/splitter.go)
 

@@ -370,7 +370,7 @@ func (e *Engine) FocusedCaretRect() (Rect, bool) {
 		} else if caret > len(runes) {
 			caret = len(runes)
 		}
-		x := cr.X - n.scrollX + e.measureText(runePrefix(display, caret), n.st.FontSize, n.st.FontWeight).Width
+		x := cr.X - n.scrollX + e.measureNodeText(n, runePrefix(display, caret)).Width
 		return e.mapRectToView(n, Rect{X: x, Y: cr.Y, W: 1, H: cr.H}), true
 	}
 

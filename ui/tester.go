@@ -83,7 +83,7 @@ func (t *Tester) Texts() []string {
 	s := t.Scene()
 	out := make([]string, 0, len(s.Ops))
 	for _, op := range s.Ops {
-		if op.Kind == OpText {
+		if op.Kind == OpText || op.Kind == OpTextMono {
 			out = append(out, op.Text)
 		}
 	}

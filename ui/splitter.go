@@ -7,8 +7,6 @@ type splitterState struct {
 	minSec   float64
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Splitter creates a two-pane resizable split container. Horizontal places
 // first and second side by side; Vertical stacks them top to bottom. A 9 pt
 // draggable divider separates them, and ratio (or an internal 0.5 signal when
@@ -250,8 +248,6 @@ func Splitter(dir Direction, first, second *Node, ratio *Signal[float64]) *Node 
 	return n
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // MinPane sets the minimum main-axis sizes of the first and second Splitter
 // panes (default 48 pt, negative values treated as 0). It is a no-op on nodes
 // that were not created by Splitter.

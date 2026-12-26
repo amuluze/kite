@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math"
 	"sync"
 	"weak"
 )
@@ -187,6 +188,8 @@ const (
 	ThemeFocus
 	ThemeCheckMark
 	ThemeError
+	ThemeSuccess
+	ThemeWarning
 )
 
 func (th *Theme) color(t ThemeColor) Color {
@@ -228,8 +231,35 @@ func (th *Theme) color(t ThemeColor) Color {
 		return th.CheckMark
 	case ThemeError:
 		return th.Error
+	case ThemeSuccess:
+		if themeBackgroundIsDark(th) {
+			return Hex("#3fb950")
+		}
+		return Hex("#1a7f37")
+	case ThemeWarning:
+		if themeBackgroundIsDark(th) {
+			return Hex("#d29922")
+		}
+		return Hex("#9a6700")
 	}
 	return Color{}
+}
+
+// themeBackgroundIsDark reports whether th.Background has a low relative
+// luminance, so semantic tokens can pick a readable light or dark variant.
+func themeBackgroundIsDark(th *Theme) bool {
+	if th == nil {
+		return false
+	}
+	linear := func(c float64) float64 {
+		if c <= 0.04045 {
+			return c / 12.92
+		}
+		return math.Pow((c+0.055)/1.055, 2.4)
+	}
+	c := th.Background
+	lum := 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
+	return lum < 0.5
 }
 
 // SetTheme replaces the process default theme for new elements and updates
