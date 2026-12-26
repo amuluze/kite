@@ -3,7 +3,7 @@ title: Table 表格
 description: 基于虚拟 List 的多列表格：按权重分列、可排序表头、固定行高与按 key 选中。
 ---
 
-`Table` 用固定高度的表头与内嵌虚拟 `List` 组合成多列表格，适合几十到数万行的数据浏览。它按 `Weight` 比例分配列宽，按行 key 跟踪选中项，排序通过不修改调用方数据的方式完成。当前以 `Experimental:` 标注。
+`Table` 用固定高度的表头与内嵌虚拟 `List` 组合成多列表格，适合几十到数万行的数据浏览。它按 `Weight` 比例分配列宽，按行 key 跟踪选中项，排序通过不修改调用方数据的方式完成。`Table`、`TableColumn`、`TableSort` 已纳入 G8 稳定 API 基线。
 
 [页面 API 源码（ui/table.go）](https://github.com/amuluze/kite/blob/main/ui/table.go)
 
@@ -65,7 +65,7 @@ ui.Table([]ui.TableColumn[string]{
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
-| TableColumn | `type TableColumn[T any] struct { Title string; Weight float64; Value func(T) string; Less func(a, b T) bool; Sortable bool; Resizable bool; MinWidth float64 }` | 列描述：标题、相对宽度权重、取值函数、自定义升序比较器、表头可排序标志与列宽拖拽（`Resizable`/`MinWidth`）配置（Experimental）。 |
+| TableColumn | `type TableColumn[T any] struct { Title string; Weight float64; Value func(T) string; Less func(a, b T) bool; Sortable bool; Resizable bool; MinWidth float64 }` | 列描述：标题、相对宽度权重、取值函数、自定义升序比较器、表头可排序标志与列宽拖拽（`Resizable`/`MinWidth`）配置。 |
 | Table | `func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[K]) *Node` | 创建按权重分列、可排序与 key 选择的虚拟表格。 |
 
 ### 方法

@@ -35,22 +35,22 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 | 产品能力 | 消费的 Kite 公开接口 | 重点检验的契约 |
 | --- | --- | --- |
 | 打开本地仓库（原生目录面板、拖拽文件夹、最近仓库列表） | `Window.OpenFile`、`Node.OnDropFiles`、`OnClick` | 原生同步目录面板在主线程嵌套 runloop 下正常返回；拖拽路径安全校验 |
-| 分支/标签侧边树 + 可过滤分支下拉 | `ui.Tree`/`ui.TreeMulti`（Experimental）、`ui.Combobox`（Experimental） | 大量节点树渲染与选中键；`TreeMulti` 多选集合与外部 signal 同步（普通/Cmd/Shift）；过滤输入半截文字不应误切提交历史 ref |
-| 本地分支批量清理 | `ui.TreeMulti`（Experimental）+ 嵌套 `(*Node).Dialog` 确认 + `gitsvc.DeleteBranch` | 当前分支从可选列表排除；`git branch -d` 拒绝未合并分支并在 Toast 汇总部分失败；确认弹窗关闭/返回与后台刷新分支 |
-| 提交历史多列表格 | `ui.Table`（Experimental，内嵌虚拟化 `List`，可调列宽） | 列排序不改动源切片、选中键绑定、表头边界拖拽与 `MinWidth` 夹取、作者/日期过滤分页与加载更多 |
+| 分支/标签侧边树 + 可过滤分支下拉 | `ui.Tree`/`ui.TreeMulti`、`ui.Combobox` | 大量节点树渲染与选中键；`TreeMulti` 多选集合与外部 signal 同步（普通/Cmd/Shift）；过滤输入半截文字不应误切提交历史 ref |
+| 本地分支批量清理 | `ui.TreeMulti` + 嵌套 `(*Node).Dialog` 确认 + `gitsvc.DeleteBranch` | 当前分支从可选列表排除；`git branch -d` 拒绝未合并分支并在 Toast 汇总部分失败；确认弹窗关闭/返回与后台刷新分支 |
+| 提交历史多列表格 | `ui.Table`（内嵌虚拟化 `List`，可调列宽） | 列排序不改动源切片、选中键绑定、表头边界拖拽与 `MinWidth` 夹取、作者/日期过滤分页与加载更多 |
 | 提交日期过滤 | `ui.DateInput`（Experimental）+ `gitsvc.Commits(..., since)` | 严格 `YYYY-MM-DD` 内联校验；非法输入不触发加载，合法/清空即时刷新；与作者过滤组合并随偏好恢复 |
 | 提交详情、Diff 与工作区状态 | `ui.Tabs`、`ui.Async`、`ui.Loading`/`ui.Errored`、`ui.List` 行级渲染、`.Monospace()`（`OpTextMono`） | 切换提交/文件时旧异步结果自动取消与丢弃；根提交、rename、二进制文件解析；Diff 行等宽显示并按类型着色（新增行使用 `ThemeSuccess` 语义色） |
-| 新建分支与确认弹窗 | `ui.FormField`/`FieldError`/`Title`（已转正稳定）+ `(*Node).Dialog`（Experimental） | 表单异步校验失败留在弹窗内并显示错误；模态焦点圈定、Tab 不逃出、关闭后焦点归还输入框 |
-| 仓库信息浮层与操作通知 | `(*Node).Popover`、`ui.NewToaster`（Experimental） | 非模态点外部/Escape 关闭、锚点移除自动清理；Toast 自动消退、栈上限与虚拟时钟测试 |
+| 新建分支与确认弹窗 | `ui.FormField`/`FieldError`/`Title` + `(*Node).Dialog` | 表单异步校验失败留在弹窗内并显示错误；模态焦点圈定、Tab 不逃出、关闭后焦点归还输入框 |
+| 仓库信息浮层与操作通知 | `(*Node).Popover`、`ui.NewToaster` | 非模态点外部/Escape 关闭、锚点移除自动清理；Toast 自动消退、栈上限与虚拟时钟测试 |
 | 主菜单与多窗口设置 | `App.SetMenu`/`MenuHandle`、`kite.DefaultMainMenu()`、`Window` 多实例、`ui.RadioGroup`（设置页主题模式） | 保留内建 `MenuAction`（Cmd+Z/C/V/A 等在输入框可用）；设置窗口单实例复用与 `OnReopen` 恢复；`RadioGroup` 横向单选绑定 `ThemeModeSig` 并持久化 |
 | 窗口与偏好持久化 | `Window.SaveWindowFrame`/`RestoreWindowFrame` + 原子 JSON | 显示器变化/离屏回退（由根包既有测试覆盖）与应用偏好重启后恢复 |
 | 自动更新 | `update.New`、`update.UpdaterModel`、`update.UpdatePromptView`（Experimental）与 `updsvc` | 未配置态清晰展示；Ed25519 签名 appcast、SHA256、解压后 codesign 验证、helper 切换与失败回滚；更新 Dialog 使用 `UpdatePromptView` 的中文 Labels/StatusText/VersionText 与状态驱动按钮 |
 
-### 弹层模型为什么现在才公开，而且先标 `Experimental:`
+### 弹层模型为何先经实验区验证再转正
 
-优先级 1 时 Kite 建了内部窗口级 `overlayLayer` 供 `Combobox` 下拉与 `Tooltip` 气泡使用，但没有公开应用级弹窗。直接照抄一个固定参数的 `Dialog` 塞进 809 个冻结符号风险很高——弹层的焦点圈定、Escape 分层、外部点击规则与 owner 生命周期一旦定型就是长期契约。
+优先级 1 时 Kite 建了内部窗口级 `overlayLayer` 供 `Combobox` 下拉与 `Tooltip` 气泡使用，但没有公开应用级弹窗。直接照抄一个固定参数的 `Dialog` 塞进冻结符号基线风险很高——弹层的焦点圈定、Escape 分层、外部点击规则与 owner 生命周期一旦定型就是长期契约。因此弹层与 `Table`/`Tree`/`Combobox` 先以 `Experimental:` 公开，经本应用 dogfooding 修掉叠层/失焦/焦点圈定缺陷后，已于 `v1.2.0` 之后的 `main` 全部转正并纳入 G8 冻结基线（817 → 866）。
 
-本批把弹层公开为 `Experimental:`，并刻意采用**链在锚点节点上的方法 + Options struct**（而非在布局树里插入占高度的假节点）：
+公开形态采用**链在锚点节点上的方法 + Options struct**（而非在布局树里插入占高度的假节点）：
 
 - `(*Node).Dialog(open *Signal[bool], opts DialogOptions, content func()) *Node`：由布尔 `Signal` 声明式驱动；每次 `open` 打开时内容闭包在新的子 `owner` 里**只运行一次**，关闭时释放该 owner（content 内的 `OnCleanup` 一定执行）；支持 `Title`、宽/自适应高、`DisableEscape`、`CloseOnScrim`（默认点击遮罩不关，符合 macOS 模态习惯）、`HideCloseButton` 与一次性 `OnClose(reason)` 回调。完整契约见 [Dialog 组件页](/components/dialog/)。
 - `(*Node).Popover(open *Signal[bool], opts PopoverOptions, content func()) *Node`：非模态锚点浮层，支持 Bottom/Top/Left/Right 方向与窗口边界约束、外部点击/Escape 关闭规则、锚点消失自动关闭；见 [Popover 组件页](/components/popover/)。

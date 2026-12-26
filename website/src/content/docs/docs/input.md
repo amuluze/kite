@@ -243,7 +243,7 @@ ui.Column().Width(360).Height(120).Border(1, ui.ThemeBorder).Pad(12).
 
 **当前边界**：Tab 焦点链包含 `Button`、`TextInput`（含 `Combobox`）、`TextArea`、`Checkbox`、`Switch`、`Select`、`Tabs`、`Slider`、`ColorPicker`、`List`（含 `Table`/`Tree` 的内嵌 List）、`RadioGroup`（整组 roving 一个停靠点）、`Splitter` 分隔条以及含链接的 `RichText` 链接组（`Progress` 与默认静态文本不参与焦点链）。`RadioGroup`/`Combobox`/`Tree`/`Table`/`Splitter`/`Tooltip` 的方向键、Escape、关闭恢复等细节以各自组件页为唯一事实源（见 [RadioGroup](/components/radio-group/)、[Combobox](/components/combobox/)、[Tree](/components/tree/)、[Table](/components/table/)、[Splitter](/components/splitter/)、[Tooltip](/components/tooltip/)）；按钮暂不支持加载中或图标 API。`Tooltip` 的悬停延迟由窗口级气泡呈现，不属于 Tab 焦点链。
 
-**窗口弹层的焦点与关闭分层（`Experimental:`）**：`(*Node).Dialog` 打开模态弹层时，Tab / Shift+Tab 只在最上层模态弹层内部可聚焦控件间循环（不会跳到背景页面），关闭后恢复打开前聚焦的控件；`Escape` 先释放自定义指针捕获；若未被聚焦控件的 `OnKey` 消费，则按 LIFO 关闭最上层弹层（如 Dialog 内打开的 `Combobox` 下拉或 `Popover` 先关闭，再按一次才关宿主 Dialog）；点击上层弹层内部只关闭比它更上层的非模态浮层，不会把下层 Dialog 一并关掉；窗口切到后台（焦点丢失）只收起标记 `dismissOnBlur` 的临时浮层（下拉、Tooltip、默认 Popover），保留正在输入的模态 Dialog。各组件开关回调、外部点击开关与遮罩细节以 [Dialog](/components/dialog/)、[Popover](/components/popover/) 与 [Toast](/components/toast/) 组件页为唯一事实源；无窗口测试可直接用 `ClickKey`/`ClickText` 点击弹层内控件（`Tester` 查找已包含窗口弹层）。
+**窗口弹层的焦点与关闭分层**：`(*Node).Dialog` 打开模态弹层时，Tab / Shift+Tab 只在最上层模态弹层内部可聚焦控件间循环（不会跳到背景页面），关闭后恢复打开前聚焦的控件；`Escape` 先释放自定义指针捕获；若未被聚焦控件的 `OnKey` 消费，则按 LIFO 关闭最上层弹层（如 Dialog 内打开的 `Combobox` 下拉或 `Popover` 先关闭，再按一次才关宿主 Dialog）；点击上层弹层内部只关闭比它更上层的非模态浮层，不会把下层 Dialog 一并关掉；窗口切到后台（焦点丢失）只收起标记 `dismissOnBlur` 的临时浮层（下拉、Tooltip、默认 Popover），保留正在输入的模态 Dialog。各组件开关回调、外部点击开关与遮罩细节以 [Dialog](/components/dialog/)、[Popover](/components/popover/) 与 [Toast](/components/toast/) 组件页为唯一事实源；无窗口测试可直接用 `ClickKey`/`ClickText` 点击弹层内控件（`Tester` 查找已包含窗口弹层）。
 
 ## 禁用态
 

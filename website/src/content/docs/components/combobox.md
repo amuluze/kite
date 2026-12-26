@@ -3,7 +3,7 @@ title: Combobox 可输入下拉
 description: 单选可输入过滤下拉框：子串过滤、虚拟列表浮层、键盘导航与非模态外部点击关闭。
 ---
 
-`Combobox(options, selected)` 返回一个可直接输入的单行输入框（本质为 `kindTextInput`，可正常使用 `.Width`、`.Placeholder`、`.Key`、`.Disabled`），下拉列表绘制在窗口级浮层中，不会被外层滚动容器裁剪。选项提交到 `selected` 字符串信号。当前以 `Experimental:` 标注，弹层交互契约后续仍可能演进。
+`Combobox(options, selected)` 返回一个可直接输入的单行输入框（本质为 `kindTextInput`，可正常使用 `.Width`、`.Placeholder`、`.Key`、`.Disabled`），下拉列表绘制在窗口级浮层中，不会被外层滚动容器裁剪。选项提交到 `selected` 字符串信号。`Combobox` 已纳入 G8 稳定 API 基线。
 
 [页面 API 源码（ui/combobox.go）](https://github.com/amuluze/kite/blob/main/ui/combobox.go)
 

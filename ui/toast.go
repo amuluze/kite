@@ -6,23 +6,17 @@ import (
 	"time"
 )
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // ToastKind selects the semantic accent of a toast notification.
 type ToastKind uint8
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Toast kinds and their theme-token accent colors.
 const (
 	ToastInfo    ToastKind = iota // ThemeAccent accent bar
-	ToastSuccess                  // ThemeAccent accent bar (no dedicated success token)
-	ToastWarning                  // ThemeText accent bar
+	ToastSuccess                  // ThemeSuccess accent bar
+	ToastWarning                  // ThemeWarning accent bar
 	ToastError                    // ThemeError accent bar
 )
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // ToastOptions configures one toast pushed to a Toaster.
 type ToastOptions struct {
 	// Kind selects the accent token (default ToastInfo).
@@ -56,8 +50,6 @@ type toastItemView struct {
 
 var globalToastID atomic.Uint64
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Toaster manages a stack of toast notifications rendered together in one
 // non-modal bottom-right window overlay while at least one toast is present.
 // It is safe to call with a nil receiver. Methods follow the same UI-thread
@@ -72,8 +64,6 @@ type Toaster struct {
 	closed   bool
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // NewToaster creates a Toaster bound to host's engine and owner scope. Disposing
 // host.owner automatically calls Close, removing any open toast overlay and
 // cancelling timers. A nil host (or host without an engine/owner) returns an
@@ -90,8 +80,6 @@ func NewToaster(host *Node) *Toaster {
 	return t
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Push adds a toast to the bottom (newest end) of the stack and returns its
 // unique non-empty id. Only opts[0] is read when present. Duration 0 uses 4s,
 // negative Duration disables auto-dismissal, and positive Duration schedules
@@ -135,8 +123,6 @@ func (t *Toaster) Push(message string, opts ...ToastOptions) string {
 	return id
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Dismiss removes the toast with the given id, cancels its auto-dismiss timer
 // and returns true; it returns false when id is unknown, already dismissed or
 // the toaster has closed. Removing the last toast unmounts the overlay panel so
@@ -159,8 +145,6 @@ func (t *Toaster) Dismiss(id string) bool {
 	return false
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Clear dismisses every active toast, cancels all timers and unmounts the toast
 // overlay. The toaster remains usable for later Push calls (unlike Close). Safe
 // to call repeatedly; call on the UI thread.
@@ -180,8 +164,6 @@ func (t *Toaster) Clear() {
 	t.syncOverlay()
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Count returns the number of currently active toasts (0 for a nil or closed
 // toaster). Call on the UI thread.
 func (t *Toaster) Count() int {
@@ -191,8 +173,6 @@ func (t *Toaster) Count() int {
 	return len(t.items)
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Close permanently unloads the toaster: it cancels all timers, clears all
 // toasts and unmounts the overlay. It is idempotent and also runs automatically
 // when the host owner is disposed. Subsequent Push calls return "" and Dismiss
@@ -309,8 +289,10 @@ func toastKindToken(k ToastKind) ThemeColor {
 	case ToastError:
 		return ThemeError
 	case ToastWarning:
-		return ThemeText
-	default: // ToastInfo and ToastSuccess use the accent token.
+		return ThemeWarning
+	case ToastSuccess:
+		return ThemeSuccess
+	default: // ToastInfo uses the accent token.
 		return ThemeAccent
 	}
 }

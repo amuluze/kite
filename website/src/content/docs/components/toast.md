@@ -3,7 +3,7 @@ title: Toast 轻提示通知栈
 description: 窗口右下角非模态轻提示栈：自动消退计时（支持虚拟时钟）、5 条栈上限淘汰、手动关闭与按 owner 自动清理。
 ---
 
-`ui.NewToaster(host)` 创建一个绑定到 `host` 引擎与 `host.owner` 作用域的轻提示管理器。只要还有至少一条通知，它就挂载**单个**贴窗口右下角的非模态浮层统一绘制全部通知；最后一条移除后立刻卸载该浮层。当前以 `Experimental:` 标注，不纳入 1.0 冻结 API 基线。
+`ui.NewToaster(host)` 创建一个绑定到 `host` 引擎与 `host.owner` 作用域的轻提示管理器。只要还有至少一条通知，它就挂载**单个**贴窗口右下角的非模态浮层统一绘制全部通知；最后一条移除后立刻卸载该浮层。`NewToaster`、`Toaster` 及其方法、`ToastOptions`、`ToastKind` 已纳入 G8 稳定 API 基线。
 
 [页面 API 源码（ui/toast.go）](https://github.com/amuluze/kite/blob/main/ui/toast.go)
 
@@ -73,8 +73,8 @@ ui.Column().Children(func() {
 | `ToastKind` | 常量值 | 左侧色条 token |
 | --- | --- | --- |
 | `ToastInfo`（默认 0） | `iota` | `ThemeAccent` |
-| `ToastSuccess` | 1 | `ThemeAccent`（当前主题无独立成功色 token，沿用主强调色） |
-| `ToastWarning` | 2 | `ThemeText` |
+| `ToastSuccess` | 1 | `ThemeSuccess` |
+| `ToastWarning` | 2 | `ThemeWarning` |
 | `ToastError` | 3 | `ThemeError` |
 
 ### 非模态穿透、键盘与失焦
@@ -96,7 +96,7 @@ ui.Column().Children(func() {
 - 每条消息文本 `Text`：Key 固定为 `ui-toast-item`（同一面板内多条消息共享该 key，遍历时可匹配多条）。
 - 每条右侧 `"✕"` 关闭按钮：Key 为 `"ui-toast-dismiss-" + id`（其中 `id` 就是该条 `Push` 返回的字符串），因此按 `Push` 返回值拼 key 可精确定位任意一条的关闭按钮且不受其它条目插入/移除影响。
 - Toaster 根面板 Key 为 `ui-toaster-panel`。
-- 与 Dialog 相同：面板在窗口 `overlayLayer` 下而非 `root.children`，`Tester.FindKey`/`ClickKey` 只遍历 `root`。包外测试推荐用 `tt.Texts()`/`HasText` 断言文本出现与消失，或用 `ui` 包内测试遍历 `overlayLayer` 子树按上述 key 点击按钮。
+- 与 Dialog 相同：面板在窗口 `overlayLayer` 下而非 `root.children`；`Tester.FindKey`/`FindText`/`ClickKey`/`ClickText` 会先搜索最上层窗口浮层再搜索 `root`，因此可直接点击 Toast 上的关闭按钮或用 `tt.Texts()`/`HasText` 断言文本出现与消失。
 
 ## API
 

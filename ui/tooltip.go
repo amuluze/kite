@@ -198,8 +198,6 @@ func getTooltipController(n *Node) *tooltipController {
 	return st
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Tooltip shows a floating caption bubble after a hover delay when the pointer
 // rests on n (or its descendants). Passing an empty text disables the bubble.
 func (n *Node) Tooltip(text string) *Node {
@@ -218,8 +216,6 @@ func (n *Node) Tooltip(text string) *Node {
 	return n
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // TooltipDelay sets the hover delay before the tooltip bubble appears (default
 // 500ms). Negative durations are treated as zero.
 func (n *Node) TooltipDelay(d time.Duration) *Node {

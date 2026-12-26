@@ -103,6 +103,34 @@
       "signature": "Owners int"
     },
     {
+      "key": "github.com/amuluze/kite/ui|field|DialogOptions.CloseOnScrim",
+      "signature": "CloseOnScrim bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DialogOptions.DisableEscape",
+      "signature": "DisableEscape bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DialogOptions.Height",
+      "signature": "Height float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DialogOptions.HideCloseButton",
+      "signature": "HideCloseButton bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DialogOptions.OnClose",
+      "signature": "OnClose func(reason DialogCloseReason)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DialogOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DialogOptions.Width",
+      "signature": "Width float64"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|field|Dim.Mode",
       "signature": "Mode DimMode"
     },
@@ -359,6 +387,34 @@
       "signature": "Y float64"
     },
     {
+      "key": "github.com/amuluze/kite/ui|field|PopoverOptions.DisableEscapeClose",
+      "signature": "DisableEscapeClose bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PopoverOptions.DisableOutsideClose",
+      "signature": "DisableOutsideClose bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PopoverOptions.Height",
+      "signature": "Height float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PopoverOptions.Offset",
+      "signature": "Offset float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PopoverOptions.OnClose",
+      "signature": "OnClose func(reason PopoverCloseReason)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PopoverOptions.Placement",
+      "signature": "Placement PopoverPlacement"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|PopoverOptions.Width",
+      "signature": "Width float64"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|field|Rect.H",
       "signature": "H float64"
     },
@@ -469,6 +525,34 @@
     {
       "key": "github.com/amuluze/kite/ui|field|Span.Underline",
       "signature": "Underline bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TableColumn.Less",
+      "signature": "Less func(a,b T)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TableColumn.MinWidth",
+      "signature": "MinWidth float64"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TableColumn.Resizable",
+      "signature": "Resizable bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TableColumn.Sortable",
+      "signature": "Sortable bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TableColumn.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TableColumn.Value",
+      "signature": "Value func(T)string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|TableColumn.Weight",
+      "signature": "Weight float64"
     },
     {
       "key": "github.com/amuluze/kite/ui|field|TextMetrics.Ascent",
@@ -615,6 +699,14 @@
       "signature": "SpaceXS float64"
     },
     {
+      "key": "github.com/amuluze/kite/ui|field|ToastOptions.Duration",
+      "signature": "Duration time.Duration"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|ToastOptions.Kind",
+      "signature": "Kind ToastKind"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|func|Align",
       "signature": "func Align(a AlignMode)Attr"
     },
@@ -677,6 +769,10 @@
     {
       "key": "github.com/amuluze/kite/ui|func|Column",
       "signature": "func Column()*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Combobox",
+      "signature": "func Combobox(options any,selected *Signal[string])*Node"
     },
     {
       "key": "github.com/amuluze/kite/ui|func|CurrentContext",
@@ -907,6 +1003,10 @@
       "signature": "func NewTester(view func(),width,height int)*Tester"
     },
     {
+      "key": "github.com/amuluze/kite/ui|func|NewToaster",
+      "signature": "func NewToaster(host *Node)*Toaster"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|func|NoShrink",
       "signature": "func NoShrink(on ...bool)Attr"
     },
@@ -1059,6 +1159,10 @@
       "signature": "func SwitchBase(value *Signal[bool])*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|func|Table",
+      "signature": "func Table[T any,K comparable,V ListValue[T]](columns[]TableColumn[T],items V,key func(T)K,selected *Signal[K])*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|func|Tabs",
       "signature": "func Tabs(options any,selected *Signal[string])*Node"
     },
@@ -1097,6 +1201,14 @@
     {
       "key": "github.com/amuluze/kite/ui|func|Translate",
       "signature": "func Translate(dx,dy float64)AffineTransform"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Tree",
+      "signature": "func Tree[T any,K comparable,V ListValue[T]](roots V,childrenOf func(T)[]T,key func(T)K,label func(T)string,selected *Signal[K])*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|TreeMulti",
+      "signature": "func TreeMulti[T any,K comparable,V ListValue[T]](roots V,childrenOf func(T)[]T,key func(T)K,label func(T)string,selected *Signal[[]K])*Node"
     },
     {
       "key": "github.com/amuluze/kite/ui|func|URLLinkSpan",
@@ -1551,8 +1663,16 @@
       "signature": "func Closable(onClose func(label string,index int))*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.CollapseAll",
+      "signature": "func CollapseAll()*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.ContextMenu",
       "signature": "func ContextMenu(items ...MenuItem)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Dialog",
+      "signature": "func Dialog(open *Signal[bool],opts DialogOptions,content func())*Node"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Node.Disabled",
@@ -1573,6 +1693,10 @@
     {
       "key": "github.com/amuluze/kite/ui|method|*Node.EnsureVisible",
       "signature": "func EnsureVisible(index int)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ExpandAll",
+      "signature": "func ExpandAll()*Node"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Node.FieldError",
@@ -1779,6 +1903,10 @@
       "signature": "func Placeholder(text string)*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Popover",
+      "signature": "func Popover(open *Signal[bool],opts PopoverOptions,content func())*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.RadioDirection",
       "signature": "func RadioDirection(dir Direction)*Node"
     },
@@ -1867,8 +1995,20 @@
       "signature": "func Swatches(colors ...Color)*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.TableSort",
+      "signature": "func TableSort(column int,descending ...bool)*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.TextAlign",
       "signature": "func TextAlign(a TextAlign)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Tooltip",
+      "signature": "func Tooltip(text string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.TooltipDelay",
+      "signature": "func TooltipDelay(d time.Duration)*Node"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Node.Transform",
@@ -2107,6 +2247,26 @@
       "signature": "func WaitFor(cond func()bool,step time.Duration,timeout ...time.Duration)bool"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Toaster.Clear",
+      "signature": "func Clear()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Toaster.Close",
+      "signature": "func Close()"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Toaster.Count",
+      "signature": "func Count()int"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Toaster.Dismiss",
+      "signature": "func Dismiss(id string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Toaster.Push",
+      "signature": "func Push(message string,opts ...ToastOptions)string"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|AXNode.Target",
       "signature": "func Target()*Node"
     },
@@ -2271,6 +2431,14 @@
       "signature": "type Diagnostics struct { Owners int;Computations int;Cleanups int;MountedNodes int;ActiveTransitions int }"
     },
     {
+      "key": "github.com/amuluze/kite/ui|type|DialogCloseReason",
+      "signature": "type DialogCloseReason uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|DialogOptions",
+      "signature": "type DialogOptions struct { Title string;Width float64;Height float64;DisableEscape bool;CloseOnScrim bool;HideCloseButton bool;OnClose func(reason DialogCloseReason) }"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|type|Dim",
       "signature": "type Dim struct { Mode DimMode;Value float64 }"
     },
@@ -2427,6 +2595,18 @@
       "signature": "type PointerHandler func(PointerEvent)bool"
     },
     {
+      "key": "github.com/amuluze/kite/ui|type|PopoverCloseReason",
+      "signature": "type PopoverCloseReason uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|PopoverOptions",
+      "signature": "type PopoverOptions struct { Placement PopoverPlacement;Width float64;Height float64;Offset float64;DisableOutsideClose bool;DisableEscapeClose bool;OnClose func(reason PopoverCloseReason) }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|PopoverPlacement",
+      "signature": "type PopoverPlacement uint8"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|type|Rect",
       "signature": "type Rect struct { X float64;Y float64;W float64;H float64 }"
     },
@@ -2471,6 +2651,10 @@
       "signature": "type StringValue interface{string | func()string | *Signal[string]| *Memo[string]}"
     },
     {
+      "key": "github.com/amuluze/kite/ui|type|TableColumn",
+      "signature": "type TableColumn[T any]struct { Title string;Weight float64;Value func(T)string;Less func(a,b T)bool;Sortable bool;Resizable bool;MinWidth float64 }"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|type|Tester",
       "signature": "type Tester struct {  }"
     },
@@ -2501,6 +2685,18 @@
     {
       "key": "github.com/amuluze/kite/ui|type|ThemeMetrics",
       "signature": "type ThemeMetrics struct { FontSizeBody float64;FontSizeCaption float64;FontSizeTitle float64;RadiusSmall float64;RadiusControl float64;RadiusLarge float64;SpaceXS float64;SpaceSM float64;SpaceMD float64;SpaceLG float64;ControlHeight float64;RowHeight float64;LineHeight float64 }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ToastKind",
+      "signature": "type ToastKind uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|ToastOptions",
+      "signature": "type ToastOptions struct { Kind ToastKind;Duration time.Duration }"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|Toaster",
+      "signature": "type Toaster struct {  }"
     },
     {
       "key": "github.com/amuluze/kite/ui|type|TransitionProp",
