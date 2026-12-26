@@ -751,6 +751,10 @@
       "signature": "func Foreground[V ColorValue](v V)Attr"
     },
     {
+      "key": "github.com/amuluze/kite/ui|func|FormField",
+      "signature": "func FormField(label string,control *Node)*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|func|Gap",
       "signature": "func Gap[V NumberValue](v V)Attr"
     },
@@ -955,6 +959,10 @@
       "signature": "func RGBA(r,g,b,a uint8)Color"
     },
     {
+      "key": "github.com/amuluze/kite/ui|func|RadioGroup",
+      "signature": "func RadioGroup(options any,selected *Signal[string])*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|func|Radius",
       "signature": "func Radius(v float64)Attr"
     },
@@ -1027,6 +1035,10 @@
       "signature": "func Spacer()*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|func|Splitter",
+      "signature": "func Splitter(dir Direction,first,second *Node,ratio *Signal[float64])*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|func|Stack",
       "signature": "func Stack()*Node"
     },
@@ -1077,6 +1089,10 @@
     {
       "key": "github.com/amuluze/kite/ui|func|Textf",
       "signature": "func Textf(format string,args ...any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|Title",
+      "signature": "func Title[V StringValue](v V)*Node"
     },
     {
       "key": "github.com/amuluze/kite/ui|func|Translate",
@@ -1559,6 +1575,14 @@
       "signature": "func EnsureVisible(index int)*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.FieldError",
+      "signature": "func FieldError(err any)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.FieldHelp",
+      "signature": "func FieldHelp(help any)*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.Fill",
       "signature": "func Fill()*Node"
     },
@@ -1671,6 +1695,10 @@
       "signature": "func MinHeight(v any)*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.MinPane",
+      "signature": "func MinPane(minFirst,minSecond float64)*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.MinWidth",
       "signature": "func MinWidth(v any)*Node"
     },
@@ -1749,6 +1777,10 @@
     {
       "key": "github.com/amuluze/kite/ui|method|*Node.Placeholder",
       "signature": "func Placeholder(text string)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.RadioDirection",
+      "signature": "func RadioDirection(dir Direction)*Node"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Node.Radius",

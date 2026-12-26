@@ -3,7 +3,7 @@ title: RadioGroup 单选组
 description: 绑定字符串信号的互斥单选按钮组，支持 roving tabindex、循环方向键与 AX 单选角色。
 ---
 
-`RadioGroup(options, selected)` 创建一组互斥的单选按钮，选中值即当前选中选项的字符串标签。它吸收系统设置面板常见的整组一个 Tab 停靠点模式（roving tabindex）：`Tab` 进入选中项，方向键在组内切换，再一次 `Tab` 离开整组。当前以 `Experimental:` 标注。
+`RadioGroup(options, selected)` 创建一组互斥的单选按钮，选中值即当前选中选项的字符串标签。它吸收系统设置面板常见的整组一个 Tab 停靠点模式（roving tabindex）：`Tab` 进入选中项，方向键在组内切换，再一次 `Tab` 离开整组。已从实验区转正纳入稳定 API（随 `v1.2.0` 正式生效，见[稳定性承诺与迁移](/docs/stability/)）。
 
 [页面 API 源码（ui/radio.go）](https://github.com/amuluze/kite/blob/main/ui/radio.go)
 

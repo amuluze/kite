@@ -37,6 +37,21 @@ ui.Table(cols, items, func(p Package) string { return p.Name }, selected).Width(
 - **排序规则**：只有 `Sortable == true` 的列响应表头点击：首次点击切到该列升序，再次点击同一列切换降序（**不会取消排序**）。比较规则为 `col.Less` 非空时按 `Less`（降序交换参数且保持稳定排序），否则按 `Value` 字符串字典序稳定排序。表头当前排序列绘制 `↑`（升序）或 `↓`（降序）箭头。表头文字使用 `FontSizeCaption` 与 `WeightMedium`、颜色 `Muted`。
 - **`TableSort`**：编程设置排序列与方向（`descending` 省略为 `false`）。与表头点击不同，`TableSort` 对任意合法列索引生效（**忽略 `Sortable` 标志**）；越界列号、非 Table 节点与 `nil` 接收者均安全忽略。
 
+## 列宽拖拽（Resizable）
+
+- **启用方式**：`TableColumn[T]` 上的 `Resizable: true` 开启该列的**右边界**拖拽；`MinWidth` 设该列最小像素宽度（`<=0` 默认 48）。最后一列没有右邻列，不参与拖拽。
+- **交互**：在表头中拖拽某可调列右边界（±4 pt 命中区）时按像素位移调整该列与右邻列权重（两者之和保持不变，其余列像素宽度不变），夹取保证两列各自不小于 `MinWidth`；拖拽期间指针捕获，即使移出表头仍持续更新，释放结束。命中边界时不会触发该列排序点击；非边界点击仍按 `Sortable` 规则排序。
+- **状态**：列宽比例保存在 Table 内部（不修改调用方传入的 `columns` 切片），排序、选中、数据替换与滚动后保持；`Resizable` 默认 `false` 时行为与无拖拽表完全一致。
+
+```go
+rows := []string{"main", "feature/demo"}
+selected := ui.NewSignal("")
+ui.Table([]ui.TableColumn[string]{
+	{Title: "名称", Weight: 2, Resizable: true, MinWidth: 120, Value: func(s string) string { return s }, Sortable: true},
+	{Title: "备注", Weight: 1, Resizable: true, MinWidth: 80, Value: func(s string) string { return s }},
+}, rows, func(s string) string { return s }, selected).Key("branches-table")
+```
+
 ## 选择与虚拟化
 
 - **按 key 选择**：`key` 提取行唯一 key（不可为 `nil`，否则构造时 panic），`selected` 是 `*Signal[K]`（可传 `nil` 仅做内部行高亮）。点击行或在内层 `List` 获得焦点时按 `Up`/`Down`/`Home`/`End` 移动选中行，会把该行 key 写入 `selected`；外部写入 `selected.Set(k)` 会把高亮移到对应行并自动 `EnsureVisible` 滚入视口。
@@ -50,7 +65,7 @@ ui.Table(cols, items, func(p Package) string { return p.Name }, selected).Width(
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
-| TableColumn | `type TableColumn[T any] struct { Title string; Weight float64; Value func(T) string; Less func(a, b T) bool; Sortable bool }` | 列描述：标题、相对宽度权重、取值函数、自定义升序比较器与表头可排序标志。 |
+| TableColumn | `type TableColumn[T any] struct { Title string; Weight float64; Value func(T) string; Less func(a, b T) bool; Sortable bool; Resizable bool; MinWidth float64 }` | 列描述：标题、相对宽度权重、取值函数、自定义升序比较器、表头可排序标志与列宽拖拽（`Resizable`/`MinWidth`）配置（Experimental）。 |
 | Table | `func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[K]) *Node` | 创建按权重分列、可排序与 key 选择的虚拟表格。 |
 
 ### 方法
