@@ -99,6 +99,8 @@ func runMainThreadUnitCheck(selector string) error {
 		return checkLifecycleConformance(a)
 	case "alert-config":
 		return checkAlertConfiguration()
+	case "ax-system-client-ipc-host":
+		return runAXSystemClientHostIPC()
 	default:
 		return fmt.Errorf("unknown main-thread unit selector %q", selector)
 	}
