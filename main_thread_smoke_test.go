@@ -31,6 +31,15 @@ func TestMain(m *testing.M) {
 		fmt.Println("KITE_ROOT_SMOKE_OK")
 		os.Exit(0)
 	}
+	if os.Getenv(rootMainSmokeEnv) == "off-main-newapp" {
+		runtime.LockOSThread()
+		if err := runRootOffMainNewAppCheck(); err != nil {
+			fmt.Fprintln(os.Stderr, "KITE_ROOT_OFFMAIN_FAIL:", err)
+			os.Exit(1)
+		}
+		fmt.Println("KITE_ROOT_OFFMAIN_OK")
+		os.Exit(0)
+	}
 	os.Exit(m.Run())
 }
 

@@ -82,6 +82,9 @@ func runMainThreadUnitChild(t *testing.T, selector string) {
 }
 
 func runMainThreadUnitCheck(selector string) error {
+	if selector == "background-newapp-reject" {
+		return checkBackgroundNewAppRejectedOffMainThread()
+	}
 	a, err := NewApp()
 	if err != nil {
 		return err
@@ -102,53 +105,42 @@ func runMainThreadUnitCheck(selector string) error {
 }
 
 func TestNewAppRejectsBackgroundOSThread(t *testing.T) {
-	// Park a locked goroutine on the initial OS thread so the scheduler cannot
-	// place our background test goroutine onto pthread_main_np's thread.
-	var releases []chan struct{}
-	defer func() {
-		for _, r := range releases {
-			close(r)
-		}
-	}()
-	parkedMain := false
-	for range 50 {
-		release := make(chan struct{})
-		onMainCh := make(chan bool, 1)
-		go func() {
-			runtime.LockOSThread()
-			onMainCh <- onInitialMainThread()
-			<-release
-			runtime.UnlockOSThread()
-		}()
-		onMain := <-onMainCh
-		releases = append(releases, release)
-		if onMain {
-			parkedMain = true
-			break
-		}
-	}
-	if !parkedMain {
-		t.Fatal("could not park initial OS thread")
-	}
+	runMainThreadUnitChild(t, "background-newapp-reject")
+}
 
+// checkBackgroundNewAppRejectedOffMainThread runs on the child process's main
+// goroutine, which TestMain has locked to the initial OS thread. While this
+// locked goroutine blocks waiting for the worker, the runtime never schedules
+// another goroutine on that thread — unlike probabilistic parking loops that
+// miss m0 under parallel `go test ./...` load. The worker also verifies its own
+// OS thread identity directly.
+func checkBackgroundNewAppRejectedOffMainThread() error {
+	if !onInitialMainThread() {
+		return fmt.Errorf("checker itself is not running on the initial OS thread")
+	}
 	type result struct {
-		a   *App
-		err error
+		a         *App
+		err       error
+		initialOK bool
 	}
 	ch := make(chan result, 1)
 	go func() {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		a, err := NewApp()
-		ch <- result{a: a, err: err}
+		ch <- result{a: a, err: err, initialOK: onInitialMainThread()}
 	}()
 	select {
 	case got := <-ch:
-		if got.a != nil || got.err == nil || !strings.Contains(got.err.Error(), "main thread") {
-			t.Fatalf("background NewApp() = (%v, %v), want (nil, main thread error)", got.a, got.err)
+		if got.initialOK {
+			return fmt.Errorf("worker goroutine unexpectedly ran on the initial OS thread")
 		}
+		if got.a != nil || got.err == nil || !strings.Contains(got.err.Error(), "main thread") {
+			return fmt.Errorf("background NewApp() = (%v, %v), want (nil, main thread error)", got.a, got.err)
+		}
+		return nil
 	case <-time.After(5 * time.Second):
-		t.Fatal("background NewApp timed out")
+		return fmt.Errorf("background NewApp timed out")
 	}
 }
 
