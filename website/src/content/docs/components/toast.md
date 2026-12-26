@@ -3,7 +3,7 @@ title: Toast 轻提示通知栈
 description: 窗口右下角非模态轻提示栈：自动消退计时（支持虚拟时钟）、5 条栈上限淘汰、手动关闭与按 owner 自动清理。
 ---
 
-`ui.NewToaster(host)` 创建一个绑定到 `host` 引擎与 `host.owner` 作用域的轻提示管理器。只要还有至少一条通知，它就挂载**单个**贴窗口右下角的非模态浮层统一绘制全部通知；最后一条移除后立刻卸载该浮层。`NewToaster`、`Toaster` 及其方法、`ToastOptions`、`ToastKind` 已纳入 G8 稳定 API 基线。
+`ui.NewToaster(host)` 创建一个绑定到 `host` 引擎与 `host.owner` 作用域的轻提示管理器。只要还有至少一条通知，它就挂载**单个**贴窗口右下角的非模态浮层统一绘制全部通知；最后一条移除后立刻卸载该浮层。`NewToaster`、`Toaster` 及其方法、`ToastOptions`、`ToastKind` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）。
 
 [页面 API 源码（ui/toast.go）](https://github.com/amuluze/kite/blob/main/ui/toast.go)
 

@@ -48,7 +48,7 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 
 ### 弹层模型为何先经实验区验证再转正
 
-优先级 1 时 Kite 建了内部窗口级 `overlayLayer` 供 `Combobox` 下拉与 `Tooltip` 气泡使用，但没有公开应用级弹窗。直接照抄一个固定参数的 `Dialog` 塞进冻结符号基线风险很高——弹层的焦点圈定、Escape 分层、外部点击规则与 owner 生命周期一旦定型就是长期契约。因此弹层与 `Table`/`Tree`/`Combobox` 先以 `Experimental:` 公开，经本应用 dogfooding 修掉叠层/失焦/焦点圈定缺陷后，已于 `v1.2.0` 之后的 `main` 全部转正并纳入 G8 冻结基线（817 → 866）。
+优先级 1 时 Kite 建了内部窗口级 `overlayLayer` 供 `Combobox` 下拉与 `Tooltip` 气泡使用，但没有公开应用级弹窗。直接照抄一个固定参数的 `Dialog` 塞进冻结符号基线风险很高——弹层的焦点圈定、Escape 分层、外部点击规则与 owner 生命周期一旦定型就是长期契约。因此弹层与 `Table`/`Tree`/`Combobox` 先以 `Experimental:` 公开，经本应用 dogfooding 修掉叠层/失焦/焦点圈定缺陷后，已随 `v1.3.0` 全部转正并纳入 G8 冻结基线（817 → 866）。
 
 公开形态采用**链在锚点节点上的方法 + Options struct**（而非在布局树里插入占高度的假节点）：
 

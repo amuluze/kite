@@ -3,7 +3,7 @@ title: Tooltip 悬浮提示
 description: 悬停延迟显示的窗口级提示气泡：不被 Scroll 裁剪、不拦截鼠标、随主题与字号 token 更新。
 ---
 
-`n.Tooltip(text)` 给任意节点挂上悬停提示气泡。气泡挂在窗口级浮层层（在所有页面内容之上绘制，不受外层 `Scroll` 视口裁剪），默认悬停满 500 ms 后出现在目标上方；`Tooltip` 与 `TooltipDelay` 已纳入 G8 稳定 API 基线。
+`n.Tooltip(text)` 给任意节点挂上悬停提示气泡。气泡挂在窗口级浮层层（在所有页面内容之上绘制，不受外层 `Scroll` 视口裁剪），默认悬停满 500 ms 后出现在目标上方；`Tooltip` 与 `TooltipDelay` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）。
 
 [页面 API 源码（ui/tooltip.go）](https://github.com/amuluze/kite/blob/main/ui/tooltip.go)
 
