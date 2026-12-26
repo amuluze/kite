@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/amuluze/kite/ui"
 )
@@ -222,5 +223,75 @@ func TestGalleryMenusBuiltInAndCustomStructure(t *testing.T) {
 	menus[2].Items[2].OnClick()
 	if s.tab.Peek() != "layout" {
 		t.Fatalf("View->Layout menu callback = %q, want layout", s.tab.Peek())
+	}
+}
+
+func TestGallerySmoothScrollShowcaseButtons(t *testing.T) {
+	s := newGalleryState()
+	s.tab.Set("layout")
+	tt := ui.NewTester(galleryView(s, nil), 900, 700)
+	defer tt.Engine().Close()
+	tt.SetClock(time.Unix(6000, 0))
+	tt.Scene()
+
+	hc := tt.FindKey("hcards")
+	if hc == nil {
+		t.Fatal("hcards node not found")
+	}
+	if !tt.ClickKey("hcards-smooth-right") {
+		t.Fatal("hcards-smooth-right button missing or not clickable")
+	}
+	if hc.ScrollXOffset() != 0 {
+		t.Fatalf("ScrollToXSmooth jumped immediately to %v", hc.ScrollXOffset())
+	}
+	tt.Advance(60 * time.Millisecond)
+	mid := hc.ScrollXOffset()
+	if mid <= 0 || mid >= 80 {
+		t.Fatalf("ScrollToXSmooth mid offset = %v, want in (0, 80)", mid)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if hc.ScrollXOffset() != 80 {
+		t.Fatalf("ScrollToXSmooth target offset = %v, want 80", hc.ScrollXOffset())
+	}
+	if !tt.ClickKey("hcards-smooth-left") {
+		t.Fatal("hcards-smooth-left button missing")
+	}
+	tt.Advance(500 * time.Millisecond)
+	if hc.ScrollXOffset() != 0 {
+		t.Fatalf("ScrollToXSmooth back to 0 got %v", hc.ScrollXOffset())
+	}
+
+	vs := tt.FindKey("vs-smooth-demo")
+	if vs == nil {
+		t.Fatal("vs-smooth-demo Scroll node not found")
+	}
+	if !tt.ClickKey("vscroll-smooth-bottom") {
+		t.Fatal("vscroll-smooth-bottom button missing")
+	}
+	if vs.ScrollOffset() != 0 {
+		t.Fatal("vertical ScrollToSmooth jumped immediately")
+	}
+	tt.Advance(time.Second)
+	bot := vs.ScrollOffset()
+	if bot <= 100 {
+		t.Fatalf("expected vertical demo to reach substantial bottom offset (>100), got %v", bot)
+	}
+	if !tt.ClickKey("vscroll-smooth-top") {
+		t.Fatal("vscroll-smooth-top button missing")
+	}
+	tt.Advance(time.Second)
+	if vs.ScrollOffset() != 0 {
+		t.Fatalf("vertical smooth top offset = %v, want 0", vs.ScrollOffset())
+	}
+
+	// Reduce Motion makes both immediate.
+	tt.Engine().SetReduceMotion(true)
+	tt.ClickKey("hcards-smooth-right")
+	if hc.ScrollXOffset() != 80 {
+		t.Fatalf("ReduceMotion horizontal smooth offset = %v, want immediate 80", hc.ScrollXOffset())
+	}
+	tt.ClickKey("vscroll-smooth-bottom")
+	if vs.ScrollOffset() != bot {
+		t.Fatalf("ReduceMotion vertical smooth offset = %v, want immediate %v", vs.ScrollOffset(), bot)
 	}
 }

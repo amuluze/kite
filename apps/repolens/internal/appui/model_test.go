@@ -226,7 +226,7 @@ func TestExportedConstantsAndInitialSignals(t *testing.T) {
 		m.DiffContextSig, m.DiffFontSizeSig, m.MaxCommitsChoiceSig, m.AppcastURLSig,
 		m.PublicKeyHexSig, m.SidebarRatioSig, m.DetailRatioSig, m.RepoPathSig,
 		m.RepoTitleSig, m.RepoErrorSig, m.BranchOptionsSig, m.SelectedBranchSig,
-		m.SinceDateSig, m.CommitsSig, m.SelectedHashSig, m.WorktreeStatusSig, m.StatusTextSig,
+		m.SinceDateSig, m.CommitsSig, m.SelectedHashSig, m.SelectedHashesSig, m.WorktreeStatusSig, m.StatusTextSig,
 		m.InFlightSig, m.NewBranchOpenSig, m.NewBranchNameSig, m.NewBranchStartSig,
 		m.NewBranchErrorSig, m.CheckoutConfirmOpenSig, m.CheckoutTargetSig,
 		m.AboutOpenSig, m.ShortcutsOpenSig, m.UpdateDialogOpenSig, m.RepoInfoOpenSig,

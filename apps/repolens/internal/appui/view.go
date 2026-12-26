@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -115,15 +116,30 @@ func buildSidebar(m *Model) *ui.Node {
 }
 
 func (m *Model) copySelectedHash() {
-	hash := m.SelectedHashSig.Peek()
-	if hash == "" {
+	var hashes []string
+	for _, h := range m.SelectedHashesSig.Peek() {
+		if h != "" {
+			hashes = append(hashes, h)
+		}
+	}
+	if len(hashes) == 0 {
+		if h := m.SelectedHashSig.Peek(); h != "" {
+			hashes = []string{h}
+		}
+	}
+	if len(hashes) == 0 {
 		return
 	}
+	text := strings.Join(hashes, "\n")
 	m.mu.Lock()
 	eng := m.eng
 	m.mu.Unlock()
-	if eng != nil && eng.WriteClipboardText(hash) {
-		m.Notify("已复制提交哈希", ui.ToastSuccess)
+	if eng != nil && eng.WriteClipboardText(text) {
+		if len(hashes) == 1 {
+			m.Notify("已复制提交哈希", ui.ToastSuccess)
+		} else {
+			m.Notify(fmt.Sprintf("已复制 %d 个提交哈希", len(hashes)), ui.ToastSuccess)
+		}
 	} else {
 		m.Notify("剪贴板不可用，未能复制哈希", ui.ToastWarning)
 	}
@@ -222,7 +238,8 @@ func (m *Model) buildCommitPane() *ui.Node {
 			ui.MenuItem{Title: "刷新仓库", OnClick: m.RefreshAsync},
 		)
 		tableWrap.Children(func() {
-			ui.Table(cols, m.CommitsSig, func(c gitsvc.Commit) string { return c.Hash }, m.SelectedHashSig).
+			ui.TableMulti(cols, m.CommitsSig, func(c gitsvc.Commit) string { return c.Hash }, m.SelectedHashesSig).
+				CopyText(func(c gitsvc.Commit) string { return c.Hash }).
 				Key("rl-commit-table").Fill().Grow(1)
 		})
 		// Keep ContextMenu on the outer container (re-attach explicitly).
@@ -812,6 +829,43 @@ func (m *Model) MainView() func() {
 			sp := m.diffSpecSig.Peek()
 			if sp.Mode == diffModeCommitFile {
 				m.diffSpecSig.Set(diffSpec{Mode: diffModeCommit})
+			}
+		})
+		// Two-way convergence between TableMulti's []string selection and the
+		// single primary hash driving the detail preview. All callbacks run in
+		// ui.Watch untracked scope (plus a post-mount initial sync) and write only
+		// on actual change.
+		syncHashesFromPrimary := func(hash string) {
+			cur := m.SelectedHashesSig.Peek()
+			if hash == "" {
+				if len(cur) > 0 {
+					m.SelectedHashesSig.Set(nil)
+				}
+				return
+			}
+			if !slices.Contains(cur, hash) {
+				m.SelectedHashesSig.Set([]string{hash})
+			}
+		}
+		ui.Watch(m.SelectedHashSig.Get, func(hash, _ string) { syncHashesFromPrimary(hash) })
+		if ctx != nil {
+			// Defer initial reconciliation outside view build (WatchOn(true) would
+			// write synchronously during view build and trip OwnedWrites diag).
+			ctx.Post(func() { syncHashesFromPrimary(m.SelectedHashSig.Peek()) })
+		}
+		ui.Watch(func() string { return strings.Join(m.SelectedHashesSig.Get(), "\n") }, func(joined, _ string) {
+			var keys []string
+			if joined != "" {
+				keys = strings.Split(joined, "\n")
+			}
+			if len(keys) == 0 {
+				if m.SelectedHashSig.Peek() != "" {
+					m.SelectedHashSig.Set("")
+				}
+				return
+			}
+			if m.SelectedHashSig.Peek() != keys[0] {
+				m.SelectedHashSig.Set(keys[0])
 			}
 		})
 		ui.Watch(m.treeSelectedSig.Get, func(key, _ string) {

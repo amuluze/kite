@@ -40,14 +40,14 @@ ui.Tree(nodes, func(n Node) []Node { return n.Kids },
 | --- | --- |
 | 点击 disclosure 三角按钮 | 切换该节点展开/收起，**不改变当前选中项**，操作后焦点回到 Tree 的 List 容器便于继续键盘操作。 |
 | 点击行标签/空白区 | 由 List 选中该行并更新 `selected` 对应 key，不改变展开状态。 |
-| `Up` / `Down` / `Home` / `End` | 复用 List 行移动选中、更新 `selected` 并自动 `EnsureVisible` 滚动露出。 |
+| `Up` / `Down` / `Home` / `End` / `PageUp` / `PageDown` | 复用 List 行移动选中（翻页按视口行数减 1 步进）、更新 `selected` 并自动 `EnsureVisible` 滚动露出。 |
 | `Left` | 当前行是已展开父节点时收起它并保持选中该父行；否则（已折叠或叶子）选中其可见父行。 |
 | `Right` | 当前行是未展开父节点时展开它并保持选中；已展开且有子节点时选中第一个可见子行。 |
 
 ## 选择信号与无障碍
 
 - **选择同步**：`selected` 为 `*Signal[K]`（可传 `nil` 只做内部高亮）。外部写入 `selected.Set(k)`：若 `k` 当前在可见行中则选中并滚入视口；若 `k` 当前因折叠而不可见或不存在，只清除行高亮而**不改写** `selected` 信号的值。
-- **行选区复制**：当内层 List（或行内非文本子节点）获得焦点时，`Cmd/Ctrl+C` 或 `MenuActionCopy` 把当前内部高亮的可见行按可见顺序以 `\n` 拼接写入剪贴板；默认行文本为 `label(item)`，可在 Tree 外层节点调用 `.CopyText(func(T) string)` 覆盖（`Experimental:`）。`TreeMulti` 同理复制全部内部高亮的可见行（折叠隐藏的行不在内部高亮内，即使其 key 仍保留在外部 `selected` 信号中）。焦点在 `TextInput`/`TextArea` 或已有文本选区的可拖选 `Text` 上时让位于文本自身复制。完整规则见[输入指南](/docs/input/#数据容器选区复制与全选)。
+- **行选区复制**：当内层 List（或行内非文本子节点）获得焦点时，`Cmd/Ctrl+C` 或 `MenuActionCopy` 把当前内部高亮的可见行按可见顺序以 `\n` 拼接写入剪贴板；默认行文本为 `label(item)`，可在 Tree 外层节点调用 `.CopyText(func(T) string)` 覆盖（已纳入 G8）。`TreeMulti` 同理复制全部内部高亮的可见行（折叠隐藏的行不在内部高亮内，即使其 key 仍保留在外部 `selected` 信号中）。焦点在 `TextInput`/`TextArea` 或已有文本选区的可拖选 `Text` 上时让位于文本自身复制。完整规则见[输入指南](/docs/input/#数据容器选区复制与全选)。
 - **行高与外层尺寸**：默认行高取 `Metrics.RowHeight`；在 Tree 外层调用 `.RowHeight(h)` 会转发给内层 List 并返回外层 Tree 节点。外层为 Auto 高度时使用 List 的自然高度上限，建议使用 `.Height` 或 `.Fill()` 给定视口高度。
 - **无障碍与生命周期**：行通过内嵌 List 的 `AXList`/`AXRow` 暴露 `AXSelected` 与 1 起的位置/总数（不含层级 depth 属性，后续版本再演进 `AXOutline` 映射）。Tree 随 `Show` 分支移除时，所有行 owner、展开重建订阅和选择桥接 Effect 一并释放。
 
@@ -57,7 +57,7 @@ ui.Tree(nodes, func(n Node) []Node { return n.Kids },
 
 - **选择手势**：普通点击选中该行（替换当前选区）并设为活动行；`Cmd/Ctrl+Click` 切换该行；`Shift+Click` 从锚点到该行按可见行范围选择；`Shift+Up`/`Shift+Down` 扩展活动范围。点击展开三角只切换展开，不改变选区。
 - **信号同步**：用户交互后把当前可见选中行的 key 按可见行顺序（去重）写回 `selected`；外部写入 `[]K` 会高亮匹配的可见行（忽略未知或重复 key），活动行移到第一个命中的可见行。折叠或 `roots` 更新导致选中行不可见时只移除内部高亮与选区，**不改写外部 `selected`**（与 `Tree` 单选一致）。`selected` 为 `nil` 时仅维护内部选区。
-- **键盘**：`Up`/`Down`/`Home`/`End` 移动活动行并按 List 多选语义更新选区（Shift 扩展范围）；`Left`/`Right` 与 `Tree` 相同地收起/展开或进入父/子行。
+- **键盘**：`Up`/`Down`/`Home`/`End`/`PageUp`/`PageDown` 移动活动行并按 List 多选语义更新选区（Shift 扩展范围）；`Left`/`Right` 与 `Tree` 相同地收起/展开或进入父/子行。
 
 ```go
 import "slices"
@@ -84,7 +84,7 @@ ui.TreeMulti(
 | ExpandAll | `func (n *Node) ExpandAll() *Node` | 展开所有可达非叶节点（Tree 与 TreeMulti）。 |
 | CollapseAll | `func (n *Node) CollapseAll() *Node` | 收起全部节点（Tree 与 TreeMulti）。 |
 | RowHeight | `func (n *Node) RowHeight(h float64) *Node` | 设置固定行高（转发内层 List 并返回外层节点）。 |
-| CopyText | `func (n *Node) CopyText(fn any) *Node` | 设置行复制文本格式（传 `func(T) string`，`T` 为 Tree 的业务节点类型而非内部可见行包装；`nil` 恢复 `label`；`Experimental:`）。 |
+| CopyText | `func (n *Node) CopyText(fn any) *Node` | 设置行复制文本格式（传 `func(T) string`，`T` 为 Tree 的业务节点类型而非内部可见行包装；`nil` 恢复 `label`；已纳入 G8 稳定基线）。 |
 
 ## 相关组件
 
