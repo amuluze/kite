@@ -3,7 +3,7 @@ title: Table 表格
 description: 基于虚拟 List 的多列表格：按权重分列、可排序表头、固定行高与按 key 选中。
 ---
 
-`Table` 用固定高度的表头与内嵌虚拟 `List` 组合成多列表格，适合几十到数万行的数据浏览。它按 `Weight` 比例分配列宽，按行 key 跟踪选中项，排序通过不修改调用方数据的方式完成。`Table`、`TableColumn`、`TableSort` 已纳入 G8 稳定 API 基线。
+`Table` 用固定高度的表头与内嵌虚拟 `List` 组合成多列表格，适合几十到数万行的数据浏览。它按 `Weight` 比例分配列宽，按行 key 跟踪选中项，排序通过不修改调用方数据的方式完成。`Table`、`TableColumn`、`TableSort` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）。
 
 [页面 API 源码（ui/table.go）](https://github.com/amuluze/kite/blob/main/ui/table.go)
 

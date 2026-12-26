@@ -3,7 +3,7 @@ title: Popover 非模态浮层
 description: 锚定到任意节点的非模态浮层：四方向定位与窗口边界夹取、自然高度测量、外部点击与 Escape 关闭。
 ---
 
-`(*Node).Popover(open, opts, content)` 把一块非模态浮层锚定在当前节点 `n` 上，挂到窗口级浮层层（不受外层 `Scroll` 裁剪），owner 作用域归属 `n.owner`。`Popover`、`PopoverOptions`、`PopoverPlacement`、`PopoverCloseReason` 已纳入 G8 稳定 API 基线。
+`(*Node).Popover(open, opts, content)` 把一块非模态浮层锚定在当前节点 `n` 上，挂到窗口级浮层层（不受外层 `Scroll` 裁剪），owner 作用域归属 `n.owner`。`Popover`、`PopoverOptions`、`PopoverPlacement`、`PopoverCloseReason` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）。
 
 [页面 API 源码（ui/popover.go）](https://github.com/amuluze/kite/blob/main/ui/popover.go)
 
