@@ -196,11 +196,15 @@ type cachedPathEntry struct {
 	path Path
 }
 
-// Experimental: cache key semantics and eviction limits are not part of the 1.0 frozen contract.
-//
 // CachedPath returns the Path built by build for key, rebuilding it only when
 // key was not cached before or the callback's bounds Rect (origin or size)
 // changed. Unchanged repaints reuse the cached Path value without calling build.
+// Cache entries are held per owning node (not globally) and keyed by key: a
+// rebuild with the same key replaces that key's previous entry. Callers must use
+// a bounded set of semantic keys per node and must not rely on an internal entry
+// eviction policy or retention limit for unused keys. If build is nil, CachedPath
+// returns Path{}. On a Canvas not attached to a node, it calls build directly
+// without caching.
 func (c *Canvas) CachedPath(key string, build func() Path) Path {
 	if build == nil {
 		return Path{}

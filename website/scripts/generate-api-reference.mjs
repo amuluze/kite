@@ -87,6 +87,15 @@ function buildReferenceMarkdown(inventory) {
 
 function buildExperimentalMarkdown(inventory) {
   const out = [];
+  const expTypes = inventory.packages.flatMap((p) => p.types.filter((x) => x.experimental));
+  const expFuncs = inventory.packages.flatMap((p) => p.funcs.filter((x) => x.experimental));
+  const expMethods = inventory.packages.flatMap((p) => p.methods.filter((x) => x.experimental));
+  if (expTypes.length + expFuncs.length + expMethods.length === 0) {
+    out.push('当前版本**没有**在 GoDoc 首行以 `Experimental:` 标注的导出符号：全部公开导出符号均已纳入 G8 稳定冻结基线（规则见 [稳定性承诺与迁移](/docs/stability/)）。');
+    out.push('');
+    out.push('未来新增的实验性能力仍会在 GoDoc 首行标注 `Experimental:` 并由本页自动单列于此，不纳入 1.x 稳定签名承诺。');
+    return out.join('\n');
+  }
   out.push('以下导出符号在 GoDoc 首行以 `Experimental:` 标注，属于较低层或仍在演进的能力，**不纳入 1.0 稳定签名承诺**（冻结规则见 [稳定性承诺与迁移](/docs/stability/)）：');
   out.push('');
   out.push('| 包 | 符号 | 精确签名 | 说明 |');
