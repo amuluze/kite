@@ -874,6 +874,8 @@ func (n *Node) ScrollToIndex(index int) *Node {
 	ls.setPendingScroll(listPendingScrollTo, index)
 	ls.applyPendingNow()
 	if n.engine != nil {
+		n.engine.cancelSmoothScrollForNode(n)
+		scrollbarActivity(n, scrollbarIdleDelay)
 		n.engine.markProgrammaticScroll()
 		n.engine.layoutNodeChanged(n, false)
 	}

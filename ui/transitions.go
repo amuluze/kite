@@ -103,6 +103,9 @@ func (e *Engine) SetReduceMotion(enabled bool) {
 	if e == nil {
 		return
 	}
+	if enabled {
+		e.snapAllSmoothScrollsToTarget()
+	}
 	if e.transCtl == nil {
 		if !enabled {
 			return

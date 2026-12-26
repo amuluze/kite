@@ -84,6 +84,7 @@ type Engine struct {
 	nowFn                  func() time.Time
 	clock                  *manualClock
 	transCtl               *transitionController
+	scrollMotion           *engineScrollMotion
 	heldMods               Modifiers
 	scrollDrag             *Node
 	scrollDragAxis         Direction
@@ -492,7 +493,15 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 		if e.roSelDrag.detached || e.roSelDrag.effectiveDisabled() {
 			e.roSelDrag = nil
 		} else {
-			e.roSelDrag.roSelB = e.staticIndexAtPoint(e.roSelDrag, x, y)
+			if e.roSelDrag.kind == kindRichText {
+				e.roSelDrag.roSelB = e.richIndexAtPoint(e.roSelDrag, x, y)
+				if e.roSelDrag.roSelA != e.roSelDrag.roSelB && e.dragLinkNode == e.roSelDrag {
+					e.dragLinkNode = nil
+					e.dragLinkSpan = -1
+				}
+			} else {
+				e.roSelDrag.roSelB = e.staticIndexAtPoint(e.roSelDrag, x, y)
+			}
 			e.roSelDrag.paintChanged()
 			e.setHovered(e.hitTest(x, y))
 			e.invalidateNow()
@@ -677,19 +686,51 @@ func (e *Engine) HandleMouseDownWithMods(x, y float64, button, clickCount int, m
 	case kindRichText:
 		e.dragLinkNode = nil
 		e.dragLinkSpan = -1
-		if idx := e.richLinkSpanAtPoint(hit, x, y); idx >= 0 {
-			e.dragLinkNode = hit
-			e.dragLinkSpan = idx
-			hit.linkFocusIdx = idx
-			e.setHovered(hit)
-			e.invalidateNow()
-		} else {
-			if !hit.clickable() {
-				e.setFocused(nil)
+		if !hit.textSelectable {
+			if idx := e.richLinkSpanAtPoint(hit, x, y); idx >= 0 {
+				e.dragLinkNode = hit
+				e.dragLinkSpan = idx
+				hit.linkFocusIdx = idx
+				e.setHovered(hit)
+				e.invalidateNow()
+			} else {
+				if !hit.clickable() {
+					e.setFocused(nil)
+					return
+				}
+			}
+			if e.dragLinkNode != nil {
 				return
 			}
-		}
-		if e.dragLinkNode != nil {
+		} else {
+			e.setFocused(hit)
+			idx := e.richIndexAtPoint(hit, x, y)
+			if mods&ModShift != 0 {
+				hit.roSelB = idx
+			} else {
+				runes := richSourceRunes(hit)
+				switch {
+				case clickCount >= 3:
+					hit.roSelA, hit.roSelB = 0, len(runes)
+				case clickCount == 2:
+					hit.roSelA, hit.roSelB = wordSpanAtRunes(runes, idx)
+				default:
+					hit.roSelA, hit.roSelB = idx, idx
+				}
+			}
+			e.roSelDrag = hit
+			if mods&ModShift == 0 && clickCount == 1 {
+				if li := e.richLinkSpanAtPoint(hit, x, y); li >= 0 {
+					e.dragLinkNode = hit
+					e.dragLinkSpan = li
+					hit.linkFocusIdx = li
+				} else {
+					hit.linkFocusIdx = -1
+				}
+			}
+			hit.paintChanged()
+			e.setHovered(hit)
+			e.invalidateNow()
 			return
 		}
 	case kindSelect:
@@ -744,8 +785,20 @@ func (e *Engine) HandleMouseUp(x, y float64, button int) {
 		e.invalidateNow()
 		return
 	}
+	roSelConsumed := false
 	if e.roSelDrag != nil {
+		dn := e.roSelDrag
 		e.roSelDrag = nil
+		roSelConsumed = true
+		if dn.kind == kindRichText && dn.textSelectable && e.dragLinkNode == dn && !dn.detached {
+			a, b := dn.staticSelBounds(len(richSourceRunes(dn)))
+			if a == b {
+				// Collapsed click on a link without drag: fall through to link activation.
+				roSelConsumed = false
+			}
+		}
+	}
+	if roSelConsumed {
 		e.invalidateNow()
 		return
 	}
@@ -1475,6 +1528,9 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 					}
 				}
 			case kindRichText:
+				if e.richSelectKey(n, ev) {
+					return
+				}
 				if links := n.linkSpanIndices(); len(links) > 0 {
 					switch ev.Key {
 					case "Left", "Up":
@@ -1994,6 +2050,8 @@ func (e *Engine) HandleScrollDeltaPhase(x, y, dx, dy float64, momentumPhase uint
 	changed := false
 	if dx != 0 {
 		if s := scrollAxisTarget(chain, Horizontal, dx); s != nil {
+			e.cancelSmoothScrollForNode(s)
+			scrollbarActivity(s, scrollbarIdleDelay)
 			before := s.scrollX
 			s.scrollX = clamp(s.scrollX+dx, 0, s.scrollXMax)
 			if s.kind == kindTextArea && s.marked != "" {
@@ -2007,6 +2065,8 @@ func (e *Engine) HandleScrollDeltaPhase(x, y, dx, dy float64, momentumPhase uint
 	}
 	if dy != 0 {
 		if s := scrollAxisTarget(chain, Vertical, dy); s != nil {
+			e.cancelSmoothScrollForNode(s)
+			scrollbarActivity(s, scrollbarIdleDelay)
 			before := s.scrollY
 			s.scrollY = clamp(s.scrollY+dy, 0, s.scrollMax)
 			if s.kind == kindTextArea {

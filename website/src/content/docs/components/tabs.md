@@ -54,6 +54,7 @@ ui.Column().Fill().Pad(16).Gap(12).Children(func() {
 | SetOptions | `func (n *Node) SetOptions(options []string) *Node` | 动态替换标签列表（拷贝入参；Select 亦通用），同步选中下标、自然宽度与横向滚动范围。 |
 | Closable | `func (n *Node) Closable(onClose func(label string, index int)) *Node` | 显示/隐藏标签关闭按钮（传非 nil 开启，传 nil 关闭并清除回调）；仅对 Tabs 生效。 |
 | ScrollToX / ScrollXOffset | `func (n *Node) ScrollToX(offset float64) *Node · ScrollXOffset() float64` | 设置/读取横向标签偏移（布局时夹取到 `[0, 总标签宽-视口宽]`，不修改选中项）。 |
+| ScrollToXSmooth | `func (n *Node) ScrollToXSmooth(offset float64) *Node` | 平滑动画设置横向标签偏移（220ms easeOutCubic、Reduce Motion 立即到位，`Experimental:`）。 |
 
 ## 相关组件
 
