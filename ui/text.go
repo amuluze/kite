@@ -20,6 +20,16 @@ type TextMeasurer interface {
 	Measure(text string, size float64, weight FontWeight) TextMetrics
 }
 
+// Experimental: not covered by the 1.0 frozen API contract.
+//
+// MonospaceMeasurer is an optional interface a TextMeasurer may implement to
+// measure text drawn with the platform monospaced font. Engines use
+// MeasureMonospace for nodes marked Monospace when the installed measurer
+// implements it, and otherwise fall back to a deterministic heuristic.
+type MonospaceMeasurer interface {
+	MeasureMonospace(text string, size float64, weight FontWeight) TextMetrics
+}
+
 // heuristicMeasurer is used when no platform measurer is installed, keeping
 // tests deterministic across machines.
 type heuristicMeasurer struct{}
@@ -43,6 +53,18 @@ func (heuristicMeasurer) Measure(text string, size float64, weight FontWeight) T
 	return TextMetrics{Width: w, Ascent: size * 0.8, Descent: size * 0.2}
 }
 
+func (heuristicMeasurer) MeasureMonospace(text string, size float64, weight FontWeight) TextMetrics {
+	var w float64
+	for _, r := range text {
+		if r >= 0x2E80 {
+			w += size
+		} else {
+			w += size * 0.6
+		}
+	}
+	return TextMetrics{Width: w, Ascent: size * 0.8, Descent: size * 0.2}
+}
+
 // maxTextCache bounds the engine's measurement cache. Text that changes on
 // every keystroke would otherwise grow it without limit, so at the bound the
 // engine drops the whole cache instead of tracking ages.
@@ -53,6 +75,7 @@ type textKey struct {
 	text   string
 	size   float64
 	weight FontWeight
+	mono   bool
 }
 
 // measureText returns the metrics of a single line, caching them. Layout
@@ -62,6 +85,10 @@ type textKey struct {
 // spaces in Latin text and breaking between runes for CJK and long words.
 // Explicit newlines are always preserved.
 func (e *Engine) wrapText(text string, size float64, weight FontWeight, maxWidth float64) []string {
+	return e.wrapTextMode(text, size, weight, maxWidth, false)
+}
+
+func (e *Engine) wrapTextMode(text string, size float64, weight FontWeight, maxWidth float64, mono bool) []string {
 	paragraphs := strings.Split(text, "\n")
 	if maxWidth <= 0 {
 		return paragraphs
@@ -81,7 +108,7 @@ func (e *Engine) wrapText(text string, size float64, weight FontWeight, maxWidth
 		isSpace := make([]bool, m)
 		for k := 0; k < m; k++ {
 			r0, r1 := bs[k], bs[k+1]
-			clW[k] = e.measureText(string(runes[r0:r1]), size, weight).Width
+			clW[k] = e.measureTextMode(string(runes[r0:r1]), size, weight, mono).Width
 			isSpace[k] = r0+1 == r1 && runes[r0] == ' '
 		}
 		start := 0 // cluster index
@@ -144,35 +171,43 @@ func ellipsisMark(marker []string) string {
 }
 
 func (e *Engine) wrapLines(text string, size float64, weight FontWeight, maxWidth float64, maxLines int, ellipsis bool, marker ...string) []string {
-	lines := e.wrapText(text, size, weight, maxWidth)
+	return e.wrapLinesMode(text, size, weight, maxWidth, maxLines, ellipsis, false, marker...)
+}
+
+func (e *Engine) wrapLinesMode(text string, size float64, weight FontWeight, maxWidth float64, maxLines int, ellipsis bool, mono bool, marker ...string) []string {
+	lines := e.wrapTextMode(text, size, weight, maxWidth, mono)
 	if maxLines <= 0 || len(lines) <= maxLines {
 		return lines
 	}
 	out := make([]string, maxLines)
 	copy(out, lines[:maxLines])
 	if ellipsis {
-		out[maxLines-1] = e.truncateLineEllipsis(out[maxLines-1], maxWidth, size, weight, true, marker...)
+		out[maxLines-1] = e.truncateLineEllipsisMode(out[maxLines-1], maxWidth, size, weight, true, mono, marker...)
 	}
 	return out
 }
 
 // truncateLineEllipsis fits s plus the marker ("…" by default) into maxW.
 func (e *Engine) truncateLineEllipsis(s string, maxW, size float64, weight FontWeight, force bool, marker ...string) string {
+	return e.truncateLineEllipsisMode(s, maxW, size, weight, force, false, marker...)
+}
+
+func (e *Engine) truncateLineEllipsisMode(s string, maxW, size float64, weight FontWeight, force, mono bool, marker ...string) string {
 	mk := ellipsisMark(marker)
 	if maxW <= 0 {
 		return ""
 	}
-	if !force && e.measureText(s, size, weight).Width <= maxW {
+	if !force && e.measureTextMode(s, size, weight, mono).Width <= maxW {
 		return s
 	}
-	if e.measureText(mk, size, weight).Width > maxW {
+	if e.measureTextMode(mk, size, weight, mono).Width > maxW {
 		return ""
 	}
 	runes := []rune(s)
 	lo, hi := 0, len(runes)
 	for lo < hi {
 		mid := (lo + hi + 1) / 2
-		if e.measureText(string(runes[:mid])+mk, size, weight).Width <= maxW {
+		if e.measureTextMode(string(runes[:mid])+mk, size, weight, mono).Width <= maxW {
 			lo = mid
 		} else {
 			hi = mid - 1
@@ -182,7 +217,11 @@ func (e *Engine) truncateLineEllipsis(s string, maxW, size float64, weight FontW
 }
 
 func (e *Engine) measureText(text string, size float64, weight FontWeight) TextMetrics {
-	k := textKey{text: text, size: size, weight: weight}
+	return e.measureTextMode(text, size, weight, false)
+}
+
+func (e *Engine) measureTextMode(text string, size float64, weight FontWeight, mono bool) TextMetrics {
+	k := textKey{text: text, size: size, weight: weight, mono: mono}
 	if m, ok := e.textCache[k]; ok {
 		return m
 	}
@@ -190,7 +229,16 @@ func (e *Engine) measureText(text string, size float64, weight FontWeight) TextM
 	if m == nil {
 		m = heuristicMeasurer{}
 	}
-	v := m.Measure(text, size, weight)
+	var v TextMetrics
+	if mono {
+		if mm, ok := m.(MonospaceMeasurer); ok {
+			v = mm.MeasureMonospace(text, size, weight)
+		} else {
+			v = heuristicMeasurer{}.MeasureMonospace(text, size, weight)
+		}
+	} else {
+		v = m.Measure(text, size, weight)
+	}
 	if e.textCache == nil {
 		e.textCache = make(map[textKey]TextMetrics)
 	} else if len(e.textCache) >= maxTextCache {
@@ -200,12 +248,25 @@ func (e *Engine) measureText(text string, size float64, weight FontWeight) TextM
 	return v
 }
 
+// measureNodeText measures text with the node's font size, weight and
+// monospace setting, keeping layout and painting on the same source.
+func (e *Engine) measureNodeText(n *Node, text string) TextMetrics {
+	if n == nil {
+		return e.measureText(text, 0, WeightRegular)
+	}
+	return e.measureTextMode(text, n.st.FontSize, n.st.FontWeight, n.st.Monospace)
+}
+
 func splitTextLines(s string) []string { return strings.Split(s, "\n") }
 
 // textIndexAtX returns the nearest grapheme-boundary rune index to x inside one
 // line, measuring prefixes up to cluster boundaries so a hit never lands in the
 // middle of a combining sequence, ZWJ emoji or surrogate pair.
 func (e *Engine) textIndexAtX(runes []rune, x, size float64, weight FontWeight) int {
+	return e.textIndexAtXMode(runes, x, size, weight, false)
+}
+
+func (e *Engine) textIndexAtXMode(runes []rune, x, size float64, weight FontWeight, mono bool) int {
 	if len(runes) == 0 {
 		return 0
 	}
@@ -214,7 +275,7 @@ func (e *Engine) textIndexAtX(runes []rune, x, size float64, weight FontWeight) 
 	bestDist := math.Abs(x)
 	for k := 1; k < len(bs); k++ {
 		b := bs[k]
-		w := e.measureText(string(runes[:b]), size, weight).Width
+		w := e.measureTextMode(string(runes[:b]), size, weight, mono).Width
 		if d := math.Abs(x - w); d < bestDist {
 			bestDist = d
 			best = b
@@ -232,7 +293,7 @@ func (e *Engine) textIndexAtPoint(n *Node, x, y float64) int {
 	cr := n.contentRect()
 	if n.kind == kindTextInput {
 		display, _, _, _ := e.textInputDisplay(n)
-		return e.textIndexAtX([]rune(display), x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight)
+		return e.textIndexAtXMode([]rune(display), x-cr.X+n.scrollX, n.st.FontSize, n.st.FontWeight, n.st.Monospace)
 	}
 	vLines := e.textAreaVisualLines(n, n.text)
 	return e.textAreaRuneIndexAtPoint(n, x, y, n.text, vLines)
@@ -372,8 +433,8 @@ func (e *Engine) syncTextInputScroll(n *Node) {
 	} else if caret > len(runes) {
 		caret = len(runes)
 	}
-	caretX := e.measureText(runePrefix(display, caret), n.st.FontSize, n.st.FontWeight).Width
-	totalW := e.measureText(display, n.st.FontSize, n.st.FontWeight).Width
+	caretX := e.measureNodeText(n, runePrefix(display, caret)).Width
+	totalW := e.measureNodeText(n, display).Width
 	maxScroll := math.Max(0, totalW-cr.W)
 	pad := math.Min(2, cr.W/4)
 	if caretX < n.scrollX {

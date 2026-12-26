@@ -81,6 +81,7 @@ var (
 	msgSetColor            func(obj id, sel objc.SEL, c id)
 	msgColor               func(cls id, sel objc.SEL, r, g, b, a float64) id
 	msgFont                func(cls id, sel objc.SEL, size, weight float64) id
+	msgFontMono            func(cls id, sel objc.SEL, size, weight float64) id
 	msgSetTitle            func(obj id, sel objc.SEL, title id)
 	msgSetObjectForKey     func(obj id, sel objc.SEL, val, key id)
 	msgInitAttrString      func(obj id, sel objc.SEL, str id, attrs id) id
@@ -179,6 +180,7 @@ func load() {
 		purego.RegisterFunc(&msgSetColor, msgSendAddr)
 		purego.RegisterFunc(&msgColor, msgSendAddr)
 		purego.RegisterFunc(&msgFont, msgSendAddr)
+		purego.RegisterFunc(&msgFontMono, msgSendAddr)
 		purego.RegisterFunc(&msgSetTitle, msgSendAddr)
 		purego.RegisterFunc(&msgSetObjectForKey, msgSendAddr)
 		purego.RegisterFunc(&msgInitAttrString, msgSendAddr)
@@ -373,6 +375,10 @@ func nsColor(c ui.Color) id {
 
 func nsFont(size float64, weight float64) id {
 	return msgFont(class("NSFont"), sel("systemFontOfSize:weight:"), size, weight)
+}
+
+func nsMonospacedFont(size float64, weight float64) id {
+	return msgFontMono(class("NSFont"), sel("monospacedSystemFontOfSize:weight:"), size, weight)
 }
 
 func registerClass(name, super string, protocols []string, methods []objc.MethodDef) id {

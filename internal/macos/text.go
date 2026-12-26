@@ -14,9 +14,21 @@ import (
 type TextMeasurer struct{}
 
 func (TextMeasurer) Measure(text string, size float64, weight ui.FontWeight) ui.TextMetrics {
+	return measureLine(text, size, weight, false)
+}
+
+// Experimental: not covered by the 1.0 frozen API contract.
+//
+// MeasureMonospace measures text with the system monospaced font, matching
+// what OpTextMono draws.
+func (TextMeasurer) MeasureMonospace(text string, size float64, weight ui.FontWeight) ui.TextMetrics {
+	return measureLine(text, size, weight, true)
+}
+
+func measureLine(text string, size float64, weight ui.FontWeight, mono bool) ui.TextMetrics {
 	var m ui.TextMetrics
 	withPool(func() {
-		line := lineFor(text, size, weight)
+		line := lineForMode(text, size, weight, mono)
 		if line == 0 {
 			return
 		}
@@ -48,11 +60,13 @@ type lineKey struct {
 	text   string
 	size   float64
 	weight ui.FontWeight
+	mono   bool
 }
 
 // fontKey identifies a system font instance.
 type fontKey struct {
 	size, weight float64
+	mono         bool
 }
 
 const (
@@ -60,7 +74,7 @@ const (
 	// covers dense 4K/5K screens of Diff lines and table cells while keeping
 	// memory bounded; eviction drops only the single least-recently-used entry.
 	maxLineCache = 2048
-	maxFontCache = 64
+	maxFontCache = 128
 )
 
 var (
@@ -76,18 +90,22 @@ var (
 // every draw. A bounded LRU evicts only the least-recently-used entry so
 // working sets larger than small thresholds never thrash the whole cache.
 func lineFor(text string, size float64, weight ui.FontWeight) uintptr {
-	k := lineKey{text: text, size: size, weight: weight}
+	return lineForMode(text, size, weight, false)
+}
+
+func lineForMode(text string, size float64, weight ui.FontWeight, mono bool) uintptr {
+	k := lineKey{text: text, size: size, weight: weight, mono: mono}
 	return lineCache.getOrAdd(k, func() uintptr {
-		return makeLine(text, size, weight)
+		return makeLine(text, size, weight, mono)
 	}, func(old uintptr) {
 		cfRelease(old)
 	})
 }
 
 // cachedFont returns an NSFont owned by the cache. Fonts are immutable and
-// few, so one instance serves every line that shares size and weight.
-func cachedFont(size, weight float64) id {
-	k := fontKey{size: size, weight: weight}
+// few, so one instance serves every line that shares size, weight and family.
+func cachedFont(size, weight float64, mono bool) id {
+	k := fontKey{size: size, weight: weight, mono: mono}
 	fontMu.Lock()
 	defer fontMu.Unlock()
 	if f, ok := fontCache[k]; ok {
@@ -99,21 +117,28 @@ func cachedFont(size, weight float64) id {
 		}
 		clear(fontCache)
 	}
-	f := retain(nsFont(size, weight))
+	f := retain(fontFor(size, weight, mono))
 	fontCache[k] = f
 	return f
+}
+
+func fontFor(size, weight float64, mono bool) id {
+	if mono {
+		return nsMonospacedFont(size, weight)
+	}
+	return nsFont(size, weight)
 }
 
 // makeLine creates a retained colorless CoreText line for text. The caller releases it.
 // Omitting NSForegroundColorAttributeName makes CTLineDraw use the context's
 // current fill color at draw time.
-func makeLine(text string, size float64, weight ui.FontWeight) uintptr {
+func makeLine(text string, size float64, weight ui.FontWeight, mono bool) uintptr {
 	if size <= 0 {
 		size = 14
 	}
 	str := nsString(text)
 	attrs := alloc("NSMutableDictionary")
-	font := cachedFont(size, weightValue(weight))
+	font := cachedFont(size, weightValue(weight), mono)
 	msgSetObjectForKey(attrs, sel("setObject:forKey:"), font, nsFontAttrName)
 	// Tell CoreText to take the foreground color from the CGContext fill color
 	// at draw time (without storing a concrete color in the line's attributes).
