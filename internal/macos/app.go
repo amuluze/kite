@@ -61,6 +61,9 @@ type Callbacks struct {
 	// OnAXNodeAction dispatches AX actions by stable node ref instead of snapshot
 	// index; preferred over OnAXAction when non-nil. For "setValue", value holds text.
 	OnAXNodeAction func(node *ui.Node, action, value string) bool
+	// OnAXFocusedNode returns the currently keyboard-focused ui.Node (or nil) so
+	// the native AX bridge can expose accessibilityFocused and post focus diffs.
+	OnAXFocusedNode func() *ui.Node
 	// OnFocusLoss fires when the content view resigns first responder or window resigns key.
 	OnFocusLoss          func()
 	OnTextState          func() (text string, caret, anchor int, marked string, ok bool)
@@ -565,12 +568,9 @@ func (w *Window) Invalidate() {
 		return
 	}
 	if isMainThread() {
-		// Keep accessibilityChildren's cached AX objects and the engine's AX
-		// snapshot target slice in lockstep before VoiceOver queries again,
-		// rather than waiting for the next drawRect.
-		if w.state != nil {
-			w.state.axCacheValid = false
-		}
+		// Keep pooled accessibility elements' values/labels in sync immediately
+		// and invalidate the NSArray cache before VoiceOver queries again.
+		refreshViewAXInvalidated(w.state, w.view)
 		requestViewRedraw(w)
 		return
 	}

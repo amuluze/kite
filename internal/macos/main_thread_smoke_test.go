@@ -733,6 +733,12 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("custom AX bridge smoke failed: %w", err)
 	}
 
+	// 4g2. AX foundation: element identity pooling, live held-ref sync, diff
+	// notifications, two-way focus bridge and accessibilityHitTest:.
+	if err := runAXFoundationBridgeSmoke(a, w); err != nil {
+		return fmt.Errorf("AX foundation bridge smoke failed: %w", err)
+	}
+
 	// 4h. Two hidden native windows: per-window Engine.Post / Context.Post
 	// isolation, per-view native wake and independent Close behavior.
 	{

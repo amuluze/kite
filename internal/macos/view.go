@@ -15,6 +15,9 @@ type viewState struct {
 	window           *Window
 	axArr            id
 	axElems          []id
+	axPool           map[axElemKey]id
+	axLastFocused    *ui.Node
+	axSyncing        bool
 	axCacheValid     bool
 	needsPaintOnShow bool
 }
@@ -61,6 +64,7 @@ func registerViewClass() {
 		method("isAccessibilityElement", func(self id, _ objc.SEL) bool { return true }),
 		method("accessibilityRole", func(self id, _ objc.SEL) id { return viewAXRole(self) }),
 		method("accessibilityChildren", func(self id, _ objc.SEL) id { return viewAXChildren(self) }),
+		method("accessibilityHitTest:", func(self id, _ objc.SEL, p NSPoint) id { return axHitTestElement(self, p) }),
 		method("draggingEntered:", func(self id, _ objc.SEL, sender id) uintptr { return nativeFilesDragMove(self, sender) }),
 		method("draggingUpdated:", func(self id, _ objc.SEL, sender id) uintptr { return nativeFilesDragMove(self, sender) }),
 		method("draggingExited:", func(self id, _ objc.SEL, sender id) { nativeFilesDragExit(self, sender) }),
@@ -87,10 +91,10 @@ func registerViewClass() {
 				if st.window != nil {
 					st.window.invalidatePending.Store(false)
 				}
-				st.axCacheValid = false
 				if st.callbacks.OnWake != nil {
 					st.callbacks.OnWake()
 				}
+				refreshViewAXInvalidated(st, self)
 				if st.window != nil {
 					requestViewRedraw(st.window)
 				} else {
@@ -116,7 +120,7 @@ func registerViewClass() {
 			if win := send(self, "window"); win != 0 {
 				scale = msgSendFloat(win, sel("backingScaleFactor"))
 			}
-			st.axCacheValid = false
+			refreshViewAXInvalidated(st, self)
 			st.callbacks.OnPaint(uintptr(ctx), bounds.Size.Width, bounds.Size.Height, scale)
 		}),
 		method("mouseDown:", func(self id, _ objc.SEL, ev id) {
