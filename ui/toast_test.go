@@ -6,6 +6,23 @@ import (
 	"time"
 )
 
+func TestToastKindSemanticTokens(t *testing.T) {
+	cases := []struct {
+		kind ToastKind
+		want ThemeColor
+	}{
+		{ToastInfo, ThemeAccent},
+		{ToastSuccess, ThemeSuccess},
+		{ToastWarning, ThemeWarning},
+		{ToastError, ThemeError},
+	}
+	for _, tc := range cases {
+		if got := toastKindToken(tc.kind); got != tc.want {
+			t.Fatalf("toastKindToken(%d) = %v, want %v", tc.kind, got, tc.want)
+		}
+	}
+}
+
 func TestToasterPushDismissClearAndCap(t *testing.T) {
 	tt := NewTester(func() {
 		Column().Key("host")

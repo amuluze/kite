@@ -1,12 +1,8 @@
 package ui
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // PopoverPlacement selects which side of the anchor a Popover prefers.
 type PopoverPlacement uint8
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Popover placements relative to the anchor node. If space is insufficient on
 // the preferred side and the opposite side fits, placement flips to the opposite
 // side and is clamped to window bounds.
@@ -17,13 +13,9 @@ const (
 	PopoverRight
 )
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // PopoverCloseReason explains why a Popover closed.
 type PopoverCloseReason uint8
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Popover close reasons reported to PopoverOptions.OnClose.
 const (
 	PopoverClosedProgrammatic PopoverCloseReason = iota
@@ -32,8 +24,6 @@ const (
 	PopoverClosedAnchorGone
 )
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // PopoverOptions configures a non-modal Popover mounted with (*Node).Popover.
 type PopoverOptions struct {
 	// Placement is the preferred side of the anchor (default PopoverBottom).
@@ -51,8 +41,6 @@ type PopoverOptions struct {
 	OnClose func(reason PopoverCloseReason)
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Popover binds a non-modal floating panel anchored to n and scoped to n.owner.
 // When open is true the panel is placed according to Placement, Width, Height
 // and Offset and never escapes the window bounds.

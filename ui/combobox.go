@@ -37,8 +37,6 @@ type comboController struct {
 	emptyHint     *Node
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Combobox is a single-choice, type-to-filter text input with a virtualized
 // window-level dropdown. options accepts []string, *Signal[[]string],
 // *Memo[[]string], or func() []string. The input starts with selected's text
