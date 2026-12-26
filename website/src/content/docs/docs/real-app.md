@@ -38,13 +38,13 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 | 分支/标签侧边树 + 可过滤分支下拉 | `ui.Tree`/`ui.TreeMulti`、`ui.Combobox` | 大量节点树渲染与选中键；`TreeMulti` 多选集合与外部 signal 同步（普通/Cmd/Shift）；过滤输入半截文字不应误切提交历史 ref |
 | 本地分支批量清理 | `ui.TreeMulti` + 嵌套 `(*Node).Dialog` 确认 + `gitsvc.DeleteBranch` | 当前分支从可选列表排除；`git branch -d` 拒绝未合并分支并在 Toast 汇总部分失败；确认弹窗关闭/返回与后台刷新分支 |
 | 提交历史多列表格 | `ui.Table`（内嵌虚拟化 `List`，可调列宽） | 列排序不改动源切片、选中键绑定、表头边界拖拽与 `MinWidth` 夹取、作者/日期过滤分页与加载更多 |
-| 提交日期过滤 | `ui.DateInput`（Experimental）+ `gitsvc.Commits(..., since)` | 严格 `YYYY-MM-DD` 内联校验；非法输入不触发加载，合法/清空即时刷新；与作者过滤组合并随偏好恢复 |
+| 提交日期过滤 | `ui.DateInput`（已纳入 G8 稳定基线）+ `gitsvc.Commits(..., since)` | 严格 `YYYY-MM-DD` 内联校验；非法输入不触发加载，合法/清空即时刷新；与作者过滤组合并随偏好恢复 |
 | 提交详情、Diff 与工作区状态 | `ui.Tabs`、`ui.Async`、`ui.Loading`/`ui.Errored`、`ui.List` 行级渲染、`.Monospace()`（`OpTextMono`） | 切换提交/文件时旧异步结果自动取消与丢弃；根提交、rename、二进制文件解析；Diff 行等宽显示并按类型着色（新增行使用 `ThemeSuccess` 语义色） |
 | 新建分支与确认弹窗 | `ui.FormField`/`FieldError`/`Title` + `(*Node).Dialog` | 表单异步校验失败留在弹窗内并显示错误；模态焦点圈定、Tab 不逃出、关闭后焦点归还输入框 |
 | 仓库信息浮层与操作通知 | `(*Node).Popover`、`ui.NewToaster` | 非模态点外部/Escape 关闭、锚点移除自动清理；Toast 自动消退、栈上限与虚拟时钟测试 |
 | 主菜单与多窗口设置 | `App.SetMenu`/`MenuHandle`、`kite.DefaultMainMenu()`、`Window` 多实例、`ui.RadioGroup`（设置页主题模式） | 保留内建 `MenuAction`（Cmd+Z/C/V/A 等在输入框可用）；设置窗口单实例复用与 `OnReopen` 恢复；`RadioGroup` 横向单选绑定 `ThemeModeSig` 并持久化 |
 | 窗口与偏好持久化 | `Window.SaveWindowFrame`/`RestoreWindowFrame` + 原子 JSON | 显示器变化/离屏回退（由根包既有测试覆盖）与应用偏好重启后恢复 |
-| 自动更新 | `update.New`、`update.UpdaterModel`、`update.UpdatePromptView`（Experimental）与 `updsvc` | 未配置态清晰展示；Ed25519 签名 appcast、SHA256、解压后 codesign 验证、helper 切换与失败回滚；更新 Dialog 使用 `UpdatePromptView` 的中文 Labels/StatusText/VersionText 与状态驱动按钮 |
+| 自动更新 | `update.New`、`update.UpdaterModel`、`update.UpdatePromptView`（已纳入 G8 稳定基线）与 `updsvc` | 未配置态清晰展示；Ed25519 签名 appcast、SHA256、解压后 codesign 验证、helper 切换与失败回滚；更新 Dialog 使用 `UpdatePromptView` 的中文 Labels/StatusText/VersionText 与状态驱动按钮 |
 
 ### 弹层模型为何先经实验区验证再转正
 
@@ -100,9 +100,9 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 | Developer ID 正式签名 + 云端公证 staple/spctl 链路上的 RepoLens 更新 | `不可验证` | 当前无 App Store Connect 公证凭据与远端 `release` Environment secrets（与 1.0 豁免矩阵一致）；ad-hoc codesign-only 链路与 TeamID 校验单测已覆盖 |
 | 人肉把 RepoLens 当主力 Git 工具连续使用数周 / 2 小时以上 soak | `未执行` | 自动化测试与短时实测不等价于长期日常使用 soak |
 
-Dogfooding 同时暴露了暂未强行扩 API 的边界（如实记录，不悄悄塞冻结签名）：
-- `Theme` 暂无独立 `Success` 语义色 token（`ToastSuccess` 暂与 `ThemeAccent` 共用，Diff 增加行在应用内局部定义绿，未改全局主题体系）；
-- `Text`/`TextMeasurer` 暂无字体族/等宽字体公开选项，`Text` 本身按单行绘制（多行正文用 `ui.Wrap`，长路径用 `HorizontalScroll`）；
+Dogfooding 同时暴露了部分 API 边界（其中语义色与等宽字体已在后续版本以增量方式补齐，其余未扩项如实保留）：
+- 原「无独立 Success 语义色 token、`ToastSuccess` 暂用 `ThemeAccent`」：已由 `v1.2.0` 尾部追加 `ThemeSuccess`/`ThemeWarning` 常量补齐（不改冻结 `Theme` struct 字段）；`ToastSuccess`/`ToastWarning` 色条自 `v1.3.0` 起亦已对齐这两个令牌；
+- 原「`Text`/`TextMeasurer` 无等宽公开选项」：已由 `.Monospace()` 与可选扩展接口 `MonospaceMeasurer` 补齐（不改冻结 `TextMeasurer` 接口，并于 `main` 从实验区转正纳入 G8）；`Text` 本身仍按单行绘制（多行正文用 `ui.Wrap`，长路径用 `HorizontalScroll`）；
 - `Config` 无“创建时即隐藏窗口”字段（原生隐藏冒烟测试用 `NewWindow` 后立即 `Hide()`）；
 - `App.Quit()` 在 NSApplication runloop 尚未运行时会走 AppKit `terminate:` 直接结束进程而**不返回调用点**（后续 Go defer/打印不执行，GoDoc 已补充警告）；
 - `Tester.WaitFor` 的 `timeout` 是虚拟时钟预算且循环不 sleep——等真实 git 子进程时几百次迭代几毫秒墙钟就耗尽预算（已在 `Tester` GoDoc 与 [测试指南](/docs/testing/) 写明，真实 I/O 测试用墙钟 deadline + `Pump()` 轮询）。

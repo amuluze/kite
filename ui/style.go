@@ -822,8 +822,6 @@ func (n *Node) Shrink(weight ...float64) *Node {
 func (n *Node) NoShrink(on ...bool) *Node { return n.Style(NoShrink(on...)) }
 func (n *Node) Basis(v Dim) *Node         { return n.Style(Basis(v)) }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Monospace enables (default true) or disables monospaced text rendering for
 // this node's own text content. Like FontSize and FontWeight, it does not
 // inherit to descendants.

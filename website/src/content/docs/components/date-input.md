@@ -1,9 +1,9 @@
 ---
 title: DateInput 日期输入
-description: 绑定字符串信号的 YYYY-MM-DD 日期输入：内联校验、Min/Max 范围与方向键按天步进（Experimental）。
+description: 绑定字符串信号的 YYYY-MM-DD 日期输入：内联校验、Min/Max 范围与方向键按天步进。
 ---
 
-`DateInput(value, opts)` 创建绑定到字符串信号的单行日期输入，采用严格 `YYYY-MM-DD` 格式；非空文本必须是真实日历日期且落在可选 `Min`/`Max` 闭区间内，非法输入会在输入下方显示内联错误文本（默认 `Invalid date (YYYY-MM-DD)`，可覆盖），不会丢弃正在编辑的文本。空值默认合法（`Required: true` 时空值为错误）。当前以 `Experimental:` 标注（`DateInputOptions` 同样标 `Experimental:`）。
+`DateInput(value, opts)` 创建绑定到字符串信号的单行日期输入，采用严格 `YYYY-MM-DD` 格式；非空文本必须是真实日历日期且落在可选 `Min`/`Max` 闭区间内，非法输入会在输入下方显示内联错误文本（默认 `Invalid date (YYYY-MM-DD)`，可覆盖），不会丢弃正在编辑的文本。空值默认合法（`Required: true` 时空值为错误）。`DateInput` 与 `DateInputOptions` 已纳入 `main` 的 G8 稳定 API 基线（在 `v1.3.0` tag 之后的 `main` 转正，`v1.3.0` tag 中仍为 `Experimental:`）。
 
 [页面 API 源码（ui/dateinput.go）](https://github.com/amuluze/kite/blob/main/ui/dateinput.go)
 

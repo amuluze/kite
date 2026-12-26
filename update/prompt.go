@@ -8,8 +8,6 @@ import (
 	"github.com/amuluze/kite/ui"
 )
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // UpdatePromptLabels overrides built-in English button and status copy; empty
 // fields use defaults.
 type UpdatePromptLabels struct {
@@ -17,8 +15,6 @@ type UpdatePromptLabels struct {
 	Idle, Checking, Available, Downloading, Verifying, Ready, Error string
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // UpdatePromptOptions configures UpdatePromptView and UpdatePrompt.
 type UpdatePromptOptions struct {
 	// Title is the dialog title; default "Software Update".
@@ -44,8 +40,6 @@ type UpdatePromptOptions struct {
 	KeyPrefix string
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // UpdatePromptView builds the dialog content bound to model: status line,
 // optional version line, progress bar + percent, error wrap for StateError /
 // ErrorMessage or OnInstall error, and action row Check / Download / Install
@@ -192,8 +186,6 @@ func UpdatePromptView(model *UpdaterModel, opts UpdatePromptOptions) *ui.Node {
 	return col
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // UpdatePrompt attaches host.Dialog(open, ui.DialogOptions{Title, Width},
 // content) whose content is UpdatePromptView(model, opts) and returns the
 // dialog node. A nil host or open returns host unchanged.

@@ -29,8 +29,6 @@ const (
 	OpPopTransform
 	// OpTextMono draws a single-line string with a monospaced font at the
 	// baseline point (X, Y).
-	//
-	// Experimental: not covered by the 1.0 frozen API contract.
 	OpTextMono
 )
 

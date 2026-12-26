@@ -20,8 +20,6 @@ type TextMeasurer interface {
 	Measure(text string, size float64, weight FontWeight) TextMetrics
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // MonospaceMeasurer is an optional interface a TextMeasurer may implement to
 // measure text drawn with the platform monospaced font. Engines use
 // MeasureMonospace for nodes marked Monospace when the installed measurer

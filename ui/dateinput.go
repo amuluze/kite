@@ -8,8 +8,6 @@ const (
 	dateInputDefaultMessage     = "Invalid date (YYYY-MM-DD)"
 )
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // DateInputOptions configures DateInput. Non-empty Min/Max must be strict
 // YYYY-MM-DD dates; malformed bounds or Min > Max panic at construction.
 type DateInputOptions struct {
@@ -20,8 +18,6 @@ type DateInputOptions struct {
 	InvalidMessage string // optional inline message when invalid; default "Invalid date (YYYY-MM-DD)"
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // DateInput returns a single-line YYYY-MM-DD field bound to value. Non-empty
 // text must parse as a real calendar date in strict zero-padded form and fit
 // Min/Max; invalid input shows an inline error Text below the input without
