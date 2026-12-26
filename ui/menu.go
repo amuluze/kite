@@ -14,11 +14,13 @@ const (
 	MenuActionRedo
 	// MenuActionCut cuts selected text to the clipboard (disabled for passwords).
 	MenuActionCut
-	// MenuActionCopy copies selected text (disabled for passwords).
+	// MenuActionCopy copies selected text in text widgets (disabled for
+	// passwords) or selected rows in focused List/Table/Tree containers.
 	MenuActionCopy
 	// MenuActionPaste pastes clipboard text into the selection.
 	MenuActionPaste
-	// MenuActionSelectAll selects all text in the focused text widget.
+	// MenuActionSelectAll selects all text in a focused text widget, or all
+	// current rows in a focused multi-select List/TableMulti/TreeMulti.
 	MenuActionSelectAll
 )
 

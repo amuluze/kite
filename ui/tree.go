@@ -23,7 +23,8 @@ type treeController struct {
 // selection. Selection is bridged by item key to selected (may be nil), and
 // Left/Right/Up/Down/Home/End keyboard navigation is supported when the inner
 // List (or one of its rows) has focus. RowHeight on the returned node forwards
-// to the inner List.
+// to the inner List. When the inner List (or a row) is focused, Cmd/Ctrl+C or
+// MenuActionCopy copies the selected row's label text (see CopyText to customize).
 func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, key func(T) K, label func(T) string, selected *Signal[K]) *Node {
 	return newTree(roots, childrenOf, key, label, selected, nil, false)
 }
@@ -247,6 +248,16 @@ func newTree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []
 		}
 	})
 	n.ensureInter().innerList = listNode
+	if ls, ok := listNode.listData().(*listState[treeVisibleItem[T, K], K]); ok && ls != nil {
+		ls.copyRowDefault = func(vi treeVisibleItem[T, K]) string { return labelOf(vi.item) }
+		ls.copyRowAdapter = func(fn any) func(treeVisibleItem[T, K]) string {
+			f, ok := fn.(func(T) string)
+			if !ok || f == nil {
+				return nil
+			}
+			return func(vi treeVisibleItem[T, K]) string { return f(vi.item) }
+		}
+	}
 
 	toggleByKey := func(k K, expand bool) {
 		if expanded[k] == expand {

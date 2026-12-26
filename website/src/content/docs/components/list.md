@@ -70,6 +70,8 @@ ui.Column().Fill().Gap(8).Pad(12).Children(func() {
 | `Up` / `Down` | 移动活动选中索引 ±1（首尾夹取不循环；当前无选中 `-1` 时按下都落到第 0 行），写入绑定的 `Selection` 信号并自动 `EnsureVisible` 把该行滚入视口。 |
 | `Home` / `End` | 跳到第 0 行 / 最后一行并自动滚入视口。 |
 | 多选模式下 `Shift` + `Up`/`Down` | 从 Shift 范围锚点 `anchor` 到新光标位置扩选连续区间，光标索引更新。 |
+| 多选模式下 `Cmd/Ctrl+A` | 选中当前全部行（保留原 Shift 锚点），并触发选择变更回调；单选模式下忽略。 |
+| 焦点在 List 上时 `Cmd/Ctrl+C` | 把选中行按当前视觉顺序以 `\n` 连接写入剪贴板：字符串 `List` 默认直接用字符串元素，非字符串 `List` 需先用 `.CopyText(func(T) string)` 指定行文本（`Experimental:`）。行内 `TextInput`/`TextArea` 或已有文本选区的可拖选 `Text` 优先处理自己的复制。详见[输入指南](/docs/input/#数据容器选区复制与全选)。 |
 | `Tab` / `Shift+Tab` | List 作为一个整体参与焦点链（只一个焦点停靠点，不逐行 Tab）；离开或进入 List 容器。`Escape` 失焦。 |
 | 滚轮 / 触控板 / 滚动条 | 与 `Scroll` 一致：调整 `scrollY` 并触发窗口槽位同步；边界向同类外层滚动容器冒泡；叠加滚动条精确反映 `len(items) * rowH` 的总内容高度。 |
 
@@ -102,6 +104,7 @@ ui.Column().Fill().Gap(8).Pad(12).Children(func() {
 | Overscan | `func (n *Node) Overscan(count int) *Node` | 设置上下额外预挂载行数（默认 3，负数夹到 0；仅 List 生效）。 |
 | Selection | `func (n *Node) Selection(sig *Signal[int]) *Node` | 绑定 List 选中索引（单选为选中项索引，`-1` 为无选中；多选下为活动光标索引）；`nil` 恢复内部信号。 |
 | MultiSelect | `func (n *Node) MultiSelect(on ...bool) *Node` | 开启或关闭多选（无参默认 true；仅 List 生效）。 |
+| CopyText | `func (n *Node) CopyText(fn any) *Node` | 设置行复制文本格式（传 `func(T) string`；`nil` 恢复默认——字符串 List 用元素本身，非字符串 List 默认不提供行复制；`Experimental:`）。 |
 | SelectedIndices | `func (n *Node) SelectedIndices() []int` | 返回当前选中项索引的升序拷贝（不含越界索引；单选下长度为 0 或 1）。 |
 | EnsureVisible | `func (n *Node) EnsureVisible(index int) *Node` | 最小滚动使第 `index` 行进入视口（已可见则不改变偏移），不改选中；仅 List 生效。 |
 | ScrollToIndex | `func (n *Node) ScrollToIndex(index int) *Node` | 滚动使第 `index` 行位于视口顶部（夹取到滚动范围，关闭贴底），不改选中；仅 List 生效。 |

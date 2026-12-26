@@ -98,6 +98,20 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 - 不设置高度时按视觉行数自然增高（最小内容高度 60 pt）；固定高度或 `.FillHeight()` 时内容区域裁剪，绘制只生成视口内视觉行的文本行与选区矩形。
 - **软换行默认开启（v0.5.0 起）**：超宽文本按内容宽自动折行（折点按 grapheme 簇与空格优先级），`.WrapLines(true)` 显式开启、`.WrapLines(false)` 或 `.NoWrap()` 切回不折行。`.NoWrap()` 下超宽行按内容区裁剪但可通过横向滚轮或光标移动查看；不绘制 `TextArea` 内部可见滚动条。内层滚到边界或该方向无溢出时，后续滚轮增量向外层同类滚动容器冒泡；光标移动/键入/点击/预编辑会按视觉行重新显示光标。迁移注意：v0.4 及以前无软换行的长行行为需加 `.NoWrap()` 恢复。
 
+### 数据容器选区复制与全选
+
+当键盘焦点位于虚拟化数据容器（`List`、`Table`/`TableMulti`、`Tree`/`TreeMulti`）的内层 List 或行内非文本区域时，框架提供统一的选区复制与多选全选能力：
+
+- **复制按键与入口**：`Cmd/Ctrl+C`、`Engine.PerformMenuAction(ui.MenuActionCopy)`，以及主菜单 Edit 菜单、原生 `copy:` selector 或 `ContextMenu`/`App.SetMenu` 中带 `Action: ui.MenuActionCopy` 的菜单项（经 `CanPerformMenuAction` 自动更新可用态）。选区按**当前视觉顺序**的索引升序取行文本，行间用 `\n` 连接、末尾不加换行。
+- **默认行文本与 `.CopyText`**（`CopyText` 为 `Experimental:`）：
+  - `Table` / `TableMulti`：默认将各列 `Value(row)` 用 `\t` 连接成 TSV（`Value == nil` 的列输出空字段以保持列对齐，可直接粘贴到电子表格）；`.CopyText(func(T) string)` 覆盖单行格式。
+  - `Tree` / `TreeMulti`：默认使用 `label(item)` 文本（不含缩进空格）；`.CopyText(func(T) string)` 接收业务类型 `T`（外层 Tree 节点上的调用会自动包装内层可见行结构）。
+  - `List`：元素底层类型为 `string` 时默认直接复制字符串本身；非字符串 `List` 未调用 `.CopyText` 时**不提供行复制**（不会把结构体 `fmt.Sprint` 写入剪贴板）。
+  - 给 `.CopyText` 传 `nil` 恢复上述默认；传非 `func(T) string` 的错误类型会被忽略且不 panic。
+- **让位规则（不抢文本复制）**：焦点是 `TextInput`/`TextArea` 时由文本控件处理自身 `Cmd/Ctrl+C` 与 `MenuActionCopy`（含密码框禁用策略）；焦点是有非空文本选区的 `.Selectable()` 静态 `Text`/`Wrap` 时由静态文本选区优先复制。
+- **禁用与可用条件**：容器自身或焦点祖先链上有 `effectiveDisabled()`、内部选区为空或未挂载 `Clipboard` 时，不执行复制且 `CanPerformMenuAction(MenuActionCopy)` 返回 `false`。多选容器在焦点下可用 `Cmd/Ctrl+A`、`MenuActionSelectAll` 全选当前可见项；单选容器（`List` 默认、`Table`、`Tree`）的 `MenuActionSelectAll` 保持不可用（返回 `false`）。
+- **右键不改变选区**：右键点击（或 Ctrl+click）不会自动选中或聚焦落点行，`HandleMouseDown` 的非左键按下仍被忽略。因此 `ContextMenu` 里带 `MenuActionCopy` 的项作用于**当前已有选区**；若希望右键即改选区，请用自定义 `OnClick` 菜单项自行读写选中信号。
+
 ## List 虚拟列表的选择与焦点
 
 [List](/components/list/) 容器本身参与 Tab 焦点链（整体一个停靠点）。单选/多选（`.MultiSelect(true)`）下方向键 `Up`/`Down` 与 `Home`/`End` 移动选中/活动索引并自动把该行 `EnsureVisible`；多选下 `Shift+Up`/`Down` 扩选区间，鼠标 `Shift+Click` 选范围、`Cmd/Ctrl+Click` 切换单行。键盘焦点保持在 List 容器上（roving focus）：若焦点原本在行内某个子控件上而该行滚出 overscan 被销毁，引擎会把窗口焦点移到 List 容器并保留选中项，滚动回窗口后按当前选中项继续键盘导航。
