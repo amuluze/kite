@@ -75,6 +75,8 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 
 后续 dogfooding 增量：分支清理弹窗的多选 `TreeMulti`（`rl-cleanup-tree`）新增右键菜单「复制选中分支名」（`Action: ui.MenuActionCopy`），直接复用框架新增的数据容器行选区复制（选中的可见分支标签按顺序以 `\n` 拼接写剪贴板，`CanPerformMenuAction` 自动管理可用态），由 `view_test.go` 的 `TestCleanupBranchesMultiSelectConfirmAndDelete` 做无窗口集成验证。该接入同时暴露了 `Engine.ContextMenuAt` 原先只搜 `e.root`、漏搜 `overlayLayer` 的问题（导致 `Dialog` 内的 `.ContextMenu` 查不到）——已在 `ui` 中修复为先搜浮层再回退页面树，并补 `ui` 与 RepoLens 双层回归测试。
 
+提交列表多选哈希复制 dogfooding（G8 转正前验证）：提交列表从单选 `Table` 升级为 `TableMulti`（绑定新增的 `SelectedHashesSig`）并配置 `.CopyText(func(c gitsvc.Commit) string { return c.Hash })`。框架层 `Cmd/Ctrl+C` 与 `MenuActionCopy` 按 `CopyText` 把多个选中提交的完整哈希按当前显示顺序以 `\n` 拼接写入剪贴板；产品层保留「复制完整哈希」按钮与右键菜单的自定义 `OnClick: m.copySelectedHash` 以保留 Toast 通知（单选提示 `已复制提交哈希` 不变，多选提示 `已复制 N 个提交哈希`）。`SelectedHashSig`（详情面板主预览哈希与「从此提交新建分支」锚点）与 `SelectedHashesSig` 通过两条 `ui.Watch`（untracked 回调）双向同步：外部写主哈希同步单选、多选取可见首项做主预览（子集包含守卫避免把多选塌缩成单选），初始同步放到 `ctx.Post` 异步执行以避开视图构建期写信号诊断。`TestRepoLensCommitMultiSelectCopyDogfooding` 与既有列宽拖拽/详情/诊断测试共同验证后，`TableMulti` 与 `CopyText` 已纳入 `main` 的 G8 稳定基线（G8 921）。
+
 ## 自动更新真实闭环证据
 
 优先级 3 没有用 mock verifier 或假路径冒充自动更新。在 `apps/repolens/internal/updsvc/live_e2e_darwin_test.go`（随 macOS `go test` 自动运行）中：

@@ -82,8 +82,6 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 	return newTable(columns, items, key, selected, nil, false)
 }
 
-// Experimental: selection bridge and interaction contract is still stabilizing before G8 promotion.
-//
 // TableMulti builds a sortable, multi-column table with multiple row selection
 // bridged by item key to selected (may be nil for internal-only selection).
 // Visual layout, Weight/Resizable column sizing, header sorting and TableSort

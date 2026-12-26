@@ -123,6 +123,7 @@ type Model struct {
 	SinceDateSig      *ui.Signal[string]
 	CommitsSig        *ui.Signal[[]gitsvc.Commit]
 	SelectedHashSig   *ui.Signal[string]
+	SelectedHashesSig *ui.Signal[[]string]
 	WorktreeStatusSig *ui.Signal[gitsvc.WorktreeStatus]
 	StatusTextSig     *ui.Signal[string]
 	InFlightSig       *ui.Signal[int]
@@ -243,6 +244,7 @@ func NewModel(cfg Config) (*Model, error) {
 		SinceDateSig:      ui.NewSignal(p.SinceDate),
 		CommitsSig:        ui.NewSignalFunc([]gitsvc.Commit{}, nil),
 		SelectedHashSig:   ui.NewSignal(""),
+		SelectedHashesSig: ui.NewSignalFunc([]string(nil), slices.Equal),
 		WorktreeStatusSig: ui.NewSignalFunc(gitsvc.WorktreeStatus{Clean: true}, nil),
 		StatusTextSig:     ui.NewSignal("未打开仓库"),
 		InFlightSig:       ui.NewSignal(0),

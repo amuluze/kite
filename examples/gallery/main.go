@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"strconv"
 	"strings"
@@ -163,7 +164,7 @@ func galleryView(s *galleryState, builds *int) func() {
 			ui.Show(func() bool { return s.tab.Get() == "layout" }, func() {
 				ui.Column().FillWidth().Gap(12).Children(func() {
 					ui.Text("横向滚动与上下文菜单（在卡片上右键）").FontSize(13).Foreground(ui.ThemeMuted)
-					ui.HorizontalScroll().Key("hcards").Width(680).Height(130).FillWidth().Children(func() {
+					hc := ui.HorizontalScroll().Key("hcards").Width(680).Height(130).FillWidth().Children(func() {
 						ui.Row().Gap(12).Children(func() {
 							for i := 0; i < 6; i++ {
 								idx := i
@@ -177,6 +178,23 @@ func galleryView(s *galleryState, builds *int) func() {
 								)
 							}
 						})
+					})
+					ui.Row().Gap(8).Children(func() {
+						ui.Button("平滑右移 80pt").Key("hcards-smooth-right").OnClick(func() { hc.ScrollToXSmooth(80) })
+						ui.Button("平滑回到左端").Key("hcards-smooth-left").OnClick(func() { hc.ScrollToXSmooth(0) })
+						ui.Text("使用 ScrollToXSmooth 平滑过渡").FontSize(12).Foreground(ui.ThemeMuted)
+					})
+					ui.Text("纵向 Scroll 平滑滚动演示（固定小视口溢出）：").FontSize(12).Foreground(ui.ThemeMuted)
+					vs := ui.Scroll().Key("vs-smooth-demo").Width(320).Height(90).Children(func() {
+						ui.Column().Gap(4).Children(func() {
+							for r := 1; r <= 18; r++ {
+								ui.Text(fmt.Sprintf("平滑滚动演示行 %d", r)).Height(28).FontSize(12)
+							}
+						})
+					})
+					ui.Row().Gap(8).Children(func() {
+						ui.Button("平滑到底部").Key("vscroll-smooth-bottom").OnClick(func() { vs.ScrollToSmooth(10000) })
+						ui.Button("平滑回顶部").Key("vscroll-smooth-top").OnClick(func() { vs.ScrollToSmooth(0) })
 					})
 					ui.Text("窄标签条横向溢出时可横向滚轮滚动：").FontSize(12).Foreground(ui.ThemeMuted)
 					ui.Tabs([]string{"General", "Appearance", "Shortcuts", "Notifications", "Privacy", "Advanced"}, s.innerTab).

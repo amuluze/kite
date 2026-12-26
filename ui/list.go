@@ -531,12 +531,17 @@ func (ls *listState[T, K]) handleListKey(ev KeyEvent) bool {
 		return ls.selectAllRows()
 	}
 	switch ev.Key {
-	case "Up", "Down", "Home", "End":
+	case "Up", "Down", "Home", "End", "PageUp", "PageDown":
 	default:
 		return false
 	}
 	cur := ls.selSig.Peek()
 	next := cur
+	rowH := ls.rowH
+	if rowH <= 0 {
+		rowH = 1
+	}
+	pageStep := max(1, int(ls.n.contentRect().H/rowH)-1)
 	switch ev.Key {
 	case "Up":
 		if cur <= 0 {
@@ -549,6 +554,18 @@ func (ls *listState[T, K]) handleListKey(ev KeyEvent) bool {
 			next = 0
 		} else {
 			next = min(total-1, cur+1)
+		}
+	case "PageUp":
+		if cur <= 0 {
+			next = 0
+		} else {
+			next = max(0, cur-pageStep)
+		}
+	case "PageDown":
+		if cur < 0 {
+			next = min(total-1, pageStep)
+		} else {
+			next = min(total-1, cur+pageStep)
 		}
 	case "Home":
 		next = 0
@@ -826,8 +843,6 @@ func (n *Node) SelectedIndices() []int {
 	return ls.selectedIndices()
 }
 
-// Experimental: copy callback contract is still stabilizing before G8 promotion.
-//
 // CopyText sets the per-row text formatter used when copying selected rows of a
 // List, Table/TableMulti or Tree/TreeMulti to the clipboard via Cmd/Ctrl+C or the
 // built-in MenuActionCopy command. fn must be func(T) string matching the item
