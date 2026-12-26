@@ -68,8 +68,10 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 | 4 | **Tab 永远切不进任何弹层**：`Engine.focusables()` 只遍历 `e.root`，而 `overlayLayer` 刻意不挂在 `root.children` 下——弹层打开时 Tab/Shift+Tab 只在背景页面控件间循环 | 有打开的模态弹层时 `focusables()` 只收集最上方模态面板子树的 focusable；Dialog 打开时记录并聚焦卡内首个控件，关闭后在原节点仍有效时恢复焦点 | 测试：Dialog 内 Tab/Shift+Tab 循环不逃逸，Escape 关闭后焦点回到打开前的输入框；既有 Combobox Tab 行为不变 |
 | 5 | **应用没有公开非阻塞应用内弹窗/浮层/通知 API** | 新增 `(*Node).Dialog`、`(*Node).Popover`、`ui.NewToaster`（全部 `Experimental:`，不进 G8 冻结基线） | `ui/dialog_test.go`/`popover_test.go`/`toast_test.go` 覆盖关闭路径、LIFO Escape、20 次开关 `Diagnostics()` 与 warm 基线完全一致、虚拟时钟消退与零诊断误报 |
 | 6 | **外部包用 Tester 点不到弹窗里的按钮**：`Tester.FindKey`/`FindText` 只遍历 `e.root`（`Texts` 读 Scene 能看到字，却 `ClickKey` 找不到节点） | `FindKey`/`FindText` 改为先按最上层到最下层遍历 `overlayLayer` 再遍历 `e.root`，签名不变 | `package ui_test` 外部测试 `ui/tester_overlay_test.go` 直接 `ClickKey` 点击 Dialog/Popover/Toast 按钮；`ui` 全量测试无回归 |
-| 7 | **`Engine` 只有 `SetClipboard` 没有公开写剪贴板入口**：应用做“复制 commit 哈希”无法写 NSPasteboard（框架原来只在文本控件快捷键内部写剪贴板） | 新增 `(*Engine).WriteClipboardText(text string) bool`（`Experimental:`） | `ui/clipboard_write_test.go` 覆盖 nil Engine、无后端与写入后端三种路径 |
+| 7 | **`Engine` 只有 `SetClipboard` 没有公开写剪贴板入口**：应用做“复制 commit 哈希”无法写 NSPasteboard（框架原来只在文本控件快捷键内部写剪贴板） | 新增 `(*Engine).WriteClipboardText(text string) bool`（引入时标 `Experimental:`，现已纳入 `main` 的 G8 稳定基线） | `ui/clipboard_write_test.go` 覆盖 nil Engine、无后端与写入后端三种路径 |
 | 8 | **`ClickKey`/`ClickText` 使用未刷新的旧布局坐标**：点击前先读了 `n.abs` 算中心，`ensureLayout()` 却在随后 `HandleMouseDown` 内才执行——在 `List` 行或刚改宽的按钮上，signal 改完未 Pump 就点，会按旧位置点到隔壁控件 | `ClickKey`/`ClickText` 在查找与读取 `n.abs` 前先 `DrainPosted()` + `ensureLayout()`（签名不变） | RED 实测：按钮 A 从 40 加宽到 220 后未 Pump 调 `ClickKey("btn-b")` 得到 `clicks=11`（误点了 A），修复后正确得到 `20`；`ui/tester_fresh_bounds_test.go` |
+
+上表第 5、7 行中的 `Experimental:` 标注反映了修复落地当时的状态：第 5 行的 `Dialog`/`Popover`/`NewToaster` 已自 `v1.3.0` 起纳入 G8 稳定基线，第 7 行的 `WriteClipboardText` 在 `v1.4.0` 之后的 `main` 也已纳入 G8 稳定基线。
 
 ## 自动更新真实闭环证据
 

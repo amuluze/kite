@@ -169,9 +169,9 @@ if !tt.HasText("1") {
 }
 ```
 
-## 编程模型与无障碍诊断（Experimental）
+## 编程模型与无障碍诊断
 
-借鉴 MyGo Tester 的诊断思路，`Tester` 提供一组**只报告、不改变运行时行为**的编程模型诊断接口。它们只在 `NewTester` 创建的引擎上采集（`NewEngine` 生产路径不分配诊断缓存、不记录 remake），并且全部以 `Experimental:` 标注（不纳入 1.0 冻结签名，见 [稳定性承诺](/docs/stability/)）：
+借鉴 MyGo Tester 的诊断思路，`Tester` 提供一组**只报告、不改变运行时行为**的编程模型诊断接口。它们只在 `NewTester` 创建的引擎上采集（`NewEngine` 生产路径不分配诊断缓存、不记录 remake）；`Remake`/`Remakes`/`ViewRuns`/`Untracked`/`OwnedWrites`/`StaticEffects`/`FindAX`/`PressAX` 已全部纳入 G8 稳定冻结基线（在 `v1.4.0` 之后的 `main` 转正，`v1.4.0` tag 中仍标 `Experimental:`；见 [稳定性承诺](/docs/stability/)）。其中 `Untracked`/`OwnedWrites`/`StaticEffects` 返回的是含文件与行号的人类可读诊断字符串：断言条数或关键子串即可，不应解析或硬编码精确行列文本；对 `nil` 的 `*Tester` 调用上述方法返回零值/空结果（`FindAX` 返回非 nil 空切片）。
 
 | 方法 / 类型 | 作用与边界 |
 | --- | --- |

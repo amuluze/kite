@@ -250,7 +250,7 @@ ui.Column().Width(160).Height(120).Draw(func(c *ui.Canvas, r ui.Rect) {
 
 - **禁止在 `Draw`/`DrawOver` 内写 Signal**：回调执行期间调用 `Signal.Set` 或 `Signal.Update` 会 panic。读信号请用 `Peek()`（不建立订阅，避免一次绘制内修改信号导致重入）；外部数据变化后需要重绘时，在外层 `Effect` 中订阅信号并调用节点 `.Repaint()` 或 `eng.Repaint()`（只重绘不重排）。
 - **自动配平局部 push 栈**：`c.PushOpacity(a)` / `c.PushTransform(t)` 与 `PopOpacity()` / `PopTransform()` 按 LIFO 配对；回调结束时未弹出的 push 由框架自动补齐对应 Pop（回调 panic 也会补齐），多余或错序的 `Pop` 在 Canvas 局部深度内忽略，不会弹掉外层节点的透明度层或裁剪。
-- **按尺寸缓存纯几何**：用 `c.CachedPath(key, build)` 缓存依赖节点尺寸的路径；`key` 对应缓存项仅在传入回调的 `Rect`（原点或宽高）变化时才重新调用 `build`，常规重绘直接复用返回的 `Path` 值。
+- **按尺寸缓存纯几何**：用 `c.CachedPath(key, build)` 缓存依赖节点尺寸的路径（已纳入 `main` 的 G8 稳定基线，`v1.4.0` tag 中仍为 `Experimental:`）；`key` 对应缓存项仅在 `key` 首次出现或回调 `Rect`（原点或宽高）变化时才重新调用 `build`，常规重绘直接复用返回的 `Path` 值。缓存按所属节点隔离、按 `key` 存最新结果（同 key 重算覆盖旧项）；请为每个节点使用有界的语义 key，不要依赖内部对闲置 key 的淘汰策略。`build` 传 `nil` 返回零值 `Path{}`；未挂载到节点的独立 `Canvas` 不缓存、每次直接调用 `build()`。
 
 ### Opacity、Transform 与交互四链路
 
