@@ -439,6 +439,9 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 //     delivers "Right" / "Left" through the custom node's OnKey chain.
 //   - "setValue" with value[0]: calls OnAXSetValue when set, else updates built-in
 //     text fields or the AccessibilityValue(*Signal[string]) signal.
+//   - "focus": moves keyboard focus to target when it is focusable (or to its
+//     parent virtualized List when target is a list row); returns false and
+//     leaves focus unchanged for non-focusable targets.
 //
 // Disabled, detached, foreign-engine, unmounted or closed-engine targets reject
 // all actions and return false.
@@ -450,6 +453,19 @@ func (e *Engine) AccessibilityNodeAction(target *Node, action string, value ...s
 	prevCtx := e.enterEngineContext()
 	defer prevCtx.restore()
 	switch action {
+	case "focus":
+		if target.focusable() {
+			e.setFocused(target)
+			e.invalidateNow()
+			return true
+		}
+		if target.parent != nil && target.parent.kind == kindScroll && target.parent.listData() != nil {
+			e.setFocused(target.parent)
+			e.invalidateNow()
+			return true
+		}
+		return false
+
 	case "press":
 		if target.parent != nil && target.parent.kind == kindScroll {
 			if ls := target.parent.listData(); ls != nil && ls.pressListRowNode(target) {
