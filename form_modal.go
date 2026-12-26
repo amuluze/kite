@@ -31,9 +31,10 @@ type FormModalHandle struct {
 	eng           *ui.Engine
 }
 
-// Experimental: direct child engine handle is exposed mainly for testing and white-box control.
-//
-// Engine returns the form modal's child UI engine (nil on zero/nil handle).
+// Engine returns the form modal's child UI engine (nil on zero/nil handle). The
+// child engine is closed automatically when the modal closes or finishes; normal
+// application state should be bound through signals in FormModalOptions.View
+// rather than driven through this handle, which is mainly for automation/inspection.
 func (h *FormModalHandle) Engine() *ui.Engine {
 	if h == nil {
 		return nil

@@ -232,9 +232,10 @@ func VerifyManifest(pub ed25519.PublicKey, m Manifest) error {
 	return nil
 }
 
-// Experimental: convenience serializer; callers can use encoding/json on Manifest directly.
-//
-// EncodeManifestJSON serializes m as indented JSON with a trailing newline.
+// EncodeManifestJSON serializes m (including m.Signature, for writing appcast.json)
+// as indented JSON (json.MarshalIndent with two-space indent) with a trailing
+// newline. It is the file/transport format of a signed manifest, not the signing
+// input: signatures are computed over CanonicalBytes via SignManifest/VerifyManifest.
 func EncodeManifestJSON(m Manifest) ([]byte, error) {
 	raw, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {

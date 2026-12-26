@@ -451,6 +451,18 @@
       "signature": "Y float64"
     },
     {
+      "key": "github.com/amuluze/kite/ui|field|Remake.Initial",
+      "signature": "Initial bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Remake.Kind",
+      "signature": "Kind string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|Remake.Nodes",
+      "signature": "Nodes int"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|field|Scene.Gradients",
       "signature": "Gradients[]LinearGradient"
     },
@@ -1283,6 +1295,10 @@
       "signature": "func Bounds()Rect"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Canvas.CachedPath",
+      "signature": "func CachedPath(key string,build func()Path)Path"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Canvas.DrawImage",
       "signature": "func DrawImage(img *Image,dst Rect,fit ImageFit,radius ...float64)"
     },
@@ -1589,6 +1605,10 @@
     {
       "key": "github.com/amuluze/kite/ui|method|*Engine.WindowDragAt",
       "signature": "func WindowDragAt(x,y float64)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.WriteClipboardText",
+      "signature": "func WriteClipboardText(text string)bool"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Image.DrawRect",
@@ -2195,6 +2215,10 @@
       "signature": "func Engine()*Engine"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.FindAX",
+      "signature": "func FindAX(role AXRole,label string)[]AXNode"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Tester.FindKey",
       "signature": "func FindKey(k string)*Node"
     },
@@ -2223,8 +2247,16 @@
       "signature": "func Move(x,y float64)"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.OwnedWrites",
+      "signature": "func OwnedWrites()[]string"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Tester.Press",
       "signature": "func Press(key string)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.PressAX",
+      "signature": "func PressAX(role AXRole,label string)bool"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Tester.PressWithMods",
@@ -2237,6 +2269,10 @@
     {
       "key": "github.com/amuluze/kite/ui|method|*Tester.ReleaseModifiers",
       "signature": "func ReleaseModifiers(mods ...Modifiers)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Remakes",
+      "signature": "func Remakes()[]Remake"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Tester.Resize",
@@ -2263,12 +2299,24 @@
       "signature": "func SetClock(tm time.Time)"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.StaticEffects",
+      "signature": "func StaticEffects()[]string"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Tester.Texts",
       "signature": "func Texts()[]string"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Tester.Type",
       "signature": "func Type(text string)"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.Untracked",
+      "signature": "func Untracked()[]string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Tester.ViewRuns",
+      "signature": "func ViewRuns()int"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Tester.WaitFor",
@@ -2647,6 +2695,10 @@
       "signature": "type Rect struct { X float64;Y float64;W float64;H float64 }"
     },
     {
+      "key": "github.com/amuluze/kite/ui|type|Remake",
+      "signature": "type Remake struct { Kind string;Initial bool;Nodes int }"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|type|Scene",
       "signature": "type Scene struct { Width float64;Height float64;Ops []Op;Paths []Path;PathStyles []PathStyle;Images []ImageOp;Gradients []LinearGradient;Shadows []Shadow;Transforms []AffineTransform }"
     },
@@ -2929,6 +2981,10 @@
     {
       "key": "github.com/amuluze/kite/update|func|CanonicalBytes",
       "signature": "func CanonicalBytes(m Manifest)([]byte,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|func|EncodeManifestJSON",
+      "signature": "func EncodeManifestJSON(m Manifest)([]byte,error)"
     },
     {
       "key": "github.com/amuluze/kite/update|func|New",
@@ -3345,6 +3401,10 @@
     {
       "key": "github.com/amuluze/kite|method|*FormModalHandle.Done",
       "signature": "func Done()<-chan bool"
+    },
+    {
+      "key": "github.com/amuluze/kite|method|*FormModalHandle.Engine",
+      "signature": "func Engine()*ui.Engine"
     },
     {
       "key": "github.com/amuluze/kite|method|*MenuHandle.SetChecked",
