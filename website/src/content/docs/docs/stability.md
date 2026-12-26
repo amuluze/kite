@@ -1,11 +1,11 @@
 ---
 title: 稳定性承诺与迁移
-description: v1.1.1 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 semver 规则与全量实机证据矩阵。
+description: v1.2.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 semver 规则与全量实机证据矩阵。
 ---
 
 ## 1.0 API 冻结承诺
 
-自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：承诺稳定面在 `v1.0.0-rc.1` 之后**不再修改导出签名**，除非出现安全或数据损坏缺陷且无法通过内部修复解决。允许进入 1.0 版本的改动仅限缺陷修复、性能改进与纯增量 API；`v1.0.0` 相对 `v1.0.0-rc.1` 无任何导出签名或行为变化（仅版本与文档收口）。`v1.1.0` 为 1.0 后首个 minor：仅纯增量新增 `ui.Grid(columns int)`（G8 冻结基线由 808 有意更新为 809 个非 Experimental 符号），并加入 G8 公开 API 冻结基线门禁与 post-1.0 生产硬化（原生 smoke 扩展、本机真实 Developer ID 硬签/DMG 验证记录），不改任何既有导出签名或默认行为。`v1.1.1` 为 patch 版本：仅含向后兼容的缺陷修复、性能优化、文档修正与 `Experimental:` 增量（`Table`/`Tree`/`Combobox`/`FormField`/`Splitter`/`RadioGroup`/`Tooltip`/`Title`、`(*Node).Dialog`/`(*Node).Popover`/`ui.NewToaster`、Tester 诊断、`(*Engine).WriteClipboardText`、`kite icon`），非 `Experimental:` 导出签名与 G8 冻结基线 809 个符号保持不变。`main` 当前另有为下一 minor（`v1.2.0`）准备的未发布增量：转正 `Splitter`/`RadioGroup`/`FormField`/`Title` 并使 G8 冻结基线有意更新为 817，新增等宽字体/日期输入/表格列宽拖拽/TreeMulti/更新弹窗原语，详见下文「`v1.2.0` 未发布增量」。
+自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：承诺稳定面在 `v1.0.0-rc.1` 之后**不再修改导出签名**，除非出现安全或数据损坏缺陷且无法通过内部修复解决。允许进入 1.0 版本的改动仅限缺陷修复、性能改进与纯增量 API；`v1.0.0` 相对 `v1.0.0-rc.1` 无任何导出签名或行为变化（仅版本与文档收口）。`v1.1.0` 为 1.0 后首个 minor：仅纯增量新增 `ui.Grid(columns int)`（G8 冻结基线由 808 有意更新为 809 个非 Experimental 符号），并加入 G8 公开 API 冻结基线门禁与 post-1.0 生产硬化（原生 smoke 扩展、本机真实 Developer ID 硬签/DMG 验证记录），不改任何既有导出签名或默认行为。`v1.1.1` 为 patch 版本：仅含向后兼容的缺陷修复、性能优化、文档修正与 `Experimental:` 增量（`Table`/`Tree`/`Combobox`/`FormField`/`Splitter`/`RadioGroup`/`Tooltip`/`Title`、`(*Node).Dialog`/`(*Node).Popover`/`ui.NewToaster`、Tester 诊断、`(*Engine).WriteClipboardText`、`kite icon`），非 `Experimental:` 导出签名与 G8 冻结基线 809 个符号保持不变。`v1.2.0` 为第二个 minor：转正 `Splitter`/`RadioGroup`/`FormField`/`Title` 共 8 个原 `Experimental:` 符号并使 G8 冻结基线有意由 809 更新为 **817**（既有 809 个非 Experimental 符号零删除/零修改），尾部追加 `OpTextMono=14` 与 `ThemeSuccess`/`ThemeWarning` 常量，并新增一批 `Experimental:` 原语（等宽字体、`DateInput`、Table 列宽拖拽、`TreeMulti`、`UpdatePromptView`），详见下文「`v1.2.0` 版本内容」。
 
 承诺稳定的 API 面（GoDoc 首行标有 `Experimental:` 的符号、`internal/` 内部包除外）：
 
@@ -28,9 +28,9 @@ description: v1.1.1 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 - **弃用（Deprecation）**：任何计划移除或替换的稳定导出符号，必须至少提前**一个 minor 版本**在 GoDoc 首行段落以标准 `Deprecated: ...` 标记写明弃用原因与替代 API，并同步 `api.mdx` 与迁移指南给出可编译的替代路径示例；移除或改签名只能发生在下一个 major 版本（如 `v2.0.0`）。
 - **不纳入承诺的范围**：`internal/` 下所有包、`Experimental:` 标注符号、非文档承诺的私有协议细节（如 updater helper 的 `job.json` 文件字段布局——它只在单次 helper 调用内传递，不是跨版本持久格式）。
 
-## 从 v0.1 到 v1.1.1 迁移一览
+## 从 v0.1 到 v1.2.0 迁移一览
 
-如果你在 v0.1–v1.1.0 任一次预览版、候选版或正式版上构建应用，升级到 `v1.1.1` 时请对照下表逐项检查（完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
+如果你在 v0.1–v1.1.1 任一次预览版、候选版或正式版上构建应用，升级到 `v1.2.0` 时请对照下表逐项检查（完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
 
 | 版本 | 主要行为与破坏性变化 | 迁移做法 |
 | --- | --- | --- |
@@ -46,6 +46,7 @@ description: v1.1.1 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | v1.0.0 | 相对 `v1.0.0-rc.1` 无破坏性导出 API 变化；将 rc.1 的 API 冻结候选转为正式稳定承诺（仅版本/文档收口，无新增签名） | 正常升级 `go get github.com/amuluze/kite@v1.0.0` 即可；rc.1 用户无需改代码 |
 | v1.1.0 | 新增 `ui.Grid(columns int)` 固定列数等宽网格容器（隐式自动行、Gap、Align/Justify、Fill/Percent 高度，纯增量 API）；新增 G8 公开 API 冻结基线门禁（`website/scripts/api-freeze.json`，809 个非 Experimental 符号）；post-1.0 生产硬化（原生主线程 smoke 扩展与本机真实 Developer ID 硬签/DMG 验证记录） | 无需迁移：既有 Column/Row/Flow/Stack 默认行为不变；按需采用 [Grid 组件页](/components/grid/)，后续导出符号变更需按 G8 显式更新基线并通过 `doc:check` |
 | v1.1.1 | patch 版本：新增一批 `Experimental:` 组件与弹层（`Table`/`Tree`/`Combobox`/`FormField`/`Splitter`/`RadioGroup`/`Tooltip`/`Title`、`(*Node).Dialog`/`(*Node).Popover`/`ui.NewToaster`）、Tester 诊断与 `(*Engine).WriteClipboardText`、`kite icon` CLI；修复 updater ad-hoc 下载验签与安装权限加固、跨线程 `Invalidate` 洪泛合帧与隐藏窗口补帧、`Textf` 静态 Effect、`Tester.ClickKey` 旧布局坐标与 CoreText `lineCache` 超过 256 唯一串的性能悬崖；新增非示例应用 RepoLens | 无需迁移：非 `Experimental:` 导出签名与 G8 冻结基线 809 均不变；既有稳定组件默认行为不变（`Textf` 纯常量参数不再分配静态 Effect 属内部优化）；`Experimental:` 符号仍可在后续 minor 调整，采用前请知悉 [API 参考 · 实验区](/api/#实验区experimental-api) |
+| v1.2.0 | minor：8 个原 `Experimental:` 组件符号转正（`Splitter`/`MinPane`、`RadioGroup`/`RadioDirection`、`FormField`/`FieldHelp`/`FieldError`、`Title`），G8 非 Experimental 冻结基线由 809 增为 817（仅新增转正符号、无删除/签名变更）；`OpKind` 尾部追加 `OpTextMono=14`（等宽文本）、`ThemeColor` 尾部追加 `ThemeSuccess`/`ThemeWarning`；新增 `Experimental:` 原语：`.Monospace()`/`MonospaceMeasurer`、`DateInput`、`TableColumn.Resizable`/`MinWidth`、`TreeMulti`、`update.UpdatePromptView`/`UpdatePrompt`；RepoLens 接入上述能力 | 无需迁移：既有稳定导出签名与默认行为不变（8 个转正符号签名不变，仅脱离实验区承诺），`go get github.com/amuluze/kite@v1.2.0` 升级即可；自写 `OpKind` 分发/后端或处理 Scene 文本 Op 的代码如需识别等宽文本应处理尾部追加的 `OpTextMono`（macOS 内置后端已支持）；`Experimental:` 符号仍可在后续版本调整，采用前见 [API 参考 · 实验区](/api/#实验区experimental-api) |
 
 ## v1.1.1 版本内容（2026-12-25 发布）
 
@@ -58,14 +59,14 @@ description: v1.1.1 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 - **工程与验证**：新增非示例真实应用 `apps/repolens`（本地 Git 工作台，含真实 `kite build` 打包与 Ed25519 自动更新切换/回滚 E2E）；新增 `checkRepoLayout` 目录与 `.plans` 布局门禁；CI/release `setup-go` 对齐 Go 1.25 最新补丁版；文档站容器构建 `KITE_SITE_URL` 透传修复与端到端复验。
 - **稳定面未变**：非 `Experimental:` 导出签名未发生删除或修改，G8 公开 API 冻结基线保持 **809** 个符号不变（`v1.1.0` 有意从 808 增为 809 仅因 `ui.Grid`）。`Experimental:` 符号仍可能在后续 minor 发布前微调，生产依赖稳定面请钉正式 tag 并避免依赖实验区。
 
-## v1.2.0 未发布增量（截至 2026-12-25，`main`）
+## v1.2.0 版本内容（2026-12-26 发布）
 
-`v1.1.1` tag 之后，以下增量已合入 `main` 并**为下一 minor（`v1.2.0`）准备**，尚未打新 tag 发布（当前最新已发布正式 tag 仍为 `v1.1.1`，其 G8 基线为 809；`main` 的 `website/scripts/api-freeze.json` 已随转正有意更新）：
+`v1.2.0` 为 `v1.1.1` 之后的 minor 版本（[Kite v1.2.0](https://github.com/amuluze/kite/releases/tag/v1.2.0)），相对 `v1.1.1` 只有纯新增与 8 个实验符号转正，无既有稳定符号删除或签名变更：
 
-- **Experimental → Stable 转正（G8 809 → 817）**：`Splitter`/`(*Node).MinPane`、`RadioGroup`/`(*Node).RadioDirection`、`FormField`/`(*Node).FieldHelp`/`(*Node).FieldError` 与 `Title` 共 8 个符号移除 GoDoc 首行 `Experimental:` 并纳入稳定面；`website/scripts/api-freeze.json` 经 `--update-api-freeze` 显式新增这 8 项（无删除/签名变更），`api.mdx` 重生成；三张组件页已更新为稳定说明。`Combobox`/`Table`/`Tree`/`Tooltip`、`Dialog`/`Popover`/`Toaster`、`Tester` 诊断与本轮新原语仍保留 `Experimental:`。
-- **新增 `Experimental:` 原语**：等宽文本（`(*Node).Monospace(on ...bool)`、可选扩展接口 `MonospaceMeasurer`、`Scene` 尾部追加 `OpTextMono=14` 与 CoreText `monospacedSystemFontOfSize:weight:`）；`ThemeColor` 尾部追加 `ThemeSuccess`/`ThemeWarning`（不新增 `Theme` 字段，按背景明暗解析）；`DateInput`（`YYYY-MM-DD` 校验/范围/内联错误/Up-Down 按天步进）；`TableColumn.Resizable`/`MinWidth`（表头右边界拖拽调宽）；`TreeMulti`（多选树）；`update.UpdatePromptView`/`update.UpdatePrompt`（`UpdaterModel` 轻量更新弹窗内容与挂载辅助）。
+- **Experimental → Stable 转正（G8 809 → 817）**：`Splitter`/`(*Node).MinPane`、`RadioGroup`/`(*Node).RadioDirection`、`FormField`/`(*Node).FieldHelp`/`(*Node).FieldError` 与 `Title` 共 8 个符号移除 GoDoc 首行 `Experimental:` 并纳入稳定面（函数/方法签名本身不变）；`website/scripts/api-freeze.json` 经 `--update-api-freeze` 显式新增这 8 项（无删除/签名变更），`api.mdx` 已重生成。`Combobox`/`Table`/`Tree`/`Tooltip`、`Dialog`/`Popover`/`Toaster`、`Tester` 诊断与本轮新原语仍保留 `Experimental:`。
+- **新增 `Experimental:` 原语**：等宽文本（`(*Node).Monospace(on ...bool)`、可选扩展接口 `MonospaceMeasurer`、`Scene` 尾部追加 `OpTextMono=14` 与 CoreText `monospacedSystemFontOfSize:weight:`）；`ThemeColor` 尾部追加 `ThemeSuccess`/`ThemeWarning`（不新增 `Theme` 字段，按背景明暗解析）；`DateInput`（`YYYY-MM-DD` 校验/范围/内联错误/Up-Down 按天步进）；`TableColumn.Resizable`/`MinWidth`（表头右边界拖拽调宽）；`TreeMulti`（多选树）；`update.UpdatePromptView`/`update.UpdatePrompt`（`UpdaterModel` 轻量更新弹窗内容与挂载辅助，支持 `Labels`/`StatusText`/`VersionText` 覆盖）。
 - **RepoLens 真实消费**：Diff 行等宽 + `ThemeSuccess`；设置页主题改用 `RadioGroup`；提交日期过滤改用 `DateInput`（`gitsvc.Commits` `--since` 支持）；提交表启用可调列宽；`TreeMulti` 批量删除本地分支（确认 `Dialog`）；更新弹窗改用 `update.UpdatePromptView`。
-- **稳定面兼容性**：既有非 `Experimental:` 导出签名零删除/零修改，除上述 8 个显式转正符号外 G8 其余 809 项不变；相对 `v1.1.1` 为向后兼容的下一 minor 准备。使用 `main` 而非正式 tag 的消费方请知悉 `Experimental:` 仍可能微调；生产依赖请钉正式 tag。
+- **兼容边界**：既有非 `Experimental:` 导出签名零删除/零修改，除上述 8 个显式转正符号外 G8 其余 809 项不变，相对 `v1.1.1` 为向后兼容 minor。`Experimental:` 符号仍可能在后续版本微调；生产依赖稳定面请钉正式 tag 并避免依赖实验区。
 
 ## 本版验证与全量实机证据矩阵（`TEST.md` §8.1 四态）
 
@@ -124,6 +125,12 @@ description: v1.1.1 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 7. 发布后使用旧正式签名包在干净测试账户内从固定 appcast URL 更新到 `v1.0.0`（或预发布 `v1.0.0-rc.2`），并人为注入损坏包（错误签名、错 size、启动即崩溃包）验证拒绝与自动回滚，确认 `codesign TeamIdentifier` 前后一致。
 8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。
 
+## v1.2.0 发布状态与豁免
+
+- **已完成本地收口**：版本/文档更新为 `v1.2.0`；迁移表追加 `v1.2.0` 行并移除“未发布”标注；G8 冻结基线为 **817** 个非 Experimental 符号（由 809 显式新增 8 个转正符号，无删除/签名变更），相对 `v1.1.1` 为向后兼容 minor。
+- **发布结果（2026-12-26）**：待发布后回填（PR/CI/tag/Release 事实与 `release.yml` run 结果在发布后收尾提交更新）。
+- **沿用豁免**：项目负责人 2026-12-24 签字豁免的 `不可验证`/`未执行` 非关键边界继续适用于 `v1.2.0`（未新增豁免范围、四态不变，已写入 `v1.2.0` Release Notes）。
+
 ## v1.1.1 发布状态与豁免
 
 - **已完成本地收口**：版本/文档更新为 `v1.1.1`；迁移表追加 `v1.1.1` 行并移除“未发布”标注；G8 冻结基线保持 809 个非 Experimental 符号不变（无稳定导出签名增删改），相对 `v1.1.0` 为向后兼容 patch。
@@ -143,4 +150,4 @@ description: v1.1.1 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 
 ## 用户豁免与当前边界声明位置
 
-截至 `v1.0.0`、`v1.1.0` 与 `v1.1.1`，上述未验证的人工/证书/硬件矩阵项属于 `不可验证` 或 `未执行`（**没有任何必需项处于 `失败` 状态**）。项目负责人已于 2026-12-24 明确签字豁免上述全部非关键边界，豁免不改变四态并已逐条写入正式 `v1.0.0`、`v1.1.0` 与 `v1.1.1` Release Notes；仓库根 `README.md` 的「当前边界」一节原样列出这些边界声明，绝不藏进脚注或把未执行写成通过。
+截至 `v1.0.0`、`v1.1.0`、`v1.1.1` 与 `v1.2.0`，上述未验证的人工/证书/硬件矩阵项属于 `不可验证` 或 `未执行`（**没有任何必需项处于 `失败` 状态**）。项目负责人已于 2026-12-24 明确签字豁免上述全部非关键边界，豁免不改变四态并已逐条写入正式 `v1.0.0`、`v1.1.0`、`v1.1.1` 与 `v1.2.0` Release Notes；仓库根 `README.md` 的「当前边界」一节原样列出这些边界声明，绝不藏进脚注或把未执行写成通过。
