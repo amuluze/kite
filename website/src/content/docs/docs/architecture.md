@@ -112,7 +112,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 第三梯队组件收敛（已在 `v1.3.0` 发布，详见 [稳定性承诺与迁移](/docs/stability/)）：`Table`/`TableColumn`/`TableSort`、`Tree`/`TreeMulti`/`ExpandAll`/`CollapseAll`、`Combobox`、`Tooltip`/`TooltipDelay` 以及 `Dialog`/`Popover`/`NewToaster` 弹层体系（含对应 Options 与原因/方向/类型枚举）已从实验区转正并纳入 G8 稳定基线（G8 由 817 纯增量增至 **866**，0 删除/0 签名变更）。
 
-第四批原语收敛（在 `v1.3.0` 之后的 `main` 完成，尚未打新 tag）：`DateInput`/`DateInputOptions`、`.Monospace()`/`MonospaceMeasurer`（`OpTextMono` 常量同步去 `Experimental:` 尾注）与 `update.UpdatePromptView`/`UpdatePrompt`（含 `UpdatePromptOptions`/`UpdatePromptLabels`）已从实验区转正，`main` 的 G8 基线由 866 纯增量增至 **901**（+35 项，0 删除/0 签名变更）；常规 UI 组件与更新提示组件至此全部进入 G8，实验区仅剩 `Tester` 诊断、白盒/底层剪贴板与缓存键/序列化辅助句柄。
+第四批原语收敛（已在 `v1.4.0` 发布，详见 [稳定性承诺与迁移](/docs/stability/)）：`DateInput`/`DateInputOptions`、`.Monospace()`/`MonospaceMeasurer`（`OpTextMono` 常量同步去 `Experimental:` 尾注）与 `update.UpdatePromptView`/`UpdatePrompt`（含 `UpdatePromptOptions`/`UpdatePromptLabels`）已从实验区转正，G8 基线由 866 纯增量增至 **901**（+35 项，0 删除/0 签名变更）；常规 UI 组件与更新提示组件至此全部进入 G8，实验区仅剩 `Tester` 诊断、白盒/底层剪贴板与缓存键/序列化辅助句柄。
 
 非示例真实应用 dogfooding：仓库 `apps/repolens/` 是内置的本地 Git 工作台产品（非 `examples/` 教学示例），强制只 import 根 `kite`、`ui`、`update` 公开包与标准库，覆盖三栏 Splitter + Table/Tree/Combobox、Async 数据加载、多窗口设置、菜单/快捷键、窗口状态持久化与 `update` 自动更新闭环。应用内弹层 `(*Node).Dialog`、`(*Node).Popover` 与 `ui.NewToaster` 在该产品面上完成 dogfooding，现已与 `Table`/`Tree`/`Combobox`/`Tooltip` 一并纳入 G8 稳定基线。完整架构映射、dogfooding 修复的框架缺陷（overlay 叠层误关、失焦误关模态、Tab 焦点圈定与 Tester 弹层查找）与真实更新证据见 [真实应用检验：RepoLens](/docs/real-app/)。
 
