@@ -73,6 +73,7 @@ type Engine struct {
 	fileDropTarget         *Node
 	dropDispatching        bool
 	axTargets              []*Node
+	axSubIndex             []int
 	dragSelect             *Node
 	dragTabClose           *Node
 	dragLinkNode           *Node

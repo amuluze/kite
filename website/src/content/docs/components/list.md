@@ -83,7 +83,7 @@ ui.Column().Fill().Gap(8).Pad(12).Children(func() {
 
 ## 无障碍（Accessibility）
 
-- List 容器在 `AccessibilitySnapshot()` 中输出 `AXRoleList`（`"AXList"`，可用显式 `.Role(...)` 覆盖容器角色），已挂载且未被外层裁剪的行输出 `AXRoleRow`（`"AXRow"`）。
+- List 容器在 `AccessibilitySnapshot()` 中输出 `AXRoleList`（`"AXList"`，可用显式 `.Role(...)` 覆盖容器角色），已挂载且未被外层裁剪的行输出 `AXRoleRow`（`"AXRow"`）。在原生 AppKit 桥中，`AXRow` 嵌套在所属 `AXList` 元素的 `accessibilityChildren` 下且 `accessibilityParent` 指向该列表容器（`KiteView.accessibilityChildren` 只含顶层 `AXList` 等根节点）。
 - 行快照项带 `Selected`（当前是否选中，原生映射到 `KiteAXElement` 的 `AXSelected` / `isAccessibilitySelected`）、`PosInSet`（**1 起**的逻辑位置，即 `行索引 + 1`）与 `SetSize`（逻辑总条数 `len(items)`，与当前挂载了多少行无关；屏幕阅读器能感知“第 3 项，共 20000 项”）。原生桥在 AppKit 支持 `setAccessibilityIndex:` 时同时写入 **0 起**的 `accessibilityIndex`（即 `PosInSet - 1`）。
 - 行快照的 `Target()` 支持 `AccessibilityNodeAction(target, "press")`（原生 `accessibilityPerformPress`）：按下即选中该行动态聚焦 List 容器，并在信号更新后刷新原生无障碍缓存。
 - 与 `AccessibilitySnapshot` 的既有约定一致，视口裁剪外的 overscan 行不会进入无障碍快照列表；无障碍项数量同样只与视口规模相关，不会为 20,000 条未挂载数据创建 20,000 个原生 AX 对象。

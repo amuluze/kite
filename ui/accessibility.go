@@ -225,7 +225,10 @@ func (n *Node) displayValueForSlider() string {
 // containers with OnClick default to AXButton and Focusable containers to
 // AXGroup. Each AXNode carries its stable Target() node ref for
 // AccessibilityNodeAction; AXNode.Target is also stored internally so index-based
-// AccessibilityAction keeps working for the latest snapshot.
+// AccessibilityAction keeps working for the latest snapshot. Tabs emits its
+// AXTabGroup entry followed by one visible AXRoleTab child per visible tab label
+// (each AXTab's Target() is the group node; use index-based AccessibilityAction
+// on an AXTab's snapshot index to press/focus that specific tab).
 func (e *Engine) AccessibilitySnapshot() []AXNode {
 	if e == nil || e.closed.Load() {
 		return nil
@@ -233,6 +236,7 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 	e.ensureLayout()
 	out := make([]AXNode, 0, 16)
 	targets := make([]*Node, 0, 16)
+	subIdx := make([]int, 0, 16)
 	add := func(a AXNode, n *Node) {
 		if n != nil && n.inter != nil {
 			if n.inter.axHint != "" {
@@ -245,6 +249,7 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 		a.target = n
 		out = append(out, a)
 		targets = append(targets, n)
+		subIdx = append(subIdx, -1)
 	}
 
 	var walk func(n *Node, clip *Rect)
@@ -348,6 +353,26 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 		case kindTabs:
 			add(AXNode{Role: AXRoleTabGroup, Label: firstNonEmpty(n.axLabel, "Tabs"), Value: n.selectedOptionLabel(), Enabled: enabled, Bounds: b}, n)
 			emitted = true
+			cr := n.contentRect()
+			rects := e.tabItemRects(n)
+			for ti, label := range n.options {
+				if ti >= len(rects) {
+					break
+				}
+				r := rects[ti]
+				x1 := max(r.X, cr.X)
+				x2 := min(r.X+r.W, cr.X+cr.W)
+				if x2 <= x1 {
+					continue // fully outside horizontal tab viewport
+				}
+				tb := e.mapRectToView(n, Rect{X: x1, Y: r.Y, W: x2 - x1, H: r.H})
+				add(AXNode{
+					Role: AXRoleTab, Label: label, Enabled: enabled, Bounds: tb,
+					Selected: ti == n.selectedIndex, PosInSet: ti + 1, SetSize: len(n.options),
+				}, n)
+				out[len(out)-1].Value = ""
+				subIdx[len(subIdx)-1] = ti
+			}
 		case kindProgress:
 			add(AXNode{Role: AXRoleProgress, Label: firstNonEmpty(n.axLabel, "Progress"), Value: strconv.FormatFloat(n.progressVal, 'g', -1, 64), NumericValue: true, Enabled: enabled, Bounds: b}, n)
 			emitted = true
@@ -425,6 +450,7 @@ func (e *Engine) AccessibilitySnapshot() []AXNode {
 		walk(e.overlayLayer, nil)
 	}
 	e.axTargets = targets
+	e.axSubIndex = subIdx
 	return out
 }
 
@@ -603,11 +629,40 @@ func (n *Node) markNodeChanged() {
 }
 
 // AccessibilityAction performs an assistive-technology action on the element at
-// index of the last AccessibilitySnapshot. It delegates to
-// AccessibilityNodeAction using the stored node target.
+// index of the last AccessibilitySnapshot. Ordinary entries delegate to
+// AccessibilityNodeAction using the stored node target. AXTab entries (whose
+// Target is their Tabs group) support "press" (selects that tab and focuses the
+// group) and "focus" (focuses the group); disabled groups, other actions and
+// out-of-range indices return false.
 func (e *Engine) AccessibilityAction(index int, action string) bool {
 	if e == nil || e.closed.Load() || index < 0 || index >= len(e.axTargets) {
 		return false
+	}
+	if index < len(e.axSubIndex) {
+		if ti := e.axSubIndex[index]; ti >= 0 {
+			group := e.axTargets[index]
+			if group == nil || group.detached || group.effectiveDisabled() || group.kind != kindTabs || !nodeAttached(e.root, group) {
+				return false
+			}
+			switch action {
+			case "press":
+				if !e.selectTab(group, ti) {
+					return false
+				}
+				e.setFocused(group)
+				e.invalidateNow()
+				return true
+			case "focus":
+				if group.focusable() {
+					e.setFocused(group)
+					e.invalidateNow()
+					return true
+				}
+				return false
+			default:
+				return false
+			}
+		}
 	}
 	return e.AccessibilityNodeAction(e.axTargets[index], action)
 }
