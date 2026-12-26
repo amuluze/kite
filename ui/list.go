@@ -999,7 +999,7 @@ func (ls *listState[T, K]) setTypeahead(v bool) {
 		ls.n.engine.clearTypeahead(ls.n)
 	}
 }
-func (ls *listState[T, K]) syncSlotsNow(cr Rect)  { ls.syncSlots(cr) }
+func (ls *listState[T, K]) syncSlotsNow(cr Rect) { ls.syncSlots(cr) }
 func (ls *listState[T, K]) setMultiSelect(v bool) {
 	ls.multi = v
 	if !v {
