@@ -231,6 +231,6 @@ func buildUpdatePrompt(u *update.Updater) (*update.UpdaterModel, *ui.Node, error
 | `update.Release`（即 Manifest） | 已通过 `Check` 校验的版本描述与签名 |
 | `(*Updater).Check` / `Download` / `DownloadedRelease` / `InstallAndRelaunch` | 查询新版本、下载校验、查询已就绪包、启动 helper 替换 |
 | `update.NewUpdaterModel` | 返回带 `State`/`Progress`/`Version`/`ErrorMessage` Signal 字段的可选模型 |
-| `update.UpdatePromptView` / `UpdatePrompt` | 基于 `UpdaterModel` 生成更新弹窗内容节点，或挂载为 `host.Dialog`（配置 `UpdatePromptOptions`、文案 `UpdatePromptLabels`；均已纳入 `main` 的 G8 稳定基线） |
+| `update.UpdatePromptView` / `UpdatePrompt` | 基于 `UpdaterModel` 生成更新弹窗内容节点，或挂载为 `host.Dialog`（配置 `UpdatePromptOptions`、文案 `UpdatePromptLabels`；均已纳入 G8 稳定基线，随 `v1.4.0` 正式生效） |
 
 全部 `update` 导出函数、方法、类型与字段的精确签名与 `go doc` 对账见 [API 参考完整导出符号参考](/api/#完整导出符号参考)。
