@@ -108,7 +108,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 这些边界不影响当前已提供 API 的稳定使用，后续新增能力应保持 `ui` 平台无关与 `Scene` 协议不变。
 
-第二梯队原语与转正（为下一 minor 准备，详见 [稳定性承诺与迁移](/docs/stability/)）：`Splitter`/`RadioGroup`/`FormField`/`Title` 已从实验区转正（G8 冻结基线 809 → 817）；新增 `Experimental:` 等宽文本（`.Monospace()`、可选 `MonospaceMeasurer`、追加 `OpTextMono=14`）、`ThemeSuccess`/`ThemeWarning` 语义令牌、`DateInput`、`Table` 可调列宽（`Resizable`/`MinWidth`）、`TreeMulti` 与 `update.UpdatePromptView`/`UpdatePrompt`。
+第二梯队原语与转正（已在 `v1.2.0` 发布，详见 [稳定性承诺与迁移](/docs/stability/)）：`Splitter`/`RadioGroup`/`FormField`/`Title` 已从实验区转正（G8 冻结基线 809 → 817）；新增 `Experimental:` 等宽文本（`.Monospace()`、可选 `MonospaceMeasurer`、追加 `OpTextMono=14`）、`ThemeSuccess`/`ThemeWarning` 语义令牌、`DateInput`、`Table` 可调列宽（`Resizable`/`MinWidth`）、`TreeMulti` 与 `update.UpdatePromptView`/`UpdatePrompt`。
 
 非示例真实应用 dogfooding：仓库 `apps/repolens/` 是内置的本地 Git 工作台产品（非 `examples/` 教学示例），强制只 import 根 `kite`、`ui`、`update` 公开包与标准库，覆盖三栏 Splitter + Table/Tree/Combobox、Async 数据加载、多窗口设置、菜单/快捷键、窗口状态持久化与 `update` 自动更新闭环。应用内弹层在该产品面上定型为 `Experimental:` 的 `(*Node).Dialog`、`(*Node).Popover` 与 `ui.NewToaster`（不进 G8 冻结基线）。完整架构映射、dogfooding 修复的框架缺陷（overlay 叠层误关、失焦误关模态、Tab 焦点圈定与 Tester 弹层查找）与真实更新证据见 [真实应用检验：RepoLens](/docs/real-app/)。
 
