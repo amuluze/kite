@@ -101,6 +101,23 @@ func registerAXClasses() {
 				}
 				return 0
 			}),
+			// AppKit's AX server reads custom NSAccessibilityElement attributes
+			// through -accessibilityAttributeValue:. The NSAccessibilityElement
+			// base implementation does not map AXFocused to our overridden
+			// accessibilityFocused selector (it reads false even when focused).
+			// Handle AXFocused explicitly and delegate all other keys to super.
+			method("accessibilityAttributeValue:", func(self id, _ objc.SEL, key id) id {
+				if key != 0 && goString(key) == "AXFocused" {
+					focused := false
+					if v, ok := axActionStore.Load(uintptr(self)); ok {
+						if fn := v.(*axActions).isFocused; fn != nil {
+							focused = fn()
+						}
+					}
+					return send(class("NSNumber"), "numberWithBool:", boolArg(focused))
+				}
+				return id(self.SendSuper(sel("accessibilityAttributeValue:"), key))
+			}),
 			method("accessibilityValue", func(self id, _ objc.SEL) id {
 				return axCurrentValue(self)
 			}),
@@ -216,6 +233,15 @@ var (
 	axPostOnce sync.Once
 	axPostFn   func(element id, notification id)
 	axPostOK   bool
+	// AppKit's NSAccessibility*Notification C globals hold AX* notification
+	// strings (e.g. NSAccessibilityValueChangedNotification -> "AXValueChanged"),
+	// NOT their symbol names. Pass the exact AppKit global NSStrings to
+	// NSAccessibilityPostNotification so external AXObserver clients receive
+	// standard AX notifications (regression found by cross-process AX IPC test).
+	axNSValueChanged  id
+	axNSTitleChanged  id
+	axNSLayoutChanged id
+	axNSFocusedChange id
 )
 
 func defaultAXPostNotification(element id, notification string) {
@@ -233,20 +259,41 @@ func defaultAXPostNotification(element id, notification string) {
 		}
 		purego.RegisterFunc(&axPostFn, addr)
 		axPostOK = axPostFn != nil
+		axNSValueChanged = frameworkConst(libAppKit, "NSAccessibilityValueChangedNotification")
+		axNSTitleChanged = frameworkConst(libAppKit, "NSAccessibilityTitleChangedNotification")
+		axNSLayoutChanged = frameworkConst(libAppKit, "NSAccessibilityLayoutChangedNotification")
+		axNSFocusedChange = frameworkConst(libAppKit, "NSAccessibilityFocusedUIElementChangedNotification")
 	})
 	if !axPostOK {
 		return
 	}
-	ns := nsString(notification) // +1 owned
-	axPostFn(element, ns)
-	release(ns)
+	var ns id
+	switch notification {
+	case axNotifValueChanged:
+		ns = axNSValueChanged
+	case axNotifTitleChanged:
+		ns = axNSTitleChanged
+	case axNotifLayoutChanged:
+		ns = axNSLayoutChanged
+	case axNotifFocusedChanged:
+		ns = axNSFocusedChange
+	}
+	if ns != 0 {
+		axPostFn(element, ns) // AppKit global is immortal; do not release
+		return
+	}
+	owned := nsString(notification) // +1 fallback when caller passes custom name
+	axPostFn(element, owned)
+	release(owned)
 }
 
 const (
-	axNotifValueChanged   = "NSAccessibilityValueChangedNotification"
-	axNotifTitleChanged   = "NSAccessibilityTitleChangedNotification"
-	axNotifLayoutChanged  = "NSAccessibilityLayoutChangedNotification"
-	axNotifFocusedChanged = "NSAccessibilityFocusedUIElementChangedNotification"
+	// AppKit NSAccessibility*Notification string values (verified from AppKit C
+	// globals: NSAccessibilityValueChangedNotification == "AXValueChanged", etc.).
+	axNotifValueChanged   = "AXValueChanged"
+	axNotifTitleChanged   = "AXTitleChanged"
+	axNotifLayoutChanged  = "AXLayoutChanged"
+	axNotifFocusedChanged = "AXFocusedUIElementChanged"
 )
 
 func makeAXValueObj(a ui.AXNode) id {
@@ -388,9 +435,15 @@ func (st *viewState) syncAXPoolEntries(view id, nodes []ui.AXNode, emitNotifs bo
 			}
 			return actFnLocal != nil && actFnLocal(idx, action)
 		}
+		selfPoolEl := el
 		isFocusedFn := func() bool {
 			focusFn := st.callbacks.OnAXFocusedNode
-			return focusFn != nil && nodeRef != nil && focusFn() == nodeRef
+			if focusFn == nil || nodeRef == nil {
+				return false
+			}
+			// Match the exact pool slot (pos -1), so AXTab child items that share
+			// the group's nodeRef do not all report themselves as focused.
+			return st.axPool[axElemKey{node: nodeRef, pos: -1}] == selfPoolEl && focusFn() == nodeRef
 		}
 
 		var actPtr *axActions
@@ -459,6 +512,9 @@ func (st *viewState) syncAXPoolEntries(view id, nodes []ui.AXNode, emitNotifs bo
 					}
 				}
 			}
+			// Apple NSAccessibility.h: NSAccessibilityFocusedUIElementChangedNotification
+			// always checks NSApp observers, and the provided element must be the
+			// element that now has focus (delivered to AXObserver callbacks).
 			if targetEl == 0 {
 				targetEl = view
 			}
@@ -646,6 +702,31 @@ func refreshViewAXInvalidated(st *viewState, view id) {
 		st.syncAXPoolEntries(view, nodes, true)
 		_ = st.buildAXHierarchy(view, nodes)
 	})
+}
+
+// viewAXFocusedElement implements -[KiteView accessibilityFocusedUIElement] so
+// AppKit's accessibility server reports the engine's focused sub-element as the
+// application/window AXFocusedUIElement (rather than the whole KiteView group),
+// keeping AXFocused and AXFocusedUIElementChanged aligned for external clients.
+func viewAXFocusedElement(view id) id {
+	st := lookupView(view)
+	if st == nil || st.callbacks.OnAXFocusedNode == nil {
+		return 0
+	}
+	target := st.callbacks.OnAXFocusedNode()
+	if target == nil {
+		return 0
+	}
+	if el := st.axPool[axElemKey{node: target, pos: -1}]; el != 0 {
+		return send(retain(el), "autorelease")
+	}
+	if st.callbacks.OnAXSnapshot != nil {
+		_ = viewAXChildren(view)
+		if el := st.axPool[axElemKey{node: target, pos: -1}]; el != 0 {
+			return send(retain(el), "autorelease")
+		}
+	}
+	return 0
 }
 
 // axHitTestElement implements -[KiteView accessibilityHitTest:] for screen-space

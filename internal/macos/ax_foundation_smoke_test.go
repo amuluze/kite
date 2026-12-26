@@ -119,15 +119,15 @@ func runAXFoundationBridgeSmoke(a *App, w *Window) error {
 	if got := valueStr(liveEl1); got != "v2-after-invalidate-heap-value" {
 		return fmt.Errorf("held element ref stale value after app signal change = %q, want %q", got, "v2-after-invalidate-heap-value")
 	}
-	if !hasNotif(liveEl1, "NSAccessibilityValueChangedNotification") {
-		return fmt.Errorf("expected NSAccessibilityValueChangedNotification on %x, posted=%+v", liveEl1, posted)
+	if !hasNotif(liveEl1, axNotifValueChanged) {
+		return fmt.Errorf("expected %s (AXValueChanged) on %x, posted=%+v", axNotifValueChanged, liveEl1, posted)
 	}
 	liveNode.AccessibilityLabel("LiveValueBoxRenamed")
 	w.Invalidate()
 	if got := goString(send(liveEl1, "accessibilityLabel")); got != "LiveValueBoxRenamed" {
 		return fmt.Errorf("held element ref stale label = %q, want LiveValueBoxRenamed", got)
 	}
-	if !hasNotif(liveEl1, "NSAccessibilityTitleChangedNotification") {
+	if !hasNotif(liveEl1, axNotifTitleChanged) {
 		return fmt.Errorf("expected NSAccessibilityTitleChangedNotification on %x", liveEl1)
 	}
 
@@ -157,7 +157,7 @@ func runAXFoundationBridgeSmoke(a *App, w *Window) error {
 	if findByLabel(arr3, "LiveValueBoxRenamed") == 0 || uintptr(findByLabel(arr3, "LiveValueBoxRenamed")) != uintptr(liveEl1) {
 		return fmt.Errorf("surviving pool element replaced when sibling inserted")
 	}
-	if !hasNotif(w.view, "NSAccessibilityLayoutChangedNotification") {
+	if !hasNotif(w.view, axNotifLayoutChanged) {
 		return fmt.Errorf("expected NSAccessibilityLayoutChangedNotification on view after child insertion")
 	}
 
@@ -166,7 +166,7 @@ func runAXFoundationBridgeSmoke(a *App, w *Window) error {
 	showExtra.Set(false)
 	w.Invalidate()
 	arrPruned := send(w.view, "accessibilityChildren")
-	if !hasNotif(w.view, "NSAccessibilityLayoutChangedNotification") {
+	if !hasNotif(w.view, axNotifLayoutChanged) {
 		return fmt.Errorf("expected LayoutChanged notification on child removal")
 	}
 	if findByLabel(arrPruned, "ExtraInsertedNode") != 0 {
@@ -202,7 +202,7 @@ func runAXFoundationBridgeSmoke(a *App, w *Window) error {
 	if !sendBool(btnAX, "accessibilityFocused") {
 		return fmt.Errorf("accessibilityFocused false right after setAccessibilityFocused:YES")
 	}
-	if countNotif("NSAccessibilityFocusedUIElementChangedNotification") == 0 {
+	if countNotif(axNotifFocusedChanged) == 0 {
 		return fmt.Errorf("expected FocusedUIElementChanged notification after AX focus set")
 	}
 
@@ -217,7 +217,7 @@ func runAXFoundationBridgeSmoke(a *App, w *Window) error {
 		return fmt.Errorf("held AX focus flags stale after app focus move: btn=%v in=%v",
 			sendBool(btnAX, "accessibilityFocused"), sendBool(inAX, "accessibilityFocused"))
 	}
-	if !hasNotif(inAX, "NSAccessibilityFocusedUIElementChangedNotification") && !hasNotif(0, "NSAccessibilityFocusedUIElementChangedNotification") {
+	if !hasNotif(inAX, axNotifFocusedChanged) && !hasNotif(0, axNotifFocusedChanged) {
 		return fmt.Errorf("expected FocusedUIElementChanged notification on focus move")
 	}
 

@@ -217,8 +217,56 @@ lipo dist/MyApp.app/Contents/MacOS/* -verify_arch x86_64
 hdiutil verify dist/MyApp-universal2.dmg
 ```
 
+## 凭据齐备后的本机公证与签名更新闭环 Runbook
+
+当前仓库本机在 2026-12-26 复核时没有可用的 `Developer ID Application` 签名身份与公证凭据（见下方测试矩阵），因此以下步骤在本机仍标 `不可验证`/`未执行`。在具备 **有效 Developer ID Application 证书私钥 + App Store Connect API Key（`.p8` + key-id + issuer）** 的机器上，可按以下命令顺序做不碰框架仓正式 Release 的真实闭环演练（建议把示例产物上传到**独立演练仓库**的预发布 tag 下以获取 HTTPS 资产 URL，`update` 强制要求 `https`）：
+
+```bash
+set -euo pipefail
+IDENTITY="Developer ID Application: Example Org (ABCDE12345)"   # security find-identity -v -p codesigning 实际全称
+PROFILE="kite-rehearsal-notary"                                 # notarytool store-credentials 创建的钥匙串 profile
+# 0. 一次性把 App Store Connect API Key 存入钥匙串 profile（交互式安全提示，密码绝不进命令行参数）：
+# xcrun notarytool store-credentials "$PROFILE" --key AuthKey_XXXX.p8 --key-id KEY1234567 --issuer 69a6de7e-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+security find-identity -v -p codesigning | grep -F "$IDENTITY"
+xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null   # 先确认 profile 可调用公证 API
+
+# 1. 构建两版 TeamID 与 BundleID 完全相同的签名 universal2 应用：旧版 0.9.9（内置演练公钥与 AppcastURL）与新版 0.9.10
+#    应用代码通过 update.Config{PublicKey, AppcastURL: "https://github.com/<owner>/<rehearsal-repo>/releases/download/<tag>/appcast.json", CurrentVersion: kite.Version, ...}
+#    主动 Check/Download/InstallAndRelaunch（演练 app 内将 main.embeddedPubHex 解码为 ed25519.PublicKey 传入 PublicKey）；
+#    kite build 的 -hardened-runtime 与 -timestamp 对 Developer ID 默认为 auto 开启。
+go run ./internal/updatetool keygen -key-out upd.key -pub-out upd.pub   # 一次性演练密钥对（私钥保持 0600）
+go run ./internal/updatetool selftest -private upd.key -public upd.pub
+PUB_HEX=$(xxd -p -c 64 upd.pub)
+for VER in 0.9.9 0.9.10; do
+  go run ./cmd/kite build -universal -sign "$IDENTITY" -hardened-runtime -timestamp \
+    -id com.example.update-rehearsal -name UpdateRehearsal -version "$VER" \
+    -ldflags "-X github.com/amuluze/kite.Version=${VER} -X main.embeddedPubHex=${PUB_HEX}" \
+    -o "dist/${VER}/UpdateRehearsal.app" ./apps/repolens   # 换成实际消费 update 的演练 app 包路径
+  go run ./cmd/kite dmg -sign "$IDENTITY" -o "dist/UpdateRehearsal-${VER}.dmg" "dist/${VER}/UpdateRehearsal.app"
+  go run ./cmd/kite notarize -keychain-profile "$PROFILE" -timeout 30m "dist/UpdateRehearsal-${VER}.dmg"
+  xcrun stapler validate "dist/UpdateRehearsal-${VER}.dmg"
+  spctl -a -t open --context context:primary-signature -v "dist/UpdateRehearsal-${VER}.dmg"
+  codesign --verify --deep --strict --verbose=2 "dist/${VER}/UpdateRehearsal.app"
+done
+
+# 2. 生成 zip（保留 codesign 元数据的 ditto zip）并用 Ed25519 生成 appcast.json（HTTPS URL 必须与演练 Release 资产地址一致）
+mkdir -p dist/zip
+ditto -c -k --keepParent "dist/0.9.10/UpdateRehearsal.app" "dist/zip/UpdateRehearsal-0.9.10.app.zip"
+go run ./internal/updatetool manifest -version 0.9.10 -min-os 12.0 \
+  -notes-url "https://github.com/<owner>/<rehearsal-repo>/releases/tag/v0.9.10-rehearsal" \
+  -key-id rehearsal-key -private upd.key \
+  -artifact "darwin:universal2:dist/zip/UpdateRehearsal-0.9.10.app.zip:https://github.com/<owner>/<rehearsal-repo>/releases/download/v0.9.10-rehearsal/UpdateRehearsal-0.9.10.app.zip" \
+  -out dist/appcast.json
+
+# 3. 发布到演练仓库预发布 tag（应用自身钉住 AppcastURL 到该显式 tag URL，不用 latest），并把 0.9.9 安装到 /Applications 后实跑更新：
+# gh release create v0.9.10-rehearsal --prerelease --title "rehearsal 0.9.10" dist/zip/UpdateRehearsal-0.9.10.app.zip dist/appcast.json
+# cp -R dist/0.9.9/UpdateRehearsal.app /Applications/UpdateRehearsal.app && open /Applications/UpdateRehearsal.app
+# 在应用内触发 Check/Download/InstallAndRelaunch，确认：HTTPS 下载与 Ed25519 验签通过、codesign/TeamID/BundleID 校验通过、
+# helper 同卷切换成功并重启为 0.9.10；再在干净测试用户下注入非零退出/损坏包验证自动回滚与 quarantine 首次启动放行。
+```
+
 测试覆盖矩阵（遵循 `TEST.md` 四态，详细证据见仓库 `.plans/archive/v0-8-0-distribution-release.md`）：
 
 - **已通过自动化测试覆盖**：Info.plist 合并优先级与类型保留、非法 entitlements 拒绝、默认 `LSMinimumSystemVersion=12.0` 与 `<12.0` 拒绝、`icns` magic/长度与 `iconutil` 双重校验、原子替换三次 rename（移动旧包/发布新包/回滚）逐级失败注入、DMG 伪工具顺序与失败保留旧镜像、真实 `hdiutil` 生成/校验/只读挂载并在挂载卷内运行可执行文件、公证凭据互斥与伪 `notarytool`/`stapler`/`spctl` 顺序和短路、超时 submission ID 传递、临时 keychain 脚本清理与秘密零泄漏契约、CLI 参数与 `packaging.md` 门禁对账。
-- **不可验证（当前环境不具备条件）**：真实 `Developer ID Application` 证书签名后的 Apple 公证服务提交、真实 `stapler staple` 票据下载、在带 quarantine 属性的干净 macOS 用户或虚拟机上双击 DMG 后 Gatekeeper 直接放行，以及在 Intel Mac 与 Apple Silicon（含 Rosetta）上分别实跑正式分发产物。这些步骤需要有效的 Apple Developer Program 证书与公证凭据（以及受保护的 `release` Environment secrets），无凭据环境绝不能写成已通过。源码 `go test` 与 dry-run 通过不代表公证产物已通过 Gatekeeper。
+- **不可验证（当前环境不具备条件）**：真实 `Developer ID Application` 证书签名后的 Apple 公证服务提交、真实 `stapler staple` 票据下载、在带 quarantine 属性的干净 macOS 用户或虚拟机上双击 DMG 后 Gatekeeper 直接放行，以及在 Intel Mac 与 Apple Silicon（含 Rosetta）上分别实跑正式分发产物。**2026-12-26 复核**：本机所有用户钥匙串与 `/Library/Keychains/System.keychain` 的 `security find-identity -v -p codesigning` 均返回 **0 valid identities**（先前钥匙串中的 Developer ID Application 身份当前已不可用），`security find-generic-password -s com.apple.gke.notary.tool` 无记录，无 `AuthKey_*.p8` 或 `~/.appstoreconnect/private_keys`，GitHub `release` Environment API 返回 404。这些步骤需要有效的 Apple Developer Program 证书与公证凭据（以及受保护的 `release` Environment secrets），无凭据环境绝不能写成已通过（凭据到位后的逐步演练命令见上文 Runbook）。源码 `go test` 与 dry-run 通过不代表公证产物已通过 Gatekeeper。
 - **非目标**：Windows 安装包/签名、Mac App Store 沙盒打包上传、像素级自定义 DMG 背景布局与 `.DS_Store` 定位（不依赖 Python/`osascript`）。自动更新已由显式 opt-in 的独立包 `github.com/amuluze/kite/update` 提供（不进 `ui` 依赖闭包，`kite build` 不默认捆绑），详见 [自动更新](/docs/updating/)。

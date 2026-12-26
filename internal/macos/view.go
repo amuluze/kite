@@ -64,6 +64,7 @@ func registerViewClass() {
 		method("isAccessibilityElement", func(self id, _ objc.SEL) bool { return true }),
 		method("accessibilityRole", func(self id, _ objc.SEL) id { return viewAXRole(self) }),
 		method("accessibilityChildren", func(self id, _ objc.SEL) id { return viewAXChildren(self) }),
+		method("accessibilityFocusedUIElement", func(self id, _ objc.SEL) id { return viewAXFocusedElement(self) }),
 		method("accessibilityHitTest:", func(self id, _ objc.SEL, p NSPoint) id { return axHitTestElement(self, p) }),
 		method("draggingEntered:", func(self id, _ objc.SEL, sender id) uintptr { return nativeFilesDragMove(self, sender) }),
 		method("draggingUpdated:", func(self id, _ objc.SEL, sender id) uintptr { return nativeFilesDragMove(self, sender) }),
