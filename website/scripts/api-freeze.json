@@ -2003,6 +2003,10 @@
       "signature": "func ScrollXOffset()float64"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ScrollbarAutoHide",
+      "signature": "func ScrollbarAutoHide(on ...bool)*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.Selectable",
       "signature": "func Selectable(on ...bool)*Node"
     },

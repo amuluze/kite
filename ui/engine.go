@@ -85,6 +85,8 @@ type Engine struct {
 	clock                  *manualClock
 	transCtl               *transitionController
 	scrollMotion           *engineScrollMotion
+	pointerX, pointerY     float64
+	pointerInside          bool
 	heldMods               Modifiers
 	scrollDrag             *Node
 	scrollDragAxis         Direction
@@ -470,6 +472,9 @@ func (e *Engine) HandleMouseMove(x, y float64) {
 	}
 	e.DrainPosted()
 	e.ensureLayout()
+	e.pointerX, e.pointerY = x, y
+	e.pointerInside = true
+	e.revealScrollbarAtPoint(x, y)
 	if e.pointerCapture != nil {
 		capNode := e.pointerCapture
 		if capNode.detached || capNode.effectiveDisabled() || !nodeAttached(e.root, capNode) {
@@ -1982,6 +1987,7 @@ func (e *Engine) HandleMouseLeave() {
 	}
 	e.DrainPosted()
 	e.ensureLayout()
+	e.pointerInside = false
 	e.releasePointerCapture()
 	e.setHovered(nil)
 }

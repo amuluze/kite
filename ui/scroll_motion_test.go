@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"testing"
 	"time"
 )
@@ -280,5 +281,135 @@ func TestSmoothScrollRealClockPumpSettlesAndStops(t *testing.T) {
 	if s.ScrollOffset() != 150 || e.activeSmoothScrollCount() != 0 || e.smoothScrollPumpActive() {
 		t.Fatalf("real-clock smooth scroll did not settle/stop pump: offset=%v active=%d pump=%v",
 			s.ScrollOffset(), e.activeSmoothScrollCount(), e.smoothScrollPumpActive())
+	}
+}
+
+func TestScrollbarKeyboardRevealOnListAndTable(t *testing.T) {
+	const idle = 800 * time.Millisecond
+	rows := make([]string, 60)
+	for i := range rows {
+		rows[i] = "row-" + strconv.Itoa(i)
+	}
+	cols := []TableColumn[tableRowItem]{{Title: "A", Weight: 1, Value: func(r tableRowItem) string { return strconv.Itoa(r.ID) }}}
+	titems := make([]tableRowItem, 60)
+	for i := range titems {
+		titems[i] = tableRowItem{ID: i + 1, Name: "t", Score: i}
+	}
+	var ln, tn *Node
+	tt := NewTester(func() {
+		Column().Children(func() {
+			ln = List(rows, func(s string) string { return s }, func(r ListRow[string]) {
+				Text(r.Item()).Height(24)
+			}).RowHeight(24).Height(120).Width(200).Key("lst")
+			tn = Table(cols, titems, func(r tableRowItem) int { return r.ID }, NewSignal(-1)).RowHeight(24).Height(120).Width(240).Key("tbl")
+		})
+	}, 300, 280)
+	defer tt.Engine().Close()
+	e := tt.Engine()
+	tt.SetClock(time.Unix(4000, 0))
+	tt.Scene()
+
+	hideViaWheel := func(n *Node) {
+		b := n.Bounds()
+		e.HandleScrollDelta(b.X+10, b.Y+10, 0, 24)
+		tt.Advance(idle + 50*time.Millisecond)
+		if !scrollbarHidden(n) || scrollbarThumbPainted(tt, n, Vertical) {
+			t.Fatal("precondition failed: scrollbar not hidden after wheel + idle timeout")
+		}
+	}
+
+	// 1. Plain List keyboard End/Home reveals a hidden scrollbar and re-arms hide timer.
+	ln.RequestFocus()
+	hideViaWheel(ln)
+	tt.Press("End")
+	if scrollbarHidden(ln) || !scrollbarThumbPainted(tt, ln, Vertical) {
+		t.Fatal("keyboard End reveal did not wake hidden List scrollbar")
+	}
+	// Fresh idle timer was re-armed: still visible before deadline, hides after it.
+	tt.Advance(idle - 50*time.Millisecond)
+	if scrollbarHidden(ln) {
+		t.Fatal("keyboard reveal timer expired too early (was not re-armed)")
+	}
+	tt.Advance(100 * time.Millisecond)
+	if !scrollbarHidden(ln) {
+		t.Fatal("List scrollbar did not hide again after fresh idle window")
+	}
+	// Home scrolling back to top also reveals.
+	tt.Press("Home")
+	if scrollbarHidden(ln) || !scrollbarThumbPainted(tt, ln, Vertical) {
+		t.Fatal("keyboard Home reveal did not wake hidden List scrollbar")
+	}
+
+	// 2. Table inner List keyboard reveal shares the same listState path.
+	tList := innerListOf(tn)
+	if tList == nil {
+		t.Fatal("Table inner List missing")
+	}
+	tList.RequestFocus()
+	hideViaWheel(tList)
+	tt.Press("End")
+	if scrollbarHidden(tList) || !scrollbarThumbPainted(tt, tList, Vertical) {
+		t.Fatal("Table keyboard End reveal did not wake hidden scrollbar")
+	}
+}
+
+func TestScrollbarHoverRevealHoldAndLeaveHide(t *testing.T) {
+	const idle = 800 * time.Millisecond
+	var s *Node
+	tt := NewTester(func() {
+		s = Scroll().Width(140).Height(120).Children(func() { Column().Height(500) }).Key("hover-s")
+	}, 200, 160)
+	defer tt.Engine().Close()
+	e := tt.Engine()
+	tt.SetClock(time.Unix(5000, 0))
+	tt.Scene()
+
+	// Hide scrollbar via wheel + idle timeout.
+	scr := s.Bounds()
+	e.HandleScrollDelta(scr.X+20, scr.Y+20, 0, 40)
+	tt.Advance(idle + 50*time.Millisecond)
+	if !scrollbarHidden(s) || scrollbarThumbPainted(tt, s, Vertical) {
+		t.Fatal("scrollbar should be hidden after wheel idle timeout")
+	}
+
+	// Hover over track strip reveals without moving scroll offset.
+	g, ok := scrollbarGeometryFor(s, Vertical)
+	if !ok {
+		t.Fatal("missing scrollbar geometry for overflowing Scroll")
+	}
+	tx := g.track.X + g.track.W/2
+	ty := g.track.Y + g.track.H*0.4
+	offBefore := s.ScrollOffset()
+	e.HandleMouseMove(tx, ty)
+	if scrollbarHidden(s) || !scrollbarThumbPainted(tt, s, Vertical) {
+		t.Fatal("hovering hidden scrollbar track did not reveal it")
+	}
+	if s.ScrollOffset() != offBefore {
+		t.Fatalf("hover reveal changed scroll offset: %v -> %v", offBefore, s.ScrollOffset())
+	}
+
+	// Stationary pointer over track keeps bar visible past multiple idle windows.
+	tt.Advance(idle + 200*time.Millisecond)
+	if scrollbarHidden(s) {
+		t.Fatal("scrollbar hid while pointer remained parked over its track")
+	}
+
+	// Move pointer off the track (still inside viewport) -> hides after next idle window.
+	e.HandleMouseMove(scr.X+20, scr.Y+20)
+	tt.Advance(idle + 50*time.Millisecond)
+	if !scrollbarHidden(s) || scrollbarThumbPainted(tt, s, Vertical) {
+		t.Fatal("scrollbar did not hide after pointer left track and idle window elapsed")
+	}
+
+	// Hover track to reveal, then leave window entirely (HandleMouseLeave) -> hides after idle.
+	g, _ = scrollbarGeometryFor(s, Vertical)
+	e.HandleMouseMove(g.track.X+g.track.W/2, g.track.Y+g.track.H*0.3)
+	if scrollbarHidden(s) {
+		t.Fatal("expected track hover to re-reveal scrollbar")
+	}
+	e.HandleMouseLeave()
+	tt.Advance(idle + 50*time.Millisecond)
+	if !scrollbarHidden(s) {
+		t.Fatal("scrollbar stayed visible after pointer left window (pointerInside not cleared)")
 	}
 }
