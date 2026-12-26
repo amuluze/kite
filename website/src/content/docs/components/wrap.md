@@ -32,7 +32,7 @@ ui.Wrap(summary).FillWidth().MaxLines(2)
 
 - 每次布局/绘制按字号与字重独立计算换行；未做缓存，避免跨字号/宽度误用结果。
 - 只按 rune 与空格断行：暂不支持连字符、UAX #14 复杂断行或字距调整跨行。行数限制与省略符通过 `.MaxLines` 与 `.Ellipsis(symbol)` 链式配置（默认省略符 `…`，传空字符串恢复默认；自定义省略符同样经二分测宽保证最后一行不超出内容宽度，开启 `.Selectable()` 的 Wrap 仍映射并复制原始源文本）。
-- 链式调用 `.Selectable()`（默认 true，可传 false）开启只读拖选：支持跨换行拖选、双击选词、三击选全文、Shift+点击/方向键扩展选区，以及聚焦后的 `Cmd/Ctrl+A` 全选与 `Cmd/Ctrl+C` 复制（只复制选中文字，不改动源文本或信号）。选区高亮为 `Accent` 25% 透明并随文本换行分段绘制，`MaxLines` 截断后仅在可见行内选中和复制。开启 Selectable 的 Wrap 悬停显示 I 型光标，但不进入 Tab 焦点链；未开启 Selectable 时点击仍会穿透到外层可点击容器。
+- 链式调用 `.Selectable()`（默认 true，可传 false）开启只读拖选：支持跨换行拖选、双击选词、三击选全文、Shift+点击/方向键扩展选区，以及聚焦后的 `Cmd/Ctrl+A` 全选与 `Cmd/Ctrl+C` 复制（只复制选中文字，不改动源文本或信号）。选区高亮为 `Accent` 25% 透明并随文本换行分段绘制，`MaxLines` 截断后拖拽定位仅在可见行命中，`Cmd/Ctrl+A` 全选并复制全部源文本（与 `RichText` 一致）。开启 Selectable 的 Wrap 悬停显示 I 型光标，但不进入 Tab 焦点链；未开启 Selectable 时点击仍会穿透到外层可点击容器。
 - `Wrap` 与 `Text` 共用 `TextMeasurer`，macOS 后端由 CoreText 度量，Tester 使用确定性回退度量。
 
 ## API
