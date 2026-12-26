@@ -77,7 +77,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 | `Shift + Cmd + Z`、`Cmd/Ctrl + Y` | 重做文本编辑。 |
 | `Enter` | 调用 `.OnSubmit`（如果有），不插入换行。 |
 | `Tab` / `Shift+Tab` | 焦点在可聚焦控件（Button、TextInput、TextArea、Checkbox、Switch、Select、Tabs、Slider、ColorPicker、List、含可点击链接的 RichText 链接组）以及显式 `.Focusable()` 的自定义容器之间前后移动（List 整体一个停靠点，不逐行 Tab）；循环（ColorPicker 内部 Tab 先在子区域间切换，到末个子区域后离开控件）。 |
-| `Left` / `Right` / `Up` / `Down` / `Home` / `End`（RichText 链接组聚焦时） | 在当前 RichText 内的链接片段间移动焦点（方向键首尾不循环），当前链接绘制焦点框；再按 `Tab` 离开链接组到下一控件。 |
+| `Left` / `Right` / `Up` / `Down` / `Home` / `End`（RichText 链接组聚焦时） | 在当前 RichText 内的链接片段间移动焦点（方向键首尾不循环），当前链接绘制焦点框；再按 `Tab` 离开链接组到下一控件。若该 RichText 开启 `.Selectable()` 且已有非空文本选区（或按住 Shift，`Left`/`Right`/`Home`/`End`），则优先调整文本选区（`Up`/`Down` 未绑定文本选区时仍切换链接）。 |
 | `Enter` / 空格（RichText 链接组聚焦时） | 激活当前链接片段（执行 `OnClick`，否则经 URL 处理器打开 `Span.URL`）。 |
 | `Escape` | 输入框失焦。 |
 | 点击空白区域 | 清除焦点。 |
@@ -108,7 +108,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
   - `Tree` / `TreeMulti`：默认使用 `label(item)` 文本（不含缩进空格）；`.CopyText(func(T) string)` 接收业务类型 `T`（外层 Tree 节点上的调用会自动包装内层可见行结构）。
   - `List`：元素底层类型为 `string` 时默认直接复制字符串本身；非字符串 `List` 未调用 `.CopyText` 时**不提供行复制**（不会把结构体 `fmt.Sprint` 写入剪贴板）。
   - 给 `.CopyText` 传 `nil` 恢复上述默认；传非 `func(T) string` 的错误类型会被忽略且不 panic。
-- **让位规则（不抢文本复制）**：焦点是 `TextInput`/`TextArea` 时由文本控件处理自身 `Cmd/Ctrl+C` 与 `MenuActionCopy`（含密码框禁用策略）；焦点是有非空文本选区的 `.Selectable()` 静态 `Text`/`Wrap` 时由静态文本选区优先复制。
+- **让位规则（不抢文本复制）**：焦点是 `TextInput`/`TextArea` 时由文本控件处理自身 `Cmd/Ctrl+C` 与 `MenuActionCopy`（含密码框禁用策略）；焦点是有非空文本选区的 `.Selectable()` `Text`/`Wrap`/`RichText` 时由该文本选区优先复制（`MenuActionCopy` 同样遵循）。
 - **禁用与可用条件**：容器自身或焦点祖先链上有 `effectiveDisabled()`、内部选区为空或未挂载 `Clipboard` 时，不执行复制且 `CanPerformMenuAction(MenuActionCopy)` 返回 `false`。多选容器在焦点下可用 `Cmd/Ctrl+A`、`MenuActionSelectAll` 全选当前可见项；单选容器（`List` 默认、`Table`、`Tree`）的 `MenuActionSelectAll` 保持不可用（返回 `false`）。
 - **右键不改变选区**：右键点击（或 Ctrl+click）不会自动选中或聚焦落点行，`HandleMouseDown` 的非左键按下仍被忽略。因此 `ContextMenu` 里带 `MenuActionCopy` 的项作用于**当前已有选区**；若希望右键即改选区，请用自定义 `OnClick` 菜单项自行读写选中信号。
 
@@ -194,7 +194,7 @@ ui.Slider(volume, 0, 100).Key("volume").FillWidth()
 
 ## 静态文本只读选择
 
-默认 `Text` 与 `Wrap` 的点击会穿透给外层可点击容器。链式加上 `.Selectable()` 后开启只读选择：单击放锚点、按住拖动选字、双击选词、三击全选该控件文本；按住 `Shift` 点击从锚点扩展到新位置。点击选中的静态文本获得焦点但不进入 Tab 焦点链，随后可用 `Left`/`Right`/`Home`/`End`（Shift 扩展）移动或调整选区、`Cmd/Ctrl+A` 全选、`Cmd/Ctrl+C` 复制到剪贴板、`Escape` 清除选区并失焦。源文本与绑定信号不会被修改，Cut 和普通字符输入被忽略；禁用或 `Selectable(false)` 时不响应选择（`Selectable(false)` 同时清除已有选区与焦点）。
+默认 `Text` 与 `Wrap` 的点击会穿透给外层可点击容器。链式加上 `.Selectable()` 后开启只读选择（同样适用于 `RichText`，跨 Span 规则与链接共存细节见 [RichText 组件页](/components/rich-text/)）：单击放锚点、按住拖动选字、双击选词、三击全选该控件文本；按住 `Shift` 点击从锚点扩展到新位置。点击选中的文本获得焦点（无链接时同 Text/Wrap 不进入 Tab 焦点链；含链接的 RichText 仍按链接组参与 Tab），随后可用 `Left`/`Right`/`Home`/`End`（Shift 扩展）移动或调整选区、`Cmd/Ctrl+A` 全选、`Cmd/Ctrl+C` 复制到剪贴板、`Escape` 清除选区并失焦。源文本与绑定信号不会被修改，Cut 和普通字符输入被忽略；禁用或 `Selectable(false)` 时不响应选择（`Selectable(false)` 同时清除已有选区与焦点）。
 
 ## 文件拖放到节点（OnDropFiles）
 
@@ -233,8 +233,8 @@ ui.Column().Width(360).Height(120).Border(1, ui.ThemeBorder).Pad(12).
 
 原生 `KiteView` 在 `mouseMoved:`、`mouseDragged:` 与 `mouseExited:` 中根据 `Engine.CursorKindAt(x, y)` 自动切换 AppKit `NSCursor`：
 
-- **I 型光标（`CursorIBeam`）**：悬停在启用的 `TextInput`、`TextArea` 或开启 `.Selectable()` 的 `Text`/`Wrap` 上；正在拖动选择文本时即使指针移出输入框仍保持 I 型光标。
-- **手型光标（`CursorPointingHand`）**：悬停在 `RichText` 中可点击的链接 Span 文字上（普通文本片段或禁用的链接仍为箭头）。普通按钮按 macOS 习惯保持箭头，不改成手型。
+- **I 型光标（`CursorIBeam`）**：悬停在启用的 `TextInput`、`TextArea` 或开启 `.Selectable()` 的 `Text`/`Wrap`/`RichText`（非链接区域）上；正在拖动选择文本时即使指针移出输入框仍保持 I 型光标。
+- **手型光标（`CursorPointingHand`）**：悬停在 `RichText` 中可点击的链接 Span 文字上（非链接片段未开启 `.Selectable()` 或链接禁用时不变成手型，前者开启 `.Selectable()` 后为 I 型光标）。普通按钮按 macOS 习惯保持箭头，不改成手型。
 - **箭头（`CursorArrow`）**：其余区域（含禁用输入框、空白、按钮、复选框、滑块等）。指针移出视图时恢复箭头光标。
 
 自定义后端或不支持光标切换的平台可忽略该信息；`Engine.CursorKindAt` 是纯几何查询，无窗口测试中可直接断言。

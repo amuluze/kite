@@ -22,6 +22,12 @@ func (e *Engine) PerformMenuAction(action MenuAction) bool {
 	if n != nil && n.kind != kindTextInput && n.kind != kindTextArea {
 		switch action {
 		case MenuActionCopy:
+			if e.clipboard != nil {
+				if _, ok := e.focusedNonTextTextSel(); ok {
+					e.HandleKey(KeyEvent{Text: "c", Mods: ModCmd})
+					return true
+				}
+			}
 			return e.copyFocusedDataSelection()
 		case MenuActionSelectAll:
 			if ls := e.focusedDataCopyList(); ls != nil {
@@ -82,6 +88,9 @@ func (e *Engine) CanPerformMenuAction(action MenuAction) bool {
 		case MenuActionCopy:
 			if e.clipboard == nil {
 				return false
+			}
+			if _, ok := e.focusedNonTextTextSel(); ok {
+				return true
 			}
 			ls := e.focusedDataCopyList()
 			if ls == nil {

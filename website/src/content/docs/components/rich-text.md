@@ -1,9 +1,9 @@
 ---
 title: "RichText 富文本"
-description: "多段样式行内混排文本：同一行内混合字号、字重与颜色/主题色令牌，自动换行并支持 MaxLines。"
+description: "多段样式行内混排文本：同一行内混合字号、字重与颜色/主题色令牌，自动换行、MaxLines 与 .Selectable() 跨片段拖选复制。"
 ---
 
-`RichText(spans...)` 创建一段由多个 `Span` 组成的富文本块：多个样式不同的行内片段排在同一行并按共同基线对齐，内容超宽时按单词空格或 CJK 字符边界换行，显式 `\n` 强制换行并保留空行。
+`RichText(spans...)` 创建一段由多个 `Span` 组成的富文本块：多个样式不同的行内片段排在同一行并按共同基线对齐，内容超宽时按单词空格或 CJK 字符边界换行，显式 `\n` 强制换行并保留空行。链式 `.Selectable()` 可开启跨 Span 只读拖选与剪贴板复制（与链接点击/键盘链接导航共存，规则见下文「边界」小节）。
 
 [页面 API 源码（ui/rich_text.go）](https://github.com/amuluze/kite/blob/main/ui/rich_text.go)
 
@@ -41,7 +41,7 @@ ui.RichText(
 
 ## 动态更新与行数限制
 
-- `SetSpans(spans...)` 替换整组片段并触发重测与重排，调用时会拷贝切片（修改原切片不会影响节点）。
+- `SetSpans(spans...)` 替换整组片段并触发重测与重排，调用时会拷贝切片（修改原切片不会影响节点）；若开启过 `.Selectable()`，替换片段会同时清空原有文本选区（`roSel` 归零）。
 - `.MaxLines(n, ellipsis...)` 同样支持 RichText：限制最大行数时自然高度同步封顶，最后一行以 `…` 结尾并在混合样式片段间逐字收缩以保证 `…` 不超出内容宽度（`MaxLines(n, false)` 不加省略号硬裁剪，`MaxLines(0)` 取消限制）。原始 `spans` 不会被修改。
 
 ## 颜色与主题
@@ -51,10 +51,13 @@ ui.RichText(
 
 ## 边界
 
-- 暂不支持行内图片或图标、字符级上下标或背景高亮块、段落两端对齐（justify），以及鼠标选择静态富文本片段（当前边界）。
+- 暂不支持行内图片或图标、字符级上下标、段落两端对齐（justify）以及跨多个独立 RichText 控件的连续选区；`.Selectable()` 开启后的选区高亮是内置的选择着色（非任意背景高亮块样式），只读不写回 `spans`。
+- **只读拖选与复制（`.Selectable()`）**：在 `RichText` 上链式 `.Selectable()`（或 `.Selectable(true)`）开启只读选择，支持单击放锚点、按住拖动选区（**可跨不同样式 Span 与软换行边界**）、Shift+点击扩选、双击选词、三击全选。高亮使用主题 `Accent` 25% 透明色绘制在字形下方，非链接区域悬停为 I 型光标（链接文字上仍为手型光标）。
+  - **复制内容**：按源片段拼接后的纯文本 rune 序列取 `[start, end)` 区间（段落换行 `\n` 与软换行处被省略排版的空格在源序列中保留，跨段复制保留换行符，跨软换行复制保留词间空格；`…` 省略符本身不进高亮也不进源文本）。`Cmd/Ctrl+A` 全选全部源文本（与 `Wrap` 行为一致），`Cmd/Ctrl+C` 或 `MenuActionCopy` 复制当前选区，`Left`/`Right`/`Home`/`End`（含 Shift）调整文本选区，`Escape` 清除文本选区（无链接的 RichText 同时取消焦点）。`SetSpans` 或 `Selectable(false)` 清空选区。
+  - **与链接点击/键盘共存**：普通单击链接（未拖出非空文本选区）仍在释放时正常触发 `OnClick` 或 `URL` 打开（含 `SetURLOpener`），**即使按下位置就在链接文字上，只要拖出了非空选区就视为选择而不触发链接**并取消链接按压浅底。含链接的 RichText 开启 `.Selectable()` 后仍保持链接组 Tab 焦点：当文本选区为空且未按 Shift 时，`Left`/`Right`/`Home`/`End` 继续在链接间移动焦点、`Enter`/空格激活链接；一旦按住 Shift 或已有非空文本选区，方向键/`Home`/`End` 优先调整文本选区。开启 `.Selectable()` 后点击非链接文本区域用于落锚点与选择，不再触发外层或自身的 `OnClick`（未开启 `.Selectable()` 时保持原有链接/非链接点击与 `OnClick` 行为不变）。`List` 行内的 RichText 在有非空文本选区时，`Cmd+C`/`MenuActionCopy` 优先复制 RichText 文本选区而非整行文本。
 - 下划线与删除线通过 `Span.Underline` / `Span.Strikethrough` 独立控制，绘制在每个运行片段的精确宽度上并与节点 `OpClip` 一致；链接片段下划线与手动下划线不会重复绘制两条。`MaxLines` 截断时省略符默认是 `…`，可用 `.Ellipsis(symbol)` 自定义（如 `.Ellipsis("...")`），省略符自身不带链接点击属性。
 - **行内链接交互与键盘激活**：鼠标左键点击在按下与释放落在同一链接片段可见矩形内时触发。含链接的 RichText 作为一个焦点组参与 Tab 焦点链（`Tab`/`Shift+Tab` 进出组，组内链接不逐个占用 Tab 停靠点）；组内按 `Left`/`Right`/`Up`/`Down` 前后切换链接片段（首尾不循环），`Home`/`End` 跳至首尾链接，当前链接各运行行绘制 `Focus` 焦点框；按 `Enter` 或空格激活当前链接（按住重复键忽略），无 `OnClick` 的 `URL` 链接默认经 `Engine.SetURLOpener` 注册的处理器打开。原生指针移入链接区域自动切换为手型光标（PointingHand）。链接片段与相邻非链接或不同回调片段不会合并；省略号 `…` 本身不作为链接目标。
-- **点击不冒泡**：点击链接片段只触发该链接回调，不修改焦点，也不会触发外层容器或节点自身的 `OnClick`。若 RichText 节点自身挂了 `.OnClick(...)`，点击非链接片段会走节点 `OnClick`；否则非链接区域点击只清空键盘焦点，不向外层容器冒泡。禁用 RichText 时链接不响应点击，下划线与文字一同按禁用色绘制。
+- **点击不冒泡**：点击链接片段只触发该链接回调，不会触发外层容器或节点自身的 `OnClick`（开启 `.Selectable()` 且发生拖选时链接不触发，焦点留在 RichText 上）。未开启 `.Selectable()` 时，若 RichText 节点自身挂了 `.OnClick(...)`，点击非链接片段会走节点 `OnClick`；否则非链接区域点击只清空键盘焦点，不向外层容器冒泡。禁用 RichText 时链接与文本选择均不响应，下划线与文字一同按禁用色绘制。
 - `Span.Color` 仅接受 `nil`、`ui.Color` 或 `ui.ThemeColor`；如需响应式切换整组片段或颜色值，可在事件或响应式绑定中调用 `SetSpans` 更新。
 
 ## API
@@ -67,6 +70,7 @@ ui.RichText(
 | URLLinkSpan | `func URLLinkSpan(text, url string) Span` | 便捷 URL 链接 Span（`ThemeAccent` 颜色加 `URL`，点击默认通过 URL 处理器打开）。 |
 | SetSpans | `func (n *Node) SetSpans(spans ...Span) *Node` | 原地替换 RichText 的片段列表并触发重测重排；非 RichText 节点忽略。 |
 | MaxLines | `func (n *Node) MaxLines(lines int, ellipsis ...bool) *Node` | 限制最大行数并在超出行数时追加 `…`（RichText、Wrap、Text 通用）。 |
+| Selectable | `func (n *Node) Selectable(on ...bool) *Node` | 开启/关闭只读拖选与复制（默认 true）：作用于 Text、Wrap 与 RichText（RichText 跨 Span 选区与链接共存规则见上文）。 |
 
 ## 相关组件
 

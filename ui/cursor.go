@@ -49,6 +49,9 @@ func (e *Engine) CursorKindAt(x, y float64) CursorKind {
 		if e.richLinkSpanAtPoint(n, x, y) >= 0 {
 			return CursorPointingHand
 		}
+		if n.textSelectable {
+			return CursorIBeam
+		}
 	}
 	return CursorArrow
 }

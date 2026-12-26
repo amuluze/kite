@@ -30,6 +30,27 @@ func (e *Engine) WriteClipboardText(text string) bool {
 	return true
 }
 
+// focusedNonTextTextSel returns the focused selectable static Text/Wrap or
+// RichText node (and its normalized non-empty rune selection bounds) when that
+// text widget itself owns a non-empty text selection.
+func (e *Engine) focusedNonTextTextSel() (*Node, bool) {
+	if e == nil || e.focused == nil || e.focused.effectiveDisabled() {
+		return nil, false
+	}
+	n := e.focused
+	if !n.textSelectable || (n.kind != kindText && n.kind != kindWrap && n.kind != kindRichText) {
+		return nil, false
+	}
+	total := len([]rune(n.text))
+	if n.kind == kindRichText {
+		total = len(richSourceRunes(n))
+	}
+	if a, b := n.staticSelBounds(total); a < b {
+		return n, true
+	}
+	return n, false
+}
+
 // focusedDataCopyList returns the nearest virtualized List controller that owns
 // row selection for the current focus target, without stealing focus from text
 // inputs or labels that currently own a text selection.
@@ -41,10 +62,8 @@ func (e *Engine) focusedDataCopyList() listBridge {
 	if n.kind == kindTextInput || n.kind == kindTextArea || n.effectiveDisabled() {
 		return nil
 	}
-	if (n.kind == kindText || n.kind == kindWrap) && n.textSelectable {
-		if a, b := n.staticSelBounds(len([]rune(n.text))); a < b {
-			return nil
-		}
+	if _, ok := e.focusedNonTextTextSel(); ok {
+		return nil
 	}
 	for p := n; p != nil; p = p.parent {
 		if p.effectiveDisabled() {

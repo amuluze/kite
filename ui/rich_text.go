@@ -136,6 +136,7 @@ type richItem struct {
 	color     any
 	width     float64
 	spanIdx   int
+	srcIdx    int
 	underline bool
 	strike    bool
 }
@@ -147,6 +148,7 @@ type richRun struct {
 	color     any
 	width     float64
 	spanIdx   int
+	srcStart  int // source rune offset in concatenated spans, or -1 for ellipsis glyph
 	underline bool
 	strike    bool
 }
@@ -184,7 +186,11 @@ func (n *Node) SetSpans(spans ...Span) *Node {
 		return n
 	}
 	n.spans = append([]Span(nil), spans...)
+	n.roSelA, n.roSelB = 0, 0
 	if n.engine != nil {
+		if n.engine.roSelDrag == n {
+			n.engine.roSelDrag = nil
+		}
 		n.engine.layoutNodeChanged(n, true)
 	} else {
 		n.layoutDirty = true
@@ -212,16 +218,19 @@ func (e *Engine) richParagraphs(n *Node) [][]richItem {
 	defSize := n.baseFontSize()
 	var paras [][]richItem
 	var cur []richItem
+	srcPos := 0
 	for si, sp := range n.spans {
 		sz, wt := richSpanFont(sp, defSize)
 		for _, r := range sp.Text {
 			if r == '\n' {
 				paras = append(paras, cur)
 				cur = nil
+				srcPos++
 				continue
 			}
 			m := e.measureTextMode(string(r), sz, wt, n.st.Monospace)
-			cur = append(cur, richItem{r: r, size: sz, weight: wt, color: sp.Color, width: m.Width, spanIdx: si, underline: sp.Underline, strike: sp.Strikethrough})
+			cur = append(cur, richItem{r: r, size: sz, weight: wt, color: sp.Color, width: m.Width, spanIdx: si, srcIdx: srcPos, underline: sp.Underline, strike: sp.Strikethrough})
+			srcPos++
 		}
 	}
 	paras = append(paras, cur)
@@ -263,7 +272,7 @@ func (e *Engine) makeRichLine(items []richItem, defSize float64, defWeight FontW
 		m := e.measureTextMode("x", items[i].size, items[i].weight, mono)
 		line.runs = append(line.runs, richRun{
 			text: text, size: items[i].size, weight: items[i].weight, color: items[i].color, width: w, spanIdx: items[i].spanIdx,
-			underline: items[i].underline, strike: items[i].strike,
+			srcStart: items[i].srcIdx, underline: items[i].underline, strike: items[i].strike,
 		})
 		line.width += w
 		if m.Ascent > line.ascent {
@@ -362,7 +371,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 		mark := n.ellipsisMarker()
 		ellWidth := e.measureTextMode(mark, ellSize, ellWeight, mono).Width
 		if maxW <= 0 || last.width+ellWidth <= maxW {
-			last.runs = append(last.runs, richRun{text: mark, size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1})
+			last.runs = append(last.runs, richRun{text: mark, size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1, srcStart: -1})
 		} else if ellWidth <= maxW {
 			// Trim trailing runes from the last line until "…" fits within maxW.
 			totalRunes := 0
@@ -389,7 +398,7 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 					last.width += r.width
 				}
 			}
-			last.runs = append(last.runs, richRun{text: mark, size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1})
+			last.runs = append(last.runs, richRun{text: mark, size: ellSize, weight: ellWeight, color: ellColor, width: ellWidth, spanIdx: -1, srcStart: -1})
 		}
 	}
 	last.width, last.ascent, last.descent = 0, 0, 0
@@ -425,6 +434,22 @@ func richRunColor(color any, n *Node, th *Theme) Color {
 	}
 }
 
+func (e *Engine) richLineGeometry(n *Node, cr Rect, line richLine, y float64) (x, baseline, lh float64) {
+	lh = line.ascent + line.descent
+	if lh <= 0 {
+		m := e.measureTextMode("x", n.baseFontSize(), WeightRegular, n.st.Monospace)
+		lh = m.Ascent + m.Descent
+	}
+	x = cr.X
+	switch n.st.TextAlign {
+	case TextCenter:
+		x += (cr.W - line.width) / 2
+	case TextEnd:
+		x += cr.W - line.width
+	}
+	return x, y + line.ascent, lh
+}
+
 // richPlacedRuns computes absolute positions for each painted run using the
 // exact same geometry shared by painting and link hit-testing.
 func (e *Engine) richPlacedRuns(n *Node, cr Rect) []richPlacedRun {
@@ -432,19 +457,7 @@ func (e *Engine) richPlacedRuns(n *Node, cr Rect) []richPlacedRun {
 	var placed []richPlacedRun
 	y := cr.Y
 	for _, line := range lines {
-		lh := line.ascent + line.descent
-		if lh <= 0 {
-			m := e.measureTextMode("x", n.baseFontSize(), WeightRegular, n.st.Monospace)
-			lh = m.Ascent + m.Descent
-		}
-		x := cr.X
-		switch n.st.TextAlign {
-		case TextCenter:
-			x += (cr.W - line.width) / 2
-		case TextEnd:
-			x += cr.W - line.width
-		}
-		baseline := y + line.ascent
+		x, baseline, lh := e.richLineGeometry(n, cr, line, y)
 		for _, run := range line.runs {
 			placed = append(placed, richPlacedRun{run: run, x: x, top: y, baseline: baseline, h: lh})
 			x += run.width
@@ -484,6 +497,7 @@ func (e *Engine) paintRichText(n *Node, s *Scene) {
 	th := n.resolvedTheme()
 	placed := e.richPlacedRuns(n, cr)
 	s.Ops = append(s.Ops, Op{Kind: OpClip, Rect: cr})
+	e.paintRichSelection(n, s)
 	for _, pr := range placed {
 		run := pr.run
 		col := richRunColor(run.color, n, th)
@@ -521,7 +535,7 @@ func (e *Engine) paintRichText(n *Node, s *Scene) {
 			})
 		}
 	}
-	if n.focused && !n.effectiveDisabled() {
+	if n.focused && !n.effectiveDisabled() && (!n.textSelectable || (n.linkFocusIdx >= 0 && n.roSelA == n.roSelB)) {
 		if idx, ok := n.activeLinkSpan(); ok {
 			for _, pr := range placed {
 				if pr.run.spanIdx == idx && pr.run.width > 0 {
