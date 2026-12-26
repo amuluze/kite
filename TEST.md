@@ -14,7 +14,7 @@
 |-------------|------|
 | `website/src/content/docs/`（指南、组件页）与可选 `.specs/domain/` | 对外行为、边界与使用契约的文字说明（Domain Spec 为可选长期不变量目录） |
 | `AGENTS.md`、`website/README.md` | 开发/测试/门禁命令与执行目录登记 |
-| `.github/workflows/ci.yml` | CI 实际执行矩阵（`go` 在 `macos-15-intel` 跑原生 x86_64 测试并交叉编译 arm64，`docs` 在 `ubuntu-latest` 跑纯 Go 对账与 Starlight 构建） |
+| `.github/workflows/ci.yml` | CI 实际执行矩阵（必需 `go` 在 `macos-15-intel` 跑原生 x86_64 测试并交叉编译 arm64；非阻断 `go-arm64` 在 `macos-latest` 跑原生 arm64 测试与竞态测试；必需 `docs` 在 `ubuntu-latest` 跑纯 Go 对账与 Starlight 构建） |
 | `website/scripts/` 门禁与自测 | 文档结构、链接/锚点与 `go doc` 签名/字段契约的自动核对 |
 
 规范性用语（必须 / 应 / 可以）见 `DOCUMENT.md` §0.2；验证结果四态见本文 §8.1。
@@ -41,7 +41,7 @@ Kite 全仓统一使用以下命令（不引入 Vitest、数据库迁移或服�
 |----|------|----------|
 | 格式与静态检查 | `gofmt -l .`（改动文件无输出）；`CGO_ENABLED=0 go vet ./...` | 仓库根目录 |
 | Go 单元 / 无窗口 UI 测试 | `CGO_ENABLED=0 go test ./...`；按包缩小用 `CGO_ENABLED=0 go test ./ui` 或 `-run <TestName>` | 仓库根目录 |
-| 竞态验证 | `CGO_ENABLED=0 go test -race ./ui ./update`（涉及 `Post`/并发队列时） | 仓库根目录 |
+| 竞态验证 | `CGO_ENABLED=0 go test -race ./ui ./update ./apps/repolens/internal/appui`（与 CI `go` job 竞态步骤一致） | 仓库根目录 |
 | Go 构建 | `CGO_ENABLED=0 go build ./...` | 仓库根目录 |
 | 无 cgo 产物确认 | `CGO_ENABLED=0 go build -o /tmp/kite-counter ./examples/counter && go version -m /tmp/kite-counter \| grep CGO_ENABLED` | 仓库根目录 |
 | 文档门禁（含文档契约测试） | `npm run doc:check`（等价于 `npm run check` + 构建 + 自测 + 源级与产物链接扫描） | `website/` |
@@ -75,9 +75,10 @@ CI 通过标准以 `CGO_ENABLED=0` 构建与测试退出码为准；`purego/inte
 
 ### 2.2 CI 基线
 
-Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用官方标签 `macos-15-intel`；`docs` 用 `ubuntu-latest`）。选择 Intel macOS runner 的原因：2026-12-23 两个独立 workflow 的 `macos-latest`（arm64）job 均在 15m1s 后以 GitHub 注释 `The job was not acquired by Runner of type hosted even after multiple attempts` 被取消（0 步骤执行）。改用 Intel 池原生执行 x86_64 AppKit/purego 测试并在同一 job 交叉编译 `darwin/arm64`，避免 arm64 池排队阻塞门禁；arm64 本机测试在开发机执行，arm64 原生 CI job 在托管容量恢复后按路线图恢复：
+Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-intel`；非阻断 `go-arm64` 用 `macos-latest`（arm64）；必需 `docs` 用 `ubuntu-latest`）。必需门禁保留 Intel macOS runner 的原因：2026-12-23 两个独立 workflow 的 `macos-latest`（arm64）job 均在 15m1s 后以 GitHub 注释 `The job was not acquired by Runner of type hosted even after multiple attempts` 被取消（0 步骤执行），为避免 arm64 池排队阻塞合并与打 tag，必需门禁在 Intel 池原生执行 x86_64 AppKit/purego 测试并交叉编译 `darwin/arm64`；同时提供**非阻断**原生 arm64 job（`continue-on-error: true`、`timeout-minutes: 20`），既能在 arm64 runner 可用时给出真实 Apple Silicon 运行与竞态信号，又保证 arm64 容量波动绝不阻塞分支保护：
 
-- `go` job：checkout、`setup-go`（`go-version: '1.25'` + `check-latest: true` 解析最新 Go 1.25.x 补丁版；`go.mod` 保持 `go 1.25.0` 最低版本声明不抬高下游门槛）后执行 gofmt 检查、无 `import "C"` 扫描、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui ./update`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
+- `go` job（必需）：checkout、`setup-go`（`go-version: '1.25'` + `check-latest: true` 解析最新 Go 1.25.x 补丁版；`go.mod` 保持 `go 1.25.0` 最低版本声明不抬高下游门槛）后执行 gofmt 检查、无 `import "C"` 扫描、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui ./update ./apps/repolens/internal/appui`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
+- `go-arm64` job（非阻断）：`macos-latest`、`continue-on-error: true`、`timeout-minutes: 20`；`uname -s`/`uname -m` 校验 Darwin/arm64 后执行 `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go test ./... -count=1` 与 `CGO_ENABLED=0 go test -race ./ui ./update ./apps/repolens/internal/appui`（不纳入分支保护必需检查）。
 - `docs` job：checkout、`setup-go`（供 `go doc` 对账使用）、`setup-node`（Node 22）、`setup-bun`（1.4.2）后，在 `website/` 执行 `bun install --frozen-lockfile`（锁定 `bun.lock`，与 Dockerfile 一致）与 `bun run doc:check`。
 - `main` 分支保护要求通过 PR 且 `go`、`docs` 两个必需 status check 成功（strict 要求分支最新；0 审批人数；`enforce_admins=false` 保留管理员紧急绕过）；远端检查未成功不得合并后打正式 tag。
 
@@ -95,7 +96,7 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用官方标签 `macos-1
 |------|-----------------|------------|
 | 纯文案 / 格式 / 注释（不改行为） | 文档门禁 `cd website && npm run doc:check`（含签名对账与链接检查） | 浏览器目视检查排版与表格渲染 |
 | 文档站脚本 / 门禁规则变更 | 在 `website/scripts/*.test.mjs` 补正例与可复现反例，跑 `node --test scripts/*.test.mjs` 与完整 `npm run doc:check` | 在临时分支构造真实反例确认 CI 失败 |
-| `ui` 响应式、Memo、绑定、Batch、Post | 同包单元测试（含相等值不触发、teardown/泄漏、跨线程投递与 Close 边界） | 竞态测试 `CGO_ENABLED=0 go test -race ./ui ./update` |
+| `ui` 响应式、Memo、绑定、Batch、Post | 同包单元测试（含相等值不触发、teardown/泄漏、跨线程投递与 Close 边界） | 竞态测试 `CGO_ENABLED=0 go test -race ./ui ./update ./apps/repolens/internal/appui` |
 | `ui` 布局、尺寸、滚动、文本度量/换行/省略 | `ui` 测试断言 `Bounds()`、场景 `Op` 列表与偏移夹取 | 原生 CoreText 度量测试与像素/裁剪测试（`internal/macos` 或既有绘制测试） |
 | 组件交互、键盘、焦点、指针拖拽、禁用、IME、菜单路由 | 用 `ui.NewTester` 或 `Engine` 写确定性行为测试（覆盖正常 + 边界/禁用/移出树路径） | 原生 `NSMenu`/菜单校验、主线程事件冒烟测试 |
 | 公开 API 签名、导出符号或 struct 字段变更 | 受影响包 `go test` + 同步 `api.mdx` / 组件页 `## API`，有意 minor 增量时运行 `cd website && node scripts/check-docs.mjs --update-api-freeze` 更新冻结基线，再跑 `npm run doc:check`（`go doc` 对账 + G8 冻结基线） | 检查示例代码块是否仍编译合理、根 `README.md` 摘要是否同步 |
@@ -139,7 +140,7 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用官方标签 `macos-1
 
 - 使用标准库 `testing`；表驱动用 `t.Run` 子测试；资源清理用 `t.Cleanup` 或 `defer`。
 - `ui` 包测试保持平台无关：不 import `internal/macos`、不调用 AppKit；跨线程投递测试用 `ui.Post` + `DrainPosted`/`Tester.Pump` 并覆盖关闭后投递返回 false 的语义。
-- 有 goroutine 并发的测试（`Post` 多生产者 FIFO、跨线程唤醒）在本地或专项验证中补 `CGO_ENABLED=0 go test -race ./ui ./update`。
+- 有 goroutine 并发的测试（`Post` 多生产者 FIFO、跨线程唤醒、后台任务投递回 UI）在本地或专项验证中补 `CGO_ENABLED=0 go test -race ./ui ./update ./apps/repolens/internal/appui`。
 - 测试辅助函数放在 `*_test.go` 内，不导出生产 API；禁止为测试给生产代码加特殊分支（既有公开 `Tester`/`Engine` 测试接口除外）。
 - 涉及 `Show`/`Each` 动态分支的测试应断言旧分支绑定被释放（信号变化不再触发已移除子树的副作用），避免泄漏回归。
 
@@ -228,7 +229,7 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用官方标签 `macos-1
 - [ ] 创建的资源（`Engine`、临时目录、子进程）已用 `Cleanup`/`defer`/`finally` 释放。
 - [ ] 失败断言信息足够定位（显示实际值与期望值）。
 - [ ] 若新增门禁规则，已在 `website/scripts/*.test.mjs` 配齐反例自测且不修改真实仓库。
-- [ ] 命令写明了工作目录，且在目标目录和对应 CI job（`go` 为 `macos-15-intel` 并交叉编译 arm64，`docs` 为 `ubuntu-latest`）环境中成立。
+- [ ] 命令写明了工作目录，且在目标目录和对应 CI job（必需 `go` 为 `macos-15-intel` 并交叉编译 arm64，非阻断 `go-arm64` 为 `macos-latest` arm64，必需 `docs` 为 `ubuntu-latest`）环境中成立。
 
 评审时必须检查：
 
@@ -244,7 +245,7 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（`go` 用官方标签 `macos-1
 |------|--------------------|
 | Go 全部单元/无窗口测试 | 根目录：`CGO_ENABLED=0 go test ./...` |
 | 指定包/指定测试快速回路 | 根目录：`CGO_ENABLED=0 go test ./ui -run TestName` |
-| 响应式并发竞态检查 | 根目录：`CGO_ENABLED=0 go test -race ./ui ./update` |
+| 响应式并发竞态检查 | 根目录：`CGO_ENABLED=0 go test -race ./ui ./update ./apps/repolens/internal/appui` |
 | Go 静态检查与构建（无 cgo） | 根目录：`CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go build ./...` |
 | 打包 CLI 测试与帮助核对 | 根目录：`CGO_ENABLED=0 go test ./cmd/kite ./internal/bundle && go run ./cmd/kite build -h` |
 | 文档快速源级对账 | `website/`：`npm run check:docs` |

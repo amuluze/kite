@@ -266,7 +266,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 
 ## 当前边界
 
-- 仅桌面 macOS（arm64 本机开发验证；CI 在 `macos-15-intel` 原生执行 x86_64 测试并交叉编译 arm64，`CGO_ENABLED=0`）；其它平台编译为明确报错的桩。
+- 仅桌面 macOS（arm64 本机开发验证；CI 必需 `go` 在 `macos-15-intel` 原生执行 x86_64 测试并交叉编译 arm64，另有非阻断 `go-arm64` 在 `macos-latest` 原生执行 arm64 测试与竞态测试，均 `CGO_ENABLED=0`）；其它平台编译为明确报错的桩。
 - 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
 - `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行，`RichText` 支持多个 Span 行内混排字号、字重与颜色/主题令牌并跨片段换行；三者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），Text 与 Wrap 支持 `.Selectable()` 只读拖选与 `Cmd/Ctrl+C` 复制（RichText 支持 `LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 链接点击（默认经 `NSWorkspace openURL:` 打开 URL，可用 `Engine.SetURLOpener` 覆盖）但不支持拖选；支持 Tab 聚焦链接组并用方向键切换、Enter/Space 激活（含 URL 链接）；行内图片暂不支持）。
 - IME 预编辑/提交、`replacementRange` 精确替换（UTF-16 组合文本坐标空间）、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑、组合文本上下文查询（`attributedSubstring` 与 `selectedRange` 同下标空间）、鼠标点选字符索引（`characterIndexForPoint`）已接入；无障碍已提供语义快照并桥接原生 AppKit 无障碍树（角色、标签、值、启用状态、屏幕坐标与 Press/Increment/Decrement 动作，密码控件值以掩码暴露）；自动填充与完整 VoiceOver 实机交互覆盖（需在辅助功能权限环境验证）尚未完整实现。
