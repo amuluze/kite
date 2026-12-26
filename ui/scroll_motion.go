@@ -57,7 +57,7 @@ func (e *Engine) ensureScrollMotion() *engineScrollMotion {
 // the bars and hides them after ~800ms without further activity (active thumb
 // drags and pointers parked over the track keep them visible);
 // ScrollbarAutoHide(false) keeps them permanently visible. Non-Scroll nodes
-// ignore it. Included in the G8 stable API baseline (main G8 917).
+// ignore it. Included in the G8 stable API baseline.
 func (n *Node) ScrollbarAutoHide(on ...bool) *Node {
 	if n == nil || n.kind != kindScroll {
 		return n
@@ -82,8 +82,6 @@ func (n *Node) ScrollbarAutoHide(on ...bool) *Node {
 	return n
 }
 
-// Experimental: duration (220ms) and curve are part of the initial contract.
-//
 // ScrollToSmooth smoothly animates a vertical Scroll container's vertical
 // offset to target (clamped to [0, scrollMax]) over ~220ms with easeOutCubic,
 // easing from the current on-screen offset on mid-flight retargets. Unlike
@@ -101,8 +99,6 @@ func (n *Node) ScrollToSmooth(offset float64) *Node {
 	return n.startSmoothScrollAxis(Vertical, offset)
 }
 
-// Experimental: duration (220ms) and curve are part of the initial contract.
-//
 // ScrollToXSmooth smoothly animates the horizontal offset of a horizontal
 // Scroll container (dir == Horizontal) or horizontal Tabs strip. Vertical
 // Scroll containers and TextArea ignore it. Timing, Reduce Motion, momentum

@@ -3,7 +3,7 @@ title: "Scroll 滚动容器"
 description: "垂直与横向滚动容器；裁剪内容到视口，支持轴向路由滚轮、边界冒泡与贴底跟随。"
 ---
 
-`Scroll()` 返回垂直滚动容器，`HorizontalScroll()` 返回横向滚动容器。子元素分别按自然/固定高度从上到下或按自然/固定宽度从左到右排列并受 `Gap` 影响；主轴上的 `Fill` 尺寸退化为自然尺寸。垂直容器必须通过固定高度或 `.FillHeight()` 获得确定视口高度，横向容器通过固定宽度或 `.FillWidth()` 获得确定视口宽度；否则它会沿内容方向自然展开而没有滚动空间。超出视口的内容会被 `OpClip` / `OpUnclip` 裁剪，命中测试与 Tab 焦点也会跳过被裁剪区域。当某一轴内容溢出时，会在内容区右缘（垂直）或底缘（横向）提供叠加滚动条；它绘制在内容之上、不占布局尺寸，颜色来自当前主题 `Muted` 令牌，默认在滚动活动后闲置自动隐藏（可用 `.ScrollbarAutoHide(false)` 关闭）。需要平滑程序化滚动时使用 `.ScrollToSmooth` / `.ScrollToXSmooth`（`Experimental:`，尊重系统 Reduce Motion 设置）。
+`Scroll()` 返回垂直滚动容器，`HorizontalScroll()` 返回横向滚动容器。子元素分别按自然/固定高度从上到下或按自然/固定宽度从左到右排列并受 `Gap` 影响；主轴上的 `Fill` 尺寸退化为自然尺寸。垂直容器必须通过固定高度或 `.FillHeight()` 获得确定视口高度，横向容器通过固定宽度或 `.FillWidth()` 获得确定视口宽度；否则它会沿内容方向自然展开而没有滚动空间。超出视口的内容会被 `OpClip` / `OpUnclip` 裁剪，命中测试与 Tab 焦点也会跳过被裁剪区域。当某一轴内容溢出时，会在内容区右缘（垂直）或底缘（横向）提供叠加滚动条；它绘制在内容之上、不占布局尺寸，颜色来自当前主题 `Muted` 令牌，默认在滚动活动后闲置自动隐藏（可用 `.ScrollbarAutoHide(false)` 关闭）。需要平滑程序化滚动时使用 `.ScrollToSmooth` / `.ScrollToXSmooth`（G8 稳定方法，尊重系统 Reduce Motion 设置）。
 
 [页面 API 源码（ui/widgets.go）](https://github.com/amuluze/kite/blob/main/ui/widgets.go) · [布局实现（ui/layout.go）](https://github.com/amuluze/kite/blob/main/ui/layout.go)
 
@@ -67,11 +67,11 @@ ui.HorizontalScroll().Key("cards").Width(360).Height(120).Gap(12).Children(func(
 - 拖动滑块按比例移动对应滚动偏移；滑块长度按视口/内容比例计算，最小 24 pt（不超过轨道长度），拖动期间使用 `Muted` 62% 不透明度的高亮态。
 - 在轨道空白处按下会把滑块中心跳到该位置并进入拖动；松开后停止跟随指针。滚动条属于容器装饰，按下和释放不会触发被覆盖内容的 `OnClick`，也不会改变当前键盘焦点。
 - 垂直滑块拖到顶部/离开底部会关闭贴底，拖到底部会重新开启贴底跟随。`Scroll` 禁用时滚动条忽略鼠标按下、移动与拖拽；拖动中若控件被禁用或分支被 `Show` 移除，拖拽会立即取消。
-- **闲置自动隐藏（默认开启，`ScrollbarAutoHide` 已纳入 G8 稳定基线，`main` G8 917）**：初始挂载时叠加滚动条处于可见状态且**不创建任何定时器**；首次发生滚动活动（滚轮滚动、滑块/轨道拖拽、`List`/`Table`/`Tree` 键盘选中 reveal 改变滚动位置、`ScrollTo`/`ScrollToX`/`ScrollToIndex`/`ScrollToBottom`、平滑滚动或轨道悬停）后，约 **800ms** 没有新活动即隐藏滚动条。连续输入会重置计时；正在拖动滑块或指针停在轨道区域内时即使计时到点也会顺延保持可见，指针移出轨道或移出窗口（`HandleMouseLeave`）后恢复按闲置计时隐藏。隐藏期间滚动条不再发射绘制指令，且未先悬停点亮而直接对隐藏轨道按下鼠标不会拦截点击（鼠标点击直接穿透给下层内容）。再次滚动或指针移入轨道立即重新显示（悬停只显示不改偏移）；传 `.ScrollbarAutoHide(false)` 关闭自动隐藏并保持常显（也会立即取消挂起的隐藏定时器）。关闭拖拽中的分支或 `Engine.Close()` 会清理挂起状态。
+- **闲置自动隐藏（默认开启，`ScrollbarAutoHide` 已纳入 G8 稳定基线）**：初始挂载时叠加滚动条处于可见状态且**不创建任何定时器**；首次发生滚动活动（滚轮滚动、滑块/轨道拖拽、`List`/`Table`/`Tree` 键盘选中 reveal 改变滚动位置、`ScrollTo`/`ScrollToX`/`ScrollToIndex`/`ScrollToBottom`、平滑滚动或轨道悬停）后，约 **800ms** 没有新活动即隐藏滚动条。连续输入会重置计时；正在拖动滑块或指针停在轨道区域内时即使计时到点也会顺延保持可见，指针移出轨道或移出窗口（`HandleMouseLeave`）后恢复按闲置计时隐藏。隐藏期间滚动条不再发射绘制指令，且未先悬停点亮而直接对隐藏轨道按下鼠标不会拦截点击（鼠标点击直接穿透给下层内容）。再次滚动或指针移入轨道立即重新显示（悬停只显示不改偏移）；传 `.ScrollbarAutoHide(false)` 关闭自动隐藏并保持常显（也会立即取消挂起的隐藏定时器）。关闭拖拽中的分支或 `Engine.Close()` 会清理挂起状态。
 
-### 平滑程序化滚动（Experimental）
+### 平滑程序化滚动
 
-既有 `ScrollTo` / `ScrollToX` 保持**立即设置偏移**语义不变（适合精确复位、同步对齐或测试断言）。平滑跳转使用 `ScrollToSmooth`（垂直 `Scroll`）与 `ScrollToXSmooth`（横向 `Scroll` 或横向 `Tabs`；`TextArea` 与非横向 `Scroll` 忽略）：
+既有 `ScrollTo` / `ScrollToX` 保持**立即设置偏移**语义不变（适合精确复位、同步对齐或测试断言）。平滑跳转使用 `ScrollToSmooth`（垂直 `Scroll`）与 `ScrollToXSmooth`（横向 `Scroll` 或横向 `Tabs`；`TextArea` 与非横向 `Scroll` 忽略），二者在 `v1.4.0` 之后的 `main` 经 `gallery` 示例消费验证后已纳入 G8 稳定基线（`main` G8 921，未打新 tag；`v1.4.0` tag 不含这两个方法）：
 
 ```go
 list := ui.Scroll().FillHeight()
@@ -100,8 +100,8 @@ list.ScrollToSmooth(480)
 | HorizontalScroll | `func HorizontalScroll() *Node` | 创建横向滚动容器。 |
 | ScrollTo / ScrollToX | `func (n *Node) ScrollTo(offset float64) *Node · ScrollToX(offset float64) *Node` | 设置垂直或横向滚动偏移（`ScrollTo` 作用于垂直 Scroll 与 TextArea；`ScrollToX` 作用于横向 Scroll 与 TextArea）。 |
 | ScrollToBottom | `func (n *Node) ScrollToBottom() *Node` | 开启垂直贴底跟随并在布局时滚到末尾（取消在飞平滑滚动）。 |
-| ScrollToSmooth | `func (n *Node) ScrollToSmooth(offset float64) *Node` | 平滑动画设置垂直 Scroll 偏移（220ms easeOutCubic、Reduce Motion 立即到位、滚轮/拖拽中断，`Experimental:`）。 |
-| ScrollToXSmooth | `func (n *Node) ScrollToXSmooth(offset float64) *Node` | 平滑动画设置横向 Scroll 或横向 Tabs 偏移（语义同 `ScrollToSmooth`，`Experimental:`）。 |
+| ScrollToSmooth | `func (n *Node) ScrollToSmooth(offset float64) *Node` | 平滑动画设置垂直 Scroll 偏移（220ms easeOutCubic、Reduce Motion 立即到位、滚轮/拖拽中断；已纳入 G8 稳定基线）。 |
+| ScrollToXSmooth | `func (n *Node) ScrollToXSmooth(offset float64) *Node` | 平滑动画设置横向 Scroll 或横向 Tabs 偏移（语义同 `ScrollToSmooth`；已纳入 G8 稳定基线）。 |
 | ScrollbarAutoHide | `func (n *Node) ScrollbarAutoHide(on ...bool) *Node` | 配置 Scroll 叠加滚动条闲置自动隐藏（默认开启，约 800ms 闲置隐藏，滚轮/键盘选中 reveal/轨道悬停点亮；传 false 常显）。在 `v1.4.0` 之后的 `main` 已纳入 G8 稳定基线（`v1.4.0` tag 尚无该方法与自动隐藏行为）。 |
 | ScrollOffset / ScrollXOffset | `func (n *Node) ScrollOffset() float64 · ScrollXOffset() float64` | 读取垂直偏移或横向偏移（点）。 |
 | HandleScroll / HandleScrollDelta | `func (e *Engine) HandleScroll(x, y, dy float64) · HandleScrollDelta(x, y, dx, dy float64)` | 按坐标路由垂直或二维滚轮增量；正 `dy` 朝垂直内容末尾。 |

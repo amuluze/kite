@@ -103,7 +103,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 当键盘焦点位于虚拟化数据容器（`List`、`Table`/`TableMulti`、`Tree`/`TreeMulti`）的内层 List 或行内非文本区域时，框架提供统一的选区复制与多选全选能力：
 
 - **复制按键与入口**：`Cmd/Ctrl+C`、`Engine.PerformMenuAction(ui.MenuActionCopy)`，以及主菜单 Edit 菜单、原生 `copy:` selector 或 `ContextMenu`/`App.SetMenu` 中带 `Action: ui.MenuActionCopy` 的菜单项（经 `CanPerformMenuAction` 自动更新可用态）。选区按**当前视觉顺序**的索引升序取行文本，行间用 `\n` 连接、末尾不加换行。
-- **默认行文本与 `.CopyText`**（`CopyText` 为 `Experimental:`）：
+- **默认行文本与 `.CopyText`**（`CopyText` 已纳入 `main` 的 G8 稳定基线，`v1.4.0` tag 尚无该方法）：
   - `Table` / `TableMulti`：默认将各列 `Value(row)` 用 `\t` 连接成 TSV（`Value == nil` 的列输出空字段以保持列对齐，可直接粘贴到电子表格）；`.CopyText(func(T) string)` 覆盖单行格式。
   - `Tree` / `TreeMulti`：默认使用 `label(item)` 文本（不含缩进空格）；`.CopyText(func(T) string)` 接收业务类型 `T`（外层 Tree 节点上的调用会自动包装内层可见行结构）。
   - `List`：元素底层类型为 `string` 时默认直接复制字符串本身；非字符串 `List` 未调用 `.CopyText` 时**不提供行复制**（不会把结构体 `fmt.Sprint` 写入剪贴板）。
@@ -114,7 +114,7 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 
 ## List 虚拟列表的选择与焦点
 
-[List](/components/list/) 容器本身参与 Tab 焦点链（整体一个停靠点）。单选/多选（`.MultiSelect(true)`）下方向键 `Up`/`Down` 与 `Home`/`End` 移动选中/活动索引并自动把该行 `EnsureVisible`；多选下 `Shift+Up`/`Down` 扩选区间，鼠标 `Shift+Click` 选范围、`Cmd/Ctrl+Click` 切换单行。键盘焦点保持在 List 容器上（roving focus）：若焦点原本在行内某个子控件上而该行滚出 overscan 被销毁，引擎会把窗口焦点移到 List 容器并保留选中项，滚动回窗口后按当前选中项继续键盘导航。
+[List](/components/list/) 容器本身参与 Tab 焦点链（整体一个停靠点）。单选/多选（`.MultiSelect(true)`）下方向键 `Up`/`Down` 与 `Home`/`End`/`PageUp`/`PageDown`（Page 按视口行数减 1 翻页）移动选中/活动索引并自动把该行 `EnsureVisible`；多选下 `Shift+Up`/`Down`/`PageUp`/`PageDown` 扩选区间，鼠标 `Shift+Click` 选范围、`Cmd/Ctrl+Click` 切换单行。键盘焦点保持在 List 容器上（roving focus）：若焦点原本在行内某个子控件上而该行滚出 overscan 被销毁，引擎会把窗口焦点移到 List 容器并保留选中项，滚动回窗口后按当前选中项继续键盘导航。
 
 ## BiDi / RTL 支持矩阵
 

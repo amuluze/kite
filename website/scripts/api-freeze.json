@@ -1199,6 +1199,10 @@
       "signature": "func Table[T any,K comparable,V ListValue[T]](columns[]TableColumn[T],items V,key func(T)K,selected *Signal[K])*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|func|TableMulti",
+      "signature": "func TableMulti[T any,K comparable,V ListValue[T]](columns[]TableColumn[T],items V,key func(T)K,selected *Signal[[]K])*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|func|Tabs",
       "signature": "func Tabs(options any,selected *Signal[string])*Node"
     },
@@ -1715,6 +1719,10 @@
       "signature": "func ContextMenu(items ...MenuItem)*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.CopyText",
+      "signature": "func CopyText(fn any)*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.Dialog",
       "signature": "func Dialog(open *Signal[bool],opts DialogOptions,content func())*Node"
     },
@@ -1995,8 +2003,16 @@
       "signature": "func ScrollToIndex(index int)*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ScrollToSmooth",
+      "signature": "func ScrollToSmooth(offset float64)*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.ScrollToX",
       "signature": "func ScrollToX(offset float64)*Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Node.ScrollToXSmooth",
+      "signature": "func ScrollToXSmooth(offset float64)*Node"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Node.ScrollXOffset",

@@ -3,7 +3,7 @@ title: Table 表格
 description: 基于虚拟 List 的多列表格：按权重分列、可排序表头、固定行高与按 key 选中。
 ---
 
-`Table` 用固定高度的表头与内嵌虚拟 `List` 组合成多列表格，适合几十到数万行的数据浏览。它按 `Weight` 比例分配列宽，按行 key 跟踪选中项，排序通过不修改调用方数据的方式完成。`Table`、`TableColumn`、`TableSort` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）；`TableMulti`（多选变体）与行复制格式自定义 `.CopyText(...)` 当前标 `Experimental:` 演进，成熟后纳入 G8。
+`Table` 用固定高度的表头与内嵌虚拟 `List` 组合成多列表格，适合几十到数万行的数据浏览。它按 `Weight` 比例分配列宽，按行 key 跟踪选中项，排序通过不修改调用方数据的方式完成。`Table`、`TableColumn`、`TableSort` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）；`TableMulti`（多选变体）与行复制格式自定义 `.CopyText(...)` 在 `v1.4.0` 之后的 `main` 引入并经 RepoLens 多选复制 dogfooding 后也已纳入 G8 稳定基线（`main` G8 921，未打新 tag；`v1.4.0` tag 中不含这两个符号）。
 
 [页面 API 源码（ui/table.go）](https://github.com/amuluze/kite/blob/main/ui/table.go)
 
@@ -54,16 +54,16 @@ ui.Table([]ui.TableColumn[string]{
 
 ## 选择与虚拟化
 
-- **按 key 选择**：`key` 提取行唯一 key（不可为 `nil`，否则构造时 panic），`selected` 是 `*Signal[K]`（可传 `nil` 仅做内部行高亮）。点击行或在内层 `List` 获得焦点时按 `Up`/`Down`/`Home`/`End` 移动选中行，会把该行 key 写入 `selected`；外部写入 `selected.Set(k)` 会把高亮移到对应行并自动 `EnsureVisible` 滚入视口。
+- **按 key 选择**：`key` 提取行唯一 key（不可为 `nil`，否则构造时 panic），`selected` 是 `*Signal[K]`（可传 `nil` 仅做内部行高亮）。点击行或在内层 `List` 获得焦点时按 `Up`/`Down`/`Home`/`End`/`PageUp`/`PageDown`（按视口行数减 1 翻页，首尾夹取）移动选中行，会把该行 key 写入 `selected`；外部写入 `selected.Set(k)` 会把高亮移到对应行并自动 `EnsureVisible` 滚入视口。
 - **跨排序保持与 key 消失**：排序或源数据重排时，选中状态映射到**同一个 key 的新行号**而不是旧行号。当 `selected` 对应的 key 从数据中消失时，表格只清除行高亮，**不改写外部 `selected` 信号**。
-- **行高与多选**：默认行高取构造时的 `Metrics.RowHeight`；链式 `.RowHeight(h)` 会转发给内层 List，并返回**外层 Table 节点**本身以便继续链式调用。`Table` 为单选（未启用内层 List 的 `MultiSelect`）；多选使用 [`TableMulti`](#多选表格-tablemultiexperimental)（`Experimental:`）。通用行选区复制与全选规则见[输入指南 · 数据容器选区复制](/docs/input/#数据容器选区复制与全选)。
+- **行高与多选**：默认行高取构造时的 `Metrics.RowHeight`；链式 `.RowHeight(h)` 会转发给内层 List，并返回**外层 Table 节点**本身以便继续链式调用。`Table` 为单选（未启用内层 List 的 `MultiSelect`）；多选使用 [`TableMulti`](#多选表格-tablemulti)（已纳入 G8）。通用行选区复制与全选规则见[输入指南 · 数据容器选区复制](/docs/input/#数据容器选区复制与全选)。
 - **无障碍**：内嵌 List 以 `AXList`/`AXRow` 暴露可见行，行携带 `AXSelected`、`PosInSet` 与 `SetSize`（数据刷新或过滤后的位置均按当前可见序计算）。源数据更新接收 `[]T`、`*Signal[[]T]`、`*Memo[[]T]`、`func() []T`（`ListValue[T]`），传入切片始终只读拷贝。
 
-## 多选表格 TableMulti（Experimental）
+## 多选表格 TableMulti
 
 `TableMulti(columns, items, key, selected)` 与 `Table` 共用同一套表头、列宽（`Weight`/`Resizable`/`MinWidth`）、排序（含 `.TableSort`）与虚拟化实现（内部共用 `newTable` 控制器），差异仅在选中模型：`selected` 为 `*Signal[[]K]`（可传 `nil` 仅做内部选区）。
 
-- **选择手势与键盘**：普通点击替换选区；`Cmd/Ctrl+Click` 切换该行且不移动锚点；`Shift+Click` 选锚点到目标行的闭区间；`Up`/`Down`/`Home`/`End` 移动活动光标（`Shift` 从锚点扩展范围）；`Cmd/Ctrl+A` 或 `MenuActionSelectAll` 选中当前全部可见行。表头拖拽调宽与点击排序手势与 `Table` 完全一致。
+- **选择手势与键盘**：普通点击替换选区；`Cmd/Ctrl+Click` 切换该行且不移动锚点；`Shift+Click` 选锚点到目标行的闭区间；`Up`/`Down`/`Home`/`End`/`PageUp`/`PageDown` 移动活动光标（`Shift` 从锚点扩展范围）；`Cmd/Ctrl+A` 或 `MenuActionSelectAll` 选中当前全部可见行。表头拖拽调宽与点击排序手势与 `Table` 完全一致。
 - **信号同步与排序重排**：用户交互后把选中的 key 按**当前显示（含排序后）顺序**去重写回 `selected`；重排排序不会丢失已选 key，只会按新顺序更新内部高亮索引。外部 `selected.Set(...)` 高亮匹配的可见行并把活动光标放到第一个可见命中行（忽略未知/重复 key）；当行从数据中移除时只裁剪内部高亮，**不改写外部 `selected`**。行选区复制时输出的是内部高亮对应的可见行（按当前显示顺序）。
 
 ```go
@@ -96,14 +96,14 @@ ui.TableMulti(branchCols, branches, func(r BranchRow) string { return r.Name }, 
 | --- | --- | --- |
 | TableColumn | `type TableColumn[T any] struct { Title string; Weight float64; Value func(T) string; Less func(a, b T) bool; Sortable bool; Resizable bool; MinWidth float64 }` | 列描述：标题、相对宽度权重、取值函数、自定义升序比较器、表头可排序标志与列宽拖拽（`Resizable`/`MinWidth`）配置。 |
 | Table | `func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[K]) *Node` | 创建按权重分列、可排序与 key 单选的虚拟表格。 |
-| TableMulti | `func TableMulti[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[[]K]) *Node` | 创建多选虚拟表格（`selected` 为 `[]K` 绑定信号，可传 nil；`Experimental:`）。 |
+| TableMulti | `func TableMulti[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[[]K]) *Node` | 创建多选虚拟表格（`selected` 为 `[]K` 绑定信号，可传 nil；已纳入 G8 稳定基线，`main` G8 921）。 |
 
 ### 方法
 
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | TableSort | `func (n *Node) TableSort(column int, descending ...bool) *Node` | 编程设置排序列与升降序（不受 `Sortable` 限制，越界忽略；`Table` 与 `TableMulti` 均支持）。 |
-| CopyText | `func (n *Node) CopyText(fn any) *Node` | 设置行复制文本格式（传 `func(T) string` 覆盖默认列值 TSV，`nil` 恢复默认，`Experimental:`）。 |
+| CopyText | `func (n *Node) CopyText(fn any) *Node` | 设置行复制文本格式（传 `func(T) string` 覆盖默认列值 TSV，`nil` 恢复默认；已纳入 G8 稳定基线）。 |
 | RowHeight | `func (n *Node) RowHeight(h float64) *Node` | 设置固定行高（转发给内层虚拟 List 并返回外层节点）。 |
 
 ## 相关组件
