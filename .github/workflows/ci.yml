@@ -14,9 +14,11 @@ concurrency:
 
 jobs:
   go:
-    # Two consecutive macos-latest (arm64) jobs failed runner acquisition after
-    # 15m with GitHub's capacity annotation. Run native x86_64 AppKit tests on
-    # the Intel pool and cross-compile darwin/arm64 plus non-macOS stubs below.
+    # Required native gate. Two consecutive macos-latest (arm64) jobs failed
+    # runner acquisition after 15m with GitHub's capacity annotation on
+    # 2026-12-23, so required AppKit/purego tests run on the Intel pool and
+    # cross-compile darwin/arm64; native arm64 execution runs in advisory
+    # go-arm64 below without blocking required checks.
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
@@ -44,15 +46,42 @@ jobs:
         run: CGO_ENABLED=0 go vet ./...
       - name: Test (CGO_ENABLED=0)
         run: CGO_ENABLED=0 go test ./...
-      - name: Race (CGO_ENABLED=0, ui and update)
-        run: CGO_ENABLED=0 go test -race ./ui ./update
+      - name: Race (CGO_ENABLED=0, ui, update and repolens appui)
+        run: CGO_ENABLED=0 go test -race ./ui ./update ./apps/repolens/internal/appui
       - name: Cross-build non-macOS stubs (CGO_ENABLED=0)
         run: |
           GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./...
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
 
+  # Advisory Apple Silicon native execution. Non-required and continue-on-error
+  # so arm64 runner-pool acquisition shortages (previously 15m+ timeouts) or
+  # advisory regressions never block required go/docs or release tagging, while
+  # surfacing native arm64 (e.g. FMA/ABI) failures visibly in the checks list.
+  go-arm64:
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.25'
+          check-latest: true
+      - name: Verify Apple Silicon runner
+        shell: bash
+        run: |
+          uname -a
+          test "$(uname -s)" = "Darwin"
+          test "$(uname -m)" = "arm64"
+      - name: Build native arm64 (CGO_ENABLED=0)
+        run: CGO_ENABLED=0 go build ./...
+      - name: Test native arm64 (CGO_ENABLED=0)
+        run: CGO_ENABLED=0 go test ./... -count=1
+      - name: Race native arm64 (ui, update, repolens appui)
+        run: CGO_ENABLED=0 go test -race ./ui ./update ./apps/repolens/internal/appui
+
   # go doc and the Starlight build are pure cross-platform checks. Run them on
-  # Linux in parallel with the single macOS native test job.
+  # Linux in parallel with the macOS jobs.
   docs:
     runs-on: ubuntu-latest
     steps:
