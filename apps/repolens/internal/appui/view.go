@@ -105,7 +105,7 @@ func buildSidebar(m *Model) *ui.Node {
 			func(n refNode) string { return n.Key },
 			func(n refNode) string { return n.Label },
 			m.treeSelectedSig,
-		).RowHeight(26).Grow(1).FillWidth().Key("rl-refs-tree")
+		).RowHeight(26).Grow(1).FillWidth().Key("rl-refs-tree").Typeahead(true)
 		tree.ExpandAll()
 		ui.Row().FillWidth().Gap(6).Align(ui.AlignCenter).Children(func() {
 			ui.Button("清理分支…").Key("rl-cleanup-open").OnClick(m.OpenCleanupDialog)

@@ -71,6 +71,7 @@ ui.Column().Fill().Gap(8).Pad(12).Children(func() {
 | `Home` / `End` | 跳到第 0 行 / 最后一行并自动滚入视口。 |
 | `PageUp` / `PageDown` | 按视口可容纳行数减 1（`max(1, int(contentRect.H/rowH)-1)`）向上/向下翻页移动选中/光标索引，首尾夹取不越界，并自动 `EnsureVisible` 露出目标行；翻页导致滚动位置变化时也会点亮叠加滚动条。 |
 | 多选模式下 `Shift` + `Up`/`Down`/`PageUp`/`PageDown` | 从 Shift 范围锚点 `anchor` 到新光标位置扩选连续区间，光标索引更新。 |
+| 开启 `.Typeahead(true)` 后的字符输入（`Experimental:`） | 默认关闭；开启后在列表聚焦时输入不含 `Cmd`/`Ctrl`/`Alt` 的可打印字符，按行匹配文本（`CopyText` 覆盖优先，否则组件默认标签）做 700ms 大小写不敏感前缀跳转，连续同一字符循环匹配项，无匹配不改变选中。命中行以单选方式更新光标与选中（多选下也收成单选）并 `EnsureVisible`；方向/翻页等命名键与焦点切换清空前缀缓冲，`Cmd/Ctrl+C` 复制不受影响。 |
 | 多选模式下 `Cmd/Ctrl+A` | 选中当前全部行（保留原 Shift 锚点），并触发选择变更回调；单选模式下忽略。 |
 | 焦点在 List 上时 `Cmd/Ctrl+C` | 把选中行按当前视觉顺序以 `\n` 连接写入剪贴板：字符串 `List` 默认直接用字符串元素，非字符串 `List` 需先用 `.CopyText(func(T) string)` 指定行文本。行内 `TextInput`/`TextArea` 或已有文本选区的可拖选 `Text` 优先处理自己的复制。详见[输入指南](/docs/input/#数据容器选区复制与全选)。 |
 | `Tab` / `Shift+Tab` | List 作为一个整体参与焦点链（只一个焦点停靠点，不逐行 Tab）；离开或进入 List 容器。`Escape` 失焦。 |

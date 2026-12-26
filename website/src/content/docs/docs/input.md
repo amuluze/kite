@@ -116,6 +116,8 @@ ui.TextInput(name).Key("name").FillWidth().OnSubmit(func() {
 
 [List](/components/list/) 容器本身参与 Tab 焦点链（整体一个停靠点）。单选/多选（`.MultiSelect(true)`）下方向键 `Up`/`Down` 与 `Home`/`End`/`PageUp`/`PageDown`（Page 按视口行数减 1 翻页）移动选中/活动索引并自动把该行 `EnsureVisible`；多选下 `Shift+Up`/`Down`/`PageUp`/`PageDown` 扩选区间，鼠标 `Shift+Click` 选范围、`Cmd/Ctrl+Click` 切换单行。键盘焦点保持在 List 容器上（roving focus）：若焦点原本在行内某个子控件上而该行滚出 overscan 被销毁，引擎会把窗口焦点移到 List 容器并保留选中项，滚动回窗口后按当前选中项继续键盘导航。
 
+前缀跳转（type-ahead，`Experimental:`）：`List`、`Table`/`TableMulti`、`Tree`/`TreeMulti` 默认**关闭**字符前缀跳转（不干扰字母快捷键与自定义 `OnKey`）；链上 `.Typeahead(true)`（或 `.Typeahead()`）后，内层列表聚焦时输入不含 `Cmd`/`Ctrl`/`Alt` 的可打印字符会按 700ms 缓冲做大小写不敏感前缀匹配（规则与 `Select` 的 typeahead 相同：连续相同字符循环单字符前缀匹配项，不同字符续拼多字符前缀，超时开新缓冲，无匹配保持选中并清空缓冲）。跳转与方向键共用选中与滚动露出链路（同步 `Selection`/`selected` 信号、多选收拢为单选命中行并 `EnsureVisible`）；匹配文本取 `CopyText` 覆盖或组件默认行文本（字符串 List 元素本身、Table 各列文本、Tree 的 `label`）。方向/翻页等命名键、焦点切换会清空缓冲，快捷键与 `Cmd/Ctrl+C` 复制不受影响。RepoLens 左侧分支树已默认开启 `.Typeahead(true)`。
+
 ## BiDi / RTL 支持矩阵
 
 v0.5 文本折行、光标移动与 grapheme 坐标的主向为 **LTR（从左到右）**。以下矩阵明确本版支持边界（不把半实现的 UAX #9 混排光标宣称为已支持）：

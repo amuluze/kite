@@ -63,7 +63,7 @@ ui.Table([]ui.TableColumn[string]{
 
 `TableMulti(columns, items, key, selected)` 与 `Table` 共用同一套表头、列宽（`Weight`/`Resizable`/`MinWidth`）、排序（含 `.TableSort`）与虚拟化实现（内部共用 `newTable` 控制器），差异仅在选中模型：`selected` 为 `*Signal[[]K]`（可传 `nil` 仅做内部选区）。
 
-- **选择手势与键盘**：普通点击替换选区；`Cmd/Ctrl+Click` 切换该行且不移动锚点；`Shift+Click` 选锚点到目标行的闭区间；`Up`/`Down`/`Home`/`End`/`PageUp`/`PageDown` 移动活动光标（`Shift` 从锚点扩展范围）；`Cmd/Ctrl+A` 或 `MenuActionSelectAll` 选中当前全部可见行。表头拖拽调宽与点击排序手势与 `Table` 完全一致。
+- **选择手势与键盘**：普通点击替换选区；`Cmd/Ctrl+Click` 切换该行且不移动锚点；`Shift+Click` 选锚点到目标行的闭区间；`Up`/`Down`/`Home`/`End`/`PageUp`/`PageDown` 移动活动光标（`Shift` 从锚点扩展范围）；`Cmd/Ctrl+A` 或 `MenuActionSelectAll` 选中当前全部可见行。表头拖拽调宽与点击排序手势与 `Table` 完全一致。`Table` 与 `TableMulti` 外层节点均支持 `.Typeahead(true)`（`Experimental:`，默认关闭）开启可见行前缀跳转（匹配文本取 `CopyText` 覆盖或默认各列 `Value` 文本，前缀自然落在首列），跳转后按单选更新选中并同步 `selected`（多选表光标移动并收拢选中行键集合）。
 - **信号同步与排序重排**：用户交互后把选中的 key 按**当前显示（含排序后）顺序**去重写回 `selected`；重排排序不会丢失已选 key，只会按新顺序更新内部高亮索引。外部 `selected.Set(...)` 高亮匹配的可见行并把活动光标放到第一个可见命中行（忽略未知/重复 key）；当行从数据中移除时只裁剪内部高亮，**不改写外部 `selected`**。行选区复制时输出的是内部高亮对应的可见行（按当前显示顺序）。
 
 ```go

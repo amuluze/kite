@@ -41,6 +41,7 @@ ui.Tree(nodes, func(n Node) []Node { return n.Kids },
 | 点击 disclosure 三角按钮 | 切换该节点展开/收起，**不改变当前选中项**，操作后焦点回到 Tree 的 List 容器便于继续键盘操作。 |
 | 点击行标签/空白区 | 由 List 选中该行并更新 `selected` 对应 key，不改变展开状态。 |
 | `Up` / `Down` / `Home` / `End` / `PageUp` / `PageDown` | 复用 List 行移动选中（翻页按视口行数减 1 步进）、更新 `selected` 并自动 `EnsureVisible` 滚动露出。 |
+| 开启 `.Typeahead(true)` 后的字符输入（`Experimental:`） | 默认关闭；开启后在当前可见展开行中按 `label`（或 `CopyText` 覆盖文本）做 700ms 前缀跳转并更新 `selected`（折叠隐藏的子节点不参与匹配，`ExpandAll` 后可见则可命中）；`Left`/`Right` 展开/收起与方向/翻页键照常生效并清空前缀缓冲。 |
 | `Left` | 当前行是已展开父节点时收起它并保持选中该父行；否则（已折叠或叶子）选中其可见父行。 |
 | `Right` | 当前行是未展开父节点时展开它并保持选中；已展开且有子节点时选中第一个可见子行。 |
 
