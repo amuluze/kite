@@ -83,6 +83,26 @@
       "signature": "R float64"
     },
     {
+      "key": "github.com/amuluze/kite/ui|field|DateInputOptions.InvalidMessage",
+      "signature": "InvalidMessage string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DateInputOptions.Max",
+      "signature": "Max string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DateInputOptions.Min",
+      "signature": "Min string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DateInputOptions.Placeholder",
+      "signature": "Placeholder string"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|field|DateInputOptions.Required",
+      "signature": "Required bool"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|field|Diagnostics.ActiveTransitions",
       "signature": "ActiveTransitions int"
     },
@@ -777,6 +797,10 @@
     {
       "key": "github.com/amuluze/kite/ui|func|CurrentContext",
       "signature": "func CurrentContext()*Context"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|func|DateInput",
+      "signature": "func DateInput(value *Signal[string],opts ...DateInputOptions)*Node"
     },
     {
       "key": "github.com/amuluze/kite/ui|func|Disabled",
@@ -1827,6 +1851,10 @@
       "signature": "func MinWidth(v any)*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Monospace",
+      "signature": "func Monospace(on ...bool)*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.MultiSelect",
       "signature": "func MultiSelect(on ...bool)*Node"
     },
@@ -2427,6 +2455,10 @@
       "signature": "type CursorKind uint8"
     },
     {
+      "key": "github.com/amuluze/kite/ui|type|DateInputOptions",
+      "signature": "type DateInputOptions struct { Placeholder string;Min string;Max string;Required bool;InvalidMessage string }"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|type|Diagnostics",
       "signature": "type Diagnostics struct { Owners int;Computations int;Cleanups int;MountedNodes int;ActiveTransitions int }"
     },
@@ -2549,6 +2581,10 @@
     {
       "key": "github.com/amuluze/kite/ui|type|Modifiers",
       "signature": "type Modifiers uint"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|type|MonospaceMeasurer",
+      "signature": "type MonospaceMeasurer interface{MeasureMonospace(text string,size float64,weight FontWeight)TextMetrics}"
     },
     {
       "key": "github.com/amuluze/kite/ui|type|Node",
@@ -2787,6 +2823,94 @@
       "signature": "Version string"
     },
     {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Available",
+      "signature": "Available string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Cancel",
+      "signature": "Cancel string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Check",
+      "signature": "Check string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Checking",
+      "signature": "Checking string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Download",
+      "signature": "Download string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Downloading",
+      "signature": "Downloading string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Error",
+      "signature": "Error string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Idle",
+      "signature": "Idle string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Install",
+      "signature": "Install string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.OpenSettings",
+      "signature": "OpenSettings string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Ready",
+      "signature": "Ready string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptLabels.Verifying",
+      "signature": "Verifying string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.CurrentVersion",
+      "signature": "CurrentVersion func()string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.KeyPrefix",
+      "signature": "KeyPrefix string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.Labels",
+      "signature": "Labels UpdatePromptLabels"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.OnInstall",
+      "signature": "OnInstall func()error"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.OnOpenSettings",
+      "signature": "OnOpenSettings func()"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.StatusText",
+      "signature": "StatusText func(st State,version string)string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.UnavailableText",
+      "signature": "UnavailableText string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.VersionText",
+      "signature": "VersionText func(current,target string)string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|field|UpdatePromptOptions.Width",
+      "signature": "Width float64"
+    },
+    {
       "key": "github.com/amuluze/kite/update|field|UpdaterModel.ErrorMessage",
       "signature": "ErrorMessage *ui.Signal[string]"
     },
@@ -2817,6 +2941,14 @@
     {
       "key": "github.com/amuluze/kite/update|func|SignManifest",
       "signature": "func SignManifest(priv ed25519.PrivateKey,m Manifest)(string,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|func|UpdatePrompt",
+      "signature": "func UpdatePrompt(host *ui.Node,open *ui.Signal[bool],model *UpdaterModel,opts UpdatePromptOptions)*ui.Node"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|func|UpdatePromptView",
+      "signature": "func UpdatePromptView(model *UpdaterModel,opts UpdatePromptOptions)*ui.Node"
     },
     {
       "key": "github.com/amuluze/kite/update|func|VerifyManifest",
@@ -2877,6 +3009,14 @@
     {
       "key": "github.com/amuluze/kite/update|type|State",
       "signature": "type State string"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|type|UpdatePromptLabels",
+      "signature": "type UpdatePromptLabels struct { Check string;Download string;Install string;Cancel string;OpenSettings string;Idle string;Checking string;Available string;Downloading string;Verifying string;Ready string;Error string }"
+    },
+    {
+      "key": "github.com/amuluze/kite/update|type|UpdatePromptOptions",
+      "signature": "type UpdatePromptOptions struct { Title string;Width float64;CurrentVersion func()string;VersionText func(current,target string)string;StatusText func(st State,version string)string;UnavailableText string;OnInstall func()error;OnOpenSettings func();Labels UpdatePromptLabels;KeyPrefix string }"
     },
     {
       "key": "github.com/amuluze/kite/update|type|Updater",

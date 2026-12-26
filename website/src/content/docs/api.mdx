@@ -325,13 +325,9 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | 包 | 符号 | 精确签名 | 说明 |
 | --- | --- | --- | --- |
 | `github.com/amuluze/kite` | `FormModalHandle.Engine` | `func (h *FormModalHandle) Engine() *ui.Engine` | Experimental: direct child engine handle is exposed mainly for testing and white-box control. |
-| `github.com/amuluze/kite/ui` | `DateInputOptions` | `type DateInputOptions struct { Placeholder string; Min string; Max string; Required bool; InvalidMessage string }` | Experimental: not covered by the 1.0 frozen API contract. |
-| `github.com/amuluze/kite/ui` | `MonospaceMeasurer` | `type MonospaceMeasurer interface { MeasureMonospace(text string, size float64, weight FontWeight) TextMetrics }` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Remake` | `type Remake struct { Kind string; Initial bool; Nodes int }` | Experimental: not covered by the 1.0 frozen API contract. |
-| `github.com/amuluze/kite/ui` | `DateInput` | `func DateInput(value *Signal[string], opts ...DateInputOptions) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Canvas.CachedPath` | `func (c *Canvas) CachedPath(key string, build func() Path) Path` | Experimental: cache key semantics and eviction limits are not part of the 1.0 frozen contract. |
 | `github.com/amuluze/kite/ui` | `Engine.WriteClipboardText` | `func (e *Engine) WriteClipboardText(text string) bool` | Experimental: not covered by the 1.0 frozen API contract. |
-| `github.com/amuluze/kite/ui` | `Node.Monospace` | `func (n *Node) Monospace(on ...bool) *Node` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Tester.FindAX` | `func (t *Tester) FindAX(role AXRole, label string) []AXNode` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Tester.OwnedWrites` | `func (t *Tester) OwnedWrites() []string` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Tester.PressAX` | `func (t *Tester) PressAX(role AXRole, label string) bool` | Experimental: not covered by the 1.0 frozen API contract. |
@@ -339,11 +335,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `github.com/amuluze/kite/ui` | `Tester.StaticEffects` | `func (t *Tester) StaticEffects() []string` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Tester.Untracked` | `func (t *Tester) Untracked() []string` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/ui` | `Tester.ViewRuns` | `func (t *Tester) ViewRuns() int` | Experimental: not covered by the 1.0 frozen API contract. |
-| `github.com/amuluze/kite/update` | `UpdatePromptLabels` | `type UpdatePromptLabels struct { Check, Download, Install, Cancel, OpenSettings string; Idle, Checking, Available, Downloading, Verifying, Ready, Error string }` | Experimental: not covered by the 1.0 frozen API contract. |
-| `github.com/amuluze/kite/update` | `UpdatePromptOptions` | `type UpdatePromptOptions struct { Title string; Width float64; CurrentVersion func() string; VersionText func(current, target string) string; StatusText func(st State, version string) string; UnavailableText string; OnInstall func() error; OnOpenSettings func(); Labels UpdatePromptLabels; KeyPrefix string }` | Experimental: not covered by the 1.0 frozen API contract. |
 | `github.com/amuluze/kite/update` | `EncodeManifestJSON` | `func EncodeManifestJSON(m Manifest) ([]byte, error)` | Experimental: convenience serializer; callers can use encoding/json on Manifest directly. |
-| `github.com/amuluze/kite/update` | `UpdatePrompt` | `func UpdatePrompt(host *ui.Node, open *ui.Signal[bool], model *UpdaterModel, opts UpdatePromptOptions) *ui.Node` | Experimental: not covered by the 1.0 frozen API contract. |
-| `github.com/amuluze/kite/update` | `UpdatePromptView` | `func UpdatePromptView(model *UpdaterModel, opts UpdatePromptOptions) *ui.Node` | Experimental: not covered by the 1.0 frozen API contract. |
 {/* END EXPERIMENTAL API */}
 
 ## 完整导出符号参考
@@ -486,6 +478,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `ListValue` | `type ListValue interface { []T \| func() []T \| *Signal[[]T] \| *Memo[[]T] }` | ListValue is what Each and List accept: a slice, or a function, signal or memo returning one. T may be any type for List (rows are keyed by K); Each requires T comparable so unchanged items can be told apart by ==. |
 | `MenuAction` | `type MenuAction uint8` | MenuAction selects a built-in text editing command for a MenuItem. Commands run on the UI thread and route to the focused text widget (or a window's focused text widget for application menus). |
 | `Modifiers` | `type Modifiers uint` | Modifiers are keyboard modifier flags. |
+| `MonospaceMeasurer` | `type MonospaceMeasurer interface { MeasureMonospace(text string, size float64, weight FontWeight) TextMetrics }` | MonospaceMeasurer is an optional interface a TextMeasurer may implement to measure text drawn with the platform monospaced font. Engines use MeasureMonospace for nodes marked Monospace when the installed measurer implements it, and otherwise fall back to a deterministic heuristic. |
 | `NumberValue` | `type NumberValue interface { int \| float64 \| func() float64 \| func() int \| *Signal[float64] \| *Signal[int] \| *Memo[float64] \| *Memo[int] }` |  |
 | `OpKind` | `type OpKind uint8` | OpKind identifies a draw command in a Scene. |
 | `Part` | `type Part string` | Part identifies a subregion of a composite widget for hit-testing or custom styling geometry (all returned in view points, same space as Bounds). |
@@ -510,6 +503,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 - **`Canvas`** — Canvas writes platform-independent drawing commands into the current Scene buffer of a node during its Draw or DrawOver callback. Canvas methods never expose a native CGContext; emitted commands are pure Go values replayed by the backend on every painted frame.：`type Canvas struct { }`
 - **`Color`** — Color is an sRGB color with components in [0, 1].：`type Color struct { R, G, B, A float64 }`
 - **`Context`** — Context is a window-scoped handle captured inside a view, Effect/Memo run or Engine event callback. Post delivers to that window's queue and Cleanup binds to its owner scope (the window root owner when invoked inside an event callback without an active owner).：`type Context struct { }`
+- **`DateInputOptions`** — DateInputOptions configures DateInput. Non-empty Min/Max must be strict YYYY-MM-DD dates; malformed bounds or Min &gt; Max panic at construction.：`type DateInputOptions struct { Placeholder string; Min string; Max string; Required bool; InvalidMessage string }`
 - **`Diagnostics`** — Diagnostics is a read-only snapshot of live reactive and mounted UI resources owned by an Engine. Intended for leak-baseline assertions in tests and diagnostics (not for per-frame rendering logic).：`type Diagnostics struct { Owners int; Computations int; Cleanups int; MountedNodes int; ActiveTransitions int }`
 - **`DialogOptions`** — DialogOptions configures a modal Dialog mounted with (*Node).Dialog.：`type DialogOptions struct { Title string; Width, Height float64; DisableEscape bool; CloseOnScrim bool; HideCloseButton bool; OnClose func(reason DialogCloseReason) }`
 - **`Dim`** — Dim is a width or height specification.：`type Dim struct { Mode DimMode; Value float64 }`
@@ -570,6 +564,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `Column` | `func Column() *Node` | Column returns a vertical container. Chain .Fill() to fill the window or .Children to add children inline. |
 | `Combobox` | `func Combobox(options any, selected *Signal[string]) *Node` | Combobox is a single-choice, type-to-filter text input with a virtualized window-level dropdown. options accepts []string, *Signal[[]string], *Memo[[]string], or func() []string. The input starts with selected's text (or "") and external unmatched strings are displayed verbatim. Selecting an option writes its label into selected and into the input text; dismissing without committing restores the input text to selected. |
 | `CurrentContext` | `func CurrentContext() *Context` | CurrentContext returns the active window context, or nil outside a view build, computation run or Engine event callback. |
+| `DateInput` | `func DateInput(value *Signal[string], opts ...DateInputOptions) *Node` | DateInput returns a single-line YYYY-MM-DD field bound to value. Non-empty text must parse as a real calendar date in strict zero-padded form and fit Min/Max; invalid input shows an inline error Text below the input without rejecting edits; empty is invalid only when Required. With focus in the input and a valid date in value, Up/Down step by one calendar day and write the new date to value (clamped to Min/Max; no write if unchanged). |
 | `Disabled` | `func Disabled[V BoolValue](v V) Attr` | Disabled sets whether the node and its descendants accept input. Accepts a bool, signal, memo or function. |
 | `Divider` | `func Divider() *Node` | Divider returns a one-point horizontal rule filling its parent width. |
 | `DrainPosted` | `func DrainPosted()` | DrainPosted runs all work currently queued by the process-level Post in FIFO order on the calling thread, and also drains the per-engine queues of any engine when invoked through Engine.DrainPosted. Call it only on the UI/main thread. |
@@ -848,6 +843,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `Node.MinHeight` | `func (n *Node) MinHeight(v any) *Node` |  |
 | `Node.MinPane` | `func (n *Node) MinPane(minFirst, minSecond float64) *Node` | MinPane sets the minimum main-axis sizes of the first and second Splitter panes (default 48 pt, negative values treated as 0). It is a no-op on nodes that were not created by Splitter. |
 | `Node.MinWidth` | `func (n *Node) MinWidth(v any) *Node` |  |
+| `Node.Monospace` | `func (n *Node) Monospace(on ...bool) *Node` | Monospace enables (default true) or disables monospaced text rendering for this node's own text content. Like FontSize and FontWeight, it does not inherit to descendants. |
 | `Node.MultiSelect` | `func (n *Node) MultiSelect(on ...bool) *Node` | MultiSelect enables or disables multiple selection on a List (default true when called with no argument). In multi-select mode Shift+Click and Shift+Up/Down select ranges from the anchor, and Cmd/Ctrl+Click toggles rows. |
 | `Node.NoShrink` | `func (n *Node) NoShrink(on ...bool) *Node` |  |
 | `Node.NoWrap` | `func (n *Node) NoWrap() *Node` | NoWrap disables soft wrapping on a TextArea so each logical line (separated by \n) stays on one visual row and overflows horizontally. |
@@ -988,6 +984,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 - **`Artifact`** — Artifact describes one downloadable update package inside a signed manifest. OS must be "darwin" and Arch must be "universal2", "arm64", or "amd64".：`type Artifact struct { OS string; Arch string; URL string; Size int64; SHA256 string }`
 - **`Config`** — Config configures an Updater. All network endpoints must use HTTPS.：`type Config struct { PublicKey ed25519.PublicKey; AppcastURL string; CurrentVersion string; KeyID string; MaxArtifactBytes int64; RequestTimeout time.Duration; CacheDir string; BundleID string }`
 - **`Manifest`** — Manifest is the JSON appcast envelope published by release CI. Signature is the standard-base64 Ed25519 signature of CanonicalBytes(m).：`type Manifest struct { Version string; MinOS string; NotesURL string; Mandatory bool; PublishedAt string; Artifacts []Artifact; KeyID string; Signature string }`
+- **`UpdatePromptLabels`** — UpdatePromptLabels overrides built-in English button and status copy; empty fields use defaults.：`type UpdatePromptLabels struct { Check, Download, Install, Cancel, OpenSettings string; Idle, Checking, Available, Downloading, Verifying, Ready, Error string }`
+- **`UpdatePromptOptions`** — UpdatePromptOptions configures UpdatePromptView and UpdatePrompt.：`type UpdatePromptOptions struct { Title string; Width float64; CurrentVersion func() string; VersionText func(current, target string) string; StatusText func(st State, version string) string; UnavailableText string; OnInstall func() error; OnOpenSettings func(); Labels UpdatePromptLabels; KeyPrefix string }`
 - **`Updater`** — Updater checks, downloads, verifies and installs updates.：`type Updater struct { }`
 - **`UpdaterModel`** — UpdaterModel wraps an Updater with UI Signal fields for optional application UI. State updates from background goroutines are always marshaled onto the UI thread via ui.Post (never calling Signal.Set from worker goroutines).：`type UpdaterModel struct { State *ui.Signal[State]; Progress *ui.Signal[float64]; Version *ui.Signal[string]; ErrorMessage *ui.Signal[string] }`
 
@@ -999,6 +997,8 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `New` | `func New(cfg Config) (*Updater, error)` | New validates cfg and constructs an Updater. AppcastURL must be HTTPS. |
 | `NewUpdaterModel` | `func NewUpdaterModel(u *Updater) (*UpdaterModel, error)` | NewUpdaterModel constructs an UpdaterModel for a non-nil Updater. |
 | `SignManifest` | `func SignManifest(priv ed25519.PrivateKey, m Manifest) (string, error)` | SignManifest signs CanonicalBytes(m) with priv and returns the standard-base64 signature suitable for Manifest.Signature. m.Signature is ignored while signing. |
+| `UpdatePrompt` | `func UpdatePrompt(host *ui.Node, open *ui.Signal[bool], model *UpdaterModel, opts UpdatePromptOptions) *ui.Node` | UpdatePrompt attaches host.Dialog(open, ui.DialogOptions&#123;Title, Width&#125;, content) whose content is UpdatePromptView(model, opts) and returns the dialog node. A nil host or open returns host unchanged. |
+| `UpdatePromptView` | `func UpdatePromptView(model *UpdaterModel, opts UpdatePromptOptions) *ui.Node` | UpdatePromptView builds the dialog content bound to model: status line, optional version line, progress bar + percent, error wrap for StateError / ErrorMessage or OnInstall error, and action row Check / Download / Install (only if OnInstall != nil) / Cancel / Open Settings (only if OnOpenSettings != nil). Buttons use reactive Show branches: Check enabled for StateIdle / StateAvailable / StateError, Download for StateAvailable, Install for StateReady, Cancel always. model == nil renders the unavailable notice and no action buttons except Open Settings when provided. |
 | `VerifyManifest` | `func VerifyManifest(pub ed25519.PublicKey, m Manifest) error` | VerifyManifest verifies Manifest.Signature against CanonicalBytes(m). |
 
 #### 方法（按接收者类型分组）

@@ -195,7 +195,7 @@ go run ./internal/updatetool manifest \
 对于**配置了 `release` Environment secrets 且开启 `KITE_SIGNED_RELEASE=true` 并上传了 `appcast.json` 的应用仓库**，`https://github.com/<应用owner>/<应用repo>/releases/latest/download/appcast.json` 指向该应用最新的**非预发布** Release 资产，天然原子切换且不覆盖旧 Release。若某次正式 Release 只含源码归档（未上传 `appcast.json`，例如未开启二进制分发的源码发布），或固定地址指向的历史 Release 尚无 `appcast.json`，该 URL 会返回 404，客户端 `Check` 以 HTTP 状态错误干净返回、不崩溃。预发布演练或发布前测试应在旧版应用中钉住指向目标版本 Release 的显式 `AppcastURL`（`releases/latest` 不会解析预发布 Release）。Kite 框架仓库 `amuluze/kite` 当前各正式 Release 均为纯源码发布（`assets=0`），不要把它的 `releases/latest/download/appcast.json` 配进应用。
 :::
 
-## 可选更新弹窗内容（Experimental）
+## 可选更新弹窗内容
 
 `update.UpdatePromptView(model, opts)` 只依赖 `UpdaterModel` 已导出的 Signal 字段，生成更新弹窗的完整内容节点：状态行、可选版本行（`CurrentVersion` 提供当前版本，`Version` 为目标版本）、进度条与百分比、错误提示，以及检查/下载/安装/取消/打开设置动作行。按钮随 `State` 用响应式 `Show` 分支启停（`Idle`/`Available`/`Error` 可检查、`Available` 可下载、`Ready` 可安装）；`OnInstall` 为空时隐藏安装按钮，`OnOpenSettings` 为空时隐藏设置按钮；`model == nil` 时显示 `UnavailableText`。`update.UpdatePrompt(host, open, model, opts)` 直接通过 `host.Dialog(open, ...)` 挂载该内容。
 
@@ -231,6 +231,6 @@ func buildUpdatePrompt(u *update.Updater) (*update.UpdaterModel, *ui.Node, error
 | `update.Release`（即 Manifest） | 已通过 `Check` 校验的版本描述与签名 |
 | `(*Updater).Check` / `Download` / `DownloadedRelease` / `InstallAndRelaunch` | 查询新版本、下载校验、查询已就绪包、启动 helper 替换 |
 | `update.NewUpdaterModel` | 返回带 `State`/`Progress`/`Version`/`ErrorMessage` Signal 字段的可选模型 |
-| `update.UpdatePromptView` / `UpdatePrompt` | Experimental：基于 `UpdaterModel` 生成更新弹窗内容节点，或挂载为 `host.Dialog`（`UpdatePromptOptions`/`UpdatePromptLabels`） |
+| `update.UpdatePromptView` / `UpdatePrompt` | 基于 `UpdaterModel` 生成更新弹窗内容节点，或挂载为 `host.Dialog`（配置 `UpdatePromptOptions`、文案 `UpdatePromptLabels`；均已纳入 `main` 的 G8 稳定基线） |
 
 全部 `update` 导出函数、方法、类型与字段的精确签名与 `go doc` 对账见 [API 参考完整导出符号参考](/api/#完整导出符号参考)。
