@@ -73,6 +73,8 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 
 上表第 5、7 行中的 `Experimental:` 标注反映了修复落地当时的状态：第 5 行的 `Dialog`/`Popover`/`NewToaster` 已自 `v1.3.0` 起纳入 G8 稳定基线，第 7 行的 `WriteClipboardText` 在 `v1.4.0` 之后的 `main` 也已纳入 G8 稳定基线。
 
+后续 dogfooding 增量：分支清理弹窗的多选 `TreeMulti`（`rl-cleanup-tree`）新增右键菜单「复制选中分支名」（`Action: ui.MenuActionCopy`），直接复用框架新增的数据容器行选区复制（选中的可见分支标签按顺序以 `\n` 拼接写剪贴板，`CanPerformMenuAction` 自动管理可用态），由 `view_test.go` 的 `TestCleanupBranchesMultiSelectConfirmAndDelete` 做无窗口集成验证。该接入同时暴露了 `Engine.ContextMenuAt` 原先只搜 `e.root`、漏搜 `overlayLayer` 的问题（导致 `Dialog` 内的 `.ContextMenu` 查不到）——已在 `ui` 中修复为先搜浮层再回退页面树，并补 `ui` 与 RepoLens 双层回归测试。
+
 ## 自动更新真实闭环证据
 
 优先级 3 没有用 mock verifier 或假路径冒充自动更新。在 `apps/repolens/internal/updsvc/live_e2e_darwin_test.go`（随 macOS `go test` 自动运行）中：
@@ -104,7 +106,7 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 
 Dogfooding 同时暴露了部分 API 边界（其中语义色与等宽字体已在后续版本以增量方式补齐，其余未扩项如实保留）：
 - 原「无独立 Success 语义色 token、`ToastSuccess` 暂用 `ThemeAccent`」：已由 `v1.2.0` 尾部追加 `ThemeSuccess`/`ThemeWarning` 常量补齐（不改冻结 `Theme` struct 字段）；`ToastSuccess`/`ToastWarning` 色条自 `v1.3.0` 起亦已对齐这两个令牌；
-- 原「`Text`/`TextMeasurer` 无等宽公开选项」：已由 `.Monospace()` 与可选扩展接口 `MonospaceMeasurer` 补齐（不改冻结 `TextMeasurer` 接口，并于 `main` 从实验区转正纳入 G8）；`Text` 本身仍按单行绘制（多行正文用 `ui.Wrap`，长路径用 `HorizontalScroll`）；
+- 原「`Text`/`TextMeasurer` 无等宽公开选项」：已由 `.Monospace()` 与可选扩展接口 `MonospaceMeasurer` 补齐（不改冻结 `TextMeasurer` 接口，并已于 `v1.4.0` 从实验区转正纳入 G8）；`Text` 本身仍按单行绘制（多行正文用 `ui.Wrap`，长路径用 `HorizontalScroll`）；
 - `Config` 无“创建时即隐藏窗口”字段（原生隐藏冒烟测试用 `NewWindow` 后立即 `Hide()`）；
 - `App.Quit()` 在 NSApplication runloop 尚未运行时会走 AppKit `terminate:` 直接结束进程而**不返回调用点**（后续 Go defer/打印不执行，GoDoc 已补充警告）；
 - `Tester.WaitFor` 的 `timeout` 是虚拟时钟预算且循环不 sleep——等真实 git 子进程时几百次迭代几毫秒墙钟就耗尽预算（已在 `Tester` GoDoc 与 [测试指南](/docs/testing/) 写明，真实 I/O 测试用墙钟 deadline + `Pump()` 轮询）。

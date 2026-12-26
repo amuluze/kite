@@ -2,7 +2,9 @@ package ui
 
 import (
 	"math"
+	"slices"
 	"sort"
+	"strings"
 )
 
 // TableColumn describes one column of a Table. Weight is the relative width
@@ -73,7 +75,34 @@ type tableResizeDrag struct {
 // never clears sorting. Selection is bridged by item key to selected (which
 // may be nil); when the selected key disappears from items, the row highlight
 // is cleared while the external selected signal keeps its value.
+// When the inner List (or a row) is focused, Cmd/Ctrl+C or MenuActionCopy copies
+// selected rows in current display order as tab-separated column Value texts
+// (see CopyText to customize).
 func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[K]) *Node {
+	return newTable(columns, items, key, selected, nil, false)
+}
+
+// Experimental: selection bridge and interaction contract is still stabilizing before G8 promotion.
+//
+// TableMulti builds a sortable, multi-column table with multiple row selection
+// bridged by item key to selected (may be nil for internal-only selection).
+// Visual layout, Weight/Resizable column sizing, header sorting and TableSort
+// match Table. Clicking a plain row replaces the selection; Cmd/Ctrl+Click
+// toggles a row; Shift+Click selects the range from the anchor to the clicked
+// row. Up/Down/Home/End navigate (Shift extends from the anchor) and
+// Cmd/Ctrl+A (or MenuActionSelectAll) selects all current visible rows.
+// After user interaction selected receives the visible selected row keys in
+// current display (sorted) order, deduplicated. External selected updates
+// highlight matching visible rows; re-sorting preserves selected keys and
+// updates visible indices; removing rows clears only internal highlight and
+// never overwrites the external selected value. Selected rows copy to the
+// clipboard as tab-separated column Value texts in display order via
+// Cmd/Ctrl+C or MenuActionCopy (customizable with CopyText).
+func TableMulti[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[[]K]) *Node {
+	return newTable(columns, items, key, nil, selected, true)
+}
+
+func newTable[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[K], multiSel *Signal[[]K], multi bool) *Node {
 	if key == nil {
 		panic("ui: Table key function must not be nil")
 	}
@@ -106,12 +135,50 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 	sortDesc := NewSignal(false)
 	sortedSig := NewSignalFunc[[]T](nil, nil)
 	selIdx := NewSignal(-1)
+	sortGen := 0
+	lastWriteSortGen := -1
+	var lastWriteKeys []K
+	tableKeys := make(map[K]struct{})
+	var listNode *Node
+	onUserSelectionChanged := func() {
+		if !multi || listNode == nil {
+			return
+		}
+		ls, _ := listNode.listData().(*listState[T, K])
+		if ls == nil {
+			return
+		}
+		sorted := sortedSig.Peek()
+		idxs := ls.selectedIndices()
+		keys := make([]K, 0, len(idxs))
+		next := make(map[K]struct{}, len(idxs))
+		for _, idx := range idxs {
+			if idx < 0 || idx >= len(sorted) {
+				continue
+			}
+			k := key(sorted[idx])
+			if _, dup := next[k]; dup {
+				continue
+			}
+			next[k] = struct{}{}
+			keys = append(keys, k)
+		}
+		tableKeys = next
+		if multiSel == nil {
+			return
+		}
+		lastWriteKeys = append(lastWriteKeys[:0], keys...)
+		lastWriteSortGen = sortGen
+		if !slices.Equal(multiSel.Peek(), keys) {
+			multiSel.Set(keys)
+		}
+	}
 
 	n := Column().FillWidth().Gap(0)
 	st := &tableState{sortCol: sortCol, sortDesc: sortDesc, colCount: len(cols)}
 	n.ensureInter().widgetState = st
 
-	var header, listNode *Node
+	var header *Node
 	n.Children(func() {
 		th := n.resolvedTheme()
 		header = newElement(kindBox).Background(ThemeSurface).FillWidth().Shrink(0)
@@ -270,6 +337,23 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 				}
 			})
 		}).Fill().Selection(selIdx)
+		if multi {
+			listNode.MultiSelect(true)
+			if ls, ok := listNode.listData().(*listState[T, K]); ok && ls != nil {
+				ls.setOnSelectionChange(onUserSelectionChanged)
+			}
+		}
+		if ls, ok := listNode.listData().(*listState[T, K]); ok && ls != nil {
+			ls.copyRowDefault = func(row T) string {
+				parts := make([]string, len(cols))
+				for j, col := range cols {
+					if col.Value != nil {
+						parts[j] = col.Value(row)
+					}
+				}
+				return strings.Join(parts, "\t")
+			}
+		}
 	})
 	st.header = header
 	n.ensureInter().innerList = listNode
@@ -344,49 +428,132 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 				}
 			}
 		}
+		sortGen++
 		sortedSig.Set(out)
 	})
 
-	// selIdx -> selected: reads sortedSig via Peek so a re-sort never maps a
-	// stale index to a different key and overwrites the external selection.
-	derivedEffect(func() {
-		idx := selIdx.Get()
-		if selected == nil || idx < 0 {
-			return
-		}
-		sorted := sortedSig.Peek()
-		if idx >= len(sorted) {
-			return
-		}
-		k := key(sorted[idx])
-		if selected.Peek() != k {
-			selected.Set(k)
-		}
-	})
-
-	// selected + sorted -> selIdx: remaps key position on external key change
-	// or re-sort, and clears only the row highlight when the key disappears.
-	if selected != nil {
+	if !multi {
+		// selIdx -> selected: reads sortedSig via Peek so a re-sort never maps a
+		// stale index to a different key and overwrites the external selection.
 		derivedEffect(func() {
-			k := selected.Get()
-			sorted := sortedSig.Get()
-			found := -1
+			idx := selIdx.Get()
+			if selected == nil || idx < 0 {
+				return
+			}
+			sorted := sortedSig.Peek()
+			if idx >= len(sorted) {
+				return
+			}
+			k := key(sorted[idx])
+			if selected.Peek() != k {
+				selected.Set(k)
+			}
+		})
+
+		// selected + sorted -> selIdx: remaps key position on external key change
+		// or re-sort, and clears only the row highlight when the key disappears.
+		if selected != nil {
+			derivedEffect(func() {
+				k := selected.Get()
+				sorted := sortedSig.Get()
+				found := -1
+				for i, it := range sorted {
+					if key(it) == k {
+						found = i
+						break
+					}
+				}
+				if found >= 0 {
+					if selIdx.Peek() != found {
+						selIdx.Set(found)
+						listNode.EnsureVisible(found)
+					}
+				} else if selIdx.Peek() != -1 {
+					selIdx.Set(-1)
+				}
+			})
+		}
+		return n
+	}
+
+	// Multi-select external sync: own writebacks echo with the same sort
+	// generation and keys, leaving the cursor/anchor untouched; external
+	// selected updates or re-sorts remap selected indices in visible order
+	// and prune only the internal highlight when keys disappear.
+	derivedEffect(func() {
+		sorted := sortedSig.Get()
+		ls, _ := listNode.listData().(*listState[T, K])
+		if ls == nil {
+			return
+		}
+		prevCursor := selIdx.Peek()
+		if multiSel != nil {
+			keys := multiSel.Get()
+			if sortGen == lastWriteSortGen && slices.Equal(keys, lastWriteKeys) {
+				return
+			}
+			want := make(map[K]struct{}, len(keys))
+			for _, k := range keys {
+				want[k] = struct{}{}
+			}
+			idxs := make([]int, 0, len(want))
+			seen := make(map[K]struct{}, len(want))
+			cursor := -1
 			for i, it := range sorted {
-				if key(it) == k {
-					found = i
+				k := key(it)
+				if _, ok := want[k]; !ok {
+					continue
+				}
+				if _, dup := seen[k]; dup {
+					continue
+				}
+				seen[k] = struct{}{}
+				idxs = append(idxs, i)
+				if cursor < 0 {
+					cursor = i
+				}
+			}
+			ls.setSelectionIndices(idxs, cursor)
+			if cursor >= 0 && prevCursor != cursor {
+				ls.setPendingScroll(listPendingEnsure, cursor)
+				if e := ls.n.engine; e != nil {
+					e.layoutNodeChanged(ls.n, false)
+				}
+			}
+			return
+		}
+		idxs := make([]int, 0, len(tableKeys))
+		seen := make(map[K]struct{}, len(tableKeys))
+		for i, it := range sorted {
+			if _, ok := tableKeys[key(it)]; !ok {
+				continue
+			}
+			if _, dup := seen[key(it)]; dup {
+				continue
+			}
+			seen[key(it)] = struct{}{}
+			idxs = append(idxs, i)
+		}
+		cursor := -1
+		if prevCursor >= 0 {
+			for _, idx := range idxs {
+				if idx == prevCursor {
+					cursor = prevCursor
 					break
 				}
 			}
-			if found >= 0 {
-				if selIdx.Peek() != found {
-					selIdx.Set(found)
-					listNode.EnsureVisible(found)
-				}
-			} else if selIdx.Peek() != -1 {
-				selIdx.Set(-1)
+		}
+		if cursor < 0 && len(idxs) > 0 {
+			cursor = idxs[0]
+		}
+		ls.setSelectionIndices(idxs, cursor)
+		if cursor >= 0 && prevCursor != cursor {
+			ls.setPendingScroll(listPendingEnsure, cursor)
+			if e := ls.n.engine; e != nil {
+				e.layoutNodeChanged(ls.n, false)
 			}
-		})
-	}
+		}
+	})
 
 	return n
 }

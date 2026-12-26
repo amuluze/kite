@@ -47,6 +47,7 @@ ui.Tree(nodes, func(n Node) []Node { return n.Kids },
 ## 选择信号与无障碍
 
 - **选择同步**：`selected` 为 `*Signal[K]`（可传 `nil` 只做内部高亮）。外部写入 `selected.Set(k)`：若 `k` 当前在可见行中则选中并滚入视口；若 `k` 当前因折叠而不可见或不存在，只清除行高亮而**不改写** `selected` 信号的值。
+- **行选区复制**：当内层 List（或行内非文本子节点）获得焦点时，`Cmd/Ctrl+C` 或 `MenuActionCopy` 把当前内部高亮的可见行按可见顺序以 `\n` 拼接写入剪贴板；默认行文本为 `label(item)`，可在 Tree 外层节点调用 `.CopyText(func(T) string)` 覆盖（`Experimental:`）。`TreeMulti` 同理复制全部内部高亮的可见行（折叠隐藏的行不在内部高亮内，即使其 key 仍保留在外部 `selected` 信号中）。焦点在 `TextInput`/`TextArea` 或已有文本选区的可拖选 `Text` 上时让位于文本自身复制。完整规则见[输入指南](/docs/input/#数据容器选区复制与全选)。
 - **行高与外层尺寸**：默认行高取 `Metrics.RowHeight`；在 Tree 外层调用 `.RowHeight(h)` 会转发给内层 List 并返回外层 Tree 节点。外层为 Auto 高度时使用 List 的自然高度上限，建议使用 `.Height` 或 `.Fill()` 给定视口高度。
 - **无障碍与生命周期**：行通过内嵌 List 的 `AXList`/`AXRow` 暴露 `AXSelected` 与 1 起的位置/总数（不含层级 depth 属性，后续版本再演进 `AXOutline` 映射）。Tree 随 `Show` 分支移除时，所有行 owner、展开重建订阅和选择桥接 Effect 一并释放。
 
@@ -83,6 +84,7 @@ ui.TreeMulti(
 | ExpandAll | `func (n *Node) ExpandAll() *Node` | 展开所有可达非叶节点（Tree 与 TreeMulti）。 |
 | CollapseAll | `func (n *Node) CollapseAll() *Node` | 收起全部节点（Tree 与 TreeMulti）。 |
 | RowHeight | `func (n *Node) RowHeight(h float64) *Node` | 设置固定行高（转发内层 List 并返回外层节点）。 |
+| CopyText | `func (n *Node) CopyText(fn any) *Node` | 设置行复制文本格式（传 `func(T) string`，`T` 为 Tree 的业务节点类型而非内部可见行包装；`nil` 恢复 `label`；`Experimental:`）。 |
 
 ## 相关组件
 

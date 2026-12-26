@@ -3,6 +3,7 @@ package ui
 import (
 	"math"
 	"sort"
+	"strings"
 )
 
 // listBridge abstracts the generic virtualized list controller stored in the
@@ -18,6 +19,9 @@ type listBridge interface {
 	pressListRowNode(child *Node) bool
 	paintListSelection(e *Engine, s *Scene, clip Rect)
 	paintListFocusRing(n *Node, s *Scene)
+	copySelectionText() (string, bool)
+	canSelectAllRows() bool
+	selectAllRows() bool
 }
 
 func (n *Node) listData() listBridge {
@@ -108,6 +112,13 @@ type listState[T any, K comparable] struct {
 	anchor            int
 	onSelectionChange func()
 
+	copyRowDefault func(T) string
+	copyRowCustom  func(T) string
+	// copyRowAdapter adapts a public row callback (func(T) string of a wrapper
+	// component's item type) to the inner List's item type when they differ
+	// (e.g. Tree wraps T inside treeVisibleItem). Returns nil on type mismatch.
+	copyRowAdapter func(fn any) func(T) string
+
 	pendingMode  int
 	pendingIndex int
 }
@@ -158,6 +169,9 @@ func List[T any, K comparable, V ListValue[T]](items V, key func(T) K, row func(
 	}
 	if row == nil {
 		panic("ui: List row builder must not be nil")
+	}
+	if _, isStr := any(*new(T)).(string); isStr {
+		ls.copyRowDefault = func(v T) string { return any(v).(string) }
 	}
 	n.ensureInter().list = ls
 
@@ -507,6 +521,9 @@ func (ls *listState[T, K]) handleListKey(ev KeyEvent) bool {
 	if total == 0 || ls.n.effectiveDisabled() {
 		return false
 	}
+	if ls.multi && isModKeyEvent(ev, "a") {
+		return ls.selectAllRows()
+	}
 	switch ev.Key {
 	case "Up", "Down", "Home", "End":
 	default:
@@ -575,6 +592,84 @@ func (ls *listState[T, K]) handleListKey(ev KeyEvent) bool {
 
 func (ls *listState[T, K]) setOnSelectionChange(fn func()) {
 	ls.onSelectionChange = fn
+}
+
+func (ls *listState[T, K]) setCopyTextFn(fn any) {
+	switch f := fn.(type) {
+	case nil:
+		ls.copyRowCustom = nil
+	case func(T) string:
+		ls.copyRowCustom = f
+	default:
+		if ls.copyRowAdapter != nil {
+			if adapted := ls.copyRowAdapter(fn); adapted != nil {
+				ls.copyRowCustom = adapted
+			}
+		}
+	}
+}
+
+func (ls *listState[T, K]) rowCopyTextFunc() func(T) string {
+	if ls.copyRowCustom != nil {
+		return ls.copyRowCustom
+	}
+	return ls.copyRowDefault
+}
+
+func (ls *listState[T, K]) copySelectionText() (string, bool) {
+	fn := ls.rowCopyTextFunc()
+	if fn == nil || ls.n.effectiveDisabled() {
+		return "", false
+	}
+	idxs := ls.selectedIndices()
+	if len(idxs) == 0 {
+		return "", false
+	}
+	lines := make([]string, 0, len(idxs))
+	for _, idx := range idxs {
+		lines = append(lines, fn(ls.items[idx]))
+	}
+	return strings.Join(lines, "\n"), true
+}
+
+func (ls *listState[T, K]) canSelectAllRows() bool {
+	return ls.multi && len(ls.items) > 0 && !ls.n.effectiveDisabled()
+}
+
+func (ls *listState[T, K]) selectAllRows() bool {
+	if !ls.canSelectAllRows() {
+		return false
+	}
+	clear(ls.selectedSet)
+	for i := range ls.items {
+		ls.selectedSet[i] = struct{}{}
+	}
+	cur := ls.selSig.Peek()
+	if cur < 0 || cur >= len(ls.items) {
+		cur = 0
+		ls.selSig.Set(cur)
+	}
+	ls.n.paintChanged()
+	if e := ls.n.engine; e != nil {
+		e.invalidateNow()
+	}
+	if ls.onSelectionChange != nil {
+		ls.onSelectionChange()
+	}
+	return true
+}
+
+// isModKeyEvent reports whether ev carries Cmd or Ctrl (without Alt) and matches
+// the single letter ch (case-insensitive), accepting either Text or Key forms.
+func isModKeyEvent(ev KeyEvent, ch string) bool {
+	if ev.Mods&(ModCmd|ModCtrl) == 0 || ev.Mods&ModAlt != 0 {
+		return false
+	}
+	s := ev.Text
+	if s == "" {
+		s = ev.Key
+	}
+	return strings.EqualFold(s, ch)
 }
 
 // setSelectionIndices replaces the internal multi-select set with the given
@@ -725,6 +820,33 @@ func (n *Node) SelectedIndices() []int {
 	return ls.selectedIndices()
 }
 
+// Experimental: copy callback contract is still stabilizing before G8 promotion.
+//
+// CopyText sets the per-row text formatter used when copying selected rows of a
+// List, Table/TableMulti or Tree/TreeMulti to the clipboard via Cmd/Ctrl+C or the
+// built-in MenuActionCopy command. fn must be func(T) string matching the item
+// type T of that component; passing nil restores the component default (Table
+// joins column Value texts with tabs; Tree/TreeMulti uses label; string List uses
+// the string item itself, while non-string List without CopyText is not copyable
+// by row). Unsupported non-nil types are ignored. On a Table/Tree outer wrapper
+// node it forwards to the inner List. Selected rows are joined in their current
+// visual order with '\n' separators and no trailing newline.
+func (n *Node) CopyText(fn any) *Node {
+	if n == nil {
+		return n
+	}
+	if n.listData() != nil {
+		if ls := listConfigOf(n); ls != nil {
+			ls.setCopyTextFn(fn)
+		}
+		return n
+	}
+	if n.inter != nil && n.inter.innerList != nil {
+		n.inter.innerList.CopyText(fn)
+	}
+	return n
+}
+
 // EnsureVisible scrolls a List's vertical offset by the minimum amount needed
 // so row index is inside the viewport (clamped to [0, len(items))). Does not
 // change selection. Non-List nodes ignore it.
@@ -769,6 +891,7 @@ type listConfigOps interface {
 	selectedIndices() []int
 	setPendingScroll(mode, index int)
 	applyPendingNow()
+	setCopyTextFn(fn any)
 }
 
 func listConfigOf(n *Node) listConfigOps {
