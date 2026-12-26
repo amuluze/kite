@@ -86,7 +86,7 @@ ui.Column().Gap(12).Children(func() {
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | Ellipsis | `func (n *Node) Ellipsis(symbol string) *Node` | 自定义 `MaxLines` 截断省略符（默认 `…`，传 `""` 恢复默认），Text、Wrap、RichText 通用。 |
-| Selectable | `func (n *Node) Selectable(on ...bool) *Node` | 开启/关闭 Text 的只读鼠标选择与 Cmd/Ctrl+C 复制（默认开启，传 false 关闭并清除选区）；仅对 Text 与 Wrap 生效。 |
+| Selectable | `func (n *Node) Selectable(on ...bool) *Node` | 开启/关闭只读鼠标选择与 Cmd/Ctrl+C 复制（默认开启，传 false 关闭并清除选区）；作用于 Text、Wrap 与 RichText（RichText 规则见组件页）。 |
 | FontSize | `func (n *Node) FontSize(v any) *Node` | 设置字号（pt）；接受 float64、int、func() float64、*Signal[float64] 或 *Memo[float64]。 |
 | Bold | `func (n *Node) Bold() *Node` | 将字重设置为 WeightBold。 |
 | Monospace | `func (n *Node) Monospace(on ...bool) *Node` | 开关系统等宽字体（默认开启，传 false 恢复比例字体）；仅作用于该节点自身文本（已纳入 G8 稳定基线）。 |

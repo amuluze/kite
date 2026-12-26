@@ -5,12 +5,16 @@ import (
 	"strings"
 )
 
-// Selectable makes static Text or Wrap selectable with the mouse (click-drag,
-// double-click word, triple-click all) and supports Cmd/Ctrl+A select-all and
-// Cmd/Ctrl+C copy while it has focus. It never edits n.text, stays out of the
-// Tab focus chain (like native read-only labels), and shows an I-beam cursor.
+// Selectable makes static Text, Wrap, or RichText selectable with the mouse
+// (click-drag, Shift-click, double-click word, triple-click all) and supports
+// Cmd/Ctrl+A select-all and Cmd/Ctrl+C copy while it has focus. It never edits
+// text or span content; on Text/Wrap and link-less RichText it stays out of the
+// Tab focus chain (like native read-only labels) and shows an I-beam cursor.
+// On RichText that contains links, Tab focus for link navigation is preserved
+// (link keys still navigate links while text selection is collapsed and Shift
+// is not held; plain click on a link without dragging still activates it).
 func (n *Node) Selectable(on ...bool) *Node {
-	if n == nil || (n.kind != kindText && n.kind != kindWrap) {
+	if n == nil || (n.kind != kindText && n.kind != kindWrap && n.kind != kindRichText) {
 		return n
 	}
 	b := true

@@ -188,6 +188,7 @@ func (e *Engine) Close() {
 		q.mu.Unlock()
 	}
 	e.stopTransitionsOnClose()
+	e.stopScrollMotionOnClose()
 	e.clearManualClock()
 	e.SetInvalidator(nil)
 	if e.overlayLayer != nil {

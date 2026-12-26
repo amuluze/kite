@@ -110,7 +110,20 @@ description: v1.4.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 - **兼容与迁移**：相对 `v1.4.0` tag 的 G8 901 为纯增量扩充（仅移除 `Experimental:` 注释并收紧文字说明，无函数签名、默认值或运行时行为变化）。注意这些辅助接口在 **`v1.4.0` tag 中仍是 `Experimental:`**（G8 901）：只有依赖 `v1.4.0` 之后 `main`（或下一正式 minor 发布后的 tag）才获得对它们的 G8 稳定承诺。若 `main` 上新增任何 `Experimental:` 符号，G8 仍自动排除并列入实验区。
 - **同批新增实验接口与非破坏性修复（`main`，G8 保持 916 不变）**：新增 `TableMulti`（多选虚拟表格，复用 `Table` 表头/列宽/排序/虚拟化）与 `(*Node).CopyText`（覆盖 `List`/`Table`/`Tree` 行复制文本格式），两者均标 `Experimental:`；既有 `List`/`Table`/`Tree` 增加数据容器行选区复制（非文本焦点下的 `Cmd/Ctrl+C` 与 `MenuActionCopy`）以及多选容器 `Cmd/Ctrl+A`/`MenuActionSelectAll` 全选支持（向后兼容增量行为，不抢文本输入与静态文本选区的复制；文本控件既有菜单命令语义不变）。同时修复 `Engine.ContextMenuAt` 原先只搜索 `e.root` 导致 `Dialog`/`Popover` 内 `.ContextMenu` 无法命中的缺陷（现先搜 `overlayLayer` 再回退 `e.root`，签名不变），并已在 RepoLens 分支清理 `TreeMulti` 右键菜单「复制选中分支名」落地验证。
 
+### `RichText` 拖选与滚动手感第二批（`main`，未打 tag）
+
+第一批合入后，第二批已在 `main` 落地（同样未打新 tag；最新正式 tag 仍为 `v1.4.0`）：
+
+- **既有 G8 方法 `(*Node).Selectable` 的行为扩展（签名零变更，G8 仍为 916）**：`Selectable` 原先只作用于 `Text`/`Wrap`，`main` 起同样支持 `RichText` 跨 Span 只读拖选复制（`Cmd/Ctrl+A`、`Cmd/Ctrl+C`、`MenuActionCopy`、Shift 扩展、双击选词/三击全选、源文本 `\n` 与空格精确保留）。`Selectable` 的函数签名未改变，因此 G8 冻结基线项无变化（G8 比对只看签名与集合，不枚举组件接收新 `kind` 的兼容行为增量）。相对 `v1.4.0` tag 的语义差异仅在「向 RichText 调用 `.Selectable()`」这一原先忽略的新用法上：原先非 RichText 的 `Text`/`Wrap` 调用逐字不变，未调用 `.Selectable()` 的 RichText 链接/点击行为也完全不变。与链接共存契约：未拖出非空选区的链接点击照常触发；拖出非空选区不触发链接；含链接时 Tab 组焦点保留、无文本选区且无 Shift 时方向键切链接、有选区或按 Shift 时方向键调选区。新增行为由 `ui/rich_select_test.go` 与既有 `rich_link_test.go`/`rich_link_keyboard_test.go` 共同覆盖。
+- **3 个新导出滚动方法标 `Experimental:` 单列（G8 保持 916，导出总数 918 → 921）**：
+  - `(*Node).ScrollbarAutoHide(on ...bool) *Node`：`Scroll`/`HorizontalScroll` 叠加滚动条**默认闲置自动隐藏**（挂载初始态可见且不建定时器；首次滚动活动后约 800ms 无新输入即隐藏，拖拽滑块期间保持可见；隐藏时轨道不拦截鼠标）。传 `false` 固定常显并取消挂起隐藏定时器。
+  - `(*Node).ScrollToSmooth(offset float64) *Node` 与 `(*Node).ScrollToXSmooth(offset float64) *Node`：约 220ms `easeOutCubic` 平滑滚动（后者限横向 `Scroll`/`Tabs`），与立即到位的 `ScrollTo`/`ScrollToX` 并存不破坏其即时语义；支持中途重定向从当前屏幕位置平滑续接、`markProgrammaticScroll` 触控板惯性尾抑制、`ReduceMotion` 开启时立即到位零定时器（`SetReduceMotion(true)` 中途开启立即对齐终点并停泵）、滚轮/滚动条拖拽/即时 `ScrollTo` 中断平滑动画，收敛/取消后帧定时器与帧回调清零（`Engine.Close` 亦清理）。
+  - G8 冻结基线 `website/scripts/api-freeze.json` 保持 **916** 未改动；三个新方法因 `Experimental:` 单列在 [API 参考 · 实验区](/api/#实验区experimental-api)，G5 反向覆盖要求全部 **921** 个导出符号 0 缺失。源码对应 `ui/scroll_motion_test.go` 覆盖虚拟时钟插值/重定向、真实时钟泵收敛停表、Reduce Motion 两条路径、滚轮反向中断、关闭清理与滚动条隐藏/重显/拖拽保持/固定常显。
+- **仍未实现的边界（如实记录）**：橡皮筋回弹、鼠标滚轮物理惯性自绘曲线、`CVDisplayLink` 锁相、`RichText` 行内图片与跨控件连续选区仍未实现；本批没有改动 `RichText` 的 `Span` 结构或 `TextMeasurer` 接口。
+
 ## 本版验证与全量实机证据矩阵（`TEST.md` §8.1 四态）
+
+> 2026-12-26 未发布 `main` 增量矩阵补充：RichText `.Selectable()` 拖选与滚动容器原生手感批次为 `通过`（`CGO_ENABLED=0 go build/vet/test ./... -count=1`、`-race` 三包、三平台交叉构建、`gofmt` 全通过；虚拟与真实时钟平滑泵收敛/中断/ReduceMotion 清零验证通过；`Scrollbar` 隐藏检查与 `SetReduceMotion` 对齐破坏性变异自检如期失败；`npm run doc:check` 完整通过：自测 23/23、G5 反向覆盖 921 缺失 0、G8 基线 916 不变、代码块 127 段中 126 实编译 + 1 `no-compile`、`astro check` 0 errors、57 页构建、5782 链接与锚点 0 缺失、sitemap/robots 通过）。原生窗口肉眼平滑观感与鼠标拖动手感人工验收未单独执行，标 `未执行`。
 
 验证环境基线：开发机 macOS 27.2.1 arm64（Apple M1 Pro）、Go 1.25.12、Node 22.22.2、Bun 1.4.2；当前 CI 必需 `go` job 在 GitHub 托管 `macos-15-intel`（原生 x86_64 macOS 15）执行，非阻断 `go-arm64` 在 `macos-latest`（arm64）执行，`docs` job 在 `ubuntu-latest` 执行。日期：2026-12-24（v1.0.0） / 2026-12-25（v1.1.0 增量、v1.1.1 patch） / 2026-12-26（v1.2.0 minor 与 CI 覆盖调整，后续重跑以 `.plans/archive/v1-1-0-grid-layout.md`、`.plans/archive/post-1-0-production-hardening.md`、`.plans/archive/v1-0-0-final.md`、`.plans/archive/v1-1-1-release.md`、`.plans/archive/v1-2-0-release.md` 与 CI run 为准）。
 

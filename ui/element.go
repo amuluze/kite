@@ -125,6 +125,7 @@ type Node struct {
 	scrollXMax      float64
 	scrollFollow    bool
 	textRevealCaret bool
+	scrollFx        *scrollChromeState
 }
 
 // Element is an alias for Node, the type every widget constructor returns.
@@ -403,6 +404,8 @@ func (n *Node) ScrollTo(offset float64) *Node {
 	n.textRevealCaret = false
 	n.scrollY = offset
 	if n.engine != nil {
+		n.engine.cancelSmoothScrollForNode(n)
+		scrollbarActivity(n, scrollbarIdleDelay)
 		n.engine.markProgrammaticScroll()
 		n.engine.layoutNodeChanged(n, false)
 	}
@@ -417,6 +420,8 @@ func (n *Node) ScrollToBottom() *Node {
 	}
 	n.scrollFollow = true
 	if n.engine != nil {
+		n.engine.cancelSmoothScrollForNode(n)
+		scrollbarActivity(n, scrollbarIdleDelay)
 		n.engine.layoutNodeChanged(n, false)
 	}
 	return n
@@ -435,6 +440,8 @@ func (n *Node) ScrollToX(offset float64) *Node {
 	n.scrollX = offset
 	n.textRevealCaret = false
 	if n.engine != nil {
+		n.engine.cancelSmoothScrollForNode(n)
+		scrollbarActivity(n, scrollbarIdleDelay)
 		n.engine.markProgrammaticScroll()
 		n.engine.layoutNodeChanged(n, false)
 	}
@@ -501,7 +508,7 @@ func (n *Node) interactive() bool {
 	}
 	return n.customInteractive() || n.kind == kindButton || n.kind == kindTextInput || n.kind == kindTextArea ||
 		n.kind == kindCheckbox || n.kind == kindRadio || n.kind == kindSwitch || n.kind == kindSlider || n.kind == kindTabs || n.kind == kindSelect ||
-		n.kind == kindColorPicker || (n.kind == kindRichText && n.hasLinkSpans()) ||
+		n.kind == kindColorPicker || (n.kind == kindRichText && (n.hasLinkSpans() || n.textSelectable)) ||
 		((n.kind == kindText || n.kind == kindWrap) && n.textSelectable) || n.clickable()
 }
 

@@ -46,6 +46,9 @@ func scrollbarGeometryFor(n *Node, axis Direction) (scrollbarGeometry, bool) {
 }
 
 func (e *Engine) paintScrollbars(n *Node, th *Theme, s *Scene) {
+	if scrollbarHidden(n) {
+		return
+	}
 	for _, axis := range [2]Direction{Vertical, Horizontal} {
 		g, ok := scrollbarGeometryFor(n, axis)
 		if !ok {
@@ -70,6 +73,9 @@ func (e *Engine) beginScrollbarDrag(x, y float64) bool {
 	jump := false
 	// Prefer grabbing a thumb before falling back to track-jump anywhere.
 	for _, sc := range chain {
+		if scrollbarHidden(sc) {
+			continue
+		}
 		lx, ly := e.viewPointToLocal(sc, x, y)
 		for _, ax := range [2]Direction{Vertical, Horizontal} {
 			g, ok := scrollbarGeometryFor(sc, ax)
@@ -88,6 +94,9 @@ func (e *Engine) beginScrollbarDrag(x, y float64) bool {
 	}
 	if target == nil {
 		for _, sc := range chain {
+			if scrollbarHidden(sc) {
+				continue
+			}
 			lx, ly := e.viewPointToLocal(sc, x, y)
 			for _, ax := range [2]Direction{Vertical, Horizontal} {
 				g, ok := scrollbarGeometryFor(sc, ax)
@@ -108,6 +117,8 @@ func (e *Engine) beginScrollbarDrag(x, y float64) bool {
 	if target == nil {
 		return false
 	}
+	e.cancelSmoothScrollForNode(target)
+	scrollbarActivity(target, scrollbarIdleDelay)
 	e.scrollDrag = target
 	e.scrollDragAxis = axis
 	e.scrollDragGrab = grab
@@ -144,6 +155,8 @@ func (e *Engine) updateScrollbarDrag(x, y float64) {
 	}
 	pos := clamp(coord-trackStart-e.scrollDragGrab, 0, travel)
 	offset := pos / travel * g.maxOffset
+	e.cancelSmoothScrollForNode(s)
+	scrollbarActivity(s, scrollbarIdleDelay)
 	if e.scrollDragAxis == Vertical {
 		s.scrollY = offset
 		s.scrollFollow = pos >= travel
