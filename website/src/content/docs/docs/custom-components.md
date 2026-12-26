@@ -115,7 +115,16 @@ Base 控件复用对应内置控件在 `Engine` 中的状态机（不复制文�
   - `"press"`：内置按钮点击、开关切换、输入框聚焦；自定义节点优先调用 `OnClick`，没有 `OnClick` 时向其 `OnKey` 链派发 `Enter` 键。
   - `"increment"` / `"decrement"`：内置 Slider/ColorPicker 按原有步进逻辑；自定义节点向 `OnKey` 链分别派发 `"Right"` / `"Left"` 键。
   - `"setValue"`（携带 `value[0]`）：优先调用 `OnAXSetValue` 处理器并返回其 bool 结果；未设置处理器时，内置 `TextInput`/`TextArea` 写入绑定信号（单行输入去掉换行），设了 `AccessibilityValue(*Signal[string])` 的自定义节点自动回写该字符串信号。
-- 原生桥支持 `accessibilityPerformPress`、`accessibilityIncrement`/`Decrement` 与 `setAccessibilityValue:`，无障碍值通过 `accessibilityValue` 同步可读，提示映射 `accessibilityHelp`。动作闭包生命周期跟随无障碍元素本身的 `dealloc`，因此缓存数组刷新后，辅助技术持有的旧元素引用仍可安全触发动作或安全拒绝（节点已摘除时）。
+  - `"focus"`：当 `node` 可聚焦（`focusable()`）时把键盘焦点移到该节点并返回 `true`；当 `node` 是虚拟列表行（`AXRoleRow` 对应内层 List 的行节点）时聚焦其所属内层 `List` 容器并返回 `true`。对不可聚焦普通容器、禁用/摘除/跨引擎节点返回 `false` 且不改变原有焦点。
+
+**原生 AppKit 桥（macOS，`internal/macos`）契约**：
+
+- **原生动作与属性**：`KiteAXElement` 支持 `accessibilityPerformPress`、`accessibilityIncrement`/`Decrement`、`setAccessibilityValue:` 与 `accessibilityValue`/`accessibilityHelp`；动作闭包生命周期跟随元素实例本身（`dealloc` 清理），节点被摘除后旧引用调用动作会安全拒绝。
+- **元素实例池化与身份稳定（`main` 修复）**：桥接层为每个 `KiteAXElement` 按稳定 `AXNode.Target()` 节点引用维护实例池（无 `Target()` 的手工快照按位置键），跨 `Invalidate`、`drawRect:`、数组缓存失效以及兄弟节点插入/移除都**复用同一个 ObjC `KiteAXElement` 实例**（指针不变）；只有真正消失的快照项才从池中释放，窗口关闭时统一清理池与数组所有权（分账配平引用计数，无二次释放）。
+- **旧引用实时值与原地同步（`main` 修复）**：`Invalidate`/`kiteInvalidate:`/`drawRect:` 在标记 `axCacheValid = false` 的同时，若池非空会对池内实例原地刷新 Role/Label/Frame/Value/Enabled/Help/Identifier 与值对象，因此**辅助技术不重查 `accessibilityChildren`、只读手里旧 `KiteAXElement` 引用**时，`accessibilityValue` 与 `accessibilityLabel` 也能读到应用最新状态（值对象仅在实际变化时替换并配平 retain/release）。若窗口从未被查询过无障碍（池为空），只写失效标志、**不执行快照计算**，非 AX 使用零额外开销。
+- **原生变更通知（`main` 新增）**：通过 `NSAccessibilityPostNotification` 按快照 diff 投递——值/数值状态变化发 `NSAccessibilityValueChangedNotification`（到对应元素），标签变化发 `NSAccessibilityTitleChangedNotification`（到对应元素），可见 AX 成员增/减发 `NSAccessibilityLayoutChangedNotification`（到所属视图），引擎焦点变化发 `NSAccessibilityFocusedUIElementChangedNotification`（到新焦点元素或视图）。**首次建池与无变化的空闲重绘/重复失效投递 0 条通知**（不刷屏）。
+- **焦点双向同步与指针命中（`main` 新增）**：`KiteAXElement` 实现 `accessibilityFocused`/`setAccessibilityFocused:`——外部 `setAccessibilityFocused:YES` 通过 `"focus"` 动作请求 `Engine` 聚焦（焦点规则同 `AccessibilityNodeAction`），App 内键盘焦点移动会实时反映到所有被持有 AX 元素的 `accessibilityFocused` 读取值并触发焦点通知（焦点状态在 `app_darwin.go` 中经 `Engine.Focused()` 查询）。`KiteView` 实现 `accessibilityHitTest:`（接收屏幕坐标点，按快照 DFS 前序的逆序即子节点优先于祖先匹配可见 AX 矩形，无命中返回 `nil`）。
+- **验证四态边界**：上述原生桥行为在真实隐藏 `NSWindow` 上由 `TestNativeMainThreadWindowLifecycleSmoke` 中的 `runAXFoundationBridgeSmoke` 做原生 selector 级断言（含实例指针身份不变、旧引用实时值/标签、定向通知与空闲零通知、双向焦点、`accessibilityHitTest:` 命中与界外返回 nil，以及一次真实 `NSAccessibilityPostNotification` C 符号调用），状态为 `通过`；**真人开启 VoiceOver 与辅助功能权限后的逐控件实机听读仍为 `未执行`**（见[稳定性承诺](/docs/stability/)豁免与人工清单），代码底座打通不等于替代人工听读。
 
 ## 响应式选项与复合区域几何
 

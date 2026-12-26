@@ -202,7 +202,7 @@ _ = runs
 
 ### 按角色与标签查询/触发无障碍节点
 
-`FindAX(role, label)` 基于当前最新 `AccessibilitySnapshot()` 过滤节点：参数传空字符串表示该维度不限（`role == ""` 匹配所有角色，`label == ""` 匹配所有标签），非空时精确匹配，返回顺序与快照一致（无匹配返回非 nil 空切片）。返回的 `AXNode.Target()` 可以直接传给 `Engine.AccessibilityNodeAction` 做任意支持的动作；`PressAX(role, label)` 则是对首个匹配节点执行 `"press"` 的便捷封装。
+`FindAX(role, label)` 基于当前最新 `AccessibilitySnapshot()` 过滤节点：参数传空字符串表示该维度不限（`role == ""` 匹配所有角色，`label == ""` 匹配所有标签），非空时精确匹配，返回顺序与快照一致（无匹配返回非 nil 空切片）。返回的 `AXNode.Target()` 可以直接传给 `Engine.AccessibilityNodeAction` 做任意支持的动作（含 `"press"`、`"focus"`、`"setValue"`、`"increment"`/`"decrement"`）；`PressAX(role, label)` 则是对首个匹配节点执行 `"press"` 的便捷封装。macOS 原生 AX 桥在真实窗口上的实例池、通知、焦点与 `accessibilityHitTest:` 验证见 [自定义无障碍](/docs/custom-components/#自定义无障碍ax)。
 
 ```go
 sel := ui.NewSignal("A")
