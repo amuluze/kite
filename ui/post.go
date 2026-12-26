@@ -245,6 +245,7 @@ func (e *Engine) Close() {
 	e.dragTabClose = nil
 	e.fileDropTarget = nil
 	e.axTargets = nil
+	e.axSubIndex = nil
 	e.dragLinkNode = nil
 	e.dragLinkSpan = -1
 	e.roSelDrag = nil

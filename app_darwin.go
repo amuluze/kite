@@ -180,6 +180,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnUnmarkText:    func() { eng.UnmarkText() },
 		OnInsertText:    eng.CommitTextRange,
 		OnAXSnapshot:    eng.AccessibilitySnapshot,
+		OnAXAction:      eng.AccessibilityAction,
 		OnAXFocusedNode: func() *ui.Node { return eng.Focused() },
 		OnAXNodeAction: func(node *ui.Node, action, value string) bool {
 			if action == "setValue" {

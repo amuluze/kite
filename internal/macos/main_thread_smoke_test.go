@@ -739,6 +739,11 @@ func runWindowLifecycleMainThreadSmoke() error {
 		return fmt.Errorf("AX foundation bridge smoke failed: %w", err)
 	}
 
+	// 4g3. AX collection hierarchy: AXTabGroup/AXTab and AXList/AXRow nesting.
+	if err := runAXHierarchyBridgeSmoke(a, w); err != nil {
+		return fmt.Errorf("AX hierarchy bridge smoke failed: %w", err)
+	}
+
 	// 4h. Two hidden native windows: per-window Engine.Post / Context.Post
 	// isolation, per-view native wake and independent Close behavior.
 	{

@@ -46,6 +46,10 @@ ui.Column().Fill().Pad(16).Gap(12).Children(func() {
 - **关闭按钮（`.Closable(fn)`）**：传入非 nil 回调 `func(label string, index int)` 后每个标签右侧多出 22 pt 预留空间并绘制 `×`（主题 `Muted` 或选中时 `Text` 色），文字排布在剩余标签宽度内；传 `nil` 关闭并移除关闭按钮。点击 `×` 必须在**同一个关闭按钮矩形内按下并释放**才调用回调，点击关闭按钮不会选中该标签、不改变 `selected` 信号、不冒泡给外层 `OnClick`；焦点仍在标签条上时按 `Backspace` 或 `Delete` 也会对当前选中标签调用回调（按住产生的重复按键不触发）。回调内不会自动删改节点的 `options`，由调用方更新自己的列表并调用 `SetOptions`；禁用或空列表时不触发。
 - 颜色来自当前 `Theme` 的 `Text`、`Muted`、`Accent`、`SurfaceAlt`、`Track`、`Border`、`Focus` 令牌，主题切换自动重绘。
 
+## 无障碍
+
+- `Tabs` 作为一个 `AXTabGroup` 焦点组参与 Tab 链（`Left`/`Right`/`Home`/`End` 切换标签并滚动露出）。在 `main` 起，无障碍快照在组项之后为每个横向可视区内的标签提供 `AXTab` 子项（带 `Label`、`Selected`、`PosInSet`/`SetSize` 与裁剪后的标签矩形）；原生 AppKit 桥把 `AXTab` 嵌套在 `AXTabGroup.accessibilityChildren` 下，`accessibilityPerformPress` 经快照索引切换到该具体标签（`AccessibilityAction(index, "press")` 同理可用）。真人开启 VoiceOver 的实机听读仍为 `未执行`。
+
 ## API
 
 | 名称 | 签名 | 说明 |

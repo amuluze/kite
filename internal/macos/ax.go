@@ -26,6 +26,9 @@ type axActions struct {
 	// value holds a retained ObjC id (NSString or NSNumber) for accessibilityValue.
 	value   id
 	numeric bool
+	// children holds a retained NSArray of child KiteAXElement pointers (owned
+	// by this element's axActions; released on replacement and dealloc).
+	children id
 	// nodeRef is the current ui.Node target bound to this element instance.
 	nodeRef *ui.Node
 }
@@ -43,6 +46,14 @@ type axElemKey struct {
 }
 
 func axKeyForNode(a ui.AXNode, idx int) axElemKey {
+	if a.Role == ui.AXRoleTab {
+		// Multiple AXTab items share the Tabs group's Target(); PosInSet (ti+1)
+		// distinguishes each tab slot so pooled instances stay unique.
+		if t := a.Target(); t != nil {
+			return axElemKey{node: t, pos: max(1, a.PosInSet)}
+		}
+		return axElemKey{node: nil, pos: idx + 100000}
+	}
 	if t := a.Target(); t != nil {
 		return axElemKey{node: t, pos: -1}
 	}
@@ -82,6 +93,14 @@ func registerAXClasses() {
 					a.focus()
 				}
 			}),
+			method("accessibilityChildren", func(self id, _ objc.SEL) id {
+				if v, ok := axActionStore.Load(uintptr(self)); ok {
+					if c := v.(*axActions).children; c != 0 {
+						return send(retain(c), "autorelease")
+					}
+				}
+				return 0
+			}),
 			method("accessibilityValue", func(self id, _ objc.SEL) id {
 				return axCurrentValue(self)
 			}),
@@ -93,8 +112,11 @@ func registerAXClasses() {
 				// assistive clients holding a reference can still invoke actions;
 				// they are released here when the element itself is deallocated.
 				if v, ok := axActionStore.LoadAndDelete(uintptr(self)); ok {
-					release(v.(*axActions).value)
-					v.(*axActions).value = 0
+					a := v.(*axActions)
+					release(a.value)
+					a.value = 0
+					release(a.children)
+					a.children = 0
 				}
 				self.SendSuper(cmd)
 			}),
@@ -331,9 +353,8 @@ func (st *viewState) syncAXPoolEntries(view id, nodes []ui.AXNode, emitNotifs bo
 		release(labelS)
 		frame := axScreenRect(view, a.Bounds)
 		msgSetRect(el, sel("setAccessibilityFrame:"), frame)
-		send(el, "setAccessibilityParent:", uintptr(view))
 		send(el, "setAccessibilityEnabled:", boolArg(a.Enabled))
-		if a.Role == ui.AXRoleRow {
+		if a.Role == ui.AXRoleRow || a.Role == ui.AXRoleTab {
 			send(el, "setAccessibilitySelected:", boolArg(a.Selected))
 		}
 		if a.PosInSet > 0 && sendBool(el, "respondsToSelector:", uintptr(sel("setAccessibilityIndex:"))) {
@@ -355,7 +376,13 @@ func (st *viewState) syncAXPoolEntries(view id, nodes []ui.AXNode, emitNotifs bo
 		nodeActFnLocal := nodeActFn
 		nodeRef := a.Target()
 		idx := i
+		isTabItem := a.Role == ui.AXRoleTab
 		callAction := func(action, val string) bool {
+			// AXTab items share the Tabs group's nodeRef; dispatch via snapshot
+			// index to reach Engine's per-tab subIndex routing.
+			if isTabItem && actFnLocal != nil {
+				return actFnLocal(idx, action)
+			}
 			if nodeActFnLocal != nil {
 				return nodeActFnLocal(nodeRef, action, val)
 			}
@@ -449,6 +476,108 @@ func axValueDescription(v id) string {
 	return goString(send(v, "description"))
 }
 
+func axRectArea(r ui.Rect) float64 { return r.W * r.H }
+
+func axRectContainsOuter(outer, inner ui.Rect, tol float64) bool {
+	return inner.X >= outer.X-tol && inner.Y >= outer.Y-tol &&
+		inner.X+inner.W <= outer.X+outer.W+tol && inner.Y+inner.H <= outer.Y+outer.H+tol
+}
+
+// buildAXHierarchy assigns AXRow elements to their enclosing AXList and AXTab
+// elements to their AXTabGroup, sets accessibilityParent accordingly (roots
+// point to view), updates each container's retained accessibilityChildren array
+// and returns the ordered top-level root element slice. Caller holds pool.
+func (st *viewState) buildAXHierarchy(view id, nodes []ui.AXNode) []id {
+	n := len(nodes)
+	parentOf := make([]int, n)
+	isColl := make([]bool, n)
+	var listIdxs, groupIdxs []int
+	for i, a := range nodes {
+		parentOf[i] = -1
+		switch a.Role {
+		case ui.AXRoleList:
+			isColl[i] = true
+			listIdxs = append(listIdxs, i)
+		case ui.AXRoleTabGroup:
+			isColl[i] = true
+			groupIdxs = append(groupIdxs, i)
+		}
+	}
+	els := make([]id, n)
+	for i, a := range nodes {
+		els[i] = st.axPool[axKeyForNode(a, i)]
+	}
+	for i, a := range nodes {
+		switch a.Role {
+		case ui.AXRoleTab:
+			for _, g := range groupIdxs {
+				t := a.Target()
+				if t != nil && nodes[g].Target() == t && els[g] != 0 {
+					parentOf[i] = g
+					break
+				}
+			}
+		case ui.AXRoleRow:
+			bestArea := -1.0
+			for _, l := range listIdxs {
+				if els[l] == 0 || !axRectContainsOuter(nodes[l].Bounds, a.Bounds, 2.0) {
+					continue
+				}
+				if area := axRectArea(nodes[l].Bounds); bestArea < 0 || area < bestArea {
+					bestArea = area
+					parentOf[i] = l
+				}
+			}
+		}
+	}
+
+	roots := make([]id, 0, n)
+	for i := range n {
+		el := els[i]
+		if el == 0 {
+			continue
+		}
+		v, ok := axActionStore.Load(uintptr(el))
+		if !ok {
+			continue
+		}
+		act := v.(*axActions)
+		if isColl[i] {
+			arr := send(send(class("NSMutableArray"), "alloc"), "init") // +1 owned
+			for j := range n {
+				if parentOf[j] == i && els[j] != 0 {
+					send(arr, "addObject:", uintptr(els[j]))
+				}
+			}
+			// Also store child array on non-array fallback; old released after.
+			old := act.children
+			act.children = arr
+			release(old)
+		} else if act.children != 0 {
+			old := act.children
+			act.children = 0
+			release(old)
+		}
+	}
+	// Assign parents after container child arrays are built (two passes keep
+	// everything consistent even if elements were partially pruned).
+	for i := range n {
+		el := els[i]
+		if el == 0 {
+			continue
+		}
+		pEl := view
+		if parentOf[i] >= 0 && els[parentOf[i]] != 0 {
+			pEl = els[parentOf[i]]
+		}
+		send(el, "setAccessibilityParent:", uintptr(pEl))
+		if parentOf[i] == -1 {
+			roots = append(roots, el)
+		}
+	}
+	return roots
+}
+
 func viewAXChildren(view id) id {
 	st := lookupView(view)
 	if st == nil {
@@ -469,12 +598,13 @@ func viewAXChildren(view id) id {
 		// either die here or after their pool release in syncAXPoolEntries.
 		releaseViewAXArray(st)
 		emitNotifs := len(st.axPool) > 0
-		ids := st.syncAXPoolEntries(view, nodes, emitNotifs)
+		_ = st.syncAXPoolEntries(view, nodes, emitNotifs)
+		roots := st.buildAXHierarchy(view, nodes)
 
 		arr := send(send(class("NSMutableArray"), "alloc"), "init")
 		st.axArr = arr
 		st.axElems = st.axElems[:0]
-		for _, el := range ids {
+		for _, el := range roots {
 			send(arr, "addObject:", uintptr(el)) // NSArray retains internally
 			retain(el)                           // st.axElems slice ownership
 			st.axElems = append(st.axElems, el)
@@ -510,9 +640,11 @@ func refreshViewAXInvalidated(st *viewState, view id) {
 	withPool(func() {
 		nodes := snapFn()
 		// Update pool instances in place without replacing st.axArr/st.axElems
-		// (the next accessibilityChildren call will rebuild the NSArray from the
-		// pool and post no duplicate diff notifications).
+		// (the next accessibilityChildren call will rebuild the top-level NSArray
+		// from the pool and post no duplicate diff notifications). Container
+		// children arrays and parent links are refreshed in place as well.
 		st.syncAXPoolEntries(view, nodes, true)
+		_ = st.buildAXHierarchy(view, nodes)
 	})
 }
 
@@ -523,21 +655,15 @@ func axHitTestElement(view id, p NSPoint) id {
 	if st == nil || st.callbacks.OnAXSnapshot == nil {
 		return 0
 	}
-	arr := viewAXChildren(view) // ensures pool and snapshot order are current
-	if arr == 0 {
-		return 0
-	}
+	_ = viewAXChildren(view) // ensures pool is current
 	nodes := st.callbacks.OnAXSnapshot()
-	count := int(sendInt(arr, "count"))
-	limit := min(len(nodes), count)
 	// Snapshot is depth-first preorder: iterating backwards checks descendants
 	// before their ancestors so overlapping children win.
-	for i := limit - 1; i >= 0; i-- {
+	for i := len(nodes) - 1; i >= 0; i-- {
 		r := axScreenRect(view, nodes[i].Bounds)
 		if p.X >= r.Origin.X && p.X <= r.Origin.X+r.Size.Width &&
 			p.Y >= r.Origin.Y && p.Y <= r.Origin.Y+r.Size.Height {
-			el := send(arr, "objectAtIndex:", uintptr(i))
-			if el != 0 {
+			if el := st.axPool[axKeyForNode(nodes[i], i)]; el != 0 {
 				return send(retain(el), "autorelease")
 			}
 		}
