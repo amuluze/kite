@@ -277,6 +277,9 @@ func newTree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []
 		}
 		switch ev.Key {
 		case "Left", "Right":
+			if listNode.engine != nil {
+				listNode.engine.clearTypeahead(listNode)
+			}
 			flat := flatSig.Peek()
 			if len(flat) == 0 {
 				return false

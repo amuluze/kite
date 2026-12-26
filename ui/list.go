@@ -119,6 +119,8 @@ type listState[T any, K comparable] struct {
 	// (e.g. Tree wraps T inside treeVisibleItem). Returns nil on type mismatch.
 	copyRowAdapter func(fn any) func(T) string
 
+	typeahead bool
+
 	pendingMode  int
 	pendingIndex int
 }
@@ -530,9 +532,17 @@ func (ls *listState[T, K]) handleListKey(ev KeyEvent) bool {
 	if ls.multi && isModKeyEvent(ev, "a") {
 		return ls.selectAllRows()
 	}
+	if ev.Key != "" {
+		if e := ls.n.engine; e != nil {
+			e.clearTypeahead(ls.n)
+		}
+	}
 	switch ev.Key {
 	case "Up", "Down", "Home", "End", "PageUp", "PageDown":
 	default:
+		if ls.typeahead && ev.Key == "" && ev.Text != "" && ev.Mods&(ModCmd|ModCtrl|ModAlt) == 0 {
+			return ls.handleListTypeahead(ev.Text)
+		}
 		return false
 	}
 	cur := ls.selSig.Peek()
@@ -573,10 +583,22 @@ func (ls *listState[T, K]) handleListKey(ev KeyEvent) bool {
 		next = total - 1
 	}
 
-	if ls.multi && ev.Mods&ModShift != 0 {
+	return ls.commitListKeyboardSelection(next, ls.multi && ev.Mods&ModShift != 0)
+}
+
+// commitListKeyboardSelection applies a keyboard-driven cursor move to row next
+// (collapsing a range from the anchor when shiftExtend is true, otherwise
+// selecting just next), ensures it is scrolled into view, refreshes layout/paint
+// and notifies selection observers.
+func (ls *listState[T, K]) commitListKeyboardSelection(next int, shiftExtend bool) bool {
+	total := len(ls.items)
+	if total == 0 || next < 0 || next >= total {
+		return false
+	}
+	if ls.multi && shiftExtend {
 		a := ls.anchor
 		if a < 0 || a >= total {
-			if cur >= 0 && cur < total {
+			if cur := ls.selSig.Peek(); cur >= 0 && cur < total {
 				a = cur
 			} else {
 				a = next
@@ -868,6 +890,43 @@ func (n *Node) CopyText(fn any) *Node {
 	return n
 }
 
+// Experimental: Typeahead enables or disables type-ahead prefix jumping for a
+// List, Table/TableMulti or Tree/TreeMulti (default off; calling with no argument
+// enables it). On outer Table/Tree wrapper nodes it forwards to the inner List;
+// other node types are unchanged.
+//
+// When enabled and the inner list is focused, printable text typed without
+// Cmd/Ctrl/Alt jumps the keyboard cursor and selection to matching visible items
+// using the same 700ms case-insensitive prefix buffer and repeated-character
+// cycling rules as Select. Named keys (Up/Down/PageUp/PageDown/Home/End/Left/
+// Right/Enter, etc.), focus changes and modifier shortcuts reset the buffer and
+// are never consumed by typeahead; unmatched input leaves selection unchanged
+// and clears the buffer. Match labels come from the row copy-text formatter
+// (CopyText override first, else component default: string List item itself,
+// Table tab-joined column values, Tree label; non-string List without CopyText
+// falls back to fmt.Sprint). A match behaves like arrow-key navigation (single
+// selection even in MultiSelect, selection signal sync and scroll-into-view).
+func (n *Node) Typeahead(on ...bool) *Node {
+	if n == nil {
+		return n
+	}
+	v := true
+	if len(on) > 0 {
+		v = on[0]
+	}
+	if ls := listConfigOf(n); ls != nil {
+		ls.setTypeahead(v)
+		if n.engine != nil {
+			n.engine.invalidateNow()
+		}
+		return n
+	}
+	if n.inter != nil && n.inter.innerList != nil {
+		n.inter.innerList.Typeahead(v)
+	}
+	return n
+}
+
 // EnsureVisible scrolls a List's vertical offset by the minimum amount needed
 // so row index is inside the viewport (clamped to [0, len(items))). Does not
 // change selection. Non-List nodes ignore it.
@@ -915,6 +974,7 @@ type listConfigOps interface {
 	setPendingScroll(mode, index int)
 	applyPendingNow()
 	setCopyTextFn(fn any)
+	setTypeahead(v bool)
 }
 
 func listConfigOf(n *Node) listConfigOps {
@@ -933,7 +993,13 @@ func (ls *listState[T, K]) setRowHeight(h float64) {
 	}
 }
 func (ls *listState[T, K]) setOverscan(count int) { ls.overscan = count }
-func (ls *listState[T, K]) syncSlotsNow(cr Rect)  { ls.syncSlots(cr) }
+func (ls *listState[T, K]) setTypeahead(v bool) {
+	ls.typeahead = v
+	if !v && ls.n != nil && ls.n.engine != nil {
+		ls.n.engine.clearTypeahead(ls.n)
+	}
+}
+func (ls *listState[T, K]) syncSlotsNow(cr Rect) { ls.syncSlots(cr) }
 func (ls *listState[T, K]) setMultiSelect(v bool) {
 	ls.multi = v
 	if !v {
