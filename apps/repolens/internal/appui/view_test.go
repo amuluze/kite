@@ -1011,6 +1011,20 @@ func TestCleanupBranchesMultiSelectConfirmAndDelete(t *testing.T) {
 		t.Fatalf("delete button should enable with selection: found=%v enabled=%v", found, enabled)
 	}
 
+	// Context menu MenuActionCopy on TreeMulti copies the selected branch labels.
+	cb := &fakeClipboard{}
+	tr.Engine().SetClipboard(cb)
+	menuItems := tr.Engine().ContextMenuAt(x, b.Y+14)
+	if len(menuItems) != 1 || menuItems[0].Title != "复制选中分支名" || menuItems[0].Action != ui.MenuActionCopy {
+		t.Fatalf("cleanup tree context menu items = %+v, want MenuActionCopy item", menuItems)
+	}
+	if !tr.Engine().CanPerformMenuAction(ui.MenuActionCopy) || !tr.Engine().PerformMenuAction(ui.MenuActionCopy) {
+		t.Fatal("MenuActionCopy should route on focused TreeMulti with selected branches")
+	}
+	if cb.text != "merged-one\nmerged-two" {
+		t.Fatalf("copied branch labels = %q, want %q", cb.text, "merged-one\nmerged-two")
+	}
+
 	if !tr.ClickKey("rl-cleanup-delete") {
 		t.Fatal("rl-cleanup-delete not clickable")
 	}

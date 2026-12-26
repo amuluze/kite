@@ -392,9 +392,9 @@ gridMenuItem := a.MenuHandle("view.grid")
 gridMenuItem.SetChecked(false) // 原地取消勾选，menu generation 不变
 gridMenuItem.SetDisabled(true) // 原地禁用且不被 auto-validation 覆盖
 ```
-- **内置编辑命令（`Action`）**：`MenuItem.Action` 可设为 `ui.MenuActionUndo` / `Redo` / `Cut` / `Copy` / `Paste` / `SelectAll`，非 `MenuActionNone` 时覆盖同一项的 `OnClick`（子菜单与分隔线忽略 Action）。通过 `App.SetMenu` 使用时，命令交给当前 `keyWindow`（退回 `mainWindow` 或最近仍打开且支持菜单的窗口）的聚焦 TextInput/TextArea；通过 `Node.ContextMenu` 使用时直接交给该菜单所属窗口的聚焦文本控件。快捷键文字仍需在 `Shortcut` 上声明（例如 Undo 用 `"z"`、Redo 用 `"z"` + `Modifiers: ui.ModCmd | ui.ModShift`）。命令复用键盘编辑路径：密码框会拒绝 Cut/Copy（返回 false），单行粘贴仍规范换行，Undo/Redo 与输入法提交历史保持一致。无可用焦点文本控件时命令安全空转，返回的布尔值由 `Engine.PerformMenuAction(action)` 提供。对带 `Action` 的内置编辑项，`Disabled` 是静态禁用前提并叠加 `CanPerformMenuAction` 动态校验；对自定义 `OnClick` 项可用 `MenuHandle(key).SetDisabled` 原地切换禁用态。
+- **内置编辑命令（`Action`）**：`MenuItem.Action` 可设为 `ui.MenuActionUndo` / `Redo` / `Cut` / `Copy` / `Paste` / `SelectAll`，非 `MenuActionNone` 时覆盖同一项的 `OnClick`（子菜单与分隔线忽略 Action）。通过 `App.SetMenu` 使用时，命令交给当前 `keyWindow`（退回 `mainWindow` 或最近仍打开且支持菜单的窗口）的焦点目标；通过 `Node.ContextMenu` 使用时交给该菜单所属窗口的焦点目标（右键点击本身不改变焦点与选区）。快捷键文字仍需在 `Shortcut` 上声明（例如 Undo 用 `"z"`、Redo 用 `"z"` + `Modifiers: ui.ModCmd | ui.ModShift`）。焦点在 `TextInput`/`TextArea` 上时命令复用文本编辑路径：密码框会拒绝 Cut/Copy（返回 false），单行粘贴仍规范换行，Undo/Redo 与输入法提交历史保持一致。当焦点不在文本控件上时，仅 `MenuActionCopy` 与 `MenuActionSelectAll` 会在焦点对应的虚拟化数据容器（`List`/`Table`/`TableMulti`/`Tree`/`TreeMulti`）上生效：`Copy` 复制选区行文本（规则见[输入指南](/docs/input/#数据容器选区复制与全选)），`SelectAll` 仅在多选容器上全选当前可见行；其它动作或未满足条件时安全空转并返回 `false`。返回值由 `Engine.PerformMenuAction(action)` 提供。对带 `Action` 的内置编辑项，`Disabled` 是静态禁用前提并叠加 `CanPerformMenuAction` 动态校验；对自定义 `OnClick` 项可用 `MenuHandle(key).SetDisabled` 原地切换禁用态。
 
-- **菜单项动态校验（`CanPerformMenuAction`）**：带 `Action` 的菜单项在打开菜单或匹配快捷键前由 AppKit 调用 `validateMenuItem:` 自动更新可用态：`Undo` 需有撤销历史、`Redo` 需有重做历史、`Cut`/`Copy` 需非密码框且选区非空、`Paste` 需剪贴板文本非空、`SelectAll` 在聚焦可编辑文本控件上可用。也可直接调用 `eng.CanPerformMenuAction(action)` 做无副作用的可用性查询（`PerformMenuAction` 的路由语义保持不变）。
+- **菜单项动态校验（`CanPerformMenuAction`）**：带 `Action` 的菜单项在打开菜单或匹配快捷键前由 AppKit 调用 `validateMenuItem:` 自动更新可用态：`Undo` 需有撤销历史、`Redo` 需有重做历史、`Cut`/`Copy` 需非密码框且选区非空、`Paste` 需剪贴板文本非空、`SelectAll` 在聚焦可编辑文本控件上可用；非文本焦点下 `Copy` 需数据容器已挂载剪贴板、容器未禁用且有行复制格式与选中行，`SelectAll` 需非空多选容器。也可直接调用 `eng.CanPerformMenuAction(action)` 做无副作用的可用性查询（`PerformMenuAction` 的路由语义保持不变）。
 
 ### 节点右键上下文菜单
 
@@ -420,9 +420,9 @@ ui.Column().Gap(6).Children(func() {
 })
 ```
 
-- **命中与继承**：右键点落在子节点上时优先用子节点自身菜单；子节点未设置菜单（或未设置非空菜单）时沿祖先链使用最近一个提供菜单的节点。`Scroll` 视口裁剪外的内容不参与右键菜单查找；禁用节点本身不作为菜单来源。`ContextMenuAt` 返回条目及嵌套子项的深拷贝，修改返回切片不会影响节点配置。
+- **命中与继承**：`ContextMenuAt` 与指针命中一样先在 `overlayLayer` 中按浮层层级顺序查找（因此 `Dialog`/`Popover` 内的 `.ContextMenu` 可命中），未命中浮层再回退到底层页面树；在命中的分支内，右键点落在子节点上时优先用子节点自身菜单，子节点未设置菜单（或未设置非空菜单）时沿祖先链使用最近一个提供菜单的节点。`Scroll` 视口裁剪外的内容不参与右键菜单查找；禁用节点本身不作为菜单来源。右键点击不会把焦点或选区移到落点行，所以菜单里带 `Action: ui.MenuActionCopy` 的内置复制项作用于当前焦点选区；需要按右键落点行操作时，用自定义 `OnClick` 闭包读取该行数据。`ContextMenuAt` 返回条目及嵌套子项的深拷贝，修改返回切片不会影响节点配置。
 - **原生弹出与清理**：macOS 后端用 `KiteView.rightMouseDown:` 捕获右键事件，调用 `Engine.ContextMenuAt` 后用 `NSMenu popUpContextMenu:withEvent:forView:` 在原事件位置弹出。它不会走普通左键按下/点击路径，因此不会按下或点击底层控件。菜单以模态循环显示，关闭后临时回调 tag 与菜单对象立即清理；菜单项 `OnClick` 在主线程执行。
-- **更新与测试**：右键菜单是当前声明时的静态快照；要更新 `Checked`、`Disabled` 或闭包捕获数据，请在状态变化后于 UI 线程重新调用 `.ContextMenu(newItems...)`，或用闭包在点击时读取最新 `Signal` 值（`Peek()` 或信号引用），而不是捕获旧的普通变量。原生菜单不进 `ui.Scene`，无窗口测试可断言 `Engine.ContextMenuAt(x, y)` 返回的条目，并直接调用 `items[i].OnClick()` 验证行为。
+- **更新与测试**：右键菜单是当前声明时的静态快照；要更新 `Checked`、`Disabled` 或闭包捕获数据，请在状态变化后于 UI 线程重新调用 `.ContextMenu(newItems...)`，或用闭包在点击时读取最新 `Signal` 值（`Peek()` 或信号引用），而不是捕获旧的普通变量。原生菜单不进 `ui.Scene`，无窗口测试可断言 `Engine.ContextMenuAt(x, y)` 返回的条目：自定义项直接调用 `items[i].OnClick()` 验证行为，带内置 `Action` 的项通过 `Engine.CanPerformMenuAction` 与 `Engine.PerformMenuAction` 验证（与菜单呈现时的 `Action` 分发同源）。
 
 ### 原生警告弹窗
 

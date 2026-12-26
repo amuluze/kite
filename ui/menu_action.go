@@ -1,11 +1,15 @@
 package ui
 
-// PerformMenuAction executes a built-in text editing command on the currently
-// focused TextInput or TextArea and reports whether the command was routed.
-// It returns false when no eligible text widget is focused, action is not a
-// known command, or a password field blocks Copy/Cut. For Paste with an empty
-// clipboard or Undo with empty history, routing still succeeds and text may
-// remain unchanged. Must be called on the UI thread.
+// PerformMenuAction executes a built-in editing command and reports whether the
+// command was routed. On a focused TextInput or TextArea it runs the text
+// command as before (password fields block Copy/Cut; Paste with an empty
+// clipboard or Undo with empty history still routes). On a focused virtualized
+// List, Table/TableMulti or Tree/TreeMulti (or a non-text child inside a row) it
+// supports MenuActionCopy (copies selected rows to the clipboard when a copy
+// formatter and selected rows are available) and MenuActionSelectAll (selects
+// all current items on multi-select containers). It returns false when the
+// command is unsupported or has no eligible target. Must be called on the UI
+// thread.
 func (e *Engine) PerformMenuAction(action MenuAction) bool {
 	if e == nil {
 		return false
@@ -15,6 +19,19 @@ func (e *Engine) PerformMenuAction(action MenuAction) bool {
 	e.DrainPosted()
 	e.ensureLayout()
 	n := e.focused
+	if n != nil && n.kind != kindTextInput && n.kind != kindTextArea {
+		switch action {
+		case MenuActionCopy:
+			return e.copyFocusedDataSelection()
+		case MenuActionSelectAll:
+			if ls := e.focusedDataCopyList(); ls != nil {
+				return ls.selectAllRows()
+			}
+			return false
+		default:
+			return false
+		}
+	}
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) || n.effectiveDisabled() {
 		return false
 	}
@@ -46,14 +63,41 @@ func (e *Engine) PerformMenuAction(action MenuAction) bool {
 }
 
 // CanPerformMenuAction reports whether a built-in editing command currently has
-// an effect on the focused text widget (for native menu auto-validation). It is
-// a side-effect-free query: Undo/Redo require history, Cut/Copy require a
-// non-password non-empty selection, and Paste requires non-empty clipboard text.
+// an effect (for native menu auto-validation). It is a side-effect-free query:
+// on text widgets Undo/Redo require history, Cut/Copy require a non-password
+// non-empty selection, and Paste requires non-empty clipboard text. On data
+// containers MenuActionCopy requires a clipboard backend, non-disabled
+// container with copy formatter and selected rows, and MenuActionSelectAll
+// requires a non-empty multi-select container.
 func (e *Engine) CanPerformMenuAction(action MenuAction) bool {
 	if e == nil || e.closed.Load() {
 		return false
 	}
 	n := e.focused
+	if n != nil && n.kind != kindTextInput && n.kind != kindTextArea {
+		if n.effectiveDisabled() {
+			return false
+		}
+		switch action {
+		case MenuActionCopy:
+			if e.clipboard == nil {
+				return false
+			}
+			ls := e.focusedDataCopyList()
+			if ls == nil {
+				return false
+			}
+			_, ok := ls.copySelectionText()
+			return ok
+		case MenuActionSelectAll:
+			if ls := e.focusedDataCopyList(); ls != nil {
+				return ls.canSelectAllRows()
+			}
+			return false
+		default:
+			return false
+		}
+	}
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) || n.effectiveDisabled() {
 		return false
 	}

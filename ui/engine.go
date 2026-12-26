@@ -1400,6 +1400,9 @@ func (e *Engine) HandleKey(ev KeyEvent) {
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
 		if n != nil && !n.effectiveDisabled() {
+			if isModKeyEvent(ev, "c") && e.copyFocusedDataSelection() {
+				return
+			}
 			switch n.kind {
 			case kindButton:
 				if !ev.Repeat && (ev.Key == "Enter" || (ev.Key == "" && ev.Text == " ")) {
@@ -1862,6 +1865,8 @@ func (e *Engine) Focused() *Node { return e.focused }
 
 // ContextMenuAt returns a defensive copy of the context menu items that apply
 // at view point (x, y), or nil when no enabled, visible ancestor offers one.
+// Like pointer hit testing, floating overlays (Dialog, Popover, ...) are searched
+// before page content; right-click itself does not change focus or selection.
 // Platform backends call this on right-click and present a native menu.
 func (e *Engine) ContextMenuAt(x, y float64) []MenuItem {
 	if e == nil || e.closed.Load() {
@@ -1869,7 +1874,13 @@ func (e *Engine) ContextMenuAt(x, y float64) []MenuItem {
 	}
 	e.DrainPosted()
 	e.ensureLayout()
-	n := contextMenuNodeAt(e.root, x, y)
+	var n *Node
+	if e.overlayLayer != nil {
+		n = contextMenuNodeAt(e.overlayLayer, x, y)
+	}
+	if n == nil {
+		n = contextMenuNodeAt(e.root, x, y)
+	}
 	if n == nil {
 		return nil
 	}

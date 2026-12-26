@@ -617,7 +617,9 @@ func (m *Model) mountDialogs(rootCol *ui.Node) {
 				func(n refNode) string { return n.RefName },
 				func(n refNode) string { return n.Label },
 				m.CleanupSelectedSig,
-			).RowHeight(28).Height(220).FillWidth().Key("rl-cleanup-tree")
+			).RowHeight(28).Height(220).FillWidth().ContextMenu(
+				ui.MenuItem{Title: "复制选中分支名", Shortcut: "C", Modifiers: ui.ModCmd, Action: ui.MenuActionCopy},
+			).Key("rl-cleanup-tree")
 			ui.Text(func() string { return fmt.Sprintf("已选 %d 个分支", len(m.CleanupSelectedSig.Get())) }).Key("rl-cleanup-count")
 			ui.Row().Gap(8).Justify(ui.JustifyEnd).FillWidth().Children(func() {
 				ui.Button("取消").Key("rl-cleanup-cancel").OnClick(func() { m.CleanupOpenSig.Set(false) })
