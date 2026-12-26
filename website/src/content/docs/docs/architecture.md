@@ -99,7 +99,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 | 范围 | 已支持 | 尚未支持 |
 | --- | --- | --- |
-| 平台 | macOS 桌面（arm64 开发验证；CI 在 `macos-15-intel` 原生验证 x86_64） | Linux、Windows、iOS |
+| 平台 | macOS 桌面（arm64 开发验证；CI 必需 `go` 在 `macos-15-intel` 原生验证 x86_64，非阻断 `go-arm64` 在 `macos-latest` 原生验证 arm64） | Linux、Windows、iOS |
 | 绘制 | CoreGraphics 圆角矩形/描边/线段、纯 Go `Path`（填充规则/线帽/连接/虚线）、标准库解码位图（Fit/圆角裁剪、LRU `CGImage` 缓存）、外阴影、线性渐变、组透明度、2D 仿射变换（四链路同步）、paint-only `Transition`（尊重 Reduce Motion）；CoreText 文字（CTLine 与颜色解耦、绘制时设填充色与字距）、Retina 点坐标 | Metal 自定义管线、内阴影、全属性 spring / FLIP 布局动画 |
 | 文本 | 单行 Text、Wrap 自动换行、Text/Wrap 支持 `.Selectable()` 只读选择与剪贴板复制、RichText 多段行内混排（字号/字重/颜色与主题令牌、MaxLines 省略、`OnClick`/`LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 默认 URL 打开（NSWorkspace）、链接键盘 Tab 聚焦与 Enter/Space 激活）、Textf 响应式格式化、行数限制与省略号（MaxLines）、选区高亮、系统字体回退、CoreText 精确度量 | 行内图片与富文本编辑 |
 | 输入 | 鼠标、悬停/按下/拖拽、文本鼠标定位与拖选、双击选词与三击选行及按词/行拖选、滚轮滚动、单行/多行文本编辑（TextInput 超宽文本裁剪与随光标水平滚动、TextArea 手动横纵滚轮滚动与程序化偏移）、Shift 选区（键盘与 Shift+点击/拖动）、禁用控件吞掉点击不穿透、Option/Cmd 词/行/文档导航与删除、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Cmd/Ctrl+A/C/X/V 剪贴板、IME 预编辑/提交（含 `replacementRange` 精确替换、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑）、Tab/Shift+Tab 焦点遍历、按钮 Enter/空格激活与焦点环、Checkbox（含不确定态短横线）/Switch 空格切换、Tabs Left/Right/Home/End 切换、Select 上下/Home/End 与 Space/Enter 弹原生菜单、Slider 方向/Home/End/PageUp/PageDown、禁用态、Enter 提交 | 自动填充与高级密码自动完成、完整 VoiceOver 实机交互覆盖（原生 AX 元素桥接已接入，需辅助功能权限环境实测） |
