@@ -400,9 +400,15 @@ func (ls *listState[T, K]) applyPendingScroll(cr Rect) {
 			} else if rowBottom > y+cr.H {
 				y = rowBottom - cr.H
 			}
-			ls.n.scrollY = clamp(y, 0, ls.n.scrollMax)
+			if ny := clamp(y, 0, ls.n.scrollMax); ny != ls.n.scrollY {
+				ls.n.scrollY = ny
+				scrollbarActivity(ls.n, scrollbarIdleDelay)
+			}
 		} else if ls.pendingMode == listPendingScrollTo {
-			ls.n.scrollY = clamp(float64(idx)*ls.rowH, 0, ls.n.scrollMax)
+			if ny := clamp(float64(idx)*ls.rowH, 0, ls.n.scrollMax); ny != ls.n.scrollY {
+				ls.n.scrollY = ny
+				scrollbarActivity(ls.n, scrollbarIdleDelay)
+			}
 			ls.n.scrollFollow = false
 		}
 	}

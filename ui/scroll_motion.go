@@ -51,13 +51,13 @@ func (e *Engine) ensureScrollMotion() *engineScrollMotion {
 	return e.scrollMotion
 }
 
-// Experimental: auto-hide delay (800ms) is part of the initial contract.
-//
 // ScrollbarAutoHide configures idle auto-hide for a Scroll/HorizontalScroll
 // container's overlay scrollbars (enabled by default). When enabled, scrolling
-// activity reveals the bars and hides them after ~800ms without scroll input
-// (active thumb drags keep them visible); ScrollbarAutoHide(false) keeps them
-// permanently visible. Non-Scroll nodes ignore it.
+// activity, keyboard selection reveal or hovering the scrollbar track reveals
+// the bars and hides them after ~800ms without further activity (active thumb
+// drags and pointers parked over the track keep them visible);
+// ScrollbarAutoHide(false) keeps them permanently visible. Non-Scroll nodes
+// ignore it. Included in the G8 stable API baseline (main G8 917).
 func (n *Node) ScrollbarAutoHide(on ...bool) *Node {
 	if n == nil || n.kind != kindScroll {
 		return n
@@ -227,6 +227,44 @@ func scrollbarHidden(n *Node) bool {
 	return n != nil && n.scrollFx != nil && n.scrollFx.hidden
 }
 
+// revealScrollbarAtPoint reveals Scroll container overlay bars whose track
+// strip is under view point (x, y), without changing any scroll offset.
+func (e *Engine) revealScrollbarAtPoint(x, y float64) {
+	if e == nil || e.closed.Load() {
+		return
+	}
+	chain := scrollChainAt(e.root, x, y)
+	for _, sc := range chain {
+		if sc.kind != kindScroll {
+			continue
+		}
+		lx, ly := e.viewPointToLocal(sc, x, y)
+		for _, ax := range [2]Direction{Vertical, Horizontal} {
+			g, ok := scrollbarGeometryFor(sc, ax)
+			if ok && g.track.Contains(lx, ly) {
+				scrollbarActivity(sc, scrollbarIdleDelay)
+				break
+			}
+		}
+	}
+}
+
+// pointerOverScrollbarTrack reports whether the tracked pointer position is
+// currently inside one of n's scrollable-axis track rectangles.
+func (e *Engine) pointerOverScrollbarTrack(n *Node) bool {
+	if e == nil || n == nil || n.kind != kindScroll || !e.pointerInside {
+		return false
+	}
+	lx, ly := e.viewPointToLocal(n, e.pointerX, e.pointerY)
+	for _, ax := range [2]Direction{Vertical, Horizontal} {
+		g, ok := scrollbarGeometryFor(n, ax)
+		if ok && g.track.Contains(lx, ly) {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *Engine) armScrollHideTimer(n *Node, delay time.Duration) {
 	if e == nil || e.closed.Load() || n == nil || n.scrollFx == nil {
 		return
@@ -280,6 +318,11 @@ func (e *Engine) onScrollHideTimerFired(n *Node, tok *scrollbarHideTimer) {
 	}
 	if e.scrollDrag == n {
 		// Keep chrome visible while the user is actively dragging it.
+		e.armScrollHideTimer(n, scrollbarIdleDelay)
+		return
+	}
+	if e.pointerOverScrollbarTrack(n) {
+		// Keep chrome visible while the pointer hovers over its track.
 		e.armScrollHideTimer(n, scrollbarIdleDelay)
 		return
 	}
