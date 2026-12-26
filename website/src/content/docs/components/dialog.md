@@ -3,7 +3,7 @@ title: Dialog 模态对话框
 description: 窗口级模态对话框：暗色遮罩拦截背景点击、Escape/遮罩关闭策略、Tab 焦点圈定与关闭后焦点恢复。
 ---
 
-`(*Node).Dialog(open, opts, content)` 在调用节点的 owner 作用域上绑定一个窗口级模态对话框。对话框挂载在窗口浮层层（`overlayLayer`）中，根面板为覆盖全窗口的 `RGBA(0,0,0,90)` 半透明黑色遮罩，卡片在其中水平垂直居中。`Dialog`、`DialogOptions`、`DialogCloseReason` 已纳入 G8 稳定 API 基线。
+`(*Node).Dialog(open, opts, content)` 在调用节点的 owner 作用域上绑定一个窗口级模态对话框。对话框挂载在窗口浮层层（`overlayLayer`）中，根面板为覆盖全窗口的 `RGBA(0,0,0,90)` 半透明黑色遮罩，卡片在其中水平垂直居中。`Dialog`、`DialogOptions`、`DialogCloseReason` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）。
 
 [页面 API 源码（ui/dialog.go）](https://github.com/amuluze/kite/blob/main/ui/dialog.go)
 

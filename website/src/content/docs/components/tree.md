@@ -3,7 +3,7 @@ title: Tree 树形视图
 description: 拍平可见节点的虚拟化树：展开/收起、缩进、三角开关、方向键导航与 key 选中。
 ---
 
-`Tree` 把层级数据按当前展开状态拍平成先序可见行，由内嵌虚拟 `List` 渲染，因此即使数据量大也只挂载可见窗口与 overscan 行。`Tree`、`TreeMulti`、`ExpandAll`/`CollapseAll` 已纳入 G8 稳定 API 基线；无障碍角色沿用 List 的 `AXList`/`AXRow`。
+`Tree` 把层级数据按当前展开状态拍平成先序可见行，由内嵌虚拟 `List` 渲染，因此即使数据量大也只挂载可见窗口与 overscan 行。`Tree`、`TreeMulti`、`ExpandAll`/`CollapseAll` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）；无障碍角色沿用 List 的 `AXList`/`AXRow`。
 
 [页面 API 源码（ui/tree.go）](https://github.com/amuluze/kite/blob/main/ui/tree.go)
 
