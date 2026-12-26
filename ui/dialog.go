@@ -1,12 +1,8 @@
 package ui
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // DialogCloseReason explains why a Dialog closed.
 type DialogCloseReason uint8
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Dialog close reasons reported to DialogOptions.OnClose.
 const (
 	// DialogClosedProgrammatic: closed by external open.Set(false), the close button, or window/engine teardown.
@@ -19,8 +15,6 @@ const (
 	DialogClosedOwnerDisposed
 )
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // DialogOptions configures a modal Dialog mounted with (*Node).Dialog.
 type DialogOptions struct {
 	// Title is rendered in the header row when non-empty.
@@ -39,8 +33,6 @@ type DialogOptions struct {
 	OnClose func(reason DialogCloseReason)
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Dialog binds a window-level modal dialog to open on this node's owner scope.
 // When open is true a full-window modal panel is mounted above all page content
 // and centers a card of Width (default 440) and natural or fixed Height.

@@ -5,8 +5,6 @@ import (
 	"sort"
 )
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // TableColumn describes one column of a Table. Weight is the relative width
 // weight (values <= 0 count as 1); Value supplies cell text and the default
 // lexicographical sort key (nil renders as ""); Less, when non-nil, is the
@@ -66,8 +64,6 @@ type tableResizeDrag struct {
 	lastPx float64
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Table builds a sortable, multi-column table backed by a virtualized List.
 // Column widths follow Weight proportionally and row cells align with the
 // fixed caption header. Sorting never mutates the caller's input slice.
@@ -395,8 +391,6 @@ func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items 
 	return n
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // TableSort programmatically sorts a Table by the given 0-based column index.
 // descending defaults to false. Unlike header clicks, TableSort works on any
 // valid column regardless of its Sortable flag. Out-of-range column indices

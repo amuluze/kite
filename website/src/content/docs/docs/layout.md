@@ -25,7 +25,7 @@ ui.Column().Fill().Pad(24).Gap(14).Children(func() {
 - `ui.Flow()`：横向换行容器（`.Gap` 同时作为列间距与行间距），适合标签流、色板与自适应按钮组；组件页见 [Flow](/components/flow/)，布局细则见下文「Flow 横向换行」。
 - `ui.Grid(columns)`：固定列数等宽网格容器，子项按行优先填入等宽列并自动成行，行高取该行最高子项；`Gap` 同时作为列间距与行间距，详见下文「Grid 等宽网格」与组件页 [Grid](/components/grid/)。
 - `ui.Stack()`：叠层容器，子元素按 `Align` / `Justify` 定位，调用 `.Fill()` 可铺满同一区域，后声明的在上层。
-- `ui.Splitter(dir, first, second, ratio)`：左右或上下两栏可调整比例分栏容器（Experimental）。两栏主轴尺寸由 `ratio` 与 `.MinPane` 决定（栏自身在分割轴上的固定 `Width` 由分栏几何覆盖，栏内子内容请用 `.Fill()` 填满栏宽/高）；分隔条占 9 pt 命中热区、自绘 1 pt 分隔线且不参与普通子项 flex 分配。详见 [Splitter](/components/splitter/)。
+- `ui.Splitter(dir, first, second, ratio)`：左右或上下两栏可调整比例分栏容器（已纳入 G8 稳定基线）。两栏主轴尺寸由 `ratio` 与 `.MinPane` 决定（栏自身在分割轴上的固定 `Width` 由分栏几何覆盖，栏内子内容请用 `.Fill()` 填满栏宽/高）；分隔条占 9 pt 命中热区、自绘 1 pt 分隔线且不参与普通子项 flex 分配。详见 [Splitter](/components/splitter/)。
 - `.Children(fn)` 将 `fn` 内创建的控件按顺序追加到当前容器；可以嵌套，也可以直接连续调用。
 - 顶层没有显式父容器时，控件会追加到窗口的合成根节点；根节点是纵向排列并横向拉伸的容器。
 - `ui.Show` 与 `ui.Each` 是**布局透明片段**：它们内部产出的节点直接参与最近的非动态父容器的方向、`Align`/`Justify`/`Gap` 与 Flex 分配，`Margin` 也直接作用于该父容器的子项外占位。`Show`/`Each` 自身的 `Bounds()` 返回当前可见子节点外框的并集（不含自身附加样式盒）。需要独立内边距或内部方向时，请在分支/行内部显式放 `Column()`、`Row()` 或 `Flow()`。

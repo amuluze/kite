@@ -3,7 +3,7 @@ title: Tree 树形视图
 description: 拍平可见节点的虚拟化树：展开/收起、缩进、三角开关、方向键导航与 key 选中。
 ---
 
-`Tree` 把层级数据按当前展开状态拍平成先序可见行，由内嵌虚拟 `List` 渲染，因此即使数据量大也只挂载可见窗口与 overscan 行。当前以 `Experimental:` 标注，无障碍角色沿用 List 的 `AXList`/`AXRow`。
+`Tree` 把层级数据按当前展开状态拍平成先序可见行，由内嵌虚拟 `List` 渲染，因此即使数据量大也只挂载可见窗口与 overscan 行。`Tree`、`TreeMulti`、`ExpandAll`/`CollapseAll` 已纳入 G8 稳定 API 基线；无障碍角色沿用 List 的 `AXList`/`AXRow`。
 
 [页面 API 源码（ui/tree.go）](https://github.com/amuluze/kite/blob/main/ui/tree.go)
 
@@ -50,7 +50,7 @@ ui.Tree(nodes, func(n Node) []Node { return n.Kids },
 - **行高与外层尺寸**：默认行高取 `Metrics.RowHeight`；在 Tree 外层调用 `.RowHeight(h)` 会转发给内层 List 并返回外层 Tree 节点。外层为 Auto 高度时使用 List 的自然高度上限，建议使用 `.Height` 或 `.Fill()` 给定视口高度。
 - **无障碍与生命周期**：行通过内嵌 List 的 `AXList`/`AXRow` 暴露 `AXSelected` 与 1 起的位置/总数（不含层级 depth 属性，后续版本再演进 `AXOutline` 映射）。Tree 随 `Show` 分支移除时，所有行 owner、展开重建订阅和选择桥接 Effect 一并释放。
 
-## 多选树 TreeMulti（Experimental）
+## 多选树 TreeMulti
 
 `TreeMulti(roots, childrenOf, key, label, selected)` 是 `Tree` 的多选变体：视觉、展开/收起、虚拟化、循环保护、键盘导航与 `ExpandAll`/`CollapseAll` 与 `Tree` 相同，`selected` 改为 `*Signal[[]K]`。
 
@@ -79,7 +79,7 @@ ui.TreeMulti(
 | 名称 | 签名 | 说明 |
 | --- | --- | --- |
 | Tree | `func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, key func(T) K, label func(T) string, selected *Signal[K]) *Node` | 创建虚拟化可展开树视图。 |
-| TreeMulti | `func TreeMulti[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, key func(T) K, label func(T) string, selected *Signal[[]K]) *Node` | 创建多选虚拟化树视图（Experimental；普通点击/Cmd 切换/Shift 范围）。 |
+| TreeMulti | `func TreeMulti[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, key func(T) K, label func(T) string, selected *Signal[[]K]) *Node` | 创建多选虚拟化树视图（普通点击/Cmd 切换/Shift 范围）。 |
 | ExpandAll | `func (n *Node) ExpandAll() *Node` | 展开所有可达非叶节点（Tree 与 TreeMulti）。 |
 | CollapseAll | `func (n *Node) CollapseAll() *Node` | 收起全部节点（Tree 与 TreeMulti）。 |
 | RowHeight | `func (n *Node) RowHeight(h float64) *Node` | 设置固定行高（转发内层 List 并返回外层节点）。 |

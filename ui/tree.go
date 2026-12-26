@@ -17,8 +17,6 @@ type treeController struct {
 	collapseAll func()
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // Tree displays hierarchical items as a flattened, virtualized tree with
 // expandable disclosure rows. All nodes start collapsed. Indentation is 16 pt
 // per depth level; disclosure triangles toggle expansion without changing
@@ -30,8 +28,6 @@ func Tree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []T, 
 	return newTree(roots, childrenOf, key, label, selected, nil, false)
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // TreeMulti displays hierarchical items as a flattened, virtualized tree with
 // multiple selection bridged by item key to selected (may be nil). Visual
 // layout, disclosure triangles, virtualization, keyboard navigation and cycle
@@ -466,8 +462,6 @@ func newTree[T any, K comparable, V ListValue[T]](roots V, childrenOf func(T) []
 	return n
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // ExpandAll expands every reachable non-leaf node in a Tree. It is a no-op on
 // nil receivers and nodes not created by Tree.
 func (n *Node) ExpandAll() *Node {
@@ -479,8 +473,6 @@ func (n *Node) ExpandAll() *Node {
 	return n
 }
 
-// Experimental: not covered by the 1.0 frozen API contract.
-//
 // CollapseAll collapses all nodes in a Tree so only root nodes remain visible.
 // It is a no-op on nil receivers and nodes not created by Tree.
 func (n *Node) CollapseAll() *Node {
