@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -28,7 +29,7 @@ type repoSnapshot struct {
 // collectSnapshot runs independent read-only git queries concurrently so
 // opening/refreshing a repo completes in one parallel round of git processes
 // instead of 5-6 serialized process spawns. Safe to call from a worker goroutine.
-func (m *Model) collectSnapshot(ctx context.Context, rp *gitsvc.Repo, ref string, limit, skip int, author string, includeRemote bool) (repoSnapshot, error) {
+func (m *Model) collectSnapshot(ctx context.Context, rp *gitsvc.Repo, ref string, limit, skip int, author, since string, includeRemote bool) (repoSnapshot, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
@@ -60,7 +61,7 @@ func (m *Model) collectSnapshot(ctx context.Context, rp *gitsvc.Repo, ref string
 	}()
 	go func() {
 		defer wg.Done()
-		commits, commitsErr = rp.Commits(ctx, ref, limit, skip, author)
+		commits, commitsErr = rp.Commits(ctx, ref, limit, skip, author, since)
 	}()
 	go func() {
 		defer wg.Done()
@@ -176,6 +177,7 @@ func (m *Model) applySnapshot(snap repoSnapshot, selectBranch string) {
 	m.diffSpecSig.Set(diffSpec{Mode: diffModeCommit})
 	m.RepoTitleSig.Set(updateRepoTitle(snap.name, snap.head))
 	m.StatusTextSig.Set(fmt.Sprintf("共 %d 条提交 · %s", len(snap.commits), worktreeSummary(snap.status)))
+	m.resetCleanupState()
 }
 
 func (m *Model) recordRecentRepo(root string) {
@@ -215,6 +217,7 @@ func (m *Model) OpenRepoAsync(path string) {
 	m.querySeqLockBump()
 	limit := m.maxCommitsLimit()
 	author := m.authorFilterAppliedSig.Peek()
+	since := m.sinceFilterAppliedSig.Peek()
 	includeRemote := m.ShowRemoteBranchesSig.Peek()
 	go func() {
 		rp, err := m.runner.Open(ctx, path)
@@ -226,7 +229,7 @@ func (m *Model) OpenRepoAsync(path string) {
 			})
 			return
 		}
-		snap, err := m.collectSnapshot(ctx, rp, "HEAD", limit, 0, author, includeRemote)
+		snap, err := m.collectSnapshot(ctx, rp, "HEAD", limit, 0, author, since, includeRemote)
 		m.postUI(func() {
 			m.finishTask(gen, func() {
 				if err != nil {
@@ -281,7 +284,7 @@ func (m *Model) OpenRepoSync(ctx context.Context, path string) error {
 		m.RepoErrorSig.Set(err.Error())
 		return err
 	}
-	snap, err := m.collectSnapshot(ctx, rp, "HEAD", m.maxCommitsLimit(), 0, m.authorFilterAppliedSig.Peek(), m.ShowRemoteBranchesSig.Peek())
+	snap, err := m.collectSnapshot(ctx, rp, "HEAD", m.maxCommitsLimit(), 0, m.authorFilterAppliedSig.Peek(), m.sinceFilterAppliedSig.Peek(), m.ShowRemoteBranchesSig.Peek())
 	if err != nil {
 		m.RepoErrorSig.Set(err.Error())
 		return err
@@ -331,6 +334,7 @@ func (m *Model) CloseRepo() {
 	m.CheckoutConfirmOpenSig.Set(false)
 	m.CheckoutTargetSig.Set("")
 	m.RepoInfoOpenSig.Set(false)
+	m.resetCleanupState()
 	if err := m.SaveSettings(); err != nil {
 		m.Notify("保存偏好失败: "+err.Error(), ui.ToastWarning)
 	}
@@ -352,6 +356,7 @@ func (m *Model) applyRefresh(snap repoSnapshot, keepHash string) {
 	m.SelectedHashSig.Set(keepHash)
 	m.RepoTitleSig.Set(updateRepoTitle(snap.name, snap.head))
 	m.StatusTextSig.Set(fmt.Sprintf("共 %d 条提交 · %s", len(snap.commits), worktreeSummary(snap.status)))
+	m.pruneCleanupSelection(snap.branches)
 	m.diffReloadSig.Update(func(v int) int { return v + 1 })
 }
 
@@ -371,13 +376,14 @@ func (m *Model) RefreshAsync() {
 	m.mu.Unlock()
 	limit := m.maxCommitsLimit()
 	author := m.authorFilterAppliedSig.Peek()
+	since := m.sinceFilterAppliedSig.Peek()
 	includeRemote := m.ShowRemoteBranchesSig.Peek()
 	ref := m.activeRefSig.Peek()
 	if ref == "" {
 		ref = "HEAD"
 	}
 	go func() {
-		snap, err := m.collectSnapshot(ctx, rp, ref, limit, 0, author, includeRemote)
+		snap, err := m.collectSnapshot(ctx, rp, ref, limit, 0, author, since, includeRemote)
 		m.postUI(func() {
 			m.finishTask(gen, func() {
 				m.mu.Lock()
@@ -409,7 +415,7 @@ func (m *Model) RefreshSync(ctx context.Context) error {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	snap, err := m.collectSnapshot(ctx, rp, ref, m.maxCommitsLimit(), 0, m.authorFilterAppliedSig.Peek(), m.ShowRemoteBranchesSig.Peek())
+	snap, err := m.collectSnapshot(ctx, rp, ref, m.maxCommitsLimit(), 0, m.authorFilterAppliedSig.Peek(), m.sinceFilterAppliedSig.Peek(), m.ShowRemoteBranchesSig.Peek())
 	if err != nil {
 		return err
 	}
@@ -448,6 +454,7 @@ func (m *Model) FetchAsync() {
 				}
 				m.branchesSig.Set(append([]gitsvc.Branch(nil), branches...))
 				m.BranchOptionsSig.Set(branchOptions(branches, m.ShowRemoteBranchesSig.Peek()))
+				m.pruneCleanupSelection(branches)
 				m.Notify("Fetch origin 完成", ui.ToastSuccess)
 			})
 		})
@@ -471,12 +478,13 @@ func (m *Model) reloadCommitsAsync() {
 	}
 	limit := m.maxCommitsLimit()
 	author := m.authorFilterAppliedSig.Peek()
+	since := m.sinceFilterAppliedSig.Peek()
 	m.mu.Lock()
 	m.querySeq++
 	qseq := m.querySeq
 	m.mu.Unlock()
 	go func() {
-		commits, err := rp.Commits(ctx, ref, limit, 0, author)
+		commits, err := rp.Commits(ctx, ref, limit, 0, author, since)
 		m.postUI(func() {
 			m.finishTask(gen, func() {
 				m.mu.Lock()
@@ -544,12 +552,13 @@ func (m *Model) LoadMoreCommitsAsync() {
 	}
 	limit := m.maxCommitsLimit()
 	author := m.authorFilterAppliedSig.Peek()
+	since := m.sinceFilterAppliedSig.Peek()
 	m.mu.Lock()
 	qseq := m.querySeq
 	m.mu.Unlock()
 
 	go func() {
-		page, err := rp.Commits(ctx, ref, limit, skip, author)
+		page, err := rp.Commits(ctx, ref, limit, skip, author, since)
 		m.postUI(func() {
 			m.mu.Lock()
 			m.loadingMore = false
@@ -582,13 +591,33 @@ func (m *Model) LoadMoreCommitsAsync() {
 }
 
 func (m *Model) applyAuthorFilter() {
-	m.authorFilterAppliedSig.Set(m.authorInputSig.Peek())
+	ui.Batch(func() {
+		m.authorFilterAppliedSig.Set(m.authorInputSig.Peek())
+		if d, ok := parseSinceFilter(m.SinceDateSig.Peek()); ok {
+			m.sinceFilterAppliedSig.Set(d)
+		}
+	})
 	m.reloadCommitsAsync()
 }
 
 func (m *Model) clearAuthorFilter() {
-	m.authorInputSig.Set("")
-	m.authorFilterAppliedSig.Set("")
+	ui.Batch(func() {
+		m.authorInputSig.Set("")
+		m.authorFilterAppliedSig.Set("")
+		m.SinceDateSig.Set("")
+		m.sinceFilterAppliedSig.Set("")
+	})
+	m.reloadCommitsAsync()
+}
+
+// applySinceFilter applies a valid SinceDateSig change from the UI watcher;
+// malformed values leave the previously applied filter and list untouched.
+func (m *Model) applySinceFilter(raw string) {
+	d, ok := parseSinceFilter(raw)
+	if !ok || m.sinceFilterAppliedSig.Peek() == d {
+		return
+	}
+	m.sinceFilterAppliedSig.Set(d)
 	m.reloadCommitsAsync()
 }
 
@@ -665,12 +694,13 @@ func (m *Model) CheckoutBranchAsync(branch string) {
 	}
 	limit := m.maxCommitsLimit()
 	author := m.authorFilterAppliedSig.Peek()
+	since := m.sinceFilterAppliedSig.Peek()
 	includeRemote := m.ShowRemoteBranchesSig.Peek()
 	go func() {
 		err := rp.Checkout(ctx, branch)
 		var snap repoSnapshot
 		if err == nil {
-			snap, err = m.collectSnapshot(ctx, rp, branch, limit, 0, author, includeRemote)
+			snap, err = m.collectSnapshot(ctx, rp, branch, limit, 0, author, since, includeRemote)
 		}
 		m.postUI(func() {
 			m.finishTask(gen, func() {
@@ -701,7 +731,7 @@ func (m *Model) CheckoutBranchSync(ctx context.Context, branch string) error {
 	if err := rp.Checkout(ctx, branch); err != nil {
 		return err
 	}
-	snap, err := m.collectSnapshot(ctx, rp, branch, m.maxCommitsLimit(), 0, m.authorFilterAppliedSig.Peek(), m.ShowRemoteBranchesSig.Peek())
+	snap, err := m.collectSnapshot(ctx, rp, branch, m.maxCommitsLimit(), 0, m.authorFilterAppliedSig.Peek(), m.sinceFilterAppliedSig.Peek(), m.ShowRemoteBranchesSig.Peek())
 	if err != nil {
 		return err
 	}
@@ -745,12 +775,13 @@ func (m *Model) SubmitNewBranchAsync() {
 	}
 	limit := m.maxCommitsLimit()
 	author := m.authorFilterAppliedSig.Peek()
+	since := m.sinceFilterAppliedSig.Peek()
 	includeRemote := m.ShowRemoteBranchesSig.Peek()
 	go func() {
 		err := rp.CreateBranch(ctx, name, start, true)
 		var snap repoSnapshot
 		if err == nil {
-			snap, err = m.collectSnapshot(ctx, rp, name, limit, 0, author, includeRemote)
+			snap, err = m.collectSnapshot(ctx, rp, name, limit, 0, author, since, includeRemote)
 		}
 		m.postUI(func() {
 			m.finishTask(gen, func() {
@@ -792,7 +823,7 @@ func (m *Model) SubmitNewBranchSync(ctx context.Context) error {
 		m.NewBranchErrorSig.Set(err.Error())
 		return err
 	}
-	snap, err := m.collectSnapshot(ctx, rp, name, m.maxCommitsLimit(), 0, m.authorFilterAppliedSig.Peek(), m.ShowRemoteBranchesSig.Peek())
+	snap, err := m.collectSnapshot(ctx, rp, name, m.maxCommitsLimit(), 0, m.authorFilterAppliedSig.Peek(), m.sinceFilterAppliedSig.Peek(), m.ShowRemoteBranchesSig.Peek())
 	if err != nil {
 		return err
 	}
@@ -823,6 +854,162 @@ func (m *Model) refreshStatusAsync() {
 				}
 				m.WorktreeStatusSig.Set(st)
 				m.StatusTextSig.Set(fmt.Sprintf("工作区状态已刷新 · %s", worktreeSummary(st)))
+			})
+		})
+	}()
+}
+
+func (m *Model) resetCleanupState() {
+	m.CleanupOpenSig.Set(false)
+	m.CleanupConfirmOpenSig.Set(false)
+	m.CleanupSelectedSig.Set([]string{})
+	m.cleanupBusySig.Set(false)
+}
+
+// pruneCleanupSelection drops selected names that no longer name a deletable
+// local branch (for example after refresh, checkout, or branch deletion).
+func (m *Model) pruneCleanupSelection(branches []gitsvc.Branch) {
+	sel := m.CleanupSelectedSig.Peek()
+	if len(sel) == 0 {
+		return
+	}
+	current := m.WorktreeStatusSig.Peek().Branch
+	if current == "" {
+		current = m.SelectedBranchSig.Peek()
+	}
+	allowed := make(map[string]bool, len(branches))
+	for _, b := range branches {
+		if b.Kind == "local" && b.Name != current {
+			allowed[b.Name] = true
+		}
+	}
+	out := make([]string, 0, len(sel))
+	seen := make(map[string]bool, len(sel))
+	for _, name := range sel {
+		if allowed[name] && !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	if !slices.Equal(out, sel) {
+		m.CleanupSelectedSig.Set(out)
+	}
+}
+
+// cleanupBranchRoots lists local branches other than the current branch as the
+// TreeMulti roots for the cleanup dialog. Reads reactive signals so the dialog
+// updates after a refresh.
+func (m *Model) cleanupBranchRoots() []refNode {
+	branches := m.branchesSig.Get()
+	current := m.WorktreeStatusSig.Get().Branch
+	if current == "" {
+		current = m.SelectedBranchSig.Get()
+	}
+	roots := make([]refNode, 0, len(branches))
+	for _, b := range branches {
+		if b.Kind != "local" || b.Name == current {
+			continue
+		}
+		roots = append(roots, refNode{Key: "local:" + b.Name, Label: b.Name, Kind: b.Kind, RefName: b.Name})
+	}
+	return roots
+}
+
+// OpenCleanupDialog opens the local-branch cleanup dialog with no selection.
+func (m *Model) OpenCleanupDialog() {
+	if m.currentRepo() == nil {
+		m.Notify("请先打开仓库再清理分支", ui.ToastInfo)
+		return
+	}
+	m.CleanupSelectedSig.Set([]string{})
+	m.CleanupConfirmOpenSig.Set(false)
+	m.CleanupOpenSig.Set(true)
+}
+
+// ConfirmCleanupBranches deletes the selected local branches in the background
+// with safe `git branch -d` calls, then refreshes the branch list, closes the
+// dialogs, clears the selection and reports a success/failure summary toast.
+func (m *Model) ConfirmCleanupBranches() {
+	if m.cleanupBusySig.Peek() {
+		return
+	}
+	rp := m.currentRepo()
+	if rp == nil {
+		m.Notify("未打开仓库，无法删除分支", ui.ToastWarning)
+		m.CleanupConfirmOpenSig.Set(false)
+		return
+	}
+	current := m.WorktreeStatusSig.Peek().Branch
+	if current == "" {
+		current = m.SelectedBranchSig.Peek()
+	}
+	allowed := make(map[string]bool)
+	for _, b := range m.branchesSig.Peek() {
+		if b.Kind == "local" && b.Name != current {
+			allowed[b.Name] = true
+		}
+	}
+	names := make([]string, 0)
+	seen := make(map[string]bool)
+	for _, name := range m.CleanupSelectedSig.Peek() {
+		if allowed[name] && !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		m.Notify("没有可删除的本地分支", ui.ToastWarning)
+		m.CleanupConfirmOpenSig.Set(false)
+		return
+	}
+	ctx, gen, ok := m.taskStart()
+	if !ok {
+		return
+	}
+	includeRemote := m.ShowRemoteBranchesSig.Peek()
+	m.cleanupBusySig.Set(true)
+	m.CleanupConfirmOpenSig.Set(false)
+	go func() {
+		var deleted, failed []string
+		for _, name := range names {
+			if err := rp.DeleteBranch(ctx, name); err != nil {
+				failed = append(failed, fmt.Sprintf("%s: %v", name, err))
+				continue
+			}
+			deleted = append(deleted, name)
+		}
+		branches, branchErr := rp.Branches(ctx, includeRemote)
+		m.postUI(func() {
+			m.finishTask(gen, func() {
+				m.cleanupBusySig.Set(false)
+				if branchErr == nil {
+					m.branchesSig.Set(append([]gitsvc.Branch(nil), branches...))
+					m.BranchOptionsSig.Set(branchOptions(branches, m.ShowRemoteBranchesSig.Peek()))
+				}
+				m.CleanupSelectedSig.Set([]string{})
+				m.CleanupConfirmOpenSig.Set(false)
+				m.CleanupOpenSig.Set(false)
+
+				msg := ""
+				kind := ui.ToastSuccess
+				switch {
+				case len(failed) == 0 && len(deleted) > 0:
+					msg = fmt.Sprintf("已删除 %d 个本地分支：%s", len(deleted), strings.Join(deleted, "、"))
+				case len(failed) > 0 && len(deleted) > 0:
+					msg = fmt.Sprintf("已删除 %d 个本地分支，失败 %d 个：%s", len(deleted), len(failed), strings.Join(failed, "；"))
+					kind = ui.ToastWarning
+				case len(failed) > 0:
+					msg = fmt.Sprintf("删除本地分支失败（%d 个）：%s", len(failed), strings.Join(failed, "；"))
+					kind = ui.ToastError
+				default:
+					msg = "没有可删除的本地分支"
+					kind = ui.ToastInfo
+				}
+				if branchErr != nil {
+					msg += "；刷新分支列表失败: " + branchErr.Error()
+					kind = ui.ToastError
+				}
+				m.Notify(msg, kind)
 			})
 		})
 	}()

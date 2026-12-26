@@ -11,9 +11,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/amuluze/kite/apps/repolens/internal/gitsvc"
 	"github.com/amuluze/kite/apps/repolens/internal/prefs"
@@ -118,6 +120,7 @@ type Model struct {
 	RepoErrorSig      *ui.Signal[string]
 	BranchOptionsSig  *ui.Signal[[]string]
 	SelectedBranchSig *ui.Signal[string]
+	SinceDateSig      *ui.Signal[string]
 	CommitsSig        *ui.Signal[[]gitsvc.Commit]
 	SelectedHashSig   *ui.Signal[string]
 	WorktreeStatusSig *ui.Signal[gitsvc.WorktreeStatus]
@@ -134,6 +137,9 @@ type Model struct {
 	ShortcutsOpenSig       *ui.Signal[bool]
 	UpdateDialogOpenSig    *ui.Signal[bool]
 	RepoInfoOpenSig        *ui.Signal[bool]
+	CleanupOpenSig         *ui.Signal[bool]
+	CleanupSelectedSig     *ui.Signal[[]string]
+	CleanupConfirmOpenSig  *ui.Signal[bool]
 
 	cfg       Config
 	configDir string
@@ -160,6 +166,8 @@ type Model struct {
 	activeRefSig           *ui.Signal[string]
 	authorInputSig         *ui.Signal[string]
 	authorFilterAppliedSig *ui.Signal[string]
+	sinceFilterAppliedSig  *ui.Signal[string]
+	cleanupBusySig         *ui.Signal[bool]
 	detailTabSig           *ui.Signal[string]
 	diffSpecSig            *ui.Signal[diffSpec]
 	diffReloadSig          *ui.Signal[int]
@@ -232,6 +240,7 @@ func NewModel(cfg Config) (*Model, error) {
 		RepoErrorSig:      ui.NewSignal(""),
 		BranchOptionsSig:  ui.NewSignalFunc([]string{}, nil),
 		SelectedBranchSig: ui.NewSignal(""),
+		SinceDateSig:      ui.NewSignal(p.SinceDate),
 		CommitsSig:        ui.NewSignalFunc([]gitsvc.Commit{}, nil),
 		SelectedHashSig:   ui.NewSignal(""),
 		WorktreeStatusSig: ui.NewSignalFunc(gitsvc.WorktreeStatus{Clean: true}, nil),
@@ -248,6 +257,9 @@ func NewModel(cfg Config) (*Model, error) {
 		ShortcutsOpenSig:       ui.NewSignal(false),
 		UpdateDialogOpenSig:    ui.NewSignal(false),
 		RepoInfoOpenSig:        ui.NewSignal(false),
+		CleanupOpenSig:         ui.NewSignal(false),
+		CleanupSelectedSig:     ui.NewSignalFunc([]string{}, slices.Equal),
+		CleanupConfirmOpenSig:  ui.NewSignal(false),
 
 		taskCtx:                ctx,
 		taskCancel:             cancel,
@@ -256,6 +268,8 @@ func NewModel(cfg Config) (*Model, error) {
 		activeRefSig:           ui.NewSignal(""),
 		authorInputSig:         ui.NewSignal(p.AuthorFilter),
 		authorFilterAppliedSig: ui.NewSignal(p.AuthorFilter),
+		sinceFilterAppliedSig:  ui.NewSignal(p.SinceDate),
+		cleanupBusySig:         ui.NewSignal(false),
 		detailTabSig:           ui.NewSignal("概览"),
 		diffSpecSig:            ui.NewSignal(diffSpec{Mode: diffModeCommit}),
 		diffReloadSig:          ui.NewSignal(0),
@@ -277,6 +291,30 @@ func NewModel(cfg Config) (*Model, error) {
 	}
 	m.upd = svc
 	return m, nil
+}
+
+func normalizeSinceDate(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	t, err := time.Parse("2006-01-02", raw)
+	if err != nil || t.Format("2006-01-02") != raw {
+		return ""
+	}
+	return raw
+}
+
+// parseSinceFilter returns the canonical date when raw is empty (valid, no
+// filter) or a strict YYYY-MM-DD date; valid is false for malformed input.
+func parseSinceFilter(raw string) (date string, valid bool) {
+	if strings.TrimSpace(raw) == "" {
+		return "", true
+	}
+	if d := normalizeSinceDate(raw); d != "" {
+		return d, true
+	}
+	return "", false
 }
 
 func normalizeThemeMode(mode string) string {
@@ -338,6 +376,7 @@ func (m *Model) currentPrefs() prefs.Prefs {
 		SidebarRatio:        m.SidebarRatioSig.Peek(),
 		ListRatio:           m.DetailRatioSig.Peek(),
 		AuthorFilter:        m.authorFilterAppliedSig.Peek(),
+		SinceDate:           m.sinceFilterAppliedSig.Peek(),
 		LastRepoPath:        m.RepoPathSig.Peek(),
 		RecentRepos:         recents,
 		AppcastURL:          strings.TrimSpace(m.AppcastURLSig.Peek()),

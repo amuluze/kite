@@ -25,6 +25,11 @@ func requireGit(t *testing.T) string {
 
 func runGitTest(t *testing.T, dir string, args ...string) string {
 	t.Helper()
+	return runGitTestEnv(t, dir, nil, args...)
+}
+
+func runGitTestEnv(t *testing.T, dir string, extraEnv []string, args ...string) string {
+	t.Helper()
 	gitBin := requireGit(t)
 	full := append([]string{"-C", dir}, args...)
 	cmd := exec.CommandContext(context.Background(), gitBin, full...)
@@ -34,6 +39,7 @@ func runGitTest(t *testing.T, dir string, args ...string) string {
 		"GIT_PAGER=cat",
 		"GIT_EDITOR=true",
 	)
+	cmd.Env = append(cmd.Env, extraEnv...)
 	var out, errBuf bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errBuf
@@ -41,6 +47,11 @@ func runGitTest(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("git %v failed: %v\nstderr: %s", args, err, errBuf.String())
 	}
 	return out.String()
+}
+
+func runGitTestAt(t *testing.T, dir, date string, args ...string) string {
+	t.Helper()
+	return runGitTestEnv(t, dir, []string{"GIT_AUTHOR_DATE=" + date, "GIT_COMMITTER_DATE=" + date}, args...)
 }
 
 func initTestRepo(t *testing.T) string {
@@ -768,6 +779,144 @@ func TestParallelReposIsolation(t *testing.T) {
 	for err := range errs {
 		if err != nil && !errors.Is(err, context.Canceled) {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestCommitsSinceDateFilter(t *testing.T) {
+	ctx := context.Background()
+	dir := initTestRepo(t)
+	rp := openTestRepo(t, dir)
+	dates := []string{
+		"2025-01-10T12:00:00+00:00",
+		"2025-02-10T12:00:00+00:00",
+		"2025-03-10T12:00:00+00:00",
+	}
+	subjects := []string{"january", "february", "march"}
+	for i, date := range dates {
+		writeTestFile(t, dir, "f.txt", []byte(strings.Repeat("line\n", i+1)))
+		runGitTest(t, dir, "add", "f.txt")
+		runGitTestAt(t, dir, date, "commit", "-m", subjects[i])
+	}
+
+	subjectsOf := func(cs []Commit) []string {
+		out := make([]string, len(cs))
+		for i, c := range cs {
+			out[i] = c.Subject
+		}
+		return out
+	}
+	equalSubjects := func(got []Commit, want ...string) bool {
+		s := subjectsOf(got)
+		if len(s) != len(want) {
+			return false
+		}
+		for i := range want {
+			if s[i] != want[i] {
+				return false
+			}
+		}
+		return true
+	}
+
+	all, err := rp.Commits(ctx, "HEAD", 10, 0, "")
+	if err != nil || !equalSubjects(all, "march", "february", "january") {
+		t.Fatalf("all commits = %v, err=%v", subjectsOf(all), err)
+	}
+	feb, err := rp.Commits(ctx, "HEAD", 10, 0, "", "2025-02-15")
+	if err != nil || !equalSubjects(feb, "march") {
+		t.Fatalf("since 2025-02-15 = %v, err=%v, want [march]", subjectsOf(feb), err)
+	}
+	emptySince, err := rp.Commits(ctx, "HEAD", 10, 0, "", "")
+	if err != nil || !equalSubjects(emptySince, "march", "february", "january") {
+		t.Fatalf("empty since = %v, err=%v", subjectsOf(emptySince), err)
+	}
+	// Malformed or non-canonical since values are ignored instead of reaching git.
+	for _, bad := range []string{"2025-2-15", "2025-02-30", "not-a-date", "-n1"} {
+		got, err := rp.Commits(ctx, "HEAD", 10, 0, "", bad)
+		if err != nil || !equalSubjects(got, "march", "february", "january") {
+			t.Fatalf("invalid since %q = %v, err=%v", bad, subjectsOf(got), err)
+		}
+	}
+	// Author and since filters combine.
+	byAuthorAndSince, err := rp.Commits(ctx, "HEAD", 10, 0, "Test Author", "2025-03-01")
+	if err != nil || !equalSubjects(byAuthorAndSince, "march") {
+		t.Fatalf("author+since = %v, err=%v", subjectsOf(byAuthorAndSince), err)
+	}
+}
+
+func TestDeleteBranchMergedUnmergedAndValidation(t *testing.T) {
+	ctx := context.Background()
+	dir := initTestRepo(t)
+	rp := openTestRepo(t, dir)
+	writeTestFile(t, dir, "base.txt", []byte("base\n"))
+	runGitTest(t, dir, "add", "base.txt")
+	runGitTest(t, dir, "commit", "-m", "base")
+
+	if err := rp.CreateBranch(ctx, "merged-branch", "HEAD", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := rp.CreateBranch(ctx, "unmerged-branch", "HEAD", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := rp.Checkout(ctx, "unmerged-branch"); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, dir, "extra.txt", []byte("extra\n"))
+	runGitTest(t, dir, "add", "extra.txt")
+	runGitTest(t, dir, "commit", "-m", "unmerged work")
+	if err := rp.Checkout(ctx, "main"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := rp.DeleteBranch(ctx, "merged-branch"); err != nil {
+		t.Fatalf("DeleteBranch merged-branch failed: %v", err)
+	}
+	branches, err := rp.Branches(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hasBranch := func(name string) bool {
+		for _, b := range branches {
+			if b.Kind == "local" && b.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+	if hasBranch("merged-branch") {
+		t.Fatalf("merged-branch still present after DeleteBranch: %+v", branches)
+	}
+	if !hasBranch("unmerged-branch") || !hasBranch("main") {
+		t.Fatalf("unexpected branches after delete: %+v", branches)
+	}
+
+	err = rp.DeleteBranch(ctx, "unmerged-branch")
+	if err == nil {
+		t.Fatal("DeleteBranch must refuse unmerged branch")
+	}
+	if !strings.Contains(err.Error(), "not fully merged") || !strings.Contains(err.Error(), "unmerged-branch") {
+		t.Fatalf("unmerged error should name branch and reason: %v", err)
+	}
+	if branches, _ := rp.Branches(ctx, false); !func() bool {
+		for _, b := range branches {
+			if b.Kind == "local" && b.Name == "unmerged-branch" {
+				return true
+			}
+		}
+		return false
+	}() {
+		t.Fatalf("unmerged-branch removed despite refusal: %+v", branches)
+	}
+	if err := rp.DeleteBranch(ctx, "main"); err == nil {
+		t.Fatal("DeleteBranch must refuse the currently checked-out branch")
+	}
+	if err := rp.DeleteBranch(ctx, "missing-branch"); err == nil {
+		t.Fatal("DeleteBranch must fail for a missing branch")
+	}
+	for _, bad := range []string{"", "-D", "bad\x00branch", "bad..name"} {
+		if err := rp.DeleteBranch(ctx, bad); err == nil {
+			t.Fatalf("DeleteBranch(%q) should fail validation", bad)
 		}
 	}
 }
