@@ -2087,6 +2087,10 @@
       "signature": "func Transition(duration time.Duration,props ...TransitionProp)*Node"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Node.Typeahead",
+      "signature": "func Typeahead(on ...bool)*Node"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Node.Vertical",
       "signature": "func Vertical(on ...bool)*Node"
     },

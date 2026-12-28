@@ -295,3 +295,58 @@ func TestGallerySmoothScrollShowcaseButtons(t *testing.T) {
 		t.Fatalf("ReduceMotion vertical smooth offset = %v, want immediate %v", vs.ScrollOffset(), bot)
 	}
 }
+
+func TestGalleryToolsTypeaheadDogfooding(t *testing.T) {
+	s := newGalleryState()
+	builds := 0
+	tt := ui.NewTester(galleryView(s, &builds), 960, 680)
+	tt.Scene()
+
+	s.tab.Set("tools")
+	tt.Scene()
+
+	clickRowText := func(label string) bool {
+		for _, op := range tt.Scene().Ops {
+			if op.Kind == ui.OpText && op.Text == label {
+				tt.Click(op.X+4, op.Y-6)
+				return true
+			}
+		}
+		return false
+	}
+
+	// Focus table via clicking row "ui".
+	if !clickRowText("ui") {
+		t.Fatal("tools table row 'ui' text not found")
+	}
+	tt.Pump()
+	tt.SetClock(time.Unix(31000, 0))
+	tt.PressWithMods("m", 0)
+	tt.Advance(50 * time.Millisecond)
+	tt.PressWithMods("a", 0)
+	if s.pkgSel.Peek() != "macos" {
+		t.Fatalf("gallery tools Table typeahead 'ma' pkgSel = %q, want macos", s.pkgSel.Peek())
+	}
+	tt.Advance(700 * time.Millisecond)
+	tt.PressWithMods("b", 0)
+	if s.pkgSel.Peek() != "bundle" {
+		t.Fatalf("gallery tools Table typeahead 'b' after timeout pkgSel = %q, want bundle", s.pkgSel.Peek())
+	}
+
+	// Tree typeahead on visible root labels ("ui", "website").
+	if !clickRowText("website") {
+		t.Fatal("tools tree row 'website' text not found")
+	}
+	tt.Pump()
+	if s.nodeSel.Peek() != "docs" {
+		t.Fatalf("clicking tree 'website' nodeSel = %q, want docs", s.nodeSel.Peek())
+	}
+	tt.SetClock(time.Unix(32000, 0))
+	tt.PressWithMods("u", 0)
+	if s.nodeSel.Peek() != "ui" {
+		t.Fatalf("gallery tools Tree typeahead 'u' nodeSel = %q, want ui", s.nodeSel.Peek())
+	}
+	if builds != 1 {
+		t.Fatalf("typeahead interactions rebuilt gallery view: builds=%d, want 1", builds)
+	}
+}
