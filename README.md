@@ -276,7 +276,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 以下 `v1.0.0` / `v1.1.0` / `v1.1.1` / `v1.2.0` / `v1.3.0` / `v1.4.0` 全量实机矩阵的非关键边界按 `TEST.md` §8.1 四态如实标为 `不可验证` 或 `未执行`（**无任何必需项处于 `失败`**）。项目负责人已于 2026-12-24 明确签字豁免以下全部未验证/未执行非关键边界，该豁免继续适用于 `v1.4.0`，豁免不改变四态且已逐条写入 `v1.4.0` Release Notes；本版本正式分发以源码与 Go module 为主（GitHub Release 无二进制资产）（不藏脚注，完整逐项环境/日期/证据路径见文档站 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)）：
 
 - **`不可验证`（缺公证凭据与干净测试机）**：本机 2026-12-26 复核 `security find-identity -v -p codesigning` 在所有用户钥匙串及 System.keychain 均为 **0 valid identities**（2026-12-24 时曾有 1 个 `Developer ID Application: <redacted> (<redacted>)`，当前钥匙串已不可用），且没有 notarytool keychain profile、`AuthKey_*.p8` 或 `~/.appstoreconnect/private_keys`，GitHub `release` Environment secrets 只读 API 返回 404；因此 Apple 云端公证与 `stapler staple` 真实票据、带 quarantine 的 DMG 在干净 macOS 12 / 最新 macOS 双击 Gatekeeper 放行，以及正式签名 universal2 包在 Intel 真机 / Rosetta 2 上的端到端运行均 `不可验证`（本机 ad-hoc codesign 与跨编译已通过）。
-- **2 小时连续实机 soak**：纯空闲 2 小时连续实跑已于 2026-12-26 **通过**（`7200.008s`、240 个 30s 窗口，`proc_pid_rusage` footprint 首尾中位仅 `+0.094 MB`、CPU 中位 `25.9 ms/30s`、空闲绘制与活动过渡全程 `0`、`Diagnostics` 稳定、结束绘制 ping 正常；工具 `internal/tools/soakprobe`）。人机高频交互负载的 2 小时 soak 仍为 `未执行`。
+- **2 小时连续实机 soak**：纯空闲 2 小时连续实跑已于 2026-12-26 **通过**（`7200.008s`、240 个 30s 窗口，`proc_pid_rusage` footprint 首尾中位仅 `+0.094 MB`、CPU 中位 `25.9 ms/30s`、空闲绘制与活动过渡全程 `0`、`Diagnostics` 稳定、结束绘制 ping 正常；工具 `internal/tools/soakprobe`）。**程序化高频交互 soak（`soakprobe -mode interactive`，生产 `NSApp.run` 循环 + `Engine.Post` 混合输入）于 2026-12-28 实跑 `失败`**：目标 25 动作/秒下前 30 分钟采样稳定（footprint `96.7–139.0 MB`、窗口步延迟 p95 `15.05–16.89 ms`），在第 `1919.6s`（约 32 分钟）子进程因 `lruCache.getOrAdd` 删除缓存键哈希读到被改写的字符串指针触发 `SIGSEGV`（退出码 2，判据判失败、无 `ok=true`）；根因尚未定位（保留为已知未解决缺陷）。真人在键盘前的人机高频交互 2 小时矩阵仍为 `未执行`。
 - **`未执行`（需人工交互、辅助功能权限或物理硬件环境）**：第三方/日/韩输入法和 Emoji 面板的候选窗与重写人工截图核验；开启 VoiceOver 后的逐控件朗读与动作人工核验；多显示器外接拔插与睡眠唤醒跨屏 Retina 人工操作、跨应用真人剪贴板粘贴（跨进程系统 AX 接口 `TestAXSystemClientIPC` 已在解锁且受信任会话实测 `通过`，锁屏会话按系统安全策略自动 Skip；跨进程 AX 接口验证不等于真人听语音）。
 - **`未执行`（时序依赖公证凭据与正式签名包）**：旧 Developer ID 正式签名包在干净账户内更新到 rc 的正式链路、`v1.0.0-rc.1 → v1.0.0`（或 `rc.2`）以及 `v1.0.0 → v1.1.0` / `v1.1.0 → v1.1.1` / `v1.1.1 → v1.2.0` / `v1.2.0 → v1.3.0` / `v1.3.0 → v1.4.0` 正式端到端更新与故障包注入演练（本机 ad-hoc 更新成功、非零退出回滚、`SIGKILL` 崩溃回滚与 PID 超时保护已实进程 `通过`）。
 
@@ -308,7 +308,7 @@ npm run preview      # http://localhost:4321
 │   ├── bundle/                             打包分发实现（.app、universal2、签名硬化、DMG、公证、原子替换）
 │   ├── iconc/                              构建期 SVG 子集到 ui.Path 的纯 Go 编译器（供 kite icon 调用）
 │   ├── updatetool/                         更新签名工具（keygen / selftest / manifest）
-│   └── tools/                              辅助工具（apidump、docblockwrap、gen_grapheme、perfprobe）
+│   └── tools/                              辅助工具（apidump、docblockwrap、gen_grapheme、perfprobe、soakprobe）
 ├── cmd/kite/                               纯 Go CLI 入口（kite build / dmg / notarize / icon）
 ├── examples/counter/                       入门参考应用（计数器/文本框/勾选/滑块/Show）
 ├── examples/gallery/                       综合组件示例（Tabs/Select/混合态 Checkbox/富文本链接/菜单）
