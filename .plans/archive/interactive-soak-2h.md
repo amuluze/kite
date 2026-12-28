@@ -30,7 +30,7 @@
    - `GOGC=off`（关 GC）：12 并发实例 4 分钟全部存活 0 崩溃（RSS/footprint 正常增长到约 1.65GB/实例后超时回收）。开启 GC（含 `gcstoptheworld=1`）都会崩。
    - 与 Go 具体补丁版无关：Go `1.25.12`、`1.25.14`、`1.27.5` 均可复现（1.27 报 `reportZombies` `found pointer to free object`，`elemsize=80`）；`purego` 升级到 `v0.11.3` 仍可复现。
    - 不依赖原生窗口/C 回调：纯 Go `ui` + CoreText + `PaintScene` 离屏循环（无窗口、`NSApp.run`、`C→Go` 回调）5 分钟 6 实例中 1 实例在 276s 同样 `SIGSEGV` 于 GC `getGCMask`/`typePointersOfUnchecked`。
-   - `asyncpreemptoff=1` / `gcshrinkstackoff=1` 仅部分降低频率；`.ui` 包无 `unsafe` 代码。根因未锁定到可提交修复的单点指令，如实留作已知未解决缺陷。
+   - `asyncpreemptoff=1` / `gcshrinkstackoff=1` 仅部分降低频率；`ui` 包无 `unsafe` 代码。根因未锁定到可提交修复的单点指令，如实留作已知未解决缺陷。
 
 ## 收口记录
 
