@@ -890,7 +890,7 @@ func (n *Node) CopyText(fn any) *Node {
 	return n
 }
 
-// Experimental: Typeahead enables or disables type-ahead prefix jumping for a
+// Typeahead enables or disables type-ahead prefix jumping for a
 // List, Table/TableMulti or Tree/TreeMulti (default off; calling with no argument
 // enables it). On outer Table/Tree wrapper nodes it forwards to the inner List;
 // other node types are unchanged.

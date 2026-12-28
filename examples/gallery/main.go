@@ -233,8 +233,8 @@ func galleryToolsShowcase(s *galleryState) *ui.Node {
 		{Title: "职责", Weight: 2, Value: func(r galleryPkgRow) string { return r.Info }},
 	}
 	return ui.Column().FillWidth().Gap(12).Children(func() {
-		ui.Text("分栏 · 表格 · 树 · 表单与浮层（优先级 1 组件，Experimental）").FontSize(13).Bold()
-		left := ui.Table(columns, rows, func(r galleryPkgRow) string { return r.Name }, s.pkgSel).Height(220).FillWidth()
+		ui.Text("分栏 · 表格 · 树 · 表单与浮层（Table/Tree 支持 Typeahead 前缀跳转）").FontSize(13).Bold()
+		left := ui.Table(columns, rows, func(r galleryPkgRow) string { return r.Name }, s.pkgSel).Key("tools-pkg-table").Typeahead(true).Height(220).FillWidth()
 		right := ui.Tree([]galleryTreeNode{
 			{id: "ui", label: "ui", kids: []galleryTreeNode{
 				{id: "ui/core", label: "engine.go"},
@@ -244,7 +244,7 @@ func galleryToolsShowcase(s *galleryState) *ui.Node {
 				{id: "docs/guide", label: "components.md"},
 			}},
 		}, func(n galleryTreeNode) []galleryTreeNode { return n.kids }, func(n galleryTreeNode) string { return n.id }, func(n galleryTreeNode) string { return n.label }, s.nodeSel).
-			Height(220).FillWidth()
+			Key("tools-ref-tree").Typeahead(true).Height(220).FillWidth()
 		ui.Splitter(ui.Horizontal, left, right, s.splitRatio).Key("tools-split").Width(780).Height(220).MinPane(160, 160)
 		ui.Row().FillWidth().Gap(28).Children(func() {
 			ui.FormField("尺寸档位", ui.RadioGroup([]string{"Small", "Medium", "Large"}, s.size).Key("size-radio")).
