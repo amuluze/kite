@@ -252,6 +252,7 @@ type sampleRow struct {
 	Paints      int     `json:"paints"`
 	Wakes       int     `json:"wakes"`
 	ActiveTrans int     `json:"active_trans"`
+	StepP95Ms   float64 `json:"step_p95_ms,omitempty"`
 }
 
 type endSummary struct {
@@ -267,11 +268,13 @@ type endSummary struct {
 }
 
 type hostReport struct {
-	Rows           []sampleRow `json:"rows"`
-	End            endSummary  `json:"end"`
-	TotalSec       float64     `json:"total_sec"`
-	IdleElapsedSec float64     `json:"idle_elapsed_sec"`
-	MaxIdleTrans   int         `json:"max_idle_trans"`
+	Rows           []sampleRow      `json:"rows"`
+	End            endSummary       `json:"end"`
+	TotalSec       float64          `json:"total_sec"`
+	IdleElapsedSec float64          `json:"idle_elapsed_sec"`
+	MaxIdleTrans   int              `json:"max_idle_trans"`
+	Mode           string           `json:"mode,omitempty"`
+	Interactive    *interactiveMeta `json:"interactive,omitempty"`
 }
 
 func makeRow(idx int, phase string, tSec float64, cpuLast *float64, pLast, wkLast *int, paints, wakes int, eng *ui.Engine, pid int) sampleRow {
@@ -345,9 +348,20 @@ type runSummary struct {
 	FinalPingPainted   bool               `json:"final_ping_painted"`
 	DiagStable         bool               `json:"diagnostics_stable"`
 	Limits             map[string]float64 `json:"limits"`
+
+	Mode                   string           `json:"mode"`
+	ActionsTotal           int64            `json:"actions_total,omitempty"`
+	PaintPassesTotal       int64            `json:"paint_passes_total,omitempty"`
+	AchievedActionsPerSec  float64          `json:"achieved_actions_per_sec,omitempty"`
+	StepP95FirstWindowMs   float64          `json:"step_p95_first_window_ms,omitempty"`
+	StepP95LastWindowMs    float64          `json:"step_p95_last_window_ms,omitempty"`
+	StepP95MaxWindowMs     float64          `json:"step_p95_max_window_ms,omitempty"`
+	PostCooldownTrans      int              `json:"post_cooldown_active_transitions"`
+	PostCooldownNativeDraw int              `json:"post_cooldown_native_paints_in_3s"`
+	ActionCounts           map[string]int64 `json:"action_counts,omitempty"`
 }
 
-func runParent(warmup, settle, duration, sampleEvery time.Duration, outDir string) error {
+func runParent(warmup, settle, duration, cooldown, sampleEvery time.Duration, outDir, mode string, rate float64, seed int64) error {
 	if outDir == "" {
 		return fmt.Errorf("-out directory required")
 	}
@@ -355,7 +369,7 @@ func runParent(warmup, settle, duration, sampleEvery time.Duration, outDir strin
 		return err
 	}
 	initRusageFuncs()
-	totalBudget := warmup + settle + duration + 120*time.Second
+	totalBudget := warmup + settle + duration + cooldown + 120*time.Second
 	caf := exec.Command("/usr/bin/caffeinate", "-dimsu", "-t", fmt.Sprintf("%.0f", totalBudget.Seconds()))
 	if err := caf.Start(); err != nil {
 		return fmt.Errorf("start caffeinate: %w", err)
@@ -364,7 +378,9 @@ func runParent(warmup, settle, duration, sampleEvery time.Duration, outDir strin
 
 	cmd := exec.Command(os.Args[0], "-child",
 		"-duration="+duration.String(), "-warmup="+warmup.String(),
-		"-settle="+settle.String(), "-sample="+sampleEvery.String())
+		"-settle="+settle.String(), "-sample="+sampleEvery.String(),
+		"-mode="+mode, "-cooldown="+cooldown.String(),
+		"-rate="+fmt.Sprintf("%.2f", rate), "-seed="+fmt.Sprintf("%d", seed))
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -439,20 +455,37 @@ loop:
 		return err
 	}
 
+	measPhase := "idle"
+	if mode == "interactive" {
+		measPhase = "work"
+	}
 	s := runSummary{
 		OK:                 true,
+		Mode:               mode,
 		SampleSec:          sampleEvery.Seconds(),
 		SamplesTotal:       len(rep.Rows),
 		IdleElapsedSec:     rep.IdleElapsedSec,
 		MaxIdleTransitions: rep.MaxIdleTrans,
 		FinalPingPainted:   rep.End.FinalPingPainted,
 	}
+	if mode == "interactive" && rep.Interactive != nil {
+		im := rep.Interactive
+		s.ActionsTotal = im.ActionsTotal
+		s.PaintPassesTotal = im.PaintPassesTotal
+		s.AchievedActionsPerSec = im.AchievedActionsPerSec
+		s.StepP95FirstWindowMs = im.StepP95FirstWindowMs
+		s.StepP95LastWindowMs = im.StepP95LastWindowMs
+		s.StepP95MaxWindowMs = im.StepP95MaxWindowMs
+		s.PostCooldownTrans = im.PostCooldownTrans
+		s.PostCooldownNativeDraw = im.PostCooldownNativeDraw
+		s.ActionCounts = im.ActionCounts
+	}
 	var cpuVals, paintVals, fpAll, rssFirst, rssLast []float64
 	fpFirst, fpEnd, rssLastAll := []float64{}, []float64{}, []float64{}
 	_ = rssLastAll
 	var idleRows []sampleRow
 	for _, r := range rep.Rows {
-		if r.Phase == "idle" {
+		if r.Phase == measPhase {
 			idleRows = append(idleRows, r)
 		}
 	}
@@ -463,15 +496,24 @@ loop:
 		winSec = sampleEvery.Seconds()
 	}
 	s.FirstWindowSec = winSec
-	for _, r := range idleRows {
+	// Compare first and last deciles of measurement samples (>=1 each) so
+	// short windows never produce an empty slice and a bogus 0 baseline.
+	decileN := len(idleRows) / 10
+	if decileN < 1 {
+		decileN = 1
+	}
+	if decileN > len(idleRows) {
+		decileN = len(idleRows)
+	}
+	for i, r := range idleRows {
 		cpuVals = append(cpuVals, r.CPUms)
 		paintVals = append(paintVals, float64(r.Paints))
 		fpAll = append(fpAll, r.FootprintMB)
-		if r.ElapsedSec <= winSec {
+		if i < decileN {
 			fpFirst = append(fpFirst, r.FootprintMB)
 			rssFirst = append(rssFirst, r.RSSMB)
 		}
-		if r.ElapsedSec >= duration.Seconds()-winSec {
+		if i >= len(idleRows)-decileN {
 			fpEnd = append(fpEnd, r.FootprintMB)
 			rssLast = append(rssLast, r.RSSMB)
 		}
@@ -519,40 +561,88 @@ loop:
 
 	// Limits scale CPU budget proportionally to sample window size (0.5% median CPU).
 	maxMedianCPU := 150.0 * (sampleEvery.Seconds() / 30.0)
-	s.Limits = map[string]float64{
-		"max_fp_growth_median_mb":   32.0,
-		"max_median_cpu_ms_per_win": maxMedianCPU,
-		"max_median_idle_paints":    0,
-	}
 	addFail := func(cond bool, msg string) {
 		if cond {
 			s.OK = false
 			s.FailReasons = append(s.FailReasons, msg)
 		}
 	}
-	addFail(rep.IdleElapsedSec < duration.Seconds()-2*sampleEvery.Seconds(),
-		fmt.Sprintf("idle elapsed %.1fs < requested %.1fs", rep.IdleElapsedSec, duration.Seconds()))
-	addFail(s.SamplesIdle < int(duration.Seconds()/sampleEvery.Seconds())-2,
-		fmt.Sprintf("idle samples %d too few", s.SamplesIdle))
-	addFail(s.FPGrowthMedianMB > 32.0,
-		fmt.Sprintf("footprint median growth %.2f MB > 32 MB", s.FPGrowthMedianMB))
-	addFail(s.IdleCPUMedianMs > maxMedianCPU,
-		fmt.Sprintf("median idle CPU %.2f ms/window > %.2f ms limit", s.IdleCPUMedianMs, maxMedianCPU))
-	addFail(s.IdlePaintsMedian > 0,
-		fmt.Sprintf("median idle paints per window = %.1f > 0 (residual redraw pump?)", s.IdlePaintsMedian))
-	addFail(s.MaxIdleTransitions != 0, fmt.Sprintf("max active transitions in idle = %d, want 0", s.MaxIdleTransitions))
-	addFail(!s.DiagStable, "Diagnostics owners/computations/cleanups/nodes changed across idle window")
-	addFail(!s.FinalPingPainted, "final post-idle paint ping did not produce a native OnPaint")
+	if mode == "interactive" {
+		// Interactive mode runs heavy layout+CoreText work intentionally during
+		// work windows. Criteria target leaks, post-work pump drain and sustained
+		// throughput/latency stability rather than zero work CPU or zero paints.
+		maxWorkCPU := 10500.0 * (sampleEvery.Seconds() / 30.0) // <= 35% of one core
+		s.Limits = map[string]float64{
+			"max_fp_growth_median_mb":               64.0,
+			"max_median_work_cpu_ms_per_win":        maxWorkCPU,
+			"min_achieved_action_ratio":             0.85,
+			"max_step_p95_ms":                       50.0,
+			"max_step_p95_last_ms_floor":            15.0,
+			"max_step_p95_last_to_first_ratio":      1.5,
+			"max_post_cooldown_native_paints_in_3s": 2,
+			"max_post_cooldown_transitions":         0,
+		}
+		addFail(rep.IdleElapsedSec < duration.Seconds()-2*sampleEvery.Seconds(),
+			fmt.Sprintf("work elapsed %.1fs < requested %.1fs", rep.IdleElapsedSec, duration.Seconds()))
+		addFail(s.SamplesIdle < int(duration.Seconds()/sampleEvery.Seconds())-2,
+			fmt.Sprintf("work samples %d too few", s.SamplesIdle))
+		addFail(s.FPGrowthMedianMB > 64.0,
+			fmt.Sprintf("work footprint median growth %.2f MB > 64 MB", s.FPGrowthMedianMB))
+		addFail(s.IdleCPUMedianMs > maxWorkCPU,
+			fmt.Sprintf("median work CPU %.2f ms/window > %.2f ms limit (runaway pump?)", s.IdleCPUMedianMs, maxWorkCPU))
+		if rep.Interactive == nil {
+			s.FailReasons = append(s.FailReasons, "missing interactive metadata")
+		} else {
+			im := rep.Interactive
+			addFail(im.AchievedActionsPerSec < 0.85*rate,
+				fmt.Sprintf("achieved action rate %.2f/s < %.2f/s", im.AchievedActionsPerSec, 0.85*rate))
+			addFail(im.StepP95MaxWindowMs > 50.0,
+				fmt.Sprintf("max window p95 step latency %.2f ms > 50 ms", im.StepP95MaxWindowMs))
+			limitLast := 15.0
+			if 1.5*im.StepP95FirstWindowMs > limitLast {
+				limitLast = 1.5 * im.StepP95FirstWindowMs
+			}
+			addFail(im.StepP95LastWindowMs > limitLast,
+				fmt.Sprintf("last window p95 step latency %.2f ms > %.2f ms (progressive slowdown)", im.StepP95LastWindowMs, limitLast))
+			addFail(im.PostCooldownTrans != 0,
+				fmt.Sprintf("active transitions after cooldown = %d, want 0", im.PostCooldownTrans))
+			// <=2 allows a single coalesced AppKit display flush; a real residual
+			// frame pump (60Hz) produces ~180 native paints in 3 seconds.
+			addFail(im.PostCooldownNativeDraw > 2,
+				fmt.Sprintf("native window paints in 3s quiet window after cooldown = %d, want <= 2 (residual pump)", im.PostCooldownNativeDraw))
+		}
+		addFail(!s.DiagStable, "Diagnostics owners/computations/cleanups/nodes did not return to baseline after cooldown")
+		addFail(!s.FinalPingPainted, "final post-cooldown paint ping did not produce a native OnPaint")
+	} else {
+		s.Limits = map[string]float64{
+			"max_fp_growth_median_mb":   32.0,
+			"max_median_cpu_ms_per_win": maxMedianCPU,
+			"max_median_idle_paints":    0,
+		}
+		addFail(rep.IdleElapsedSec < duration.Seconds()-2*sampleEvery.Seconds(),
+			fmt.Sprintf("idle elapsed %.1fs < requested %.1fs", rep.IdleElapsedSec, duration.Seconds()))
+		addFail(s.SamplesIdle < int(duration.Seconds()/sampleEvery.Seconds())-2,
+			fmt.Sprintf("idle samples %d too few", s.SamplesIdle))
+		addFail(s.FPGrowthMedianMB > 32.0,
+			fmt.Sprintf("footprint median growth %.2f MB > 32 MB", s.FPGrowthMedianMB))
+		addFail(s.IdleCPUMedianMs > maxMedianCPU,
+			fmt.Sprintf("median idle CPU %.2f ms/window > %.2f ms limit", s.IdleCPUMedianMs, maxMedianCPU))
+		addFail(s.IdlePaintsMedian > 0,
+			fmt.Sprintf("median idle paints per window = %.1f > 0 (residual redraw pump?)", s.IdlePaintsMedian))
+		addFail(s.MaxIdleTransitions != 0, fmt.Sprintf("max active transitions in idle = %d, want 0", s.MaxIdleTransitions))
+		addFail(!s.DiagStable, "Diagnostics owners/computations/cleanups/nodes changed across idle window")
+		addFail(!s.FinalPingPainted, "final post-idle paint ping did not produce a native OnPaint")
+	}
 
 	// Write CSV and JSON artifacts.
 	csvF, err := os.Create(filepath.Join(outDir, "soak-samples.csv"))
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(csvF, "index,phase,elapsed_sec,footprint_mb,rss_mb,cpu_ms_delta,paints_delta,wakes_delta,active_transitions")
+	fmt.Fprintln(csvF, "index,phase,elapsed_sec,footprint_mb,rss_mb,cpu_ms_delta,paints_delta,wakes_delta,active_transitions,step_p95_ms")
 	for _, r := range rep.Rows {
-		fmt.Fprintf(csvF, "%d,%s,%.3f,%.3f,%.3f,%.2f,%d,%d,%d\n",
-			r.Index, r.Phase, r.ElapsedSec, r.FootprintMB, r.RSSMB, r.CPUms, r.Paints, r.Wakes, r.ActiveTrans)
+		fmt.Fprintf(csvF, "%d,%s,%.3f,%.3f,%.3f,%.2f,%d,%d,%d,%.3f\n",
+			r.Index, r.Phase, r.ElapsedSec, r.FootprintMB, r.RSSMB, r.CPUms, r.Paints, r.Wakes, r.ActiveTrans, r.StepP95Ms)
 	}
 	csvF.Close()
 
@@ -591,23 +681,47 @@ func (b *syncBuffer) String() string {
 
 func main() {
 	child := flag.Bool("child", false, "internal: run native soak host window")
-	warmup := flag.Duration("warmup", 30*time.Second, "warmup duration (scroll pump / hide timer exercise)")
-	settle := flag.Duration("settle", 5*time.Second, "settle duration between warmup and idle measurement")
-	duration := flag.Duration("duration", 2*time.Hour, "idle soak duration")
+	warmup := flag.Duration("warmup", 30*time.Second, "warmup duration")
+	settle := flag.Duration("settle", 5*time.Second, "settle duration between warmup and measurement window")
+	duration := flag.Duration("duration", 2*time.Hour, "measurement window duration")
+	cooldown := flag.Duration("cooldown", 20*time.Second, "post-measurement cooldown duration (interactive mode)")
 	sample := flag.Duration("sample", 30*time.Second, "sampling interval")
 	outDir := flag.String("out", "", "output directory for soak CSV/JSON (parent mode)")
+	mode := flag.String("mode", "idle", "workload mode: idle | interactive")
+	rate := flag.Float64("rate", 25, "target mixed actions per second (interactive mode)")
+	seed := flag.Int64("seed", 20261228, "deterministic PRNG seed (interactive mode)")
 	flag.Parse()
 
-	runtimeLock()
+	lockMainThread()
 	if *child {
+		// Orphan watchdog: if parent dies and child gets reparented to launchd
+		// (PID 1), exit so tests never leak background native windows.
+		go func() {
+			for {
+				time.Sleep(5 * time.Second)
+				if os.Getppid() == 1 {
+					os.Exit(2)
+				}
+			}
+		}()
 		initRusageFuncs()
-		if err := runHost(*warmup, *settle, *duration, *sample); err != nil {
+		var err error
+		if *mode == "interactive" {
+			err = runInteractiveHost(*warmup, *settle, *duration, *cooldown, *sample, *rate, *seed)
+		} else {
+			err = runHost(*warmup, *settle, *duration, *sample)
+		}
+		if err != nil {
 			fmt.Fprintln(os.Stderr, "soak host error:", err)
 			os.Exit(1)
 		}
 		return
 	}
-	if err := runParent(*warmup, *settle, *duration, *sample, *outDir); err != nil {
+	if *mode != "idle" && *mode != "interactive" {
+		fmt.Fprintln(os.Stderr, "invalid -mode (want idle or interactive):", *mode)
+		os.Exit(2)
+	}
+	if err := runParent(*warmup, *settle, *duration, *cooldown, *sample, *outDir, *mode, *rate, *seed); err != nil {
 		fmt.Fprintln(os.Stderr, "soak failed:", err)
 		os.Exit(1)
 	}

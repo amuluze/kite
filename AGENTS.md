@@ -42,7 +42,7 @@ Kite 是一个 Go module（`github.com/amuluze/kite`），由一个平台无关 
 | `ui/` | 信号/绑定、元素与组件、样式与主题、布局、场景、事件引擎、无窗口 Tester、只读泄漏诊断 `Engine.Diagnostics` |
 | `update/` | 显式 opt-in 的纯 Go 自动更新包（不进 `ui` 依赖闭包）：Ed25519 签名 JSON appcast canonical 编码与验证、严格 SemVer 防降级、HTTPS 强制下载、ZIP/DMG 提取、codesign/Team ID/stapler/spctl 校验、纯 Go `__kite_updater_helper` 同卷切换与崩溃自动回滚、可选 `UpdaterModel` |
 | `internal/updatetool/` | 纯 Go 更新签名工具（`keygen`/`selftest`/`manifest`），供本地签名与 `release.yml` 生成 `appcast.json`；私钥只经 `0600` 文件读取 |
-| `internal/tools/` | 开发、文档门禁与性能辅助工具（与 `internal/` 顶层的产品实现包分开）：`apidump`（公开导出符号 AST 清单，与 `go doc` 交叉核对）、`docblockwrap`（文档 Go 代码片段 AST 编译包装）、`gen_grapheme`（UAX #29 字素表生成）、`perfprobe`（原生启动/空闲/过渡指标测量）、`soakprobe`（连续空闲 soak 原生窗口采样与 footprint/CPU/绘制/诊断判据校验，darwin 实现 + 其它平台桩） |
+| `internal/tools/` | 开发、文档门禁与性能辅助工具（与 `internal/` 顶层的产品实现包分开）：`apidump`（公开导出符号 AST 清单，与 `go doc` 交叉核对）、`docblockwrap`（文档 Go 代码片段 AST 编译包装）、`gen_grapheme`（UAX #29 字素表生成）、`perfprobe`（原生启动/空闲/过渡指标测量）、`soakprobe`（`-mode idle` 连续空闲或 `-mode interactive` 生产 `NSApp.run` 循环高频交互 soak 采样与 footprint/CPU/绘制/诊断判据校验，子进程带父进程死亡自退出看门狗，darwin 实现 + 其它平台桩） |
 | `update/internal/testapp/` | updater 进程级测试专用夹具可执行程序（随 `update` 消费者内聚，仅 `update` 测试构建，不进入任何产品二进制） |
 | `.plans/` | 任务 Plan 过程产物：顶层只放 `planned` / `in_progress` 活动计划；完成（`done`）或废弃（`dropped`）后移入 `.plans/archive/`（两者均在门禁 `checkRepoLayout` 中对账） |
 | `internal/macos/` | purego + Objective-C Runtime 的 AppKit 窗口/事件；CoreGraphics/CoreText 绘制与度量 |
