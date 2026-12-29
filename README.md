@@ -56,7 +56,7 @@ app.Run(app.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
 
-作为 Go module 依赖使用时，使用新壳层布局（`app` 包，与当前 `main` 一致）执行 `go get github.com/amuluze/kite@v1.5.0-rc.1`（module 路径 `github.com/amuluze/kite` 不变，壳层包导入 `github.com/amuluze/kite/app`（`package app`），核心 UI 为 `github.com/amuluze/kite/ui`；壳层导入路径仍为旧根包的正式版 `v1.4.0` 用 `go get github.com/amuluze/kite@v1.4.0`）；在本仓库检出中直接构建与运行：
+作为 Go module 依赖使用时，使用新壳层布局（`app` 包，与当前 `main` 一致）执行 `go get github.com/amuluze/kite/app@v1.5.0-rc.1`（包级 `go get` 会把 `purego` 依赖校验和一并写入 `go.sum`，随后直接 `go build` 即可；module 路径 `github.com/amuluze/kite` 不变，壳层包导入 `github.com/amuluze/kite/app`（`package app`），核心 UI 为 `github.com/amuluze/kite/ui`；壳层导入路径仍为旧根包的正式版 `v1.4.0` 用 `go get github.com/amuluze/kite@v1.4.0`）；在本仓库检出中直接构建与运行：
 
 ```bash
 CGO_ENABLED=0 go build ./...
