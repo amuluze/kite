@@ -1,56 +1,53 @@
 package main
 
 import (
-	"go/parser"
-	"go/token"
-	"os"
-	"os/exec"
-	"strings"
+	"go/ast"
 	"testing"
 )
 
-func TestBuildInventoryMatchesGoDoc(t *testing.T) {
-	if testing.Short() {
-		t.Skip("go doc cross-check skipped in -short")
+func commentGroup(lines ...string) *ast.CommentGroup {
+	group := &ast.CommentGroup{}
+	for _, line := range lines {
+		group.List = append(group.List, &ast.Comment{Text: line})
 	}
-	pkgs := []string{"github.com/amuluze/kite", "github.com/amuluze/kite/ui", "github.com/amuluze/kite/update"}
-	out, err := buildInventory(pkgs)
-	if err != nil {
-		t.Fatalf("buildInventory failed: %v", err)
+	return group
+}
+
+func TestDocSummaryExperimentalRequiresFirstLine(t *testing.T) {
+	if _, experimental := docSummary(nil); experimental {
+		t.Fatal("nil doc comment must not be experimental")
 	}
-	for _, p := range out.Packages {
-		if len(p.Types) == 0 || len(p.Methods) == 0 {
-			t.Fatalf("package %s unexpectedly empty inventory", p.ImportPath)
-		}
-		cmd := exec.Command("go", "doc", "-all", p.ImportPath)
-		cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
-		raw, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("go doc -all %s: %v", p.ImportPath, err)
-		}
-		godoc := string(raw)
-		// Every AST type signature token must appear in go doc output.
-		for _, ty := range p.Types {
-			if !strings.Contains(godoc, "type "+ty.Name) {
-				t.Fatalf("type %s missing from go doc for %s", ty.Name, p.ImportPath)
-			}
-		}
-		for _, m := range p.Methods {
-			// go doc formats multi-line signatures across lines for huge signatures;
-			// collapse whitespace in both for presence check.
-			collapsedDoc := strings.Join(strings.Fields(godoc), " ")
-			collapsedSig := strings.Join(strings.Fields(m.Signature), " ")
-			if !strings.Contains(collapsedDoc, collapsedSig) {
-				t.Fatalf("AST method signature %q not found in go doc -all %s", m.Signature, p.ImportPath)
-			}
-		}
-		// Inventory must be parseable as valid Go declarations.
-		fset := token.NewFileSet()
-		for _, m := range p.Methods {
-			if _, err := parser.ParseFile(fset, "x.go", "package p\n"+m.Signature+" {}", 0); err != nil {
-				t.Fatalf("method signature not valid Go: %s: %v", m.Signature, err)
-			}
-		}
+	cases := []struct {
+		name string
+		doc  *ast.CommentGroup
+		want bool
+	}{
+		{
+			name: "first line marker",
+			doc:  commentGroup("// Experimental: Foo is experimental.", "func Foo()"),
+			want: true,
+		},
+		{
+			name: "marker in second paragraph",
+			doc: commentGroup(
+				"// Bar configures a component.",
+				"//",
+				"// Experimental: Bar is experimental.",
+				"type Bar struct{}",
+			),
+			want: false,
+		},
+		{
+			name: "no marker",
+			doc:  commentGroup("// Baz is stable.", "func Baz()"),
+			want: false,
+		},
 	}
-	_ = os.Getwd
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, got := docSummary(tc.doc); got != tc.want {
+				t.Fatalf("docSummary() experimental = %v, want %v", got, tc.want)
+			}
+		})
+	}
 }

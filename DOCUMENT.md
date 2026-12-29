@@ -38,14 +38,14 @@
 | 用户快速入口 | `README.md` | 项目定位、快速开始、API 速览、打包命令、精简架构与目录索引 |
 | 协作入口 | `AGENTS.md` | 协作命令、目录地图、约束与工作流；当前不维护 `CLAUDE.md` 副本（若日后新增副本则必须逐字一致） |
 | 设计意图实例 | 根 `DESIGN.md` | 受众与核心任务、视觉语言、语气文案、禁用套路、唯一视觉主角（无分层模块 DESIGN.md） |
-| 领域约束目录 | `.specs/domain/`（可选，按需建立） | Domain Spec 长期不变量；当前 Kite 行为约束主要写在文档站指南/组件页并由 Go 测试锁定 |
+| 领域约束目录 | `.specs/domain/`（已启用；当前 `component-extension.md`） | Domain Spec 长期不变量：Kite 组件扩展、可选包分层/依赖边界、稳定化与文档/门禁同步；其他领域按需新增 |
 | 任务规格目录 | `.specs/tasks/`（可选） | Task Spec（过程产物） |
 | 实施计划目录 | `.plans/`（活动）与 `.plans/archive/`（归档） | `.plans/<task-id>.md` 只放 `planned`/`in_progress` 活动计划；`done`/`dropped` 计划移入 `.plans/archive/<task-id>.md`（由 `checkRepoLayout` 门禁核对） |
 | 文档清单 | 不显式维护 `MANIFEST.yml` | 受管内容页集合 = `website/src/content/docs/` 下非草稿文件集合，与 `sidebar` 双向对账 |
 | 文档门禁命令 | `cd website && npm run doc:check` | 门禁自测（`node --test scripts/*.test.mjs`）+ 源级对账（`check-docs.mjs`）+ `astro check` + `astro build` + 产物链接/锚点扫描（`check-links.mjs`） |
 | 执行验证命令 | 根目录 `CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...` | 对应通用规范的 `doc:verify` 执行子集 |
 | 文档站维护说明 | `website/README.md` | 站点命令、内容契约、品牌资产、容器部署与带日期验证记录 |
-| CI | `.github/workflows/ci.yml`（必需 `go` 在 macos-15-intel，非阻断 `go-arm64` 在 macos-latest，必需 `docs` 在 ubuntu-latest） | `go` job（原生 x86_64 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`go test -race ./ui ./update ./apps/repolens/internal/appui`、darwin/arm64 与 linux/windows 交叉 build）、非阻断 `go-arm64` job（`continue-on-error: true`：原生 arm64 `build`/`test` 与上述 `-race`）与 `docs` job（`bun install --frozen-lockfile` + `bun run doc:check`）；`main` 分支保护要求 PR 与 `go`/`docs` 必需检查通过 |
+| CI | `.github/workflows/ci.yml`（必需 `go` 在 macos-15-intel，非阻断 `go-arm64` 在 macos-latest，必需 `docs` 在 ubuntu-latest） | `go` job（原生 x86_64 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`go test -race ./ui/... ./update ./apps/repolens/internal/appui`、darwin/arm64 与 linux/windows 交叉 build）、非阻断 `go-arm64` job（`continue-on-error: true`：原生 arm64 `build`/`test` 与上述 `-race`）与 `docs` job（`bun install --frozen-lockfile` + `bun run doc:check`）；`main` 分支保护要求 PR 与 `go`/`docs` 必需检查通过 |
 | 正文语言 | 简体中文；标识符、命令、配置键保留原样 | 与使用者一致 |
 | Domain Spec 状态 | `draft` / `stable` / `deprecated` | 见 §7 |
 | 任务状态 | `planned` / `in_progress` / `done` / `dropped` | 见 §7；元数据统一用引用块 `> 状态:` |

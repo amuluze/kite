@@ -67,6 +67,7 @@ func isAllowedRepoLensImport(p string) bool {
 		return p == "github.com/amuluze/kite" ||
 			p == "github.com/amuluze/kite/ui" ||
 			p == "github.com/amuluze/kite/update" ||
+			strings.HasPrefix(p, "github.com/amuluze/kite/ui/") ||
 			strings.HasPrefix(p, "github.com/amuluze/kite/apps/repolens/")
 	}
 	first := strings.SplitN(p, "/", 2)[0]

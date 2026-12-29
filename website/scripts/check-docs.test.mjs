@@ -12,6 +12,7 @@ import {
   checkCLIFlagTables,
   checkExperimentalSection,
   checkGoApiSpans,
+  checkOptionalComponentManifest,
   checkRepoLayout,
   checkReverseSymbolCoverage,
   checkStructure,
@@ -580,6 +581,90 @@ test('repo layout gate excludes git-ignored local directories like clean CI chec
     assert.deepEqual(checkRepoLayout({ repoRoot: root }).errors, []);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function makeOptionalManifestFixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-optional-manifest-'));
+  const website = path.join(root, 'website');
+  const files = {
+    'website/scripts/optional-components.json': JSON.stringify(
+      {
+        packages: [
+          {
+            name: 'display',
+            overview: 'display',
+            title: '展示',
+            description: '展示组件包',
+            components: [
+              { slug: 'label', constructors: ['Label'], source: 'ui/display/badge.go' },
+            ],
+          },
+        ],
+      },
+      null,
+      2,
+    ),
+    'website/astro.config.mjs':
+      "export default { sidebar: ['components/display', 'components/label'] };\n",
+    'website/src/content/docs/components.mdx':
+      '<LinkCard href="/components/display/" />\n<LinkCard href="/components/label/" />\n',
+    'website/src/content/docs/components/display.md':
+      '---\ntitle: 展示\ndescription: 展示\n---\n\n## API\n',
+    'website/src/content/docs/components/label.md':
+      '---\ntitle: Label\ndescription: Label\n---\n\n[源码](https://github.com/amuluze/kite/blob/main/ui/display/badge.go)\n\n## API\n\n| `Label` | `func Label[V any](text V) any` |\n',
+    'ui/display/badge.go': 'package display\n\nfunc Label[V any](text V) any { return nil }\n',
+  };
+  for (const [rel, body] of Object.entries(files)) {
+    const full = path.join(root, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, body);
+  }
+  return {
+    root,
+    website,
+    cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
+  };
+}
+
+test('optional component manifest gate validates pages, sidebar, cards, API and source links', () => {
+  const fx = makeOptionalManifestFixture();
+  try {
+    const result = checkOptionalComponentManifest({ repoRoot: fx.root, websiteDir: fx.website });
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.stats.optionalPackages, 1);
+    assert.equal(result.stats.optionalComponents, 1);
+
+    fs.writeFileSync(
+      path.join(fx.website, 'src/content/docs/components/label.md'),
+      '---\ntitle: Label\ndescription: Label\n---\n\n## API\n',
+    );
+    fs.writeFileSync(
+      path.join(fx.root, 'ui/display/badge.go'),
+      'package display\n\nfunc Other() {}\n',
+    );
+    fs.writeFileSync(path.join(fx.website, 'astro.config.mjs'), "export default { sidebar: ['components/display'] };\n");
+    fs.writeFileSync(path.join(fx.website, 'src/content/docs/components.mdx'), '<LinkCard href="/components/display/" />\n');
+    const broken = checkOptionalComponentManifest({ repoRoot: fx.root, websiteDir: fx.website });
+    assert.ok(broken.errors.some((e) => e.includes('Label') && e.includes('未在 ui/display/badge.go 中导出')));
+    assert.ok(broken.errors.some((e) => e.includes('缺少源码链接')));
+    assert.ok(broken.errors.some((e) => e.includes('API 未覆盖构造器 Label')));
+    assert.ok(broken.errors.some((e) => e.includes('组件页 components/label 未登记到 sidebar')));
+    assert.ok(broken.errors.some((e) => e.includes('组件页 components/label 缺少 components.mdx 卡片')));
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('optional component manifest gate ignores absent manifest for minimal fixtures', () => {
+  const fx = makeOptionalManifestFixture();
+  try {
+    fs.rmSync(path.join(fx.website, 'scripts/optional-components.json'));
+    const result = checkOptionalComponentManifest({ repoRoot: fx.root, websiteDir: fx.website });
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.stats.optionalComponents, 0);
+  } finally {
+    fx.cleanup();
   }
 });
 

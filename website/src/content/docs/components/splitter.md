@@ -27,6 +27,18 @@ bottom := ui.Text("Console").Pad(12)
 ui.Splitter(ui.Vertical, top, bottom, ratio).Width(480).Height(300).MinPane(60, 60)
 ```
 
+## 嵌套分栏（resizable）
+
+`Splitter` 可相互嵌套组成任意多栏或横纵混合的可调整布局，因此可选组件映射中的 `resizable` 直接复用本组件，不新增独立 `Resizable` API。嵌套子分栏随父栏尺寸变化自动重排；每层独立持有比例信号、最小栏尺寸、拖拽、键盘与禁用语义，外层调整不会改写内层比例。
+
+```go
+outerRatio := ui.NewSignal(0.35)
+innerRatio := ui.NewSignal(0.5)
+left := ui.Splitter(ui.Vertical, ui.Text("Top"), ui.Text("Bottom"), innerRatio).MinPane(60, 60)
+right := ui.Text("Right")
+ui.Splitter(ui.Horizontal, left, right, outerRatio).Width(640).Height(320).MinPane(160, 200)
+```
+
 ## 布局与比例
 
 - **比例定义**：`ratio` 表示扣除 9 pt 分隔条后第一栏占主轴的比例（`0..1`）。外部写入 `ratio`（含超出 `[0,1]` 的值）会触发布局并按有效最小栏宽夹取**显示尺寸**，仅在拖拽或键盘调节时才把夹取后的有效比例写回 `ratio`。`ratio` 为 `nil` 时使用内部 `0.5` 信号。

@@ -44,6 +44,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 ### 仓库包与目录职责边界
 
 仓库目录按“公开 API 稳定性”与“运行时/构建期职责”分层：
+- **可选组件包（`ui/<domain>/`）**：`display`/`feedback`/`overlay`/`inputs`/`navigation`/`media`/`data`/`calendar`/`chart`/`command`/`markdown`/`code` 12 个按需引入的公开包，覆盖 90 个补齐组件；只依赖公开 `ui` 与标准库、无平台后端依赖，不进入核心-only 应用的依赖闭包；12 个可选包均已转正纳入 G8，文档见组件目录「可选组件包」分组。
 
 - **公开包（稳定或显式标注 Experimental）**：根 `github.com/amuluze/kite`（窗口/菜单/通知/状态栏/sheet/表单弹窗壳层）、`/ui`（平台无关 UI 引擎、组件、响应式、场景、`Scene`/`TextMeasurer` 契约、`Tester`）与 `/update`（显式 opt-in 的自动更新；不进入 `ui` 依赖闭包）。公开包目录位置受 1.0 与 G8 API 冻结承诺保护，不因内部整理移动。
 - **`internal/` 顶层只放产品实现包**：`internal/macos`（macOS 原生后端）、`internal/bundle`（`.app`/`universal2`/codesign/DMG/公证/`replaceBundleAtomically` 严格原子替换）、`internal/iconc`（构建期 SVG → `ui.Path` 编译器，被 `kite icon` 调用）与 `internal/updatetool`（更新 appcast 签名工具，被 `release.yml` 构建执行）。这些目录名按领域命名，不含临时版本或计划编号。
@@ -115,6 +116,8 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 第四批原语收敛（已在 `v1.4.0` 发布，详见 [稳定性承诺与迁移](/docs/stability/)）：`DateInput`/`DateInputOptions`、`.Monospace()`/`MonospaceMeasurer`（`OpTextMono` 常量同步去 `Experimental:` 尾注）与 `update.UpdatePromptView`/`UpdatePrompt`（含 `UpdatePromptOptions`/`UpdatePromptLabels`）已从实验区转正，G8 基线由 866 纯增量增至 **901**（+35 项，0 删除/0 签名变更）；常规 UI 组件与更新提示组件至此全部进入 G8，实验区仅剩 `Tester` 诊断、白盒/底层剪贴板与缓存键/序列化辅助句柄。
 
 非示例真实应用 dogfooding：仓库 `apps/repolens/` 是内置的本地 Git 工作台产品（非 `examples/` 教学示例），强制只 import 根 `kite`、`ui`、`update` 公开包与标准库，覆盖三栏 Splitter + Table/Tree/Combobox、Async 数据加载、多窗口设置、菜单/快捷键、窗口状态持久化与 `update` 自动更新闭环。应用内弹层 `(*Node).Dialog`、`(*Node).Popover` 与 `ui.NewToaster` 在该产品面上完成 dogfooding，现已与 `Table`/`Tree`/`Combobox`/`Tooltip` 一并纳入 G8 稳定基线。完整架构映射、dogfooding 修复的框架缺陷（overlay 叠层误关、失焦误关模态、Tab 焦点圈定与 Tester 弹层查找）与真实更新证据见 [真实应用检验：RepoLens](/docs/real-app/)。
+
+可选组件包 dogfooding 落点：`apps/repolens/` 的 import 边界已扩展到 `kite/ui/...` 可选组件子包，当前工具条接入 `ui/display.Badge` 验证主题/AX/布局行为；只使用核心 `ui` 的 `examples/counter` 依赖闭包仍不包含任何可选包（由依赖检查守护）。
 
 ## 验证
 

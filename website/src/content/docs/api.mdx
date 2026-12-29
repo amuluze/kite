@@ -473,6 +473,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `PopoverCloseReason` | `type PopoverCloseReason uint8` | PopoverCloseReason explains why a Popover closed. |
 | `PopoverPlacement` | `type PopoverPlacement uint8` | PopoverPlacement selects which side of the anchor a Popover prefers. |
 | `SelectPopupHandler` | `type SelectPopupHandler func(anchor Rect, current int, options []string) (index int, ok bool)` | SelectPopupHandler presents options for a Select (typically as a native popup menu) and returns the chosen option index and whether the user picked one. It runs synchronously on the UI thread. Custom backends and tests can install a handler with Engine.SetSelectPopupHandler. |
+| `SheetPlacement` | `type SheetPlacement uint8` | SheetPlacement selects which window edge a modal Sheet docks to. |
 | `StringValue` | `type StringValue interface { string \| func() string \| *Signal[string] \| *Memo[string] }` |  |
 | `TextAlign` | `type TextAlign uint8` | TextStyle selects horizontal text alignment inside a text box. |
 | `TextMeasurer` | `type TextMeasurer interface { Measure(text string, size float64, weight FontWeight) TextMetrics }` | TextMeasurer measures text with a platform text engine. The UI package has a deterministic fallback used by the headless tester; the macOS backend supplies a CoreText measurer. |
@@ -516,6 +517,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 - **`Selector`** — Selector tracks a single comparable key from a tracked source function and offers key-level membership reads: Is(k) only wakes readers for whom the answer changes when the key moves.：`type Selector[K comparable] struct { }`
 - **`Set`** — Set is a fine-grained set of comparable keys. Has(k) readers are only woken when k's membership changes; Keys and Len readers are woken only when the key collection changes. The zero value is ready to use. Mutate only on the UI thread; read from bindings/effects.：`type Set[K comparable] struct { }`
 - **`Shadow`** — Shadow is an outer drop shadow around a rounded rectangle of shape bounds. Spread expands the source shape outward before applying Blur and Offset.：`type Shadow struct { Color Color; Blur, OffsetX float64; OffsetY, Spread float64 }`
+- **`SheetOptions`** — SheetOptions configures a modal edge sheet mounted with (*Node).Sheet or (*Node).Drawer.：`type SheetOptions struct { Placement SheetPlacement; Title string; Width float64; Height float64; DisableEscape bool; CloseOnScrim bool; HideCloseButton bool; OnClose func(reason DialogCloseReason) }`
 - **`Signal`** — Signal holds a value that bindings, memos and effects follow.：`type Signal[T any] struct { }`
 - **`Size`** — Size is a width/height pair in points.：`type Size struct { W, H float64 }`
 - **`Span`** — Span is one styled run inside a RichText node. - FontSize &lt;= 0 inherits the node's FontSize. - FontWeight defaults to WeightRegular (zero value). - Color may be nil (inherit node Foreground, or Muted when disabled), a concrete Color, or a semantic ThemeColor resolved against the current theme at paint time. - OnClick or URL makes the run an inline link: it is underlined and activates when pressed and released on the same link run. Activation invokes OnClick when non-nil; otherwise a non-empty URL is passed to the Engine URL opener (installed via SetURLOpener). A RichText with links joins Tab focus as one group: Left/Right/Up/Down and Home/End switch the focused link span, Enter/Space activates it, and Tab moves out.：`type Span struct { Text string; FontSize float64; FontWeight FontWeight; Color any; OnClick func(); URL string; Underline bool; Strikethrough bool }`
@@ -799,6 +801,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `Node.Disabled` | `func (n *Node) Disabled(disabled ...bool) *Node` | Disabled marks the node disabled (true when called without arguments). A disabled node and its descendants ignore pointer/keyboard input and paint muted. Pass false to enable it again; for reactive state use the Disabled attribute with Style. |
 | `Node.Draw` | `func (n *Node) Draw(fn func(*Canvas, Rect)) *Node` | Draw registers fn to run during scene painting after the node's own background, border and built-in content, and before its children. fn receives a Canvas and the node's content Rect in local layout coordinates; it is re-executed whenever the display list is rebuilt. |
 | `Node.DrawOver` | `func (n *Node) DrawOver(fn func(*Canvas, Rect)) *Node` | DrawOver registers fn to run during scene painting after all children of n (and after Scroll viewport clipping, overlaying the subtree). It receives a Canvas and n's content Rect in local layout coordinates. Signal.Set is forbidden inside fn; use Peek() and Effect-driven Repaint() instead. Passing nil removes the handler. |
+| `Node.Drawer` | `func (n *Node) Drawer(open *Signal[bool], opts SheetOptions, content func()) *Node` | Drawer binds a bottom-edge modal sheet to open on n's owner scope. It is the bottom-edge variant of Sheet for callers that want a drawer presentation; other edge placements are available through Sheet. |
 | `Node.Ellipsis` | `func (n *Node) Ellipsis(symbol string) *Node` | Ellipsis sets the custom truncation marker used when MaxLines enables ellipsis (for Text, Wrap, and RichText). An empty string resets the marker to the default "…". Changing only the marker when MaxLines is off has no effect until ellipsis truncation is active. |
 | `Node.EnsureVisible` | `func (n *Node) EnsureVisible(index int) *Node` | EnsureVisible scrolls a List's vertical offset by the minimum amount needed so row index is inside the viewport (clamped to [0, len(items))). Does not change selection. Non-List nodes ignore it. |
 | `Node.ExpandAll` | `func (n *Node) ExpandAll() *Node` | ExpandAll expands every reachable non-leaf node in a Tree. It is a no-op on nil receivers and nodes not created by Tree. |
@@ -875,6 +878,7 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `Node.Selection` | `func (n *Node) Selection(sig *Signal[int]) *Node` | Selection binds a List's active/selected index to sig (-1 means no active selection). In single-select mode it is the selected row index; in MultiSelect mode it is the keyboard cursor index while SelectedIndices reports the full selected set. Passing nil detaches external binding and uses an internal signal. |
 | `Node.SetOptions` | `func (n *Node) SetOptions(options []string) *Node` | SetOptions replaces the option labels of a Tabs or Select node (copied from options) and re-syncs selectedIndex from the bound selected signal (or clamps the current index when unbound). An unmatched selected signal still falls back to index 0 display without rewriting the signal. Nil or empty options clear selection to -1. It is the shared update entry for reactive options sources. |
 | `Node.SetSpans` | `func (n *Node) SetSpans(spans ...Span) *Node` | SetSpans replaces all spans in place and invalidates layout and painting. |
+| `Node.Sheet` | `func (n *Node) Sheet(open *Signal[bool], opts SheetOptions, content func()) *Node` | Sheet binds a modal window-edge sheet to open on n's owner scope. It shares the modal overlay focus trap, Escape, scrim, focus-restore and owner-disposal semantics of Dialog, while placing the card on the chosen window edge instead of centering it. |
 | `Node.Shrink` | `func (n *Node) Shrink(weight ...float64) *Node` |  |
 | `Node.Smoothing` | `func (n *Node) Smoothing(s ImageSmoothing) *Node` | Smoothing sets image sampling interpolation quality on an ImageView or image-backed Icon node (SmoothAuto default). |
 | `Node.Step` | `func (n *Node) Step(step float64) *Node` | Step sets the increment for user-driven Slider changes (arrow keys, PageUp/ PageDown, track clicks, and dragging). A step &lt;= 0 or non-finite value clears the step and restores continuous range-based movement. External signal writes are clamped to [min, max] for display but are not rewritten to the signal. |
@@ -971,6 +975,386 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `Toaster.Count` | `func (t *Toaster) Count() int` | Count returns the number of currently active toasts (0 for a nil or closed toaster). Call on the UI thread. |
 | `Toaster.Dismiss` | `func (t *Toaster) Dismiss(id string) bool` | Dismiss removes the toast with the given id, cancels its auto-dismiss timer and returns true; it returns false when id is unknown, already dismissed or the toaster has closed. Removing the last toast unmounts the overlay panel so overlayLayer has no residual toaster panel. Call on the UI thread. |
 | `Toaster.Push` | `func (t *Toaster) Push(message string, opts ...ToastOptions) string` | Push adds a toast to the bottom (newest end) of the stack and returns its unique non-empty id. Only opts[0] is read when present. Duration 0 uses 4s, negative Duration disables auto-dismissal, and positive Duration schedules automatic Dismiss via the engine clock (compatible with Tester virtual clocks). When more than 5 toasts are active, the oldest (top) entry is evicted and its timer cancelled. After Close or for a nil/empty toaster, Push returns "". Call on the UI thread. |
+
+### 包 `github.com/amuluze/kite/ui/display`
+
+#### 非 struct 类型
+
+| 符号 | 精确类型声明 | 说明 |
+| --- | --- | --- |
+| `BadgeTone` | `type BadgeTone uint8` | BadgeTone selects the semantic color pair for a badge, tag or marker. |
+| `LabeledDividerPosition` | `type LabeledDividerPosition uint8` | LabeledDividerPosition selects where the label sits relative to the rule lines. |
+| `TrendDirection` | `type TrendDirection uint8` | TrendDirection selects the arrow glyph and semantic color of a Statistic trend. |
+| `TypographyVariant` | `type TypographyVariant uint8` | TypographyVariant selects the semantic text style for Typography. |
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`BadgeOptions`** — BadgeOptions configures Badge.：`type BadgeOptions struct { Tone BadgeTone; Key string }`
+- **`ButtonGroupOptions`** — ButtonGroupOptions configures ButtonGroup.：`type ButtonGroupOptions struct { Vertical bool; Label string; Disabled bool; Key string }`
+- **`CardOptions`** — CardOptions configures Card.：`type CardOptions struct { Title string; Subtitle string; Padding float64; Radius float64; Disabled bool; Key string }`
+- **`ColorSwatchOptions`** — ColorSwatchOptions configures ColorSwatch.：`type ColorSwatchOptions struct { Key string; Size float64; Label string; Disabled bool }`
+- **`DescriptionItem`** — DescriptionItem is one label/value pair rendered by Descriptions.：`type DescriptionItem struct { Label string; Value string }`
+- **`DescriptionsOptions`** — DescriptionsOptions configures Descriptions.：`type DescriptionsOptions struct { Columns int; Bordered bool; Title string; Key string }`
+- **`ExpandableTextOptions`** — ExpandableTextOptions configures ExpandableText.：`type ExpandableTextOptions struct { CollapsedLines int; MoreLabel string; LessLabel string; InitiallyExpanded bool; Disabled bool; Key string }`
+- **`IconHoverOptions`** — IconHoverOptions configures IconHover.：`type IconHoverOptions struct { Key string; Label string; Disabled bool }`
+- **`ItemOptions`** — ItemOptions configures Item.：`type ItemOptions struct { Key string; Description string; Leading string; Trailing string; Selected bool; SelectedSignal *ui.Signal[bool]; Disabled bool; OnClick func() }`
+- **`LabeledDividerOptions`** — LabeledDividerOptions configures LabeledDivider.：`type LabeledDividerOptions struct { Position LabeledDividerPosition; Key string }`
+- **`MarkerOptions`** — MarkerOptions configures Marker.：`type MarkerOptions struct { Tone BadgeTone; Key string }`
+- **`MetricCardOptions`** — MetricCardOptions configures MetricCard.：`type MetricCardOptions struct { Key string; Title string; Value string; Prefix string; Suffix string; Subtitle string; Trend string; TrendDirection TrendDirection; Footer string; Padding float64; Radius float64; Disabled bool }`
+- **`StatisticOptions`** — StatisticOptions configures Statistic.：`type StatisticOptions struct { Title string; Prefix string; Suffix string; Trend string; TrendDirection TrendDirection; Key string }`
+- **`TagOptions`** — TagOptions configures Tag.：`type TagOptions struct { Tone BadgeTone; Key string; Closable bool; Disabled bool; OnClose func() }`
+- **`TypographyOptions`** — TypographyOptions configures Typography.：`type TypographyOptions struct { Variant TypographyVariant; Muted bool; Align ui.TextAlign; MaxLines int; Key string }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `AspectRatio` | `func AspectRatio(width, ratio float64, content func()) *ui.Node` | AspectRatio renders a themed box with a fixed width and a height derived from width/ratio. |
+| `Badge` | `func Badge(label string, opts ...BadgeOptions) *ui.Node` | Badge renders a compact semantic pill label for statuses and counts. |
+| `ButtonGroup` | `func ButtonGroup(content func(), opts ...ButtonGroupOptions) *ui.Node` | ButtonGroup renders a horizontal or vertical group container for related buttons. |
+| `Card` | `func Card(content func(), opts ...CardOptions) *ui.Node` | Card renders a themed surface container with optional header text and arbitrary content. |
+| `ColorSwatch` | `func ColorSwatch(color ui.Color, value *ui.Signal[ui.Color], opts ...ColorSwatchOptions) *ui.Node` | ColorSwatch renders a selectable color tile bound to a *ui.Signal[ui.Color] with keyboard activation and a selected ring. |
+| `Descriptions` | `func Descriptions(items []DescriptionItem, opts ...DescriptionsOptions) *ui.Node` | Descriptions renders a responsive label/value definition grid from real data. |
+| `ExpandableText` | `func ExpandableText(text string, opts ...ExpandableTextOptions) *ui.Node` | ExpandableText renders long text truncated to CollapsedLines with an accessible toggle button. |
+| `IconHover` | `func IconHover(icon string, content func(), opts ...IconHoverOptions) *ui.Node` | IconHover renders a focusable icon trigger that reveals content while hovered or focused, with click/AX pinning. |
+| `Item` | `func Item(title string, opts ...ItemOptions) *ui.Node` | Item renders a focusable, selectable list row with optional description, leading/trailing text and constructors. |
+| `Kbd` | `func Kbd(keys ...string) *ui.Node` | Kbd renders one or more keyboard keycaps as monospace chips with a combined AX label. |
+| `Label` | `func Label[V ui.StringValue](text V) *ui.Node` | Label renders a themed single-line label bound to text. |
+| `LabeledDivider` | `func LabeledDivider(label string, opts ...LabeledDividerOptions) *ui.Node` | LabeledDivider renders a horizontal rule interrupted by a muted label. |
+| `Marker` | `func Marker(label string, opts ...MarkerOptions) *ui.Node` | Marker renders a semantic status dot paired with a text label. |
+| `MetricCard` | `func MetricCard(opts MetricCardOptions) *ui.Node` | MetricCard renders a card that combines a statistic, optional subtitle, trend and footer. |
+| `Statistic` | `func Statistic(value string, opts ...StatisticOptions) *ui.Node` | Statistic renders a prominent numeric value with optional title, units and trend indicator. |
+| `Tag` | `func Tag(label string, opts ...TagOptions) *ui.Node` | Tag renders a compact label chip with an optional close button. |
+| `Typography` | `func Typography(text string, opts ...TypographyOptions) *ui.Node` | Typography renders wrapped semantic text for body, caption, title or code roles. |
+
+### 包 `github.com/amuluze/kite/ui/feedback`
+
+#### 非 struct 类型
+
+| 符号 | 精确类型声明 | 说明 |
+| --- | --- | --- |
+| `Kind` | `type Kind uint8` | Kind selects the semantic tone used by feedback components. |
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`AlertOptions`** — AlertOptions configures an Alert banner.：`type AlertOptions struct { Kind Kind; Title string; Description string }`
+- **`EmptyOptions`** — EmptyOptions configures an Empty placeholder state.：`type EmptyOptions struct { Title string; Description string; ActionLabel string; OnAction func(); Disabled bool }`
+- **`IndicatorOptions`** — IndicatorOptions configures an Indicator overlay badge.：`type IndicatorOptions struct { Count int; Max int; Dot bool; Kind Kind; Label string }`
+- **`ProgressRingOptions`** — ProgressRingOptions configures a circular ProgressRing.：`type ProgressRingOptions struct { Min float64; Max float64; Size float64; Thickness float64; Label string; Disabled bool }`
+- **`ResultOptions`** — ResultOptions configures a Result summary state.：`type ResultOptions struct { Kind Kind; Title string; Description string; ActionLabel string; OnAction func(); Disabled bool }`
+- **`SkeletonOptions`** — SkeletonOptions configures a static Skeleton placeholder block.：`type SkeletonOptions struct { Width float64; Height float64; Radius float64; Label string; Disabled bool }`
+- **`SpinnerOptions`** — SpinnerOptions configures a deterministic Spinner indicator.：`type SpinnerOptions struct { Size float64; Thickness float64; Phase float64; Label string; Disabled bool }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `Alert` | `func Alert(opts AlertOptions) *ui.Node` | Alert renders a status banner with a semantic kind label, optional title and optional description. Its border and kind label use the ThemeAccent, ThemeSuccess, ThemeWarning or ThemeError token selected by Kind. |
+| `Empty` | `func Empty(opts EmptyOptions) *ui.Node` | Empty renders a centered empty-state panel with an optional action button. No action button is rendered unless both ActionLabel and OnAction are provided. |
+| `Indicator` | `func Indicator(opts IndicatorOptions, child func()) *ui.Node` | Indicator overlays a count badge or status dot on top of its child without creating a hit target: clicks over the badge pass through to the child underneath. |
+| `ProgressRing` | `func ProgressRing[V ui.NumberValue](value V, opts ...ProgressRingOptions) *ui.Node` | ProgressRing renders a circular progress indicator bound to value (int, float64, func, *ui.Signal or *ui.Memo). Values are clamped to [Min, Max] and updates repaint the Canvas-drawn track and arc. |
+| `Result` | `func Result(opts ResultOptions) *ui.Node` | Result renders a centered result summary with a semantic kind label, optional title, optional description and an optional action button. No action button is rendered unless both ActionLabel and OnAction are set. |
+| `Skeleton` | `func Skeleton(opts SkeletonOptions) *ui.Node` | Skeleton renders a static, measurable placeholder block using the SurfaceAlt theme token. It performs no animation and requests no frames. |
+| `Spinner` | `func Spinner(opts SpinnerOptions) *ui.Node` | Spinner renders a deterministic static spinner from a track and a fixed 270-degree accent arc. It never runs an animation loop or idle frame timer. |
+
+### 包 `github.com/amuluze/kite/ui/overlay`
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`AlertDialogOptions`** — AlertDialogOptions configures a modal AlertDialog.：`type AlertDialogOptions struct { Title string; Description string; Body func(); ConfirmLabel string; CancelLabel string; Destructive bool; HideCancel bool; Width float64; DisableEscape bool; CloseOnScrim bool; OnConfirm func(); OnCancel func(); OnClose func(ui.DialogCloseReason) }`
+- **`DropdownMenuItem`** — DropdownMenuItem declares one entry in a DropdownMenu.：`type DropdownMenuItem struct { Label string; Key string; Disabled bool; Separator bool; OnSelect func() }`
+- **`DropdownMenuOptions`** — DropdownMenuOptions configures a DropdownMenu.：`type DropdownMenuOptions struct { Items []DropdownMenuItem; Content func(); Placement ui.PopoverPlacement; Width float64; Offset float64; ToggleOnClick bool; Disabled bool; DisableOutsideClose bool; DisableEscapeClose bool; OnClose func(ui.PopoverCloseReason) }`
+- **`HoverCardOptions`** — HoverCardOptions configures a hover-triggered anchored card.：`type HoverCardOptions struct { Content func(); Placement ui.PopoverPlacement; Width float64; Height float64; Offset float64; Disabled bool; DisableOutsideClose bool; DisableEscapeClose bool; OnClose func(ui.PopoverCloseReason) }`
+- **`PopconfirmOptions`** — PopconfirmOptions configures an anchored Popconfirm bubble.：`type PopconfirmOptions struct { Title string; Description string; ConfirmLabel string; CancelLabel string; Destructive bool; ConfirmDisabled bool; Placement ui.PopoverPlacement; Width float64; Offset float64; ToggleOnClick bool; Disabled bool; DisableOutsideClose bool; DisableEscapeClose bool; OnConfirm func(); OnCancel func(); OnClose func(ui.PopoverCloseReason) }`
+- **`TourOptions`** — TourOptions configures a Tour.：`type TourOptions struct { Steps []TourStep; NextLabel string; DoneLabel string; BackLabel string; SkipLabel string; HideSkip bool; StartStep int; Width float64; CloseOnScrim bool; DisableEscape bool; OnStepChange func(index int); OnDone func(); OnSkip func(); OnClose func(ui.DialogCloseReason) }`
+- **`TourStep`** — TourStep describes one step of a Tour.：`type TourStep struct { Title string; Description string; Content func() }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `AlertDialog` | `func AlertDialog(open *ui.Signal[bool], opts AlertDialogOptions) *ui.Node` | AlertDialog mounts a modal confirmation or warning dialog bound to open and returns the host node to place in the layout. The host renders no visible content itself; the modal card appears above page content while open is true. |
+| `DropdownMenu` | `func DropdownMenu(trigger *ui.Node, open *ui.Signal[bool], opts DropdownMenuOptions) *ui.Node` | DropdownMenu anchors a menu panel to trigger and returns trigger. If trigger is nil, an inert zero-size anchor node is created and returned for placement; if open is nil, an internal signal is created and trigger clicks toggle the menu. With a caller-supplied open signal, trigger activation is left to the caller unless ToggleOnClick is set. |
+| `HoverCard` | `func HoverCard(trigger *ui.Node, open *ui.Signal[bool], opts HoverCardOptions) *ui.Node` | HoverCard opens an anchored card while the pointer hovers the trigger or the card itself, and returns trigger. If open is nil, an internal signal is used; a caller-supplied open signal is still kept in sync with hover and close events. |
+| `Popconfirm` | `func Popconfirm(trigger *ui.Node, open *ui.Signal[bool], opts PopconfirmOptions) *ui.Node` | Popconfirm anchors a confirmation bubble to trigger and returns trigger. If trigger is nil, an inert zero-size anchor node is created and returned for placement; if open is nil, an internal signal is created and trigger clicks toggle the bubble. With a caller-supplied open signal, trigger activation is left to the caller unless ToggleOnClick is set. |
+| `Tour` | `func Tour(open *ui.Signal[bool], opts TourOptions) *ui.Node` | Tour mounts a modal multi-step guide bound to open and returns the host node to place in the layout. The host renders no visible content itself; the dialog card appears above page content while open is true. |
+
+### 包 `github.com/amuluze/kite/ui/inputs`
+
+#### 非 struct 类型
+
+| 符号 | 精确类型声明 | 说明 |
+| --- | --- | --- |
+| `OTPMode` | `type OTPMode int` | OTPMode selects the characters accepted by an InputOTP cell. |
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`AutocompleteOptions`** — AutocompleteOptions configures an Autocomplete field.：`type AutocompleteOptions struct { Placeholder string; Label string; Disabled bool; Key string; OnSelect func(string) }`
+- **`FormOptions`** — FormOptions configures a Form container.：`type FormOptions struct { Gap float64; Padding float64; SubmitLabel string; OnSubmit func(); SubmitOnEnter bool; Disabled bool; Label string }`
+- **`InputGroupOptions`** — InputGroupOptions configures an InputGroup.：`type InputGroupOptions struct { Prefix string; Suffix string; Disabled bool; Label string }`
+- **`InputNumberOptions`** — InputNumberOptions configures an InputNumber.：`type InputNumberOptions struct { Min float64; Max float64; Step float64; Placeholder string; Disabled bool; Label string; OnInvalid func(value string) }`
+- **`InputOTPOptions`** — InputOTPOptions configures an InputOTP.：`type InputOTPOptions struct { Length int; Mode OTPMode; Disabled bool; Label string; OnComplete func(string) }`
+- **`InputTagOptions`** — InputTagOptions configures an InputTag.：`type InputTagOptions struct { Placeholder string; Disabled bool; AllowDuplicates bool; MaxTags int; Label string; OnInvalid func(tag string) }`
+- **`MentionsOptions`** — MentionsOptions configures a Mentions input.：`type MentionsOptions struct { Placeholder string; Label string; Disabled bool; Key string; OnSelect func(string) }`
+- **`MultiSelectOptions`** — MultiSelectOptions configures a MultiSelect list.：`type MultiSelectOptions struct { Label string; Disabled bool; Key string; OnChange func([]string) }`
+- **`QuestionnaireOptions`** — QuestionnaireOptions configures a Questionnaire.：`type QuestionnaireOptions struct { Label string; SubmitLabel string; Disabled bool; Key string; OnSubmit func(map[string][]string) }`
+- **`QuestionnaireQuestion`** — QuestionnaireQuestion declares one question in a Questionnaire.：`type QuestionnaireQuestion struct { ID string; Prompt string; Options []string; Multiple bool; Required bool }`
+- **`RateOptions`** — RateOptions configures a Rate control.：`type RateOptions struct { Max int; ReadOnly bool; Disabled bool; StarSize float64; Label string; OnChange func(int) }`
+- **`SegmentedControlOptions`** — SegmentedControlOptions configures a SegmentedControl.：`type SegmentedControlOptions struct { Disabled bool; Label string; OnChange func(string) }`
+- **`SelectGroup`** — SelectGroup is one titled group of options in SelectGroups.：`type SelectGroup struct { Label string; Options []string }`
+- **`SelectGroupsOptions`** — SelectGroupsOptions configures a grouped select popup.：`type SelectGroupsOptions struct { Placeholder string; Label string; Disabled bool; Width float64; Key string; OnChange func(string) }`
+- **`SingleSelectOptions`** — SingleSelectOptions configures a SingleSelect list.：`type SingleSelectOptions struct { Label string; Disabled bool; Key string; OnChange func(string) }`
+- **`SliderMark`** — SliderMark describes one tick mark on a SliderMarks track.：`type SliderMark struct { Value float64; Label string }`
+- **`SliderMarksOptions`** — SliderMarksOptions configures a SliderMarks control.：`type SliderMarksOptions struct { Step float64; Disabled bool; Label string }`
+- **`SplitButtonAction`** — SplitButtonAction describes one dropdown item in a SplitButton menu.：`type SplitButtonAction struct { Label string; Disabled bool; Separator bool; OnClick func() }`
+- **`SplitButtonOptions`** — SplitButtonOptions configures a SplitButton.：`type SplitButtonOptions struct { Disabled bool; MenuLabel string; MenuWidth float64; Placement ui.PopoverPlacement; Open *ui.Signal[bool] }`
+- **`ToggleGroupOptions`** — ToggleGroupOptions configures a single- or multi-select ToggleGroup.：`type ToggleGroupOptions struct { Disabled bool; AllowEmpty bool; Label string }`
+- **`ToggleOptions`** — ToggleOptions configures a Toggle button.：`type ToggleOptions struct { Disabled bool; OnChange func(bool) }`
+- **`TransferOptions`** — TransferOptions configures a Transfer dual-listbox.：`type TransferOptions struct { Label string; SourceTitle string; TargetTitle string; AddLabel string; RemoveLabel string; Disabled bool; Key string; OnChange func([]string) }`
+- **`UploadOptions`** — UploadOptions configures an Upload drop zone.：`type UploadOptions struct { Label string; Hint string; BrowseLabel string; Disabled bool; Key string; OnDrop func([]string); OnBrowse func() }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `Autocomplete` | `func Autocomplete(value *ui.Signal[string], options []string, opts AutocompleteOptions) *ui.Node` | Autocomplete renders a text input with a filtered suggestion list bound to value. Suggestions appear while value contains a non-empty query (or a non-empty initial value); Up/Down move the active row, Enter commits it and Escape dismisses the list until the next value change. |
+| `Form` | `func Form(opts FormOptions, children func()) *ui.Node` | Form returns a vertical form container using Column and FormField spacing, optional padding, an optional submit button and submit semantics. |
+| `InputGroup` | `func InputGroup(opts InputGroupOptions, control func() *ui.Node, addons ...func()) *ui.Node` | InputGroup frames an input control with optional prefix/suffix text and trailing addon controls (typically buttons). control builds the main input inside the group builder so it participates in normal focus and editing. Clicking the prefix or suffix text returns focus to the control without disturbing its value or caret. |
+| `InputNumber` | `func InputNumber(value *ui.Signal[float64], opts InputNumberOptions) *ui.Node` | InputNumber returns a numeric input bound to value with validation, stepper buttons and Up/Down key handling. Valid edits are written to value after clamping to [Min, Max]; invalid text leaves value untouched, marks the field with the error border, reports OnInvalid, and reverts on Enter or Escape. |
+| `InputOTP` | `func InputOTP(value *ui.Signal[string], opts InputOTPOptions) *ui.Node` | InputOTP returns a fixed-length one-time-code input bound to value. Each cell holds one filtered character; typing or pasting multiple characters distributes them across the following cells, and focus advances as cells are filled. Backspace on an empty cell clears and returns to the previous cell, while arrow keys and Home/End move between cells. External writes to value synchronize cells without moving focus. |
+| `InputTag` | `func InputTag(value *ui.Signal[[]string], opts InputTagOptions) *ui.Node` | InputTag returns a tag editor bound to value. Pressing Enter in the draft field adds the trimmed text when it is valid; each chip has a remove button. Blank input is cleared without adding a tag and invalid additions leave the bound value unchanged. |
+| `Mentions` | `func Mentions(value *ui.Signal[string], users []string, opts MentionsOptions) *ui.Node` | Mentions renders a text input with @-mention suggestions bound to value. A trailing @token (characters without whitespace) filters users by substring; Up/Down move the active suggestion, Enter or a click replaces the token with "@user " and Escape dismisses the list until the next value change. |
+| `MultiSelect` | `func MultiSelect(options []string, selected *ui.Signal[[]string], opts MultiSelectOptions) *ui.Node` | MultiSelect renders a vertical checkbox list bound to selected. Rows toggle on click and on Enter/Space, preserve option order in the selection slice, and expose checkbox roles/labels/values through the accessibility snapshot. |
+| `Questionnaire` | `func Questionnaire(questions []QuestionnaireQuestion, opts QuestionnaireOptions) *ui.Node` | Questionnaire renders questions with single-choice or multi-choice answers and a submit button. Required unanswered questions keep submit disabled; on submit the collected answers are passed to OnSubmit with copied slices. |
+| `Rate` | `func Rate[V ~int \| ~float64](value *ui.Signal[V], opts RateOptions) *ui.Node` | Rate returns a star rating bound to an int or float64 signal. Clicking, dragging and arrow keys change the rating clamped to [0, Max]; Home and End jump to the minimum and maximum. ReadOnly and Disabled prevent changes. |
+| `SegmentedControl` | `func SegmentedControl(options []string, selected *ui.Signal[string], opts SegmentedControlOptions) *ui.Node` | SegmentedControl returns a single-select segmented control bound to selected. Clicking a segment selects it; Left/Right arrows move selection and focus with wrapping, Home/End select the first/last segment, and Tab enters only the active segment. The group exposes AXRadioGroup/AXRadioButton roles. |
+| `SelectGroups` | `func SelectGroups(groups []SelectGroup, selected *ui.Signal[string], opts SelectGroupsOptions) *ui.Node` | SelectGroups renders a grouped dropdown bound to selected. The trigger opens a Popover panel listing group headings and selectable rows; Up/Down/Home/End move the active row and Enter chooses it while the trigger keeps focus. |
+| `SingleSelect` | `func SingleSelect(options []string, selected *ui.Signal[string], opts SingleSelectOptions) *ui.Node` | SingleSelect renders a virtualized single-choice list bound to selected. Up/Down/Home/End/Enter and pointer clicks are inherited from the core List; external writes to selected update the active row without invoking OnChange. |
+| `SliderMarks` | `func SliderMarks(value *ui.Signal[float64], min, max float64, marks []SliderMark, opts SliderMarksOptions) *ui.Node` | SliderMarks returns a core Slider bound to value with drawn tick marks at the given values and optional labels below the track. Marks outside [min, max] and non-finite values are ignored. Signal binding, keyboard, pointer and Disabled behavior are inherited from the public Slider control. |
+| `SplitButton` | `func SplitButton(label string, onAction func(), actions []SplitButtonAction, opts SplitButtonOptions) *ui.Node` | SplitButton returns a primary action button joined to a dropdown trigger. The menu is rendered with the public Popover contract; activating an enabled item closes the menu and runs its callback. The trigger opens the menu on click, Enter/Space or Down arrow, and Escape/outside presses close it. |
+| `Toggle` | `func Toggle(value *ui.Signal[bool], label string, opts ToggleOptions) *ui.Node` | Toggle returns a boolean toggle button bound to value. Unlike Switch, Toggle is a button-shaped control with a pressed appearance and a check indicator. Clicking, Enter and Space toggle it; focus is shown with a visible ring and the button exposes AXButton role, label and pressed value. |
+| `ToggleGroup` | `func ToggleGroup(options []string, selected *ui.Signal[string], opts ToggleGroupOptions) *ui.Node` | ToggleGroup returns a single-select toggle button group bound to selected. Clicking an item selects it; arrows move selection and focus with wrapping, Home/End select the first/last item, and Enter/Space activate the focused item. The group exposes AXRadioGroup/AXRadioButton roles. |
+| `ToggleGroupMulti` | `func ToggleGroupMulti(options []string, selected *ui.Signal[[]string], opts ToggleGroupOptions) *ui.Node` | ToggleGroupMulti returns a multi-select toggle button group bound to selected. Activating an item adds or removes it while preserving the order of options; arrow keys and Home/End move focus between items, and Enter/Space toggle the focused item. The group exposes AXGroup and each item exposes AXCheckBox with value "1" or "0". |
+| `Transfer` | `func Transfer(items []string, target *ui.Signal[[]string], opts TransferOptions) *ui.Node` | Transfer renders a two-pane transfer control bound to target. Clicking a source or target row selects it; the move buttons transfer the selected item on click or Enter/Space. Target order follows the order of moves. |
+| `Upload` | `func Upload(opts UploadOptions) *ui.Node` | Upload renders a file drop zone with an optional browse action. Dropped files are recorded in a local list and reported through OnDrop; keyboard activation of the zone invokes OnBrowse. The node uses the core file-drop target contract so disabled zones ignore drops. |
+
+### 包 `github.com/amuluze/kite/ui/navigation`
+
+#### 非 struct 类型
+
+| 符号 | 精确类型声明 | 说明 |
+| --- | --- | --- |
+| `TimelineStatus` | `type TimelineStatus uint8` | TimelineStatus selects a Timeline event state. Each status maps to a theme token and also renders a distinct glyph and text label so the state is never conveyed by color alone. |
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`AccordionItem`** — AccordionItem describes one Accordion section.：`type AccordionItem struct { ID string; Title string; Content func(); Disabled bool; DefaultOpen bool }`
+- **`AccordionOptions`** — AccordionOptions configures an Accordion.：`type AccordionOptions struct { Items []AccordionItem; Multiple bool; DefaultOpen []string; OnChange func(open []string); Disabled bool; Label string; Key string }`
+- **`AnchorItem`** — AnchorItem describes one entry in a page table-of-contents list.：`type AnchorItem struct { Label string; Disabled bool }`
+- **`AnchorOptions`** — AnchorOptions configures an Anchor table-of-contents list.：`type AnchorOptions struct { Items []AnchorItem; Active *ui.Signal[int]; DefaultActive int; OnSelect func(index int, item AnchorItem); Disabled bool; Label string; Key string }`
+- **`BreadcrumbItem`** — BreadcrumbItem describes one segment in a Breadcrumb trail.：`type BreadcrumbItem struct { Label string; Current bool; Disabled bool; OnClick func() }`
+- **`BreadcrumbOptions`** — BreadcrumbOptions configures a Breadcrumb trail.：`type BreadcrumbOptions struct { Items []BreadcrumbItem; Separator string; OnSelect func(index int, item BreadcrumbItem); Disabled bool; Label string; Key string }`
+- **`CollapsibleOptions`** — CollapsibleOptions configures a Collapsible disclosure section.：`type CollapsibleOptions struct { Title string; Open *ui.Signal[bool]; DefaultOpen bool; Disabled bool; Label string; Key string }`
+- **`DockItem`** — DockItem is one entry in a Dock.：`type DockItem struct { ID string; Label string; Glyph string; Disabled bool; OnSelect func() }`
+- **`DockOptions`** — DockOptions configures a Dock.：`type DockOptions struct { Label string; Disabled bool; Key string; OnChange func(string) }`
+- **`EditableTabsOptions`** — EditableTabsOptions configures an EditableTabs strip.：`type EditableTabsOptions struct { Label string; Disabled bool; Key string; OnChange func(tabs []string, active string) }`
+- **`MenubarItem`** — MenubarItem declares one entry in a MenubarMenu.：`type MenubarItem struct { Label string; Disabled bool; Separator bool; OnSelect func() }`
+- **`MenubarMenu`** — MenubarMenu declares one top-level menu in a Menubar.：`type MenubarMenu struct { Label string; Disabled bool; Items []MenubarItem }`
+- **`MenubarOptions`** — MenubarOptions configures a Menubar.：`type MenubarOptions struct { Label string; Disabled bool; Width float64; Key string }`
+- **`NavigationMenuItem`** — NavigationMenuItem is one entry in a NavigationMenu.：`type NavigationMenuItem struct { ID string; Label string; Disabled bool; OnSelect func() }`
+- **`NavigationMenuOptions`** — NavigationMenuOptions configures a NavigationMenu.：`type NavigationMenuOptions struct { Label string; Disabled bool; Key string; OnChange func(string) }`
+- **`OverflowListItem`** — OverflowListItem describes one item in an OverflowList.：`type OverflowListItem struct { Label string; Disabled bool }`
+- **`OverflowListOptions`** — OverflowListOptions configures an OverflowList.：`type OverflowListOptions struct { Items []OverflowListItem; MaxVisible int; OnSelect func(index int, item OverflowListItem); Disabled bool; Label string; Key string }`
+- **`PaginationOptions`** — PaginationOptions configures a Pagination control.：`type PaginationOptions struct { TotalPages int; Page *ui.Signal[int]; DefaultPage int; OnChange func(page int); Disabled bool; Label string; Key string }`
+- **`SidebarItem`** — SidebarItem is one navigation entry in a Sidebar.：`type SidebarItem struct { ID string; Label string; Badge string; Disabled bool; OnSelect func() }`
+- **`SidebarOptions`** — SidebarOptions configures a Sidebar.：`type SidebarOptions struct { Title string; Label string; Width float64; Disabled bool; Key string; OnChange func(string) }`
+- **`StepItem`** — StepItem describes one stage in a Steps indicator.：`type StepItem struct { Title string; Description string; Disabled bool }`
+- **`StepsOptions`** — StepsOptions configures a Steps sequence indicator.：`type StepsOptions struct { Steps []StepItem; Current *ui.Signal[int]; DefaultCurrent int; OnChange func(index int); Disabled bool; Vertical bool; Label string; Key string }`
+- **`TimelineEvent`** — TimelineEvent describes one Timeline entry.：`type TimelineEvent struct { Time string; Title string; Description string; Status TimelineStatus }`
+- **`TimelineOptions`** — TimelineOptions configures a Timeline event list.：`type TimelineOptions struct { Events []TimelineEvent; Label string; Key string }`
+- **`TreeNavigationNode`** — TreeNavigationNode is one hierarchical entry in a TreeNavigation.：`type TreeNavigationNode struct { ID string; Label string; Children []TreeNavigationNode }`
+- **`TreeNavigationOptions`** — TreeNavigationOptions configures a TreeNavigation.：`type TreeNavigationOptions struct { Label string; Disabled bool; Height float64; Key string; OnSelect func(string) }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `Accordion` | `func Accordion(opts AccordionOptions) *ui.Node` | Accordion renders an accordion of collapsible sections with single-open or multi-open semantics. Header buttons participate in the Tab order, toggle with pointer click or Enter/Space, and Up/Down/Home/End move focus between enabled headers. |
+| `Anchor` | `func Anchor(opts AnchorOptions) *ui.Node` | Anchor renders a page table-of-contents navigation list whose active entry is tracked by index. The active entry is marked by a filled glyph, heavier weight and accent styling, and exposes an accessibility value of "current". Pointer click, Enter/Space and Up/Down/Home/End select entries. |
+| `Breadcrumb` | `func Breadcrumb(opts BreadcrumbOptions) *ui.Node` | Breadcrumb renders a navigation breadcrumb trail of clickable segments separated by text. The current segment is rendered as static, semibold text with an accessibility value of "current"; disabled segments stay visible but do not respond to pointer or keyboard input. |
+| `Collapsible` | `func Collapsible(opts CollapsibleOptions, content func()) *ui.Node` | Collapsible renders a collapsible section whose header button toggles conditionally mounted content. Content is mounted through ui.Show so closing the section detaches it and disposes every binding and cleanup registered by content. |
+| `Dock` | `func Dock(items []DockItem, active *ui.Signal[string], opts DockOptions) *ui.Node` | Dock renders a horizontal icon rail bound to active. Items are button-shaped with accessible labels, selection indicator, Left/Right keyboard focus movement, and disabled state. |
+| `EditableTabs` | `func EditableTabs(tabs *ui.Signal[[]string], active *ui.Signal[string], opts EditableTabsOptions) *ui.Node` | EditableTabs renders a tab strip bound to tabs and active with inline rename (Enter commits, Escape cancels), active-tab close, and add-tab actions. Tab labels are kept unique and non-empty when renamed; closing the last tab leaves active empty. |
+| `Menubar` | `func Menubar(menus []MenubarMenu, opts MenubarOptions) *ui.Node` | Menubar renders an in-window menubar with Popover menus anchored to each top-level trigger. Opening one menu closes the others; clicking an item closes the menu before running its callback; disabled triggers/items are inert and Escape or outside presses are handled by the core Popover contract. For the native macOS application menu use the root kite App.SetMenu API instead. |
+| `NavigationMenu` | `func NavigationMenu(items []NavigationMenuItem, active *ui.Signal[string], opts NavigationMenuOptions) *ui.Node` | NavigationMenu renders a horizontal navigation bar bound to active. Items expose button roles, Enter/Space activation, Left/Right/Home/End focus movement, selected marker bar plus accessibility state, and disabled state. |
+| `OverflowList` | `func OverflowList(opts OverflowListOptions) *ui.Node` | OverflowList renders a horizontal list with an overflow menu, keeping at most MaxVisible item buttons inline. Remaining items are never dropped: they are reachable through a "+N" button that opens a Popover listing every overflow entry. Clicking an overflow entry selects it and closes the menu. |
+| `Pagination` | `func Pagination(opts PaginationOptions) *ui.Node` | Pagination renders page navigation controls: Previous and Next buttons, a button for each page, and a textual "Page X of Y" status. The current page is clamped into range, the first and last boundaries disable Previous and Next respectively, and the active page is marked by heavier weight plus an accessibility value of "current". |
+| `Sidebar` | `func Sidebar(items []SidebarItem, active *ui.Signal[string], opts SidebarOptions) *ui.Node` | Sidebar renders a vertical navigation panel bound to active. Items expose button roles, keyboard Enter/Space activation, Up/Down/Home/End focus movement, selected styling (accent bar plus glyph), and disabled state. |
+| `Steps` | `func Steps(opts StepsOptions) *ui.Node` | Steps renders a step sequence indicator derived from the current index: steps before current are done, the current step is active, and later steps are pending. Each state is distinguished by glyph, status text, weight and color, and exposed through accessibility values. Click, Enter/Space and Left/Right/Up/Down/Home/End update the bound current index. |
+| `Timeline` | `func Timeline(opts TimelineOptions) *ui.Node` | Timeline renders a non-interactive chronological list of events. Each event shows a colored status dot containing a glyph, plus a status text label mapped from ThemeAccent, ThemeSuccess, ThemeWarning and ThemeError. |
+| `TreeNavigation` | `func TreeNavigation(roots []TreeNavigationNode, selected *ui.Signal[string], opts TreeNavigationOptions) *ui.Node` | TreeNavigation renders a hierarchical navigation tree backed by the core Tree component, so disclosure expansion, keyboard navigation, typeahead and accessibility rows stay consistent with the core control. Nodes start collapsed; selected binds the selected node key. |
+
+### 包 `github.com/amuluze/kite/ui/media`
+
+#### 非 struct 类型
+
+| 符号 | 精确类型声明 | 说明 |
+| --- | --- | --- |
+| `AttachmentStatus` | `type AttachmentStatus int` | AttachmentStatus describes the lifecycle state shown by an Attachment card. |
+| `BubbleSide` | `type BubbleSide int` | BubbleSide selects which side of the row a Bubble sits on. |
+| `BubbleVariant` | `type BubbleVariant int` | BubbleVariant selects a Bubble color variant. |
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`AttachmentOptions`** — AttachmentOptions configures an Attachment card.：`type AttachmentOptions struct { Name string; Size int64; Status AttachmentStatus; Image *ui.Image; OnClick func(); Disabled bool; Label string; Key string }`
+- **`AvatarEditorOptions`** — AvatarEditorOptions configures an AvatarEditor.：`type AvatarEditorOptions struct { Image *ui.Image; Size float64; Zoom *ui.Signal[float64]; MinZoom, MaxZoom float64; Crop *ui.Signal[CropRect]; OnCrop func(CropRect); Disabled bool; Key string; Label string }`
+- **`AvatarOptions`** — AvatarOptions configures an Avatar.：`type AvatarOptions struct { Name string; Initials string; Image *ui.Image; Size float64; Radius float64; Color ui.ThemeColor; Foreground ui.ThemeColor; Disabled bool; Label string; Key string }`
+- **`BubbleOptions`** — BubbleOptions configures a chat Bubble.：`type BubbleOptions struct { Text string; Side BubbleSide; Variant BubbleVariant; Wrap bool; Response string; ResponseContent func() *ui.Node; Disabled bool; Label string; Key string }`
+- **`CarouselItem`** — CarouselItem describes one finite page of a Carousel.：`type CarouselItem struct { Label string; Content func() *ui.Node }`
+- **`CarouselOptions`** — CarouselOptions configures a finite Carousel.：`type CarouselOptions struct { Items []CarouselItem; Index *ui.Signal[int]; Width, Height float64; Disabled bool; OnChange func(int); Label string; Key string }`
+- **`CommentAction`** — CommentAction describes an action button attached to a Comment.：`type CommentAction struct { Label string; Key string; Disabled bool; OnClick func() }`
+- **`CommentOptions`** — CommentOptions configures a Comment with optional nested Replies.：`type CommentOptions struct { Avatar func() *ui.Node; Author string; Time string; Body string; Actions []CommentAction; Replies []CommentOptions; Disabled bool; Label string; Key string }`
+- **`CropRect`** — CropRect is a source-pixel crop region computed by AvatarEditor. X and Y are the top-left source pixel coordinates, W and H are the crop dimensions in source pixels.：`type CropRect struct { X, Y, W, H float64 }`
+- **`ImagePreviewOptions`** — ImagePreviewOptions configures an ImagePreview dialog.：`type ImagePreviewOptions struct { Image *ui.Image; Open *ui.Signal[bool]; Title string; Zoom *ui.Signal[float64]; MinZoom, MaxZoom float64; Disabled bool; Width float64; ViewportHeight float64; OnClose func(ui.DialogCloseReason); Key string; Label string }`
+- **`MessageAction`** — MessageAction describes an action button attached to a Message.：`type MessageAction struct { Label string; Key string; Disabled bool; OnClick func() }`
+- **`MessageOptions`** — MessageOptions configures a Message row combining an avatar, author, time, body and actions.：`type MessageOptions struct { Avatar func() *ui.Node; Author string; Time string; Body string; Actions []MessageAction; Disabled bool; Label string; Key string }`
+- **`MessageScrollerOptions`** — MessageScrollerOptions configures a MessageScroller.：`type MessageScrollerOptions struct { Items []func() *ui.Node; Height float64; Offset *ui.Signal[float64]; JumpToTopLabel string; JumpToBottomLabel string; Disabled bool; Label string; Key string }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `Attachment` | `func Attachment(opts AttachmentOptions) *ui.Node` | Attachment returns a file or image attachment card showing a name, formatted byte size and a status line mapped to semantic theme tokens (ThemeMuted/ThemeAccent, ThemeSuccess, ThemeWarning, ThemeError). When OnClick is set the card is a focusable AXButton activated by click, Enter, Space or AX press; Disabled blocks all activation and is reflected in AX. |
+| `Avatar` | `func Avatar(opts AvatarOptions) *ui.Node` | Avatar returns a read-only rounded or circular avatar that shows initials derived from opts.Name (or opts.Initials) or opts.Image. The node exposes an AXStaticText role with an accessible label and reflects the disabled state through its enabled flag. |
+| `AvatarEditor` | `func AvatarEditor(opts AvatarEditorOptions) *ui.Node` | AvatarEditor returns an interactive square image cropper built on public Image, Canvas and pointer capture APIs. Dragging pans the image, the zoom slider or +/- keys adjust zoom, arrow keys pan, Home resets, and pan/zoom are clamped so the crop window stays inside the source image. Pointer capture is released on pointer up, Escape, disable or detach through the core engine. CropRect values are reported in source pixels on each user-driven change. |
+| `Bubble` | `func Bubble(opts BubbleOptions) *ui.Node` | Bubble returns a read-only chat bubble aligned to either side with default/accent/muted variants, optional wrapping and an optional response line or content slot. The root is an AXGroup carrying the accessible label, and Disabled is reflected in accessibility. |
+| `Carousel` | `func Carousel(opts CarouselOptions) *ui.Node` | Carousel returns a finite page switcher with previous/next buttons, numbered index buttons, and Left/Right/Home/End keyboard navigation clamped to the page bounds. It mounts only the active page and uses no timers or infinite animations. Disabled blocks all input and is reflected in AX. |
+| `Comment` | `func Comment(opts CommentOptions) *ui.Node` | Comment returns a recursive comment thread node with avatar, author, time, wrapped body, actions and nested Replies indented beneath the body. Every level is an AXGroup; Disabled disables actions and replies. |
+| `ImagePreview` | `func ImagePreview(opts ImagePreviewOptions) *ui.Node` | ImagePreview returns a host node that opens a modal image preview dialog bound to opts.Open. The dialog uses the core Dialog overlay (focus trap, Escape and scrim dismissal), shows the image with zoom controls (buttons, slider and percentage readout) and a close button. Button, slider and zoom values are bounded to [MinZoom, MaxZoom]. |
+| `Message` | `func Message(opts MessageOptions) *ui.Node` | Message returns a message layout with an optional avatar slot, author and time header, wrapped body and optional action buttons. The root is an AXGroup with an accessible label; Disabled disables the whole message and every action. |
+| `MessageScroller` | `func MessageScroller(opts MessageScrollerOptions) *ui.Node` | MessageScroller returns a scrollable message window built on the core Scroll container, with optional external offset binding via opts.Offset and Top/Bottom jump buttons. Item content stays clickable (the scroll container does not swallow child clicks); disabled state blocks both item clicks and jump buttons and is reflected in AX. |
+
+#### 方法（按接收者类型分组）
+
+| 方法 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `CropRect.Empty` | `func (c CropRect) Empty() bool` | Empty reports whether the crop rectangle has no positive area or contains non-finite coordinates. |
+
+### 包 `github.com/amuluze/kite/ui/data`
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`ColumnResizeOptions`** — ColumnResizeOptions configures a ColumnResize control.：`type ColumnResizeOptions struct { Labels []string; MinWidth float64; Step float64; Height float64; Disabled any; OnResize func(widths []float64); Label string }`
+- **`ReorderGridOptions`** — ReorderGridOptions configures a ReorderGrid.：`type ReorderGridOptions struct { Columns int; CellWidth float64; CellHeight float64; Disabled any; OnReorder func(order []string); Label string }`
+- **`ReorderItem`** — ReorderItem describes one entry rendered by ReorderList or ReorderGrid. ID is the stable identity stored in the order signal; Label is the visible text and accessibility label (an empty Label falls back to ID).：`type ReorderItem struct { ID string; Label string }`
+- **`ReorderListOptions`** — ReorderListOptions configures a ReorderList.：`type ReorderListOptions struct { RowHeight float64; Disabled any; OnReorder func(order []string); Label string }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `ColumnResize` | `func ColumnResize(widths *ui.Signal[[]float64], opts ...ColumnResizeOptions) *ui.Node` | ColumnResize renders a table-style row of labeled columns with draggable separators and a widths signal bound to the drag state. Dragging a separator resizes that column and its right neighbor while keeping the pair's total width constant and clamping both columns to at least the configured minimum width; widths are also adjustable with Left/Right when a separator is focused. External writes to widths update the layout immediately. |
+| `ReorderGrid` | `func ReorderGrid(items []ReorderItem, order *ui.Signal[[]string], opts ...ReorderGridOptions) *ui.Node` | ReorderGrid renders a fixed-column grid whose entries can be reordered by dragging with pointer capture or by moving the focused cell with the keyboard: Left/Right/Up/Down swaps it with the adjacent cell in that direction, staying within row and grid bounds. The order signal stores item IDs and updates on every reorder; a nil order signal lets the control keep an internal order while still reporting changes through OnReorder. External writes to order update the rendered order immediately. Unknown or duplicate IDs in order are ignored and missing catalog items are appended in Items order, so every item is shown once. |
+| `ReorderList` | `func ReorderList(items []ReorderItem, order *ui.Signal[[]string], opts ...ReorderListOptions) *ui.Node` | ReorderList renders a vertical list whose entries can be reordered by dragging with pointer capture or by moving the focused item with the keyboard: Up/Left moves it earlier and Down/Right moves it later. The order signal stores item IDs and updates on every reorder; a nil order signal lets the control keep an internal order while still reporting changes through OnReorder. External writes to order update the rendered order immediately. Unknown or duplicate IDs in order are ignored and missing catalog items are appended in Items order, so every item is shown once. |
+
+### 包 `github.com/amuluze/kite/ui/calendar`
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`CalendarOptions`** — CalendarOptions configures Calendar and CalendarString. this option type belongs to the opt-in calendar package and may change.：`type CalendarOptions struct { Min string; Max string; InitialMonth string; FirstWeekday time.Weekday; Disabled bool; Label string; KeyPrefix string; OnSelect func(date string) }`
+- **`DatePickerOptions`** — DatePickerOptions configures DatePicker. this option type belongs to the opt-in calendar package and may change.：`type DatePickerOptions struct { Placeholder string; Min string; Max string; Required bool; InvalidMessage string; InitialMonth string; Disabled bool; Placement ui.PopoverPlacement; ToggleLabel string; Label string; KeyPrefix string }`
+- **`TimePickerOptions`** — TimePickerOptions configures TimePicker. this option type belongs to the opt-in calendar package and may change.：`type TimePickerOptions struct { Min string; Max string; Required bool; MinuteStep int; Disabled bool; InvalidMessage string; Label string; KeyPrefix string }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `Calendar` | `func Calendar(value *ui.Signal[time.Time], opts ...CalendarOptions) *ui.Node` | Calendar renders a month grid bound to a time.Time signal. this opt-in component style and API surface may change. |
+| `CalendarString` | `func CalendarString(value *ui.Signal[string], opts ...CalendarOptions) *ui.Node` | CalendarString renders a month grid bound to a YYYY-MM-DD string signal. Empty or invalid values are treated as no selected date. Selecting a day writes its zero-padded YYYY-MM-DD value to value. this opt-in component style and API surface may change. |
+| `DatePicker` | `func DatePicker(value *ui.Signal[string], opts ...DatePickerOptions) *ui.Node` | DatePicker combines DateInput with a Calendar in a Popover anchored beside the field. Selecting a date in the calendar writes it to value and closes the popover; Escape or an outside press also closes it. Invalid text remains in DateInput with its inline validation error and never creates a calendar selection. this opt-in component style and API surface may change. |
+| `TimePicker` | `func TimePicker(value *ui.Signal[string], opts ...TimePickerOptions) *ui.Node` | TimePicker edits an HH:MM time bound to a string signal using hour and minute fields, stepper buttons, and keyboard stepping. External valid values update the fields; invalid values keep the inline error and are not overwritten until the user edits a field. Empty values are allowed unless Required is set. this opt-in component style and API surface may change. |
+
+### 包 `github.com/amuluze/kite/ui/chart`
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`ChartData`** — ChartData bundles the typed labels and series rendered by a chart. Labels align with sample positions for line/area charts and with category groups for bar charts; missing labels fall back to numeric indices and extra labels are ignored.：`type ChartData struct { Labels []string; Series []Series }`
+- **`ChartOptions`** — ChartOptions configures chart size, title, accessibility label and optional chrome. Zero Width/Height selects 360x200; sizes below the 240x140 minimum are clamped to it. HideLegend, HideGrid and HideTooltip remove the corresponding chrome while keeping the chart interactive.：`type ChartOptions struct { Width, Height float64; Title string; Label string; HideLegend bool; HideGrid bool; HideTooltip bool }`
+- **`GraphEdge`** — GraphEdge connects two GraphNode IDs. Edges referencing an unknown or empty endpoint, and self edges, are ignored.：`type GraphEdge struct { From string; To string }`
+- **`GraphNode`** — GraphNode is one node in a Graph. X and Y are normalized positions in [0, 1] across the graph plotting area (out-of-range and non-finite coordinates are clamped to the nearest valid position). An empty ID falls back to Label; duplicate IDs and nodes without either are ignored.：`type GraphNode struct { ID string; Label string; X, Y float64 }`
+- **`GraphOptions`** — GraphOptions configures Graph size, title, accessibility label, optional controlled selection and the selection callback. Zero Width/Height selects 360x220; sizes below the 240x160 minimum are clamped to it.：`type GraphOptions struct { Width, Height float64; Title string; Label string; Selected *ui.Signal[string]; OnSelect func(GraphNode) }`
+- **`Series`** — Series is one named numeric series in a chart. Values are plotted in index order; NaN and infinite samples create gaps instead of lines, area fills, or bars.：`type Series struct { Name string; Values []float64 }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `Chart` | `func Chart(data ChartData, opts ...ChartOptions) *ui.Node` | Chart returns a line chart node rendered with the public Canvas, Path and Rect API. Axes, a horizontal grid, a legend, a hover/click tooltip and keyboard sample inspection are built in. All colors come from the active ui.Theme tokens and update with light/dark theme changes. |
+| `ChartArea` | `func ChartArea(data ChartData, opts ...ChartOptions) *ui.Node` | ChartArea returns an area chart node with the same axes, grid, legend, tooltip and keyboard navigation as Chart. Multiple series are overlaid with theme-token fills and line strokes; NaN samples break both the fill and the stroke. |
+| `ChartBar` | `func ChartBar(data ChartData, opts ...ChartOptions) *ui.Node` | ChartBar returns a grouped bar chart node with the same axes, grid, legend, tooltip and keyboard navigation as Chart. Each category group places one bar per series side by side; the bar baseline is value zero and NaN/invalid samples omit that bar. |
+| `ChartDownsample` | `func ChartDownsample(values []float64, target int) []float64` | ChartDownsample reduces a very long numeric series to at most target samples. It is a pure, deterministic function: the first and last input samples are always preserved, and each interior bucket emits its minimum and maximum in original index order so peaks and troughs survive. Finite samples are preferred inside a bucket; NaN or infinite samples are ignored there, and a bucket with no finite sample emits one NaN. When target is 1 only the first sample is returned; target &lt;= 0 or an empty input returns nil. When the input already fits in target, a copy of values is returned unchanged. |
+| `Graph` | `func Graph(nodes []GraphNode, edges []GraphEdge, opts ...GraphOptions) *ui.Node` | Graph returns a static-layout node-link graph node with deterministic positions. It draws edges, node circles and labels using the public Canvas/Path API, highlights hovered nodes, selects nodes on click or arrow keys, and reports selections through OnSelect and an optional Selected signal. Empty graphs render a factual "No nodes" message. There is no random layout or idle animation loop. |
+
+### 包 `github.com/amuluze/kite/ui/command`
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`Item`** — Item describes one command in a Command palette.：`type Item struct { Label string; Keywords []string; Group string; Shortcut string; Disabled bool; OnRun func() }`
+- **`Options`** — Options configures a Command palette.：`type Options struct { Title string; Placeholder string; EmptyText string; InputLabel string; Width float64; Height float64; MaxListHeight float64; DisableEscape bool; DisableOutsideClose bool; OnClose func(ui.DialogCloseReason) }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `Command` | `func Command(open *ui.Signal[bool], items []Item, opts Options) *ui.Node` | Command builds a modal command palette bound to open and scoped to the returned host node. It composes the core Dialog, TextInput, Scroll, Each and Show widgets publicly, so focus trapping/restoration, Escape and scrim close remain owned by the core Dialog. Enter, click, or AX press runs the selected item once and closes the palette; items are filtered case-insensitively by Label and Keywords, and empty input shows every item. |
+
+### 包 `github.com/amuluze/kite/ui/markdown`
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`Options`** — Options configures a Markdown component.：`type Options struct { OnLink func(url string) }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `Markdown` | `func Markdown[V ui.StringValue](source V, opts ...Options) *ui.Node` | Markdown renders a lightweight, pure-Go subset of Markdown built only on the public ui package. It supports ATX headings (# through ######), paragraphs, bold and italic emphasis, unordered and ordered lists, block quotes, fenced code blocks, inline code (monospace), and inline links. Unsupported syntax degrades to literal text. source accepts anything implementing ui.StringValue (a static string, func() string, *ui.Signal[string] or *ui.Memo[string]); reactive sources rebuild only the rendered blocks when their text changes. |
+
+### 包 `github.com/amuluze/kite/ui/code`
+
+#### 非 struct 类型
+
+| 符号 | 精确类型声明 | 说明 |
+| --- | --- | --- |
+| `DiffLineKind` | `type DiffLineKind int` | DiffLineKind classifies one rendered line in a line-level diff. |
+| `MergeChoice` | `type MergeChoice int` | MergeChoice selects one side (or both) when resolving a conflict block. |
+| `MergeLineKind` | `type MergeLineKind int` | MergeLineKind classifies one line in a three-way merge result. |
+
+#### struct 类型与全部导出字段（精确字段定义）
+
+- **`DiffLine`** — DiffLine is one line of a computed line-level diff. OldLine and NewLine are 1-based line numbers in the old and new text respectively; 0 means the line does not exist on that side.：`type DiffLine struct { Kind DiffLineKind; OldLine int; NewLine int; Text string }`
+- **`DiffOptions`** — DiffOptions configures CodeDiff.：`type DiffOptions struct { Height float64; HideLineNumbers bool }`
+- **`EditorOptions`** — EditorOptions configures CodeEditor.：`type EditorOptions struct { Height float64; HideLineNumbers bool; ReadOnly bool; Disabled bool; Placeholder string; Label string; OnSubmit func() }`
+- **`MergeConflict`** — MergeConflict describes one overlapping region both sides changed differently. Base, Current and Incoming hold the normalized lines for the conflicted region in their respective side.：`type MergeConflict struct { Index int; Base []string; Current []string; Incoming []string }`
+- **`MergeLine`** — MergeLine is one content line in a MergeResult. Conflict is the zero-based conflict index, or -1 for non-conflict lines.：`type MergeLine struct { Kind MergeLineKind; Text string; Conflict int }`
+- **`MergeOptions`** — MergeOptions configures CodeMerge.：`type MergeOptions struct { Height float64; OnAccept func(conflict int, choice MergeChoice) }`
+- **`MergeResult`** — MergeResult is the deterministic line-level result of MergeText. Lines contains every content line in merged order (conflict blocks appear as Base, Current then Incoming entries tagged with Conflict); Conflicts lists conflict blocks in order; Text is the clean merged text when Conflicts is empty, otherwise the diff3-style text with "&lt;&lt;&lt;&lt;&lt;&lt;&lt; current", "\|\|\|\|\|\|\| base", "=======", "&gt;&gt;&gt;&gt;&gt;&gt;&gt; incoming" markers.：`type MergeResult struct { Lines []MergeLine; Conflicts []MergeConflict; Text string }`
+
+#### 顶层函数
+
+| 符号 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `CodeDiff` | `func CodeDiff(oldText, newText string, opts ...DiffOptions) *ui.Node` | CodeDiff returns a scrollable, read-only line-level diff view between oldText and newText. Rows use monospaced text, a leading stripe and marker ("-", "+", or space), optional old/new line number columns, and semantic theme tokens for light and dark themes. Identical empty inputs render a muted "No differences" row; identical non-empty inputs render their context lines. Very large inputs use the bounded fallback documented on ComputeDiff. The returned node is a vertically scrolling container. |
+| `CodeEditor` | `func CodeEditor(value *ui.Signal[string], opts ...EditorOptions) *ui.Node` | CodeEditor returns a real code editor node built on the core ui.TextArea bound to value. When value is nil an internal signal is used. The wrapped TextArea has Monospace and NoWrap enabled, with the code font size, row line height and theme colors; a scrollable viewport hosts a line number gutter beside it so gutter and code scroll together (the TextArea itself fills the content height, so vertical wheel scrolling and ScrollTo act on the returned Scroll; long lines still scroll horizontally inside the TextArea). Editing, undo/redo, selection and IME stay in the core TextArea. ReadOnly blocks mutating keys and AX setValue while preserving navigation and copy; Disabled disables the subtree. Line numbers rebuild deterministically from the bound signal's line count. The returned node is a vertically scrolling container. |
+| `CodeMerge` | `func CodeMerge(base, current, incoming string, opts ...MergeOptions) *ui.Node` | CodeMerge returns a scrollable three-way merge view for base, current and incoming. Non-conflicting changes render with a "+" marker and success stripe, context lines with a muted space marker, and conflict blocks with warning styling and explicit "&lt;&lt;&lt;&lt;&lt;&lt;&lt; current", "\|\|\|\|\|\|\| base", "=======" and "&gt;&gt;&gt;&gt;&gt;&gt;&gt; incoming" markers. When MergeOptions.OnAccept is nil the view is read-only; when set, each conflict block also renders Accept current, Accept incoming and Accept both buttons whose clicks report the conflict index and choice to OnAccept. Identical inputs collapse to their shared content without conflicts; an empty merged result with non-empty inputs renders "Merged result is empty", while all-empty inputs render "No differences". The returned node is a vertically scrolling container. |
+| `ComputeDiff` | `func ComputeDiff(oldText, newText string) []DiffLine` | ComputeDiff returns a deterministic minimal line-level diff between oldText and newText. CRLF and lone CR newlines are normalized to LF before splitting, empty text has zero lines, and a trailing newline keeps the final empty line. Changed runs list deletions before insertions. Very large edits (Myers edit distance above 2000) fall back to replacing all differing lines so memory stays bounded. |
+| `MergeText` | `func MergeText(base, current, incoming string) MergeResult` | MergeText performs a deterministic line-based three-way merge of base, current (ours) and incoming (theirs). Newlines are normalized to LF first. Same-input semantics are exact: if current and incoming match, the result is that text with no conflicts; if base matches current the result is incoming; if base matches incoming the result is current. Otherwise changes on non-overlapping base regions are auto-applied, identical overlapping changes are applied once, and overlapping different changes (including different insertions at the same base position) become conflict blocks. Empty text has zero lines; a trailing newline keeps the final empty line. |
+
+#### 方法（按接收者类型分组）
+
+| 方法 | 精确签名 | 说明 |
+| --- | --- | --- |
+| `MergeResult.Resolve` | `func (r MergeResult) Resolve(choices []MergeChoice) (string, bool)` | Resolve applies one MergeChoice per conflict in order and returns the resolved merged text. It reports false (and an empty string) when the number of choices does not equal len(Conflicts), when any choice is not MergeCurrent, MergeIncoming or MergeBoth, or when the result data is inconsistent. Resolve is valid for conflict-free results with zero choices. |
 
 ### 包 `github.com/amuluze/kite/update`
 

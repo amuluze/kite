@@ -17,7 +17,23 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_WEBSITE_DIR = path.resolve(SCRIPT_DIR, '..');
 export const DEFAULT_REPO_ROOT = path.resolve(DEFAULT_WEBSITE_DIR, '..');
-export const GO_PACKAGES = ['github.com/amuluze/kite', 'github.com/amuluze/kite/ui', 'github.com/amuluze/kite/update'];
+export const GO_PACKAGES = [
+  'github.com/amuluze/kite',
+  'github.com/amuluze/kite/ui',
+  'github.com/amuluze/kite/ui/display',
+  'github.com/amuluze/kite/ui/feedback',
+  'github.com/amuluze/kite/ui/overlay',
+  'github.com/amuluze/kite/ui/inputs',
+  'github.com/amuluze/kite/ui/navigation',
+  'github.com/amuluze/kite/ui/media',
+  'github.com/amuluze/kite/ui/data',
+  'github.com/amuluze/kite/ui/calendar',
+  'github.com/amuluze/kite/ui/chart',
+  'github.com/amuluze/kite/ui/command',
+  'github.com/amuluze/kite/ui/markdown',
+  'github.com/amuluze/kite/ui/code',
+  'github.com/amuluze/kite/update',
+];
 export const REVERSE_COVERAGE_ALLOWLIST = {};
 export const API_FREEZE_SCHEMA = 1;
 export const API_FREEZE_BASELINE_REL = path.join('scripts', 'api-freeze.json');
@@ -153,6 +169,129 @@ function checkLocalMarkdownLinks(filePath, text, repoRoot, errors, stats) {
       errors.push(`${path.relative(repoRoot, filePath)}: 本地链接目标不存在：${rawTarget}`);
     }
   }
+}
+
+export function checkOptionalComponentManifest({ repoRoot, websiteDir }) {
+  const errors = [];
+  const stats = { optionalPackages: 0, optionalComponents: 0 };
+  const manifestPath = path.join(websiteDir, 'scripts', 'optional-components.json');
+  if (!fs.existsSync(manifestPath)) return { errors, stats };
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  } catch (err) {
+    errors.push(`website/scripts/optional-components.json 无法解析：${err.message}`);
+    return { errors, stats };
+  }
+  if (!manifest || !Array.isArray(manifest.packages) || manifest.packages.length === 0) {
+    errors.push('website/scripts/optional-components.json 缺少非空 packages 数组');
+    return { errors, stats };
+  }
+
+  const contentDir = path.join(websiteDir, 'src', 'content', 'docs');
+  const componentsDir = path.join(contentDir, 'components');
+  const configPath = path.join(websiteDir, 'astro.config.mjs');
+  let sidebarSet = null;
+  if (fs.existsSync(configPath)) {
+    try {
+      sidebarSet = new Set(extractSidebarSlugs(fs.readFileSync(configPath, 'utf8')));
+    } catch (err) {
+      errors.push(`${configPath}: ${err.message}`);
+    }
+  }
+  const catalogPath = path.join(contentDir, 'components.mdx');
+  const cardSlugs = new Set();
+  if (fs.existsSync(catalogPath)) {
+    for (const m of fs.readFileSync(catalogPath, 'utf8').matchAll(/href="\/components\/([^/"]+)\/"/g)) {
+      cardSlugs.add(`components/${m[1]}`);
+    }
+  }
+
+  const seenPackages = new Set();
+  const seenSlugs = new Set();
+  for (const pkg of manifest.packages) {
+    if (!pkg || typeof pkg.name !== 'string' || !pkg.name) {
+      errors.push('optional-components.json: 包条目缺少 name');
+      continue;
+    }
+    if (seenPackages.has(pkg.name)) {
+      errors.push(`optional-components.json: 重复包 ${pkg.name}`);
+      continue;
+    }
+    seenPackages.add(pkg.name);
+    stats.optionalPackages++;
+    if (typeof pkg.overview !== 'string' || !pkg.overview || typeof pkg.title !== 'string' || !pkg.title || typeof pkg.description !== 'string' || !pkg.description) {
+      errors.push(`optional-components.json: 包 ${pkg.name} 缺少 overview/title/description`);
+      continue;
+    }
+    if (!Array.isArray(pkg.components) || pkg.components.length === 0) {
+      errors.push(`optional-components.json: 包 ${pkg.name} 缺少 components`);
+      continue;
+    }
+    const overviewSlug = `components/${pkg.overview}`;
+    if (!fs.existsSync(path.join(componentsDir, `${pkg.overview}.md`))) {
+      errors.push(`optional-components.json: 包概览页缺少 ${overviewSlug}.md`);
+    }
+    if (sidebarSet && !sidebarSet.has(overviewSlug)) {
+      errors.push(`optional-components.json: 包概览页 ${overviewSlug} 未登记到 sidebar`);
+    }
+    if (!cardSlugs.has(overviewSlug)) {
+      errors.push(`optional-components.json: 包概览页 ${overviewSlug} 缺少 components.mdx 卡片`);
+    }
+    for (const comp of pkg.components) {
+      if (!comp || typeof comp.slug !== 'string' || !comp.slug || !Array.isArray(comp.constructors) || comp.constructors.length === 0 || typeof comp.source !== 'string' || !comp.source) {
+        errors.push(`optional-components.json: 包 ${pkg.name} 存在缺少 slug/constructors/source 的组件`);
+        continue;
+      }
+      stats.optionalComponents++;
+      if (seenSlugs.has(comp.slug)) {
+        errors.push(`optional-components.json: 重复组件 slug ${comp.slug}`);
+        continue;
+      }
+      seenSlugs.add(comp.slug);
+      const slug = `components/${comp.slug}`;
+      const pagePath = path.join(componentsDir, `${comp.slug}.md`);
+      if (!fs.existsSync(pagePath)) {
+        errors.push(`optional-components.json: 组件页缺失 ${slug}.md`);
+        continue;
+      }
+      if (sidebarSet && !sidebarSet.has(slug)) {
+        errors.push(`optional-components.json: 组件页 ${slug} 未登记到 sidebar`);
+      }
+      if (!cardSlugs.has(slug)) {
+        errors.push(`optional-components.json: 组件页 ${slug} 缺少 components.mdx 卡片`);
+      }
+      const sourcePath = path.join(repoRoot, comp.source);
+      if (!fs.existsSync(sourcePath)) {
+        errors.push(`optional-components.json: 组件 ${comp.slug} 源码不存在 ${comp.source}`);
+      } else {
+        const sourceText = fs.readFileSync(sourcePath, 'utf8');
+        for (const name of comp.constructors) {
+          if (typeof name !== 'string' || !/^[A-Z][A-Za-z0-9_]*$/.test(name)) {
+            errors.push(`optional-components.json: ${comp.slug} 构造器名无效 ${name}`);
+            continue;
+          }
+          if (!new RegExp(`^func\\s+${name}\\s*(?:\\[|\\()`, 'm').test(sourceText)) {
+            errors.push(`optional-components.json: 组件 ${comp.slug} 的构造器 ${name} 未在 ${comp.source} 中导出`);
+          }
+        }
+      }
+      const pageText = fs.readFileSync(pagePath, 'utf8');
+      if (!/^##\s+API\s*$/m.test(pageText)) {
+        errors.push(`optional-components.json: 组件页 ${slug} 缺少 "## API"`);
+      }
+      const sourceLink = `https://github.com/amuluze/kite/blob/main/${comp.source}`;
+      if (!pageText.includes(sourceLink)) {
+        errors.push(`optional-components.json: 组件页 ${slug} 缺少源码链接 ${sourceLink}`);
+      }
+      for (const name of comp.constructors) {
+        if (!pageText.includes(`\`${name}\``)) {
+          errors.push(`optional-components.json: 组件页 ${slug} API 未覆盖构造器 ${name}`);
+        }
+      }
+    }
+  }
+  return { errors, stats };
 }
 
 export function checkStructure({ repoRoot, websiteDir }) {
@@ -725,7 +864,7 @@ export function loadCLIFlagSpecs(repoRoot, runFlagSpecs) {
 export function loadAPISymbolInventory(repoRoot, runInventory) {
   const raw = runInventory
     ? runInventory()
-    : execFileSync('go', ['run', './internal/tools/apidump'], {
+    : execFileSync('go', ['run', './internal/tools/apidump', ...GO_PACKAGES], {
         cwd: repoRoot,
         env: { ...process.env, CGO_ENABLED: '0' },
         encoding: 'utf8',
@@ -1039,6 +1178,14 @@ export function runDocChecks({
 } = {}) {
   const structure = checkStructure({ repoRoot, websiteDir });
   const errors = [...structure.errors];
+  let manifestStats = { optionalPackages: 0, optionalComponents: 0 };
+  try {
+    const manifest = checkOptionalComponentManifest({ repoRoot, websiteDir });
+    errors.push(...manifest.errors);
+    manifestStats = manifest.stats;
+  } catch (err) {
+    errors.push(`可选组件清单门禁执行失败：${err.message}`);
+  }
   let layoutStats = { layoutDirs: 0, readmeTreePaths: 0, activePlans: 0, archivedPlans: 0 };
   try {
     const layout = checkRepoLayout({ repoRoot });
@@ -1099,7 +1246,7 @@ export function runDocChecks({
   } catch (err) {
     errors.push(err.message);
   }
-  return { errors, stats: { ...structure.stats, ...apiStats, ...layoutStats } };
+  return { errors, stats: { ...structure.stats, ...apiStats, ...layoutStats, ...manifestStats } };
 }
 
 const invoked = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;

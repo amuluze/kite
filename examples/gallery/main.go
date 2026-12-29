@@ -83,7 +83,7 @@ func galleryView(s *galleryState, builds *int) func() {
 				ui.Textf("链接点击: %d", s.linkClicks).Key("link-count").FontSize(13).Foreground(ui.ThemeMuted)
 			})
 
-			ui.Tabs([]string{"controls", "text", "layout", "tools"}, s.tab).Key("tabs").FillWidth()
+			ui.Tabs([]string{"controls", "text", "layout", "tools", "optional"}, s.tab).Key("tabs").FillWidth()
 
 			ui.Show(func() bool { return s.tab.Get() == "controls" }, func() {
 				ui.Column().FillWidth().Gap(14).Children(func() {
@@ -159,6 +159,10 @@ func galleryView(s *galleryState, builds *int) func() {
 
 			ui.Show(func() bool { return s.tab.Get() == "tools" }, func() {
 				galleryToolsShowcase(s)
+			})
+
+			ui.Show(func() bool { return s.tab.Get() == "optional" }, func() {
+				galleryOptionalShowcase()
 			})
 
 			ui.Show(func() bool { return s.tab.Get() == "layout" }, func() {

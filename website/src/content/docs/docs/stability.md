@@ -15,7 +15,7 @@ description: v1.4.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | `github.com/amuluze/kite/ui` | `Signal`/`Memo`/`Effect`/`NewEffect`/`Bind`/`Watch`/`Context`/`OnCleanup`、布局与 `Style`/`Theme`/`Metrics`、稳定组件构造器及核心链式方法、`Tester`、`Scene` 与 `Op` 结构、`OpKind` 既有数值、`TextMeasurer` |
 | `Scene` 布局 | `Op` 通用字段与载荷表索引布局已在 v0.6 定稿；既有 `Op` 字段顺序/类型不变，新 `OpKind` 只允许在常量末尾追加，严禁重排 `OpRect=0..OpUnclip=5` 与 `OpPath=6..OpPopTransform=13` |
 
-- **实验区**：若 GoDoc 首行标有 `Experimental:` 的符号（`main` 的实验接口实时清单以 [API 参考 · 实验区](/api/#实验区experimental-api) 为准，当前为 **0 个**；该机制同时供后续新实验能力使用）会自动单列在 [API 参考 · 实验区](/api/#实验区experimental-api)，不纳入稳定承诺，仍可在后续 minor 版本调整。
+- **实验区与可选组件包**：GoDoc 标有 `Experimental:` 的符号（`main` 当前 0 个，12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 均已转正纳入 G8，基线由 922 纯增量增至 **1766**，0 删除 0 签名变更；实时清单以 [API 参考 · 实验区](/api/#实验区experimental-api) 为准）会自动单列在 [API 参考 · 实验区](/api/#实验区experimental-api)，不纳入稳定承诺，仍可在后续 minor 版本调整；可选组件包按需引入，不影响只使用核心 `ui` 的应用依赖闭包。
 - **完整符号表**：所有公开导出函数、精确到接收者类型的方法、类型与 struct 导出字段（不含 `internal/`）都由 `apidump` 清单驱动生成并与 `go doc` 自动对账，见 [完整导出符号参考](/api/#完整导出符号参考)。任何文档漏写公开符号都会使 `doc:check` 反向覆盖门禁失败。
 - **`update` 包状态**：`update` 是 `v1.0.0` 新增的显式 opt-in 独立包。本机已用真实编译多版本 `.app` 完成更新成功、非零退出回滚、崩溃回滚、PID 退出超时保护测试；正式 Developer ID + 公证签名包的 `rc.1 → v1.0.0`（或 `rc.2`）端到端更新演练需在具备 App Store Connect 公证凭据后执行，当前标 `未执行`，不冒充通过。
 
