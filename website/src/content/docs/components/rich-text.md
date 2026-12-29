@@ -18,7 +18,7 @@ description: "多段样式行内混排文本：同一行内混合字号、字重
 | Underline | `bool` | 非链接片段也绘制与文字同色的 1 pt 下划线（链接片段无论该项为何值都带下划线）。 |
 | Strikethrough | `bool` | 为片段绘制穿过字形中部的 1 pt 删除线（位于基线上方约 `0.28 × FontSize` 处），颜色同文字。 |
 | OnClick | `func()` | 非 nil 时该 Span 作为**行内链接**：绘制下划线，鼠标在链接文字矩形内按下并在同一链接矩形内释放时触发回调（按下期间绘制 `Hover` 浅底反馈）。便捷构造函数 `LinkSpan(text, fn)` 等价于 `Span{Text: text, Color: ThemeAccent, OnClick: fn}`。 |
-| URL | `string` | 非空时同样使 Span 成为行内链接；当 `OnClick == nil` 时点击会交给 `Engine.SetURLOpener` 注册的处理器（通过 `kite` 原生窗口创建的应用默认使用 `NSWorkspace openURL:` 打开绝对 URL，并拒绝空串或无 `scheme` 的相对地址）。若同时设置 `OnClick` 与非空 `URL`，优先执行 `OnClick`，由回调自行决定是否打开 URL。便捷构造函数 `URLLinkSpan(text, url)` 返回 `Span{Text: text, Color: ThemeAccent, URL: url}`。 |
+| URL | `string` | 非空时同样使 Span 成为行内链接；当 `OnClick == nil` 时点击会交给 `Engine.SetURLOpener` 注册的处理器（通过 Kite 原生窗口创建的应用默认使用 `NSWorkspace openURL:` 打开绝对 URL，并拒绝空串或无 `scheme` 的相对地址）。若同时设置 `OnClick` 与非空 `URL`，优先执行 `OnClick`，由回调自行决定是否打开 URL。便捷构造函数 `URLLinkSpan(text, url)` 返回 `Span{Text: text, Color: ThemeAccent, URL: url}`。 |
 
 ## 示例
 

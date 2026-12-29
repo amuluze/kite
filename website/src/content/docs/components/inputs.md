@@ -25,7 +25,7 @@ ui.Textf("当前数量: %.0f", quantity).FontSize(12)
 ## 使用边界
 
 - 数值、标签与选择控件绑定核心 `ui.Signal`，范围夹取与非法输入回退在组件内完成；`ToggleGroup` 单选与 `ToggleGroupMulti` 多选是两个独立构造器。
-- `Upload` 提供文件拖放区域与浏览回调；原生文件打开/保存面板仍使用根包 `Window.OpenFile`/`SaveFile`。核心基础输入（`TextInput`、`Select`、`Slider` 等）见核心组件分组。
+- `Upload` 提供文件拖放区域与浏览回调；原生文件打开/保存面板仍使用 `app` 包的 `Window.OpenFile`/`SaveFile`。核心基础输入（`TextInput`、`Select`、`Slider` 等）见核心组件分组。
 
 ## API
 

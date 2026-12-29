@@ -34,7 +34,7 @@ type BlockOutput struct {
 }
 
 var knownImports = map[string]string{
-	"kite":    "github.com/amuluze/kite",
+	"app":     "github.com/amuluze/kite/app",
 	"ui":      "github.com/amuluze/kite/ui",
 	"update":  "github.com/amuluze/kite/update",
 	"fmt":     "fmt",

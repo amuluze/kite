@@ -1,10 +1,15 @@
-// Package kite is a native desktop framework for macOS written in pure Go
+// Package app provides Kite's native desktop application and window shell for macOS, written in pure Go
 // with no cgo. It combines MyGo 1.0 beta's one-time views and signals with
 // Viva-inspired component chaining and theme tokens, drawn directly with
 // CoreGraphics and CoreText through a purego AppKit backend.
-package kite
+package app
 
-import "github.com/amuluze/kite/ui"
+import (
+	"runtime/debug"
+	"strings"
+
+	"github.com/amuluze/kite/ui"
+)
 
 // ThemeMode selects a window's theme source.
 type ThemeMode uint8
@@ -76,4 +81,29 @@ type Config struct {
 	// OnSwipe runs on trackpad swipe gestures. Nil (default) does not
 	// intercept swipe gestures and leaves scrolling untouched.
 	OnSwipe func(dir SwipeDirection)
+}
+
+// Version is the application version. It can be set at link time with
+// -ldflags "-X github.com/amuluze/kite/app.Version=..."; when empty, ResolveVersion
+// falls back to the module version recorded by the Go toolchain.
+var Version = ""
+
+// ResolveVersion returns a non-empty Version override first, then the main
+// module version from debug.ReadBuildInfo (ignoring "(devel)"), and finally
+// "dev" for local unversioned builds.
+func ResolveVersion() string {
+	bi, _ := debug.ReadBuildInfo()
+	return resolveVersion(Version, bi)
+}
+
+func resolveVersion(override string, bi *debug.BuildInfo) string {
+	if s := strings.TrimSpace(override); s != "" {
+		return s
+	}
+	if bi != nil {
+		if v := strings.TrimSpace(bi.Main.Version); v != "" && v != "(devel)" {
+			return v
+		}
+	}
+	return "dev"
 }

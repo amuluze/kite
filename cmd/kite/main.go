@@ -98,7 +98,7 @@ func newBuildFlagSet(stderr io.Writer, opts *bundle.Options) *flag.FlagSet {
 	fs.StringVar(&opts.InfoPlist, "info-plist", "", "custom XML Info.plist merged under explicit flags and protected core keys")
 	fs.BoolVar(&opts.LSUIElement, "lsui-element", false, "write LSUIElement=true for menu-bar/agent apps")
 	fs.StringVar(&opts.DocumentTypes, "document-types", "", "CFBundleDocumentTypes inline JSON array or path to a JSON array file")
-	fs.StringVar(&opts.LDFlags, "ldflags", "", "extra linker flags passed to go build -ldflags (supports -X github.com/amuluze/kite.Version=...)")
+	fs.StringVar(&opts.LDFlags, "ldflags", "", "extra linker flags passed to go build -ldflags (supports -X github.com/amuluze/kite/app.Version=...)")
 	return fs
 }
 

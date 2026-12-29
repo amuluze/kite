@@ -18,7 +18,7 @@ view := func() {
 	})
 }
 
-kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
+app.Run(app.Config{Title: "Counter", Width: 420, Height: 320}, view)
 ```
 
 ## 取向对照
@@ -56,7 +56,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
 
-作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v1.4.0`；在本仓库检出中直接构建与运行：
+作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v1.4.0`（module 路径不变；`v1.4.0` tag 的壳层 API 在根包 `github.com/amuluze/kite`，当前 `main` 未打新 tag 的壳层包为 `github.com/amuluze/kite/app`（`package app`），核心 UI 为 `github.com/amuluze/kite/ui`）；在本仓库检出中直接构建与运行：
 
 ```bash
 CGO_ENABLED=0 go build ./...
@@ -78,40 +78,40 @@ go version -m /tmp/kite-counter | grep CGO_ENABLED
 ### 应用与窗口
 
 ```go
-a := kite.NewApp()                       // 主 goroutine
-w, err := a.NewWindow(kite.Config{
+a := app.NewApp()                       // 主 goroutine
+w, err := a.NewWindow(app.Config{
  	Title:     "Counter",
  	Width:     480,
  	Height:    520,
  	Resizable: true,
- 	// ThemeMode 默认 kite.ThemeSystem 跟随 macOS 明暗外观（含原生标题栏与菜单外观，可运行时用 w.SetThemeMode 切换）
+ 	// ThemeMode 默认 app.ThemeSystem 跟随 macOS 明暗外观（含原生标题栏与菜单外观，可运行时用 w.SetThemeMode 切换）
  }, view)
 // cfg 还支持 MinWidth/MinHeight（最小内容尺寸，会同时夹取初始尺寸与 Resize）、
 // OnShouldClose func() bool（用户点关闭按钮 / Cmd+W / 关闭菜单时拦截，返回 false 取消关闭，
 // 可直接用 w.Alert 弹确认框；程序调用 w.Close() 绕过该钩子）与 OnClosed func()（关闭后回调一次）。
-// TitleBarStyle: kite.TitleBarHidden 隐藏标题栏并延伸内容到窗口顶部（自绘头部容器加 .WindowDrag() 支持按住拖窗，头部内按钮仍可点击）
+// TitleBarStyle: app.TitleBarHidden 隐藏标题栏并延伸内容到窗口顶部（自绘头部容器加 .WindowDrag() 支持按住拖窗，头部内按钮仍可点击）
 // w.Resize / w.SetMinSize / w.SetTitle / w.Close / w.Engine()
-// idx, err := w.Alert(kite.AlertOptions{Title: "确认", Message: "继续吗？", Buttons: []string{"继续", "取消"}})
-// paths, err := w.OpenFile(kite.FileDialogOptions{Title: "选择图片", Extensions: []string{"png", "jpg"}, AllowMultiple: true})
-// path, err := w.SaveFile(kite.FileDialogOptions{FileName: "导出.md", Extensions: []string{".md"}, CanCreateDirectories: true})
+// idx, err := w.Alert(app.AlertOptions{Title: "确认", Message: "继续吗？", Buttons: []string{"继续", "取消"}})
+// paths, err := w.OpenFile(app.FileDialogOptions{Title: "选择图片", Extensions: []string{"png", "jpg"}, AllowMultiple: true})
+// path, err := w.SaveFile(app.FileDialogOptions{FileName: "导出.md", Extensions: []string{".md"}, CanCreateDirectories: true})
 // 窗口关闭会释放引擎的响应式绑定与唤醒回调；之后 Engine.Post 返回 false
 err = a.Run()                            // 阻塞直到退出
 // a.Quit()
 ```
 
-也可以直接用 `kite.Run(cfg, view)` 创建单窗口应用。
+也可以直接用 `app.Run(cfg, view)` 创建单窗口应用。
 
 自定义应用菜单栏在 `NewApp` 后、`Run` 前的主线程调用 `a.SetMenu` 安装；再次调用会整体替换菜单并注销旧菜单回调：
 
 ```go
 err = a.SetMenu(
-	kite.Menu{Title: "App", Items: []kite.MenuItem{
+	app.Menu{Title: "App", Items: []app.MenuItem{
 		{Title: "Quit", Shortcut: "q", OnClick: a.Quit}, // Shortcut 非空且 Modifiers 为 0 时默认 Cmd
 	}},
-	kite.Menu{Title: "File", Items: []kite.MenuItem{
+	app.Menu{Title: "File", Items: []app.MenuItem{
 		{Title: "New", Shortcut: "n", OnClick: func() { /* ... */ }},
 		{Separator: true},
-		{Title: "More", Items: []kite.MenuItem{{Title: "Sub", OnClick: func() { /* ... */ }}}},
+		{Title: "More", Items: []app.MenuItem{{Title: "Sub", OnClick: func() { /* ... */ }}}},
 	}},
 )
 ```
@@ -119,7 +119,7 @@ err = a.SetMenu(
 标准编辑命令使用 `ui.MenuAction` 预设，无需手写焦点查找；它们会自动路由到当前焦点窗口中的文本输入框，同样支持右键菜单：
 
 ```go
-a.SetMenu(kite.Menu{Title: "Edit", Items: []kite.MenuItem{
+a.SetMenu(app.Menu{Title: "Edit", Items: []app.MenuItem{
 	{Title: "Undo", Shortcut: "z", Action: ui.MenuActionUndo},
 	{Title: "Redo", Shortcut: "z", Modifiers: ui.ModCmd | ui.ModShift, Action: ui.MenuActionRedo},
 	{Separator: true},
@@ -135,7 +135,7 @@ ui.Column().ContextMenu(
 )
 ```
 
-节点右键菜单直接挂在任意 `ui.Node` 上，弹出原生 AppKit `NSMenu`（参数类型 `ui.MenuItem` 与 `kite.MenuItem` 相同）：
+节点右键菜单直接挂在任意 `ui.Node` 上，弹出原生 AppKit `NSMenu`（参数类型 `ui.MenuItem` 与 `app.MenuItem` 相同）：
 
 ```go
 ui.Column().Padding(8).ContextMenu(
@@ -239,7 +239,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 - `-universal` 用 `lipo -create` 合并 arm64+x86_64 并在签名前执行 `lipo <bin> -verify_arch` 双架构校验；签名后验证升级为 `codesign --verify --deep --strict`。
 - `LSMinimumSystemVersion` 从 v0.7 的“默认不写入”改为默认写入 `12.0`，传入低于 `12.0` 的值在预检直接拒绝（`Options` 新增字段追加在末尾，按位置构造字面量需改用字段名）。
 - `.icns` 图标除扩展名外还会校验 `icns` magic/长度并经 `iconutil` 实转验证；`-hardened-runtime` 与 `-timestamp` 是三态开关（`auto` 默认规则：hardened runtime 仅 Developer ID Application 身份开启，timestamp 仅非空非 `-` 身份开启，可用 `=true`/`=false` 覆盖）。
-- `-info-plist` 支持类型化合并自定义键（核心受保护键与显式参数优先，其余键保留），另有 `-lsui-element`、`-document-types`（JSON 内联或文件）和 `-ldflags` 透传；根包 `Version` 变量（`var Version = ""`）与 `ResolveVersion()` 支持 `-ldflags "-X github.com/amuluze/kite.Version=..."` 注入与 BuildInfo/`dev` 回退。
+- `-info-plist` 支持类型化合并自定义键（核心受保护键与显式参数优先，其余键保留），另有 `-lsui-element`、`-document-types`（JSON 内联或文件）和 `-ldflags` 透传；`app` 包导出变量 `Version`（`var Version = ""`）与 `ResolveVersion()` 支持 `-ldflags "-X github.com/amuluze/kite/app.Version=..."` 注入与 BuildInfo/`dev` 回退（当前 `main` 起壳层包由根包迁至 `app`，`v1.4.0` tag 仍为根包导入，见文档站稳定性迁移说明）。
 - 严格原子替换：staging 构建验签通过后先把旧 `.app` `Rename` 到同级备份目录再 `Rename` 新包，发布失败立即回滚旧包（回滚再失败则保留备份并在错误中给出路径），不会覆盖没有 `Contents/Info.plist` 标记的目录或符号链接。DMG 生成只创建固定指向 `/Applications` 的符号链接并原子替换已存在的普通 `.dmg` 文件。
 - `.github/workflows/release.yml` 提供 tag 祖先/CI/README（可用 `README_VERSION_CHECK=0` 关闭）preflight 与 `workflow_dispatch` 无证书 dry-run。tag push 在 preflight 通过后总会跑真实 ad-hoc universal2 `dry-run`；仅当仓库 Variable `KITE_SIGNED_RELEASE=true` 时才进入绑定 GitHub Environment `release` 的 `build-signed` 签名公证发布。同名 Release 不存在时由流水线 `gh release create`；已存在但没有任何资产（纯源码 Release）时用无 `--clobber` 的 `gh release upload` 首次上传资产且不改动既有 Release Notes；已有任意资产则拒绝覆盖。产物名前缀 `APP_SLUG` 与包路径 `APP_PACKAGE` 等通过 job `env` 配置，appcast 下载地址指向当前应用仓库自身。
 
@@ -249,7 +249,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 
 ```text
 应用 main
-  ├─ kite（应用 / 窗口 / 配置）
+  ├─ app（github.com/amuluze/kite/app：应用 / 窗口 / 菜单 / 对话框 / 通知壳层）
   ├─ ui（与平台无关）
   │   ├─ reactive: Signal / Memo / Effect / Bind / Batch
   │   ├─ element + widgets + style + theme
@@ -300,9 +300,7 @@ npm run preview      # http://localhost:4321
 
 ```text
 .
-├── kite.go / app_darwin.go / app_other.go   根包入口：Config、App、Run 与平台装配
-├── window_types.go / menu.go / dialog.go    根包窗口、菜单、对话框/Sheet/通知/状态栏等其余 API（含 *_darwin.go 实现）
-├── version.go                               根包 Version 变量与 ResolveVersion()
+├── app/                                     公开桌面壳层包（package app，导入 github.com/amuluze/kite/app）：App/Window/Config/Menu/Dialog/Notify/StatusItem/Version；内部按跨平台类型与 _darwin/桩分文件，根目录不存放 .go 源文件
 ├── go.mod                                   module github.com/amuluze/kite（唯一直接依赖 purego，Go 1.25+）
 ├── ui/                                      核心公开跨平台 UI 包（信号、基础组件、Sheet/Drawer、弹层、布局、场景、引擎、Tester）
 │   ├── display/                             可选展示/排版组件包（Label/Card/Badge/Tag/Item/...）
@@ -319,12 +317,11 @@ npm run preview      # http://localhost:4321
 │   └── code/                                可选代码展示/编辑包（CodeDiff/CodeMerge/CodeEditor，无语法高亮）
 ├── update/                                  公开自动更新包（Ed25519 appcast、验签下载、helper 原子切换与回滚、UpdatePrompt）
 │   └── internal/testapp/                    updater 进程级测试夹具可执行程序（仅测试构建）
-├── internal/                                私有包：顶层为产品实现，tools/ 为开发辅助工具
+├── internal/                                私有包：顶层只放库包（非 package main），所有内部 CLI 工具统一收在 tools/
 │   ├── macos/                               AppKit/CoreGraphics/CoreText 原生后端（purego，无 cgo，含 ax.go）
-│   ├── bundle/                              打包分发实现（.app、universal2、签名硬化、DMG、公证、原子替换）
-│   ├── iconc/                               构建期 SVG 子集到 ui.Path 的纯 Go 编译器（供 kite icon 调用）
-│   ├── updatetool/                          更新签名工具（keygen / selftest / manifest）
-│   └── tools/                               辅助工具（apidump、docblockwrap、gen_grapheme、perfprobe、soakprobe）
+│   ├── bundle/                              打包分发实现库（.app、universal2、签名硬化、DMG、公证、原子替换）
+│   ├── iconc/                               构建期 SVG 子集到 ui.Path 的编译库（供 kite icon 调用）
+│   └── tools/                               内部可执行工具：updatetool、apidump、docblockwrap、gen_grapheme、perfprobe、soakprobe
 ├── cmd/kite/                                纯 Go CLI 入口（kite build / dmg / notarize / icon / __flags-json）
 ├── examples/
 │   ├── counter/                             入门参考应用（计数器/文本框/勾选/滑块/Show；只依赖核心 ui）

@@ -63,8 +63,8 @@ func TestImportBoundary(t *testing.T) {
 }
 
 func isAllowedRepoLensImport(p string) bool {
-	if strings.HasPrefix(p, "github.com/amuluze/kite") {
-		return p == "github.com/amuluze/kite" ||
+	if strings.HasPrefix(p, "github.com/amuluze/kite/") {
+		return p == "github.com/amuluze/kite/app" ||
 			p == "github.com/amuluze/kite/ui" ||
 			p == "github.com/amuluze/kite/update" ||
 			strings.HasPrefix(p, "github.com/amuluze/kite/ui/") ||

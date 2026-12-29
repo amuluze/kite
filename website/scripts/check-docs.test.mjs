@@ -45,7 +45,7 @@ type Span struct {
 }
 `;
 
-const GO_DOC_ROOT = `package kite // import "github.com/amuluze/kite"
+const GO_DOC_ROOT = `package app // import "github.com/amuluze/kite/app"
 
 type Config struct {
 	Title string
@@ -76,7 +76,7 @@ function fixturePackagingText(specs = FIXTURE_FLAG_SPECS) {
 const FIXTURE_INVENTORY = {
   packages: [
     {
-      import_path: 'github.com/amuluze/kite',
+      import_path: 'github.com/amuluze/kite/app',
       types: [
         {
           name: 'Config',
@@ -152,7 +152,7 @@ function makeFixture(overrides = {}) {
     root,
     website,
     cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
-    runGoDoc: (pkg) => (pkg === 'github.com/amuluze/kite' ? GO_DOC_ROOT : GO_DOC_UI),
+    runGoDoc: (pkg) => (pkg === 'github.com/amuluze/kite/app' ? GO_DOC_ROOT : GO_DOC_UI),
     runFlagSpecs: () => JSON.stringify(FIXTURE_FLAG_SPECS),
     runInventory: () => FIXTURE_INVENTORY,
   };
@@ -287,7 +287,7 @@ test('runDocChecks G5 rejects uncovered symbol injected via inventory or removed
       runFlagSpecs: fx.runFlagSpecs,
       runInventory: fx.runInventory,
     });
-    assert.ok(errors.some((e) => e.includes('kite.Config')));
+    assert.ok(errors.some((e) => e.includes('app.Config')));
     assert.ok(stats.missingSymbols >= 1);
   } finally {
     fx.cleanup();

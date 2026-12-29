@@ -354,21 +354,21 @@ ui.PrimaryButton("Save").OnClick(func() {
 
 v0.7 起，`NewApp()` 会默认安装标准主菜单 `DefaultMainMenu()`（App 菜单含 About、Hide/Hide Others/Show All、Quit；Edit 菜单含 Undo/Redo/Cut/Copy/Paste/Select All 与快捷键；Window 菜单含 Minimize、Zoom、Close、Bring All to Front）。用 `SetMenu(...)` 整体替换、`SetDefaultMenu(false)` 关闭标准菜单或 `SetDefaultMenu(true)` 恢复标准菜单；`Config.DefaultMenu`（`*bool`）可为 `NewWindow` 对应的应用指定覆盖。
 
-菜单类型来自根包 `kite`，修饰键常量来自 `ui`：
+菜单类型来自壳层包 `app`（`github.com/amuluze/kite/app`），修饰键常量来自 `ui`：
 
 ```go
 toggleBold := func() {}
 shareMail := func() {}
 
-a := kite.NewApp()
+a := app.NewApp()
 err := a.SetMenu(
-	kite.Menu{Title: "Kite", Items: []kite.MenuItem{
+	app.Menu{Title: "Kite", Items: []app.MenuItem{
 		{Title: "Quit", Shortcut: "q", OnClick: a.Quit},
 	}},
-	kite.Menu{Title: "Edit", Items: []kite.MenuItem{
+	app.Menu{Title: "Edit", Items: []app.MenuItem{
 		{Title: "Bold", Shortcut: "b", Modifiers: ui.ModCmd, Checked: true, OnClick: toggleBold},
 		{Separator: true},
-		{Title: "Share", Items: []kite.MenuItem{
+		{Title: "Share", Items: []app.MenuItem{
 			{Title: "Mail", OnClick: shareMail},
 		}},
 	}},
@@ -384,8 +384,8 @@ err := a.SetMenu(
 ```go
 // 原地勾选/禁用切换示例（不重建菜单栏）：
 toggleGrid := func() {}
-a := kite.NewApp()
-_ = a.SetMenu(kite.Menu{Title: "View", Items: []kite.MenuItem{
+a := app.NewApp()
+_ = a.SetMenu(app.Menu{Title: "View", Items: []app.MenuItem{
 	{Title: "Show Grid", Key: "view.grid", Checked: true, OnClick: toggleGrid},
 }})
 gridMenuItem := a.MenuHandle("view.grid")
@@ -398,7 +398,7 @@ gridMenuItem.SetDisabled(true) // 原地禁用且不被 auto-validation 覆盖
 
 ### 节点右键上下文菜单
 
-`Node.ContextMenu` 在任意组件（容器、按钮、行、卡片、文本控件均可）上声明原生右键菜单，条目类型为 `ui.MenuItem`（根包 `kite.MenuItem` 是它的类型别名，因此与 `App.SetMenu` 共用同一结构）：
+`Node.ContextMenu` 在任意组件（容器、按钮、行、卡片、文本控件均可）上声明原生右键菜单，条目类型为 `ui.MenuItem`（`app` 包的 `app.MenuItem` 是它的类型别名，因此与 `App.SetMenu` 共用同一结构）：
 
 ```go
 selected := ui.NewSignal(0)
@@ -429,12 +429,12 @@ ui.Column().Gap(6).Children(func() {
 `Window.Alert` 通过 AppKit 原生 `NSAlert` 显示提示、警告或严重错误对话框。必须在主线程调用；在按钮 `OnClick`、菜单项 `OnClick` 或键盘回调里直接调用即可。它在 AppKit 的模态事件循环中阻塞到窗口关闭，返回所选按钮在 `opts.Buttons` 中的下标（`0` 是第一个按钮），取消或未选按钮关闭会话返回 `-1`；窗口已关闭、不可用或在非主线程调用时返回 `err != nil`。
 
 ```go
-w := (*kite.Window)(nil)
+w := (*app.Window)(nil)
 
-idx, err := w.Alert(kite.AlertOptions{
+idx, err := w.Alert(app.AlertOptions{
 	Title:   "保存更改？",
 	Message: "关闭前是否保存对文档的修改？",
-	Style:   kite.AlertWarning,
+	Style:   app.AlertWarning,
 	Buttons: []string{"保存", "取消"},
 })
 if err == nil && idx == 0 {
@@ -451,10 +451,10 @@ if err == nil && idx == 0 {
 `Window.OpenFile` 与 `Window.SaveFile` 分别在主线程以 `runModal` 运行原生 `NSOpenPanel` 和 `NSSavePanel`，返回选中项的绝对文件路径。与 `Window.Alert` 一样，直接在主线程的按钮 `OnClick`、菜单项 `OnClick` 中同步调用即可，模态期间 AppKit 自己驱动事件循环：
 
 ```go
-win := (*kite.Window)(nil)
+win := (*app.Window)(nil)
 
 ui.Button("导入图片…").OnClick(func() {
-    paths, err := win.OpenFile(kite.FileDialogOptions{
+    paths, err := win.OpenFile(app.FileDialogOptions{
         Title:         "选择图片",
         Prompt:        "导入",
         Extensions:    []string{"png", ".jpg", "jpeg"},
@@ -489,9 +489,9 @@ ui.Button("导入图片…").OnClick(func() {
 
 ```go
 // 在按钮点击回调中非阻塞弹出确认 Sheet：
-w := (*kite.Window)(nil)
+w := (*app.Window)(nil)
 statusSig := ui.NewSignal("")
-ch, err := w.AlertSheet(kite.AlertOptions{Title: "Delete item?", Buttons: []string{"Delete", "Cancel"}})
+ch, err := w.AlertSheet(app.AlertOptions{Title: "Delete item?", Buttons: []string{"Delete", "Cancel"}})
 if err == nil {
 	go func() {
 		idx := <-ch // 外层事件回调立即返回，不嵌套 runModal
@@ -502,17 +502,17 @@ if err == nil {
 	}()
 }
 ```
-（`w` 为 `*kite.Window`；后台 goroutine 不直接改 UI 状态，用 `w.Engine().Post` 投递回主线程。）
+（`w` 为 `*app.Window`；后台 goroutine 不直接改 UI 状态，用 `w.Engine().Post` 投递回主线程。）
 
 - **自定义内容表单弹窗 `Window.ShowFormModal(opts)`**：在子窗口中运行独立的 `ui.Engine` 子树，以 window-modal sheet 形式非阻塞呈现。弹窗内部包含 `opts.View` 构建的自定义表单控件，以及底部 Cancel / Confirm 按钮行；主题、CoreText 文本度量与系统剪贴板与父窗口共享。
   - 键盘规则：弹窗挂载时外层容器先获得焦点以接住键盘冒泡；`Escape` 始终以 `confirmed=false` 取消；`Enter`（未按 Shift）触发默认确认 `confirmed=true`；`Shift+Enter` 留给多行输入换行。Cancel/Confirm 按钮点击效果相同。
   - 关闭与清理：`OnClose(confirmed)` 恰好调用一次，`Done()` 缓冲通道收到同一个 bool 后关闭。子窗口关闭时自动调用子 `Engine.Close()`，沿 v0.1 `owner` 树统一释放弹窗内部的 `Signal` 订阅、`Effect` 与清理回调，不复制第二套生命周期。也可通过 `handle.Engine()` 拿子引擎在测试中驱动输入或焦点（macOS 原生窗口内 `KiteView` 的 IME `firstRectForCharacterRange` 候选窗定位同样生效）。
 
 ```go
-w := (*kite.Window)(nil)
+w := (*app.Window)(nil)
 titleSig := ui.NewSignal("")
 name := ui.NewSignal("")
-h, err := w.ShowFormModal(kite.FormModalOptions{
+h, err := w.ShowFormModal(app.FormModalOptions{
 	Title:        "Rename",
 	ConfirmLabel: "Save",
 	CancelLabel:  "Cancel",
@@ -535,9 +535,9 @@ _ = h // 也可通过 <-h.Done() 接收结果，或 h.Close() 以取消关闭
 
 - `App.NewStatusItem(opts)` 在 macOS 系统状态栏创建 `NSStatusItem`（须主线程）：`opts.Title` 显示文本（或 `opts.SymbolName` 指定 SF Symbol 图标，`Tooltip` 悬浮提示），`opts.Menus` 生成点击时弹出的原生 `NSMenu`（与主菜单共用 `MenuItem` 回调、`MenuAction`、`Checked`/`Disabled` 和快捷键机制）。`StatusItem.SetTitle` 改标题、`SetMenu` 原地替换菜单并清理旧 tag；`Close()` 幂等移除状态项并释放所有原生菜单回调 tag 与对象引用。核心不提供跨平台托盘抽象，也未在 v0.7 引入 `NSPopover` 内嵌引擎（先用原生菜单）。
 - 本地通知使用 `UNUserNotificationCenter`（系统 UserNotifications 框架）：
-  - **环境边界（重要）**：`UNUserNotificationCenter` 要求进程运行在带 `CFBundleIdentifier` 的 `.app` bundle 中。直接在未打包二进制（`go run`、`go test` 裸可执行文件）里访问 `currentNotificationCenter` 会触发系统异常。Kite 所有通知入口都先做环境守卫检查（`bundleIdentifier` 非空 + `bundlePath` 以 `.app` 结尾 + 框架与类可用），任一不满足立即返回匹配 `errors.Is(err, kite.ErrNotificationsUnavailable)` 的错误，绝不触碰 `UNUserNotificationCenter`，不会抛异常或弹窗。
+  - **环境边界（重要）**：`UNUserNotificationCenter` 要求进程运行在带 `CFBundleIdentifier` 的 `.app` bundle 中。直接在未打包二进制（`go run`、`go test` 裸可执行文件）里访问 `currentNotificationCenter` 会触发系统异常。Kite 所有通知入口都先做环境守卫检查（`bundleIdentifier` 非空 + `bundlePath` 以 `.app` 结尾 + 框架与类可用），任一不满足立即返回匹配 `errors.Is(err, app.ErrNotificationsUnavailable)` 的错误，绝不触碰 `UNUserNotificationCenter`，不会抛异常或弹窗。
   - `App.NotificationAuthorizationStatus()` 异步查询当前授权状态，`App.RequestNotificationAuthorization()` 异步请求 Alert+Sound 权限，两者都返回缓冲通道并投递一个 `NotificationAuthResult`（含 `Status NotificationAuthStatus` 与 `Err`）后关闭。
-  - `App.Notify(kite.NotifyOptions{Title, Subtitle, Body})` 在已授权且打包环境就绪时提交本地通知请求并返回 `error`。发送真实可见通知需先用 `kite build` 打包为 `.app` 并确保用户授予通知权限；未打包环境只走错误返回分支，不会弹出测试通知。全局快捷键（Carbon EventHotKey）不属于 v0.7 范围。
+  - `App.Notify(app.NotifyOptions{Title, Subtitle, Body})` 在已授权且打包环境就绪时提交本地通知请求并返回 `error`。发送真实可见通知需先用 `kite build` 打包为 `.app` 并确保用户授予通知权限；未打包环境只走错误返回分支，不会弹出测试通知。全局快捷键（Carbon EventHotKey）不属于 v0.7 范围。
 
 ## 常见陷阱
 

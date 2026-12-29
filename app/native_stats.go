@@ -1,4 +1,4 @@
-package kite
+package app
 
 // ResourceStats is a read-only snapshot of macOS native registries and caches
 // (open windows, native window registry entries, menu item tag entries and

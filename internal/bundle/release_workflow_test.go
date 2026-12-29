@@ -237,7 +237,7 @@ func TestReleaseSignedStepScriptTrapAndSecretSafety(t *testing.T) {
 		t.Fatalf("building real kite CLI failed: %v\n%s", err, out)
 	}
 	realUpdatetool := filepath.Join(realKiteDir, "updatetool-real")
-	utBuild := exec.Command("go", "build", "-o", realUpdatetool, "./internal/updatetool")
+	utBuild := exec.Command("go", "build", "-o", realUpdatetool, "./internal/tools/updatetool")
 	utBuild.Dir = root
 	utBuild.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := utBuild.CombinedOutput(); err != nil {
@@ -273,7 +273,7 @@ if [ "$last" = "./cmd/kite" ]; then
   chmod 755 "$out"
   exit 0
 fi
-if [ "$last" = "./internal/updatetool" ]; then
+if [ "$last" = "./internal/tools/updatetool" ]; then
   cp "$KITE_UPTOOL_REAL_BIN" "$out"
   chmod 755 "$out"
   exit 0

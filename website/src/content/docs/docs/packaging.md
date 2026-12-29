@@ -27,7 +27,7 @@ kite build -universal \
   -sign "Developer ID Application: Your Org (TEAMID)" \
   -entitlements ./entitlements.plist \
   -info-plist ./custom-info.plist \
-  -ldflags "-X github.com/amuluze/kite.Version=1.2.3" \
+  -ldflags "-X github.com/amuluze/kite/app.Version=1.2.3" \
   -o dist/MyApp.app ./examples/counter
 ```
 
@@ -73,13 +73,13 @@ kite build -universal \
 
 ### 应用版本注入与解析
 
-根包导出可链接期覆盖变量 `Version`（`var Version = ""`）与 `func ResolveVersion() string`。解析优先级为：
+`app` 包导出可链接期覆盖变量 `Version`（`var Version = ""`）与 `func ResolveVersion() string`。解析优先级为：
 
-1. `Version` 非空：返回 `strings.TrimSpace(Version)`（通过 `-ldflags "-X github.com/amuluze/kite.Version=1.2.3"` 或 `-ldflags` 同时传 `-X main.version=...` 注入）。
+1. `Version` 非空：返回 `strings.TrimSpace(Version)`（通过 `-ldflags "-X github.com/amuluze/kite/app.Version=1.2.3"` 或 `-ldflags` 同时传 `-X main.version=...` 注入）。
 2. `Version` 为空时读取 `debug.ReadBuildInfo().Main.Version`：非空且非 `(devel)` 时返回该 Go module 版本（`go install module@tag` 构建时有效）。
 3. 其余情况（本地 `go run`/`go build` 开发构建）返回 `"dev"`。
 
-`kite build -ldflags` 不替你自动注入 `kite.Version`，由调用方显式指定以避免覆盖用户自己的 `-X main.version=...` 约定。
+`kite build -ldflags` 不替你自动注入 `app.Version`，由调用方显式指定以避免覆盖用户自己的 `-X main.version=...` 约定。
 
 ## `kite dmg`：生成 DMG
 
@@ -188,7 +188,7 @@ Go `flag` 解析器同时接受单横线 `-key` 与双横线 `--key` 两种写�
 - 无 Apple 证书时，`.github/workflows/release.yml` 的安全性由 `internal/bundle/release_workflow_test.go` 在常规 `ci.yml` 的 `go test ./...` 中守护：测试静态断言权限与 secrets 隔离、无 `--clobber`/`--password`，并提取上述实际 bash 步骤脚本在伪工具环境中实跑，覆盖成功与注入失败时临时 keychain 和 `.p12` 都被清理、输出不含秘密内容、appcast 产物 URL/大小/SHA-256 与下游 `APP_SLUG` 和仓库归属一致，以及 preflight/publish 在 Release 不存在、0 资产源码 Release、已有资产 Release 三种状态下的分支与拒绝覆盖行为；`dry-run` 步骤脚本也在临时目录下以伪 `go`/`lipo` 等工具实跑核对参数派生与可执行文件查找。
 - 手动 dry-run 触发方式（需已登录有权限的 `gh` 并获授权）：`gh workflow run release.yml --ref main -f dry_run=true`。正式分发 tag 需先确认 `main` 对应提交 CI 全绿（开启 README 检查时 `README.md` 版本已对齐）。
 
-`build-signed` 还会把 stapled 后的 `.app` 打成 `<APP_SLUG>-<VERSION>-universal2.zip`（纯 Go `update` 包的下载安装包格式），并在 `$WORK_DIR` 内用 `internal/updatetool` 对 Ed25519 更新密钥做配对自测（`UPDATE_ED25519_PRIVATE_KEY` / `UPDATE_ED25519_PUBLIC_KEY` 两个 Environment secret，均为 base64 编码原始密钥字节；同样先检查非空、只经 `env:` 与 `0600` 文件传递、签名后立即删除文件并受 `trap` 清理保护），生成 `appcast.json` 并计入 `SHA256SUMS`，最后经 `gh release create`（新建 Release）或 `gh release upload`（0 资产既有源码 Release 首次上传）发布。应用侧接入见 [自动更新](/docs/updating/)。
+`build-signed` 还会把 stapled 后的 `.app` 打成 `<APP_SLUG>-<VERSION>-universal2.zip`（纯 Go `update` 包的下载安装包格式），并在 `$WORK_DIR` 内用 `internal/tools/updatetool` 对 Ed25519 更新密钥做配对自测（`UPDATE_ED25519_PRIVATE_KEY` / `UPDATE_ED25519_PUBLIC_KEY` 两个 Environment secret，均为 base64 编码原始密钥字节；同样先检查非空、只经 `env:` 与 `0600` 文件传递、签名后立即删除文件并受 `trap` 清理保护），生成 `appcast.json` 并计入 `SHA256SUMS`，最后经 `gh release create`（新建 Release）或 `gh release upload`（0 资产既有源码 Release 首次上传）发布。应用侧接入见 [自动更新](/docs/updating/)。
 
 ### 下游应用仓库复用 `release.yml` 的约定
 
@@ -231,16 +231,16 @@ security find-identity -v -p codesigning | grep -F "$IDENTITY"
 xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null   # 先确认 profile 可调用公证 API
 
 # 1. 构建两版 TeamID 与 BundleID 完全相同的签名 universal2 应用：旧版 0.9.9（内置演练公钥与 AppcastURL）与新版 0.9.10
-#    应用代码通过 update.Config{PublicKey, AppcastURL: "https://github.com/<owner>/<rehearsal-repo>/releases/download/<tag>/appcast.json", CurrentVersion: kite.Version, ...}
+#    应用代码通过 update.Config{PublicKey, AppcastURL: "https://github.com/<owner>/<rehearsal-repo>/releases/download/<tag>/appcast.json", CurrentVersion: app.Version, ...}
 #    主动 Check/Download/InstallAndRelaunch（演练 app 内将 main.embeddedPubHex 解码为 ed25519.PublicKey 传入 PublicKey）；
 #    kite build 的 -hardened-runtime 与 -timestamp 对 Developer ID 默认为 auto 开启。
-go run ./internal/updatetool keygen -key-out upd.key -pub-out upd.pub   # 一次性演练密钥对（私钥保持 0600）
-go run ./internal/updatetool selftest -private upd.key -public upd.pub
+go run ./internal/tools/updatetool keygen -key-out upd.key -pub-out upd.pub   # 一次性演练密钥对（私钥保持 0600）
+go run ./internal/tools/updatetool selftest -private upd.key -public upd.pub
 PUB_HEX=$(xxd -p -c 64 upd.pub)
 for VER in 0.9.9 0.9.10; do
   go run ./cmd/kite build -universal -sign "$IDENTITY" -hardened-runtime -timestamp \
     -id com.example.update-rehearsal -name UpdateRehearsal -version "$VER" \
-    -ldflags "-X github.com/amuluze/kite.Version=${VER} -X main.embeddedPubHex=${PUB_HEX}" \
+    -ldflags "-X github.com/amuluze/kite/app.Version=${VER} -X main.embeddedPubHex=${PUB_HEX}" \
     -o "dist/${VER}/UpdateRehearsal.app" ./apps/repolens   # 换成实际消费 update 的演练 app 包路径
   go run ./cmd/kite dmg -sign "$IDENTITY" -o "dist/UpdateRehearsal-${VER}.dmg" "dist/${VER}/UpdateRehearsal.app"
   go run ./cmd/kite notarize -keychain-profile "$PROFILE" -timeout 30m "dist/UpdateRehearsal-${VER}.dmg"
@@ -252,7 +252,7 @@ done
 # 2. 生成 zip（保留 codesign 元数据的 ditto zip）并用 Ed25519 生成 appcast.json（HTTPS URL 必须与演练 Release 资产地址一致）
 mkdir -p dist/zip
 ditto -c -k --keepParent "dist/0.9.10/UpdateRehearsal.app" "dist/zip/UpdateRehearsal-0.9.10.app.zip"
-go run ./internal/updatetool manifest -version 0.9.10 -min-os 12.0 \
+go run ./internal/tools/updatetool manifest -version 0.9.10 -min-os 12.0 \
   -notes-url "https://github.com/<owner>/<rehearsal-repo>/releases/tag/v0.9.10-rehearsal" \
   -key-id rehearsal-key -private upd.key \
   -artifact "darwin:universal2:dist/zip/UpdateRehearsal-0.9.10.app.zip:https://github.com/<owner>/<rehearsal-repo>/releases/download/v0.9.10-rehearsal/UpdateRehearsal-0.9.10.app.zip" \

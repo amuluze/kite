@@ -11,7 +11,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/app"
 	"github.com/amuluze/kite/apps/repolens/internal/appui"
 	"github.com/amuluze/kite/apps/repolens/internal/prefs"
 )
@@ -29,13 +29,13 @@ type runtimeOptions struct {
 // menu bar, optional status item and persisted window frame. All methods that
 // touch kite windows or menus must run on the main thread.
 type appRuntime struct {
-	a     *kite.App
+	a     *app.App
 	model *appui.Model
 	opts  runtimeOptions
 
-	mainWin     *kite.Window
-	settingsWin *kite.Window
-	statusItem  *kite.StatusItem
+	mainWin     *app.Window
+	settingsWin *app.Window
+	statusItem  *app.StatusItem
 	framePath   string
 
 	recentSig       string
@@ -45,29 +45,29 @@ type appRuntime struct {
 	closed          bool
 }
 
-func themeModeFromString(mode string) kite.ThemeMode {
+func themeModeFromString(mode string) app.ThemeMode {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case "light":
-		return kite.ThemeLight
+		return app.ThemeLight
 	case "dark":
-		return kite.ThemeDark
+		return app.ThemeDark
 	default:
-		return kite.ThemeSystem
+		return app.ThemeSystem
 	}
 }
 
-func themeModeString(mode kite.ThemeMode) string {
+func themeModeString(mode app.ThemeMode) string {
 	switch mode {
-	case kite.ThemeLight:
+	case app.ThemeLight:
 		return "light"
-	case kite.ThemeDark:
+	case app.ThemeDark:
 		return "dark"
 	default:
 		return "system"
 	}
 }
 
-func newAppRuntime(a *kite.App, opts runtimeOptions) (*appRuntime, error) {
+func newAppRuntime(a *app.App, opts runtimeOptions) (*appRuntime, error) {
 	if a == nil {
 		return nil, fmt.Errorf("repolens: nil kite app")
 	}
@@ -126,7 +126,7 @@ func newAppRuntime(a *kite.App, opts runtimeOptions) (*appRuntime, error) {
 	}
 
 	if opts.EnableStatusItem {
-		si, err := a.NewStatusItem(kite.StatusItemOptions{
+		si, err := a.NewStatusItem(app.StatusItemOptions{
 			Title:   appui.AppName,
 			Tooltip: "RepoLens 仓库工作台",
 			Menus:   r.buildStatusMenus(),
@@ -142,10 +142,10 @@ func newAppRuntime(a *kite.App, opts runtimeOptions) (*appRuntime, error) {
 	return r, nil
 }
 
-// newMainWindowConfig builds kite.Config for the primary RepoLens window.
-func (r *appRuntime) newMainWindowConfig() kite.Config {
+// newMainWindowConfig builds app.Config for the primary RepoLens window.
+func (r *appRuntime) newMainWindowConfig() app.Config {
 	keepAlive := false
-	return kite.Config{
+	return app.Config{
 		Title:                          r.currentWindowTitle(),
 		Width:                          appui.DefaultWindowWidth,
 		Height:                         appui.DefaultWindowHeight,
@@ -172,13 +172,13 @@ func (r *appRuntime) newMainWindowConfig() kite.Config {
 
 // createMainWindow creates a new main window bound to the existing model. It
 // must only be called when r.mainWin is nil (or being replaced after close).
-func (r *appRuntime) createMainWindow() (*kite.Window, error) {
+func (r *appRuntime) createMainWindow() (*app.Window, error) {
 	if r.mainWin != nil {
 		return r.mainWin, nil
 	}
 	cfg := r.newMainWindowConfig()
 
-	var win *kite.Window
+	var win *app.Window
 	cfg.OnShouldClose = func() bool {
 		if win != nil {
 			if err := win.SaveWindowFrame(r.framePath); err != nil {
@@ -221,7 +221,7 @@ func (r *appRuntime) createMainWindow() (*kite.Window, error) {
 
 // ensureMainWindow returns a visible, focused main window, creating one if the
 // user closed the previous window while RepoLens stayed alive in the menu bar.
-func (r *appRuntime) ensureMainWindow() *kite.Window {
+func (r *appRuntime) ensureMainWindow() *app.Window {
 	if r.closed {
 		return nil
 	}
@@ -260,7 +260,7 @@ func (r *appRuntime) openDirectoryDialog() (string, bool) {
 	if w == nil {
 		return "", false
 	}
-	paths, err := w.OpenFile(kite.FileDialogOptions{
+	paths, err := w.OpenFile(app.FileDialogOptions{
 		Title:            "打开 Git 仓库",
 		Message:          "选择本地 Git 仓库目录",
 		Prompt:           "打开",
@@ -298,8 +298,8 @@ func (r *appRuntime) openSettingsWindow() {
 		return
 	}
 	keepAlive := false
-	var sw *kite.Window
-	cfg := kite.Config{
+	var sw *app.Window
+	cfg := app.Config{
 		Title:                          "设置 — RepoLens",
 		Width:                          620,
 		Height:                         680,

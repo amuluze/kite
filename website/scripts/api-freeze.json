@@ -3,6 +3,590 @@
   "note": "Kite v1.x public API freeze baseline (non-Experimental only). Record intentional minor additions here; removals or signature changes are breaking.",
   "symbols": [
     {
+      "key": "github.com/amuluze/kite/app|field|AlertOptions.Buttons",
+      "signature": "Buttons[]string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|AlertOptions.Message",
+      "signature": "Message string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|AlertOptions.Style",
+      "signature": "Style AlertStyle"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|AlertOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.Background",
+      "signature": "Background ui.Color"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.Center",
+      "signature": "Center bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.DefaultMenu",
+      "signature": "DefaultMenu *bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.DisableAutomaticWindowTabbing",
+      "signature": "DisableAutomaticWindowTabbing *bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.Floating",
+      "signature": "Floating bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.Height",
+      "signature": "Height int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.MinHeight",
+      "signature": "MinHeight int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.MinWidth",
+      "signature": "MinWidth int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.OnClosed",
+      "signature": "OnClosed func()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.OnLastWindowClosed",
+      "signature": "OnLastWindowClosed func()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.OnMagnify",
+      "signature": "OnMagnify func(x,y,magnification float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.OnReopen",
+      "signature": "OnReopen func()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.OnShouldClose",
+      "signature": "OnShouldClose func()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.OnSwipe",
+      "signature": "OnSwipe func(dir SwipeDirection)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.Position",
+      "signature": "Position *Point"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.Resizable",
+      "signature": "Resizable bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.TerminateAfterLastWindowClosed",
+      "signature": "TerminateAfterLastWindowClosed *bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.ThemeMode",
+      "signature": "ThemeMode ThemeMode"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.TitleBarStyle",
+      "signature": "TitleBarStyle TitleBarStyle"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Config.Width",
+      "signature": "Width int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileDialogOptions.AllowDirectories",
+      "signature": "AllowDirectories bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileDialogOptions.AllowMultiple",
+      "signature": "AllowMultiple bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileDialogOptions.CanCreateDirectories",
+      "signature": "CanCreateDirectories bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileDialogOptions.Directory",
+      "signature": "Directory string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileDialogOptions.Extensions",
+      "signature": "Extensions[]string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileDialogOptions.FileName",
+      "signature": "FileName string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileDialogOptions.Message",
+      "signature": "Message string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileDialogOptions.Prompt",
+      "signature": "Prompt string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileDialogOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileSheetResult.Err",
+      "signature": "Err error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileSheetResult.Path",
+      "signature": "Path string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FileSheetResult.Paths",
+      "signature": "Paths[]string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FormModalOptions.CancelLabel",
+      "signature": "CancelLabel string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FormModalOptions.ConfirmLabel",
+      "signature": "ConfirmLabel string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FormModalOptions.Height",
+      "signature": "Height int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FormModalOptions.OnClose",
+      "signature": "OnClose func(confirmed bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FormModalOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FormModalOptions.View",
+      "signature": "View func()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|FormModalOptions.Width",
+      "signature": "Width int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Menu.Items",
+      "signature": "Items[]MenuItem"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Menu.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|NotificationAuthResult.Err",
+      "signature": "Err error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|NotificationAuthResult.Status",
+      "signature": "Status NotificationAuthStatus"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|NotifyOptions.Body",
+      "signature": "Body string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|NotifyOptions.Subtitle",
+      "signature": "Subtitle string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|NotifyOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Point.X",
+      "signature": "X int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|Point.Y",
+      "signature": "Y int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|ResourceStats.CachedImages",
+      "signature": "CachedImages int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|ResourceStats.MenuItemTags",
+      "signature": "MenuItemTags int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|ResourceStats.OpenWindows",
+      "signature": "OpenWindows int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|ResourceStats.WindowRegistry",
+      "signature": "WindowRegistry int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|StatusItemOptions.Menus",
+      "signature": "Menus[]Menu"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|StatusItemOptions.SymbolName",
+      "signature": "SymbolName string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|StatusItemOptions.Title",
+      "signature": "Title string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|field|StatusItemOptions.Tooltip",
+      "signature": "Tooltip string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|func|DefaultMainMenu",
+      "signature": "func DefaultMainMenu()[]Menu"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|func|NativeResourceStats",
+      "signature": "func NativeResourceStats()ResourceStats"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|func|NewApp",
+      "signature": "func NewApp()*App"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|func|ResolveVersion",
+      "signature": "func ResolveVersion()string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|func|Run",
+      "signature": "func Run(cfg Config,view func())error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.DefaultMenuEnabled",
+      "signature": "func DefaultMenuEnabled()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.MenuHandle",
+      "signature": "func MenuHandle(key string)*MenuHandle"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.NewStatusItem",
+      "signature": "func NewStatusItem(opts StatusItemOptions)(*StatusItem,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.NewWindow",
+      "signature": "func NewWindow(cfg Config,view func())(*Window,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.NotificationAuthorizationStatus",
+      "signature": "func NotificationAuthorizationStatus()(<-chan NotificationAuthResult,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.Notify",
+      "signature": "func Notify(opts NotifyOptions)error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.Quit",
+      "signature": "func Quit()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.RequestNotificationAuthorization",
+      "signature": "func RequestNotificationAuthorization()(<-chan NotificationAuthResult,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.Run",
+      "signature": "func Run()error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.SetDefaultMenu",
+      "signature": "func SetDefaultMenu(enabled bool)error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.SetMenu",
+      "signature": "func SetMenu(menus ...Menu)error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*App.SetTerminateAfterLastWindowClosed",
+      "signature": "func SetTerminateAfterLastWindowClosed(enabled bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*FormModalHandle.Close",
+      "signature": "func Close()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*FormModalHandle.Done",
+      "signature": "func Done()<-chan bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*FormModalHandle.Engine",
+      "signature": "func Engine()*ui.Engine"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*MenuHandle.SetChecked",
+      "signature": "func SetChecked(checked bool)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*MenuHandle.SetDisabled",
+      "signature": "func SetDisabled(disabled bool)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*MenuHandle.SetTitle",
+      "signature": "func SetTitle(title string)bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*StatusItem.Close",
+      "signature": "func Close()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*StatusItem.SetMenu",
+      "signature": "func SetMenu(menus ...Menu)error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*StatusItem.SetTitle",
+      "signature": "func SetTitle(title string)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Alert",
+      "signature": "func Alert(opts AlertOptions)(int,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.AlertSheet",
+      "signature": "func AlertSheet(opts AlertOptions)(<-chan int,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Center",
+      "signature": "func Center()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Close",
+      "signature": "func Close()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Engine",
+      "signature": "func Engine()*ui.Engine"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Focus",
+      "signature": "func Focus()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Hide",
+      "signature": "func Hide()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.IsFullscreen",
+      "signature": "func IsFullscreen()bool"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Minimize",
+      "signature": "func Minimize()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.OpenFile",
+      "signature": "func OpenFile(opts FileDialogOptions)([]string,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.OpenFileSheet",
+      "signature": "func OpenFileSheet(opts FileDialogOptions)(<-chan FileSheetResult,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.PickColor",
+      "signature": "func PickColor(initial ui.Color,onChange func(ui.Color))error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Position",
+      "signature": "func Position()(int,int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Resize",
+      "signature": "func Resize(width,height int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.RestoreWindowFrame",
+      "signature": "func RestoreWindowFrame(path string)error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SaveFile",
+      "signature": "func SaveFile(opts FileDialogOptions)(string,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SaveFileSheet",
+      "signature": "func SaveFileSheet(opts FileDialogOptions)(<-chan FileSheetResult,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SaveWindowFrame",
+      "signature": "func SaveWindowFrame(path string)error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetAlwaysOnTop",
+      "signature": "func SetAlwaysOnTop(on bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetFullscreen",
+      "signature": "func SetFullscreen(full bool)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetMinSize",
+      "signature": "func SetMinSize(width,height int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetOpacity",
+      "signature": "func SetOpacity(alpha float64)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetPosition",
+      "signature": "func SetPosition(x,y int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetSize",
+      "signature": "func SetSize(width,height int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetThemeMode",
+      "signature": "func SetThemeMode(mode ThemeMode)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetTitle",
+      "signature": "func SetTitle(title string)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetTitleBarStyle",
+      "signature": "func SetTitleBarStyle(style TitleBarStyle)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Show",
+      "signature": "func Show()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.ShowFormModal",
+      "signature": "func ShowFormModal(opts FormModalOptions)(*FormModalHandle,error)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Size",
+      "signature": "func Size()(int,int)"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.StartFileDrag",
+      "signature": "func StartFileDrag(paths[]string)error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.StartFileDragWithPreview",
+      "signature": "func StartFileDragWithPreview(paths[]string,previewText string)error"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.ThemeMode",
+      "signature": "func ThemeMode()ThemeMode"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.TitleBarStyle",
+      "signature": "func TitleBarStyle()TitleBarStyle"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|*Window.Zoom",
+      "signature": "func Zoom()"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|NotificationAuthStatus.String",
+      "signature": "func String()string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|method|SwipeDirection.String",
+      "signature": "func String()string"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|AlertOptions",
+      "signature": "type AlertOptions struct { Title string;Message string;Buttons []string;Style AlertStyle }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|AlertStyle",
+      "signature": "type AlertStyle uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|App",
+      "signature": "type App struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|Config",
+      "signature": "type Config struct { Title string;Width int;Height int;Resizable bool;Background ui.Color;ThemeMode ThemeMode;MinWidth int;MinHeight int;OnShouldClose func()bool;OnClosed func();TitleBarStyle TitleBarStyle;DefaultMenu *bool;Position *Point;Center bool;Floating bool;DisableAutomaticWindowTabbing *bool;TerminateAfterLastWindowClosed *bool;OnLastWindowClosed func();OnReopen func();OnMagnify func(x,y,magnification float64);OnSwipe func(dir SwipeDirection) }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|FileDialogOptions",
+      "signature": "type FileDialogOptions struct { Title string;Message string;Prompt string;Directory string;FileName string;Extensions []string;AllowMultiple bool;AllowDirectories bool;CanCreateDirectories bool }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|FileSheetResult",
+      "signature": "type FileSheetResult struct { Paths []string;Path string;Err error }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|FormModalHandle",
+      "signature": "type FormModalHandle struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|FormModalOptions",
+      "signature": "type FormModalOptions struct { Title string;Width int;Height int;View func();ConfirmLabel string;CancelLabel string;OnClose func(confirmed bool) }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|Menu",
+      "signature": "type Menu struct { Title string;Items []MenuItem }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|MenuHandle",
+      "signature": "type MenuHandle struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|MenuItem",
+      "signature": "type MenuItem = ui.MenuItem"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|NotificationAuthResult",
+      "signature": "type NotificationAuthResult struct { Status NotificationAuthStatus;Err error }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|NotificationAuthStatus",
+      "signature": "type NotificationAuthStatus int"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|NotifyOptions",
+      "signature": "type NotifyOptions struct { Title string;Subtitle string;Body string }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|Point",
+      "signature": "type Point struct { X int;Y int }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|ResourceStats",
+      "signature": "type ResourceStats struct { OpenWindows int;WindowRegistry int;MenuItemTags int;CachedImages int }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|StatusItem",
+      "signature": "type StatusItem struct {  }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|StatusItemOptions",
+      "signature": "type StatusItemOptions struct { Title string;Tooltip string;SymbolName string;Menus []Menu }"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|SwipeDirection",
+      "signature": "type SwipeDirection uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|ThemeMode",
+      "signature": "type ThemeMode uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|TitleBarStyle",
+      "signature": "type TitleBarStyle uint8"
+    },
+    {
+      "key": "github.com/amuluze/kite/app|type|Window",
+      "signature": "type Window struct {  }"
+    },
+    {
       "key": "github.com/amuluze/kite/ui/calendar|field|CalendarOptions.Disabled",
       "signature": "Disabled bool"
     },
@@ -6481,590 +7065,6 @@
     {
       "key": "github.com/amuluze/kite/update|type|UpdaterModel",
       "signature": "type UpdaterModel struct { State *ui.Signal[State];Progress *ui.Signal[float64];Version *ui.Signal[string];ErrorMessage *ui.Signal[string] }"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|AlertOptions.Buttons",
-      "signature": "Buttons[]string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|AlertOptions.Message",
-      "signature": "Message string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|AlertOptions.Style",
-      "signature": "Style AlertStyle"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|AlertOptions.Title",
-      "signature": "Title string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.Background",
-      "signature": "Background ui.Color"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.Center",
-      "signature": "Center bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.DefaultMenu",
-      "signature": "DefaultMenu *bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.DisableAutomaticWindowTabbing",
-      "signature": "DisableAutomaticWindowTabbing *bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.Floating",
-      "signature": "Floating bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.Height",
-      "signature": "Height int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.MinHeight",
-      "signature": "MinHeight int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.MinWidth",
-      "signature": "MinWidth int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.OnClosed",
-      "signature": "OnClosed func()"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.OnLastWindowClosed",
-      "signature": "OnLastWindowClosed func()"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.OnMagnify",
-      "signature": "OnMagnify func(x,y,magnification float64)"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.OnReopen",
-      "signature": "OnReopen func()"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.OnShouldClose",
-      "signature": "OnShouldClose func()bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.OnSwipe",
-      "signature": "OnSwipe func(dir SwipeDirection)"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.Position",
-      "signature": "Position *Point"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.Resizable",
-      "signature": "Resizable bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.TerminateAfterLastWindowClosed",
-      "signature": "TerminateAfterLastWindowClosed *bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.ThemeMode",
-      "signature": "ThemeMode ThemeMode"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.Title",
-      "signature": "Title string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.TitleBarStyle",
-      "signature": "TitleBarStyle TitleBarStyle"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Config.Width",
-      "signature": "Width int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileDialogOptions.AllowDirectories",
-      "signature": "AllowDirectories bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileDialogOptions.AllowMultiple",
-      "signature": "AllowMultiple bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileDialogOptions.CanCreateDirectories",
-      "signature": "CanCreateDirectories bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileDialogOptions.Directory",
-      "signature": "Directory string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileDialogOptions.Extensions",
-      "signature": "Extensions[]string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileDialogOptions.FileName",
-      "signature": "FileName string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileDialogOptions.Message",
-      "signature": "Message string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileDialogOptions.Prompt",
-      "signature": "Prompt string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileDialogOptions.Title",
-      "signature": "Title string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileSheetResult.Err",
-      "signature": "Err error"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileSheetResult.Path",
-      "signature": "Path string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FileSheetResult.Paths",
-      "signature": "Paths[]string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FormModalOptions.CancelLabel",
-      "signature": "CancelLabel string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FormModalOptions.ConfirmLabel",
-      "signature": "ConfirmLabel string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FormModalOptions.Height",
-      "signature": "Height int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FormModalOptions.OnClose",
-      "signature": "OnClose func(confirmed bool)"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FormModalOptions.Title",
-      "signature": "Title string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FormModalOptions.View",
-      "signature": "View func()"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|FormModalOptions.Width",
-      "signature": "Width int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Menu.Items",
-      "signature": "Items[]MenuItem"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Menu.Title",
-      "signature": "Title string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|NotificationAuthResult.Err",
-      "signature": "Err error"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|NotificationAuthResult.Status",
-      "signature": "Status NotificationAuthStatus"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|NotifyOptions.Body",
-      "signature": "Body string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|NotifyOptions.Subtitle",
-      "signature": "Subtitle string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|NotifyOptions.Title",
-      "signature": "Title string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Point.X",
-      "signature": "X int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|Point.Y",
-      "signature": "Y int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|ResourceStats.CachedImages",
-      "signature": "CachedImages int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|ResourceStats.MenuItemTags",
-      "signature": "MenuItemTags int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|ResourceStats.OpenWindows",
-      "signature": "OpenWindows int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|ResourceStats.WindowRegistry",
-      "signature": "WindowRegistry int"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|StatusItemOptions.Menus",
-      "signature": "Menus[]Menu"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|StatusItemOptions.SymbolName",
-      "signature": "SymbolName string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|StatusItemOptions.Title",
-      "signature": "Title string"
-    },
-    {
-      "key": "github.com/amuluze/kite|field|StatusItemOptions.Tooltip",
-      "signature": "Tooltip string"
-    },
-    {
-      "key": "github.com/amuluze/kite|func|DefaultMainMenu",
-      "signature": "func DefaultMainMenu()[]Menu"
-    },
-    {
-      "key": "github.com/amuluze/kite|func|NativeResourceStats",
-      "signature": "func NativeResourceStats()ResourceStats"
-    },
-    {
-      "key": "github.com/amuluze/kite|func|NewApp",
-      "signature": "func NewApp()*App"
-    },
-    {
-      "key": "github.com/amuluze/kite|func|ResolveVersion",
-      "signature": "func ResolveVersion()string"
-    },
-    {
-      "key": "github.com/amuluze/kite|func|Run",
-      "signature": "func Run(cfg Config,view func())error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.DefaultMenuEnabled",
-      "signature": "func DefaultMenuEnabled()bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.MenuHandle",
-      "signature": "func MenuHandle(key string)*MenuHandle"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.NewStatusItem",
-      "signature": "func NewStatusItem(opts StatusItemOptions)(*StatusItem,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.NewWindow",
-      "signature": "func NewWindow(cfg Config,view func())(*Window,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.NotificationAuthorizationStatus",
-      "signature": "func NotificationAuthorizationStatus()(<-chan NotificationAuthResult,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.Notify",
-      "signature": "func Notify(opts NotifyOptions)error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.Quit",
-      "signature": "func Quit()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.RequestNotificationAuthorization",
-      "signature": "func RequestNotificationAuthorization()(<-chan NotificationAuthResult,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.Run",
-      "signature": "func Run()error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.SetDefaultMenu",
-      "signature": "func SetDefaultMenu(enabled bool)error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.SetMenu",
-      "signature": "func SetMenu(menus ...Menu)error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*App.SetTerminateAfterLastWindowClosed",
-      "signature": "func SetTerminateAfterLastWindowClosed(enabled bool)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*FormModalHandle.Close",
-      "signature": "func Close()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*FormModalHandle.Done",
-      "signature": "func Done()<-chan bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*FormModalHandle.Engine",
-      "signature": "func Engine()*ui.Engine"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*MenuHandle.SetChecked",
-      "signature": "func SetChecked(checked bool)bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*MenuHandle.SetDisabled",
-      "signature": "func SetDisabled(disabled bool)bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*MenuHandle.SetTitle",
-      "signature": "func SetTitle(title string)bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*StatusItem.Close",
-      "signature": "func Close()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*StatusItem.SetMenu",
-      "signature": "func SetMenu(menus ...Menu)error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*StatusItem.SetTitle",
-      "signature": "func SetTitle(title string)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Alert",
-      "signature": "func Alert(opts AlertOptions)(int,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.AlertSheet",
-      "signature": "func AlertSheet(opts AlertOptions)(<-chan int,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Center",
-      "signature": "func Center()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Close",
-      "signature": "func Close()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Engine",
-      "signature": "func Engine()*ui.Engine"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Focus",
-      "signature": "func Focus()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Hide",
-      "signature": "func Hide()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.IsFullscreen",
-      "signature": "func IsFullscreen()bool"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Minimize",
-      "signature": "func Minimize()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.OpenFile",
-      "signature": "func OpenFile(opts FileDialogOptions)([]string,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.OpenFileSheet",
-      "signature": "func OpenFileSheet(opts FileDialogOptions)(<-chan FileSheetResult,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.PickColor",
-      "signature": "func PickColor(initial ui.Color,onChange func(ui.Color))error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Position",
-      "signature": "func Position()(int,int)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Resize",
-      "signature": "func Resize(width,height int)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.RestoreWindowFrame",
-      "signature": "func RestoreWindowFrame(path string)error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SaveFile",
-      "signature": "func SaveFile(opts FileDialogOptions)(string,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SaveFileSheet",
-      "signature": "func SaveFileSheet(opts FileDialogOptions)(<-chan FileSheetResult,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SaveWindowFrame",
-      "signature": "func SaveWindowFrame(path string)error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SetAlwaysOnTop",
-      "signature": "func SetAlwaysOnTop(on bool)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SetFullscreen",
-      "signature": "func SetFullscreen(full bool)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SetMinSize",
-      "signature": "func SetMinSize(width,height int)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SetOpacity",
-      "signature": "func SetOpacity(alpha float64)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SetPosition",
-      "signature": "func SetPosition(x,y int)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SetSize",
-      "signature": "func SetSize(width,height int)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SetThemeMode",
-      "signature": "func SetThemeMode(mode ThemeMode)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SetTitle",
-      "signature": "func SetTitle(title string)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.SetTitleBarStyle",
-      "signature": "func SetTitleBarStyle(style TitleBarStyle)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Show",
-      "signature": "func Show()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.ShowFormModal",
-      "signature": "func ShowFormModal(opts FormModalOptions)(*FormModalHandle,error)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Size",
-      "signature": "func Size()(int,int)"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.StartFileDrag",
-      "signature": "func StartFileDrag(paths[]string)error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.StartFileDragWithPreview",
-      "signature": "func StartFileDragWithPreview(paths[]string,previewText string)error"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.ThemeMode",
-      "signature": "func ThemeMode()ThemeMode"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.TitleBarStyle",
-      "signature": "func TitleBarStyle()TitleBarStyle"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|*Window.Zoom",
-      "signature": "func Zoom()"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|NotificationAuthStatus.String",
-      "signature": "func String()string"
-    },
-    {
-      "key": "github.com/amuluze/kite|method|SwipeDirection.String",
-      "signature": "func String()string"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|AlertOptions",
-      "signature": "type AlertOptions struct { Title string;Message string;Buttons []string;Style AlertStyle }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|AlertStyle",
-      "signature": "type AlertStyle uint8"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|App",
-      "signature": "type App struct {  }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|Config",
-      "signature": "type Config struct { Title string;Width int;Height int;Resizable bool;Background ui.Color;ThemeMode ThemeMode;MinWidth int;MinHeight int;OnShouldClose func()bool;OnClosed func();TitleBarStyle TitleBarStyle;DefaultMenu *bool;Position *Point;Center bool;Floating bool;DisableAutomaticWindowTabbing *bool;TerminateAfterLastWindowClosed *bool;OnLastWindowClosed func();OnReopen func();OnMagnify func(x,y,magnification float64);OnSwipe func(dir SwipeDirection) }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|FileDialogOptions",
-      "signature": "type FileDialogOptions struct { Title string;Message string;Prompt string;Directory string;FileName string;Extensions []string;AllowMultiple bool;AllowDirectories bool;CanCreateDirectories bool }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|FileSheetResult",
-      "signature": "type FileSheetResult struct { Paths []string;Path string;Err error }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|FormModalHandle",
-      "signature": "type FormModalHandle struct {  }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|FormModalOptions",
-      "signature": "type FormModalOptions struct { Title string;Width int;Height int;View func();ConfirmLabel string;CancelLabel string;OnClose func(confirmed bool) }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|Menu",
-      "signature": "type Menu struct { Title string;Items []MenuItem }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|MenuHandle",
-      "signature": "type MenuHandle struct {  }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|MenuItem",
-      "signature": "type MenuItem = ui.MenuItem"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|NotificationAuthResult",
-      "signature": "type NotificationAuthResult struct { Status NotificationAuthStatus;Err error }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|NotificationAuthStatus",
-      "signature": "type NotificationAuthStatus int"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|NotifyOptions",
-      "signature": "type NotifyOptions struct { Title string;Subtitle string;Body string }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|Point",
-      "signature": "type Point struct { X int;Y int }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|ResourceStats",
-      "signature": "type ResourceStats struct { OpenWindows int;WindowRegistry int;MenuItemTags int;CachedImages int }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|StatusItem",
-      "signature": "type StatusItem struct {  }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|StatusItemOptions",
-      "signature": "type StatusItemOptions struct { Title string;Tooltip string;SymbolName string;Menus []Menu }"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|SwipeDirection",
-      "signature": "type SwipeDirection uint8"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|ThemeMode",
-      "signature": "type ThemeMode uint8"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|TitleBarStyle",
-      "signature": "type TitleBarStyle uint8"
-    },
-    {
-      "key": "github.com/amuluze/kite|type|Window",
-      "signature": "type Window struct {  }"
     }
   ]
 }

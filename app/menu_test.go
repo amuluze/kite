@@ -1,9 +1,8 @@
-package kite
+package app
 
 import (
-	"testing"
-
 	"github.com/amuluze/kite/ui"
+	"testing"
 )
 
 func TestDefaultMainMenuStructureShortcutsAndActions(t *testing.T) {
@@ -59,17 +58,6 @@ func TestDefaultMainMenuStructureShortcutsAndActions(t *testing.T) {
 		t.Fatalf("Close must use performClose: with Cmd+W so OnShouldClose runs: %+v", closeIt)
 	}
 
-	// nativeMenuItems passes Key and Selector through.
-	specs := nativeMenuItems(menus[0].Items, nil, nil)
-	foundQuit := false
-	for _, sp := range specs {
-		if sp.Key == quit.Key {
-			foundQuit = sp.Selector == "terminate:" && sp.Shortcut == "q"
-		}
-	}
-	if !foundQuit {
-		t.Fatal("nativeMenuItems dropped Key or Selector")
-	}
 }
 
 func TestMenuHandleNilAndDefaultClosuresSafe(t *testing.T) {

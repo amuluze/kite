@@ -52,7 +52,7 @@ func main() {
 		})
 	}
 
-	if err := kite.Run(kite.Config{
+	if err := app.Run(app.Config{
 		Title: "Hello", Width: 420, Height: 280,
 	}, view); err != nil {
 		log.Fatal(err)

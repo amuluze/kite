@@ -11,7 +11,7 @@ description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一�
 
 | 包 | 承诺稳定面 |
 | --- | --- |
-| `github.com/amuluze/kite`（根） | `Config`、`App`、`Window`、`Menu`/`MenuItem`/`MenuHandle`、`Dialog` 与 `AlertOptions`/`FileDialogOptions`/`FormModalOptions` 相关类型、`ThemeMode`、窗口生命周期与打包公开接口 |
+| `github.com/amuluze/kite/app`（`app` 包，桌面壳层） | `Config`、`App`、`Window`、`Menu`/`MenuItem`/`MenuHandle`、`Dialog` 与 `AlertOptions`/`FileDialogOptions`/`FormModalOptions` 相关类型、`ThemeMode`、窗口生命周期与打包公开接口 |
 | `github.com/amuluze/kite/ui` | `Signal`/`Memo`/`Effect`/`NewEffect`/`Bind`/`Watch`/`Context`/`OnCleanup`、布局与 `Style`/`Theme`/`Metrics`、稳定组件构造器（含 `Sheet`/`Drawer`）及核心链式方法、`Tester`、`Scene` 与 `Op` 结构、`OpKind` 既有数值、`TextMeasurer` |
 | `github.com/amuluze/kite/update` | 显式 opt-in 自动更新：`UpdaterModel`、`Manifest` 签名/验证与下载、安装/回滚入口及已转正的 `UpdatePrompt`/`UpdatePromptView` 提示组件（非 `Experimental:` 导出全部纳入 G8） |
 | `ui/<domain>`（12 个可选组件子包） | `display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code` 的非 `Experimental:` 导出符号；12 包在 `main` 已全部转正纳入 G8（当前无 `Experimental:` 导出），只依赖公开 `ui` 与标准库 |
@@ -44,7 +44,7 @@ description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一�
 | v0.6.0 | `Scene` 新增 `OpPath`..`OpPopTransform`（6..13）与新载荷切片，`Op` 尾部追加 `Ref`/`Value`/`LetterSpacing`；新增 `Canvas`/`Draw`/`Path` | 外部自定义后端 switch `OpKind` 时新增 case；不要把 `Path` 局部坐标画到屏幕 `(0,0)`（v0.7 已修复内置 `Icon` 路径平移问题） |
 | v0.7.0 | `NewApp` 默认安装标准主菜单（`DefaultMainMenu`）；移除硬编码 Cmd+Q 退出；`MenuItem` 尾部追加 `Key`/`Selector`；窗口/sheet/`FormModal`/`Transition` 加入 | 若想保留无主菜单启动调用 `app.SetDefaultMenu(false)` 或在 `Config.DefaultMenu` 传 `false`；自定义 `OnShouldClose` 现在也会影响 Cmd+Q Quit；`Config`/`MenuItem` 用字段名字面量初始化 |
 | v0.8.0 | `LSMinimumSystemVersion` 默认写入 `12.0` 且拒绝 `<12.0`；`codesign` 验签升级为 `--deep --strict`；hardened runtime/timestamp/entitlements/DMG/notarize 加入；`.icns` 严格校验；严格 rename 原子替换 | 旧 `.app` 若依赖 macOS `<12.0` 需自行调整代码并知悉新下限（CLI 拒绝 `<12.0`）；真 `.icns` 图标文件；`bundle.Options` 用字段名构造 |
-| v1.0.0-rc.1 | 新增独立 `update` 包（不自动改既有应用行为，未 import `update` 零影响）；文档反向覆盖、代码块编译、AST `import "C"` 门禁上线；`ui.Engine.Diagnostics` 与 `kite.NativeResourceStats` 诊断计数只读快照加入；`Experimental:` 符号单列实验区 | 正常升级 `go get github.com/amuluze/kite@v1.0.0-rc.1` 即可；需要使用自动更新时按 [自动更新](/docs/updating/) 接入公钥与 appcast |
+| v1.0.0-rc.1 | 新增独立 `update` 包（不自动改既有应用行为，未 import `update` 零影响）；文档反向覆盖、代码块编译、AST `import "C"` 门禁上线；`ui.Engine.Diagnostics` 与 `app.NativeResourceStats` 诊断计数只读快照加入；`Experimental:` 符号单列实验区 | 正常升级 `go get github.com/amuluze/kite@v1.0.0-rc.1` 即可；需要使用自动更新时按 [自动更新](/docs/updating/) 接入公钥与 appcast |
 | v1.0.0 | 相对 `v1.0.0-rc.1` 无破坏性导出 API 变化；将 rc.1 的 API 冻结候选转为正式稳定承诺（仅版本/文档收口，无新增签名） | 正常升级 `go get github.com/amuluze/kite@v1.0.0` 即可；rc.1 用户无需改代码 |
 | v1.1.0 | 新增 `ui.Grid(columns int)` 固定列数等宽网格容器（隐式自动行、Gap、Align/Justify、Fill/Percent 高度，纯增量 API）；新增 G8 公开 API 冻结基线门禁（`website/scripts/api-freeze.json`，809 个非 Experimental 符号）；post-1.0 生产硬化（原生主线程 smoke 扩展与本机真实 Developer ID 硬签/DMG 验证记录） | 无需迁移：既有 Column/Row/Flow/Stack 默认行为不变；按需采用 [Grid 组件页](/components/grid/)，后续导出符号变更需按 G8 显式更新基线并通过 `doc:check` |
 | v1.1.1 | patch 版本：新增一批 `Experimental:` 组件与弹层（`Table`/`Tree`/`Combobox`/`FormField`/`Splitter`/`RadioGroup`/`Tooltip`/`Title`、`(*Node).Dialog`/`(*Node).Popover`/`ui.NewToaster`）、Tester 诊断与 `(*Engine).WriteClipboardText`、`kite icon` CLI；修复 updater ad-hoc 下载验签与安装权限加固、跨线程 `Invalidate` 洪泛合帧与隐藏窗口补帧、`Textf` 静态 Effect、`Tester.ClickKey` 旧布局坐标与 CoreText `lineCache` 超过 256 唯一串的性能悬崖；新增非示例应用 RepoLens | 无需迁移：非 `Experimental:` 导出签名与 G8 冻结基线 809 均不变；既有稳定组件默认行为不变（`Textf` 纯常量参数不再分配静态 Effect 属内部优化）；`Experimental:` 符号仍可在后续 minor 调整，采用前请知悉 [API 参考 · 实验区](/api/#实验区experimental-api) |
@@ -54,7 +54,22 @@ description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一�
 
 ## v1.4.0 之后的 `main`（截至 2026-12-29，未打新 tag）
 
-以下为已合入 `main`、尚未包含在任何正式 tag 中的纯增量演进；`v1.4.0` tag 本身 G8 基线仍为 **901**，升级到 `main` 不需要修改既有源码，但自研 Scene 消费方应识别既有 `OpKind` 语义并保持未知 `OpKind` 安全忽略：
+以下为已合入 `main`、尚未包含在任何正式 tag 中的演进。与 `v1.4.0` 相比，除下方说明的**壳层包导入路径迁移**会影响从旧根包导入的下游代码外，其余均为纯增量或签名不变的扩展；`v1.4.0` tag 本身 G8 基线仍为 **901** 且保留旧根包导入路径不变，钉住 `v1.4.0` tag 的用户不受影响：
+
+### 壳层包导入路径一次性迁移（`github.com/amuluze/kite` → `github.com/amuluze/kite/app`）
+
+2026-12-29 经项目所有者确认（框架处于预采用早期、尚未广泛使用）并完成 Domain Spec `UI001` 一次性例外登记：原 module 根的 `package kite` 整体迁入公开子包 `app/`（导入路径 `github.com/amuluze/kite/app`，`package app`），module 根目录不再存放任何 `.go` 文件。所有导出类型、函数、方法与字段**名称和签名逐字不变**，仅包名与导入路径变化；G8 基线键迁移已用快照比对证明：146 个根包 G8 键前缀改为 `github.com/amuluze/kite/app|` 后，与迁移前基线相比总数仍 **1766**、缺失 **0**、多余 **0**、签名变更 **0**。
+
+| 迁移项 | 旧写法（`v1.4.0` tag） | 新写法（当前 `main`） |
+| --- | --- | --- |
+| 壳层包 import | `import "github.com/amuluze/kite"` | `import "github.com/amuluze/kite/app"` |
+| 壳层符号前缀 | `kite.NewApp()`、`kite.Run(cfg, view)`、`kite.Config{...}` | `app.NewApp()`、`app.Run(cfg, view)`、`app.Config{...}` |
+| 版本注入 `-ldflags -X` | `-X github.com/amuluze/kite.Version=...` | `-X github.com/amuluze/kite/app.Version=...` |
+| module 路径、`ui`/`update`/`ui/<domain>` 导入 | `github.com/amuluze/kite`、`/ui`、`/update` | **不变** |
+
+下游从 `v1.4.0` 切到 `main` 时按以下顺序修改即可：在原本 import 了根包的文件中把 import 改为 `"github.com/amuluze/kite/app"`，把 `kite.` 包前缀替换为 `app.`（或将 import 别名写成 `kite "github.com/amuluze/kite/app"` 以保留调用代码不变）；若函数内已有名为 `app` 的局部变量，需先重命名该局部变量避免遮蔽包名。本仓库的 `examples`、`apps/repolens`、`release.yml` 与文档代码块已全部按新路径迁移，并用 `go build`/`go vet`/`go test` 实编译验证。
+
+其余 `main` 增量概览（导出签名零变更）：`app` 包路径迁移完成后，公开包集合为 `app`、`ui`、`update` 与 12 个 `ui/<domain>` 子包（`check-docs.mjs` 的 `GO_PACKAGES`），G8 数值链如下（不含本次仅包路径迁移的键前缀变化）：
 
 - **G8 基线演进链（每次均 0 删除、0 既有签名变更）**：`901`（v1.4.0）→ `916`（Tester 诊断、`WriteClipboardText`、`Canvas.CachedPath`、`update.EncodeManifestJSON`、`FormModalHandle.Engine` 等辅助接口转正）→ `917`（`ScrollbarAutoHide` 转正，同期补齐键盘选中 reveal 与轨道悬停点亮滚动条）→ `921`（`TableMulti`、`CopyText`、`ScrollToSmooth`、`ScrollToXSmooth` dogfooding 后转正，同期为 `List`/`Table`/`Tree` 补 `PageUp`/`PageDown`）→ `922`（`Typeahead` 引入后 dogfooding 转正）→ **1766**（12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 全部转正，+832 可选包项与 +12 Sheet/Drawer 项）。
 - **签名不变的既有行为扩展**：`.Selectable()` 扩展至 `RichText` 跨 Span 只读拖选并与链接点击/键盘共存；原生 AX 桥增加 `KiteAXElement` 池化身份稳定、diff 通知、`"focus"` 字符串动作、双向焦点与 `accessibilityHitTest:`，并新增 `Tabs` 的 `AXTab` 子项及 `AXList`/`AXTabGroup` 原生层级（方法签名未变，跨进程 AX IPC 测试抓出的三处桥接缺陷已修复）。
@@ -267,7 +282,7 @@ description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一�
 3. 使用简体中文拼音 + 至少一种第三方（搜狗/鼠须管）+ 日文或韩文输入法之一 + Emoji 面板，逐项记录中英文切换、候选窗滚动/多行/缩放跟随、`replacementRange`、取消上屏、密码框不走 IME、焦点切换无残留 marked text（截图+日志存路径）。
 4. 开启 VoiceOver（并授予辅助功能权限）逐项核验标签/值/选中/禁用/角色朗读、自定义 `Press`/`SetValue`/`Increment`/`Decrement`、虚拟列表位置朗读、动态 `Show` 通知、密码框不泄露明文。
 5. 插拔外接显示器验证 `SaveWindowFrame`/`RestoreWindowFrame` 回退与恢复；合盖/睡眠唤醒后跨 Retina 与非 Retina 屏移动窗口与明暗切换；跨 Safari/备忘录/Terminal 双向复制粘贴文本与图片。
-6. 运行 2 小时连续压力脚本（反复开关窗口 500 次 + `Show`/`Each` 切换 + `Async` 取消循环），记录活动监视器/`footprint` 首尾内存数值与 `Engine.Diagnostics`/`kite.NativeResourceStats` 基线对比。
+6. 运行 2 小时连续压力脚本（反复开关窗口 500 次 + `Show`/`Each` 切换 + `Async` 取消循环），记录活动监视器/`footprint` 首尾内存数值与 `Engine.Diagnostics`/`app.NativeResourceStats` 基线对比。
 7. 发布后使用旧正式签名包在干净测试账户内从固定 appcast URL 更新到 `v1.0.0`（或预发布 `v1.0.0-rc.2`），并人为注入损坏包（错误签名、错 size、启动即崩溃包）验证拒绝与自动回滚，确认 `codesign TeamIdentifier` 前后一致。
 8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。
 

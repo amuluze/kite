@@ -7,7 +7,7 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/app"
 )
 
 // buildVersion is injected at packaging time via -ldflags "-X main.buildVersion=...".
@@ -41,7 +41,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "RepoLens 参数错误:", err)
 		os.Exit(2)
 	}
-	// Handle -print-version before kite.NewApp so scripts and bundle checks never
+	// Handle -print-version before app.NewApp so scripts and bundle checks never
 	// initialize AppKit or pop a Dock icon / window.
 	if opts.printVersion {
 		fmt.Fprintln(os.Stdout, buildVersion)
@@ -52,7 +52,7 @@ func main() {
 		return
 	}
 
-	a := kite.NewApp()
+	a := app.NewApp()
 	rt, err := newAppRuntime(a, runtimeOptions{
 		Version:          buildVersion,
 		InitialRepo:      opts.repoPath,

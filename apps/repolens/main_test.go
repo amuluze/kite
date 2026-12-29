@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/app"
 )
 
 func TestParseMainArgs(t *testing.T) {
@@ -43,13 +43,13 @@ func TestParseMainArgs(t *testing.T) {
 func TestThemeModeMappingRoundTrip(t *testing.T) {
 	cases := []struct {
 		mode string
-		want kite.ThemeMode
+		want app.ThemeMode
 	}{
-		{"system", kite.ThemeSystem},
-		{"light", kite.ThemeLight},
-		{"dark", kite.ThemeDark},
-		{"", kite.ThemeSystem},
-		{"bogus-mode", kite.ThemeSystem},
+		{"system", app.ThemeSystem},
+		{"light", app.ThemeLight},
+		{"dark", app.ThemeDark},
+		{"", app.ThemeSystem},
+		{"bogus-mode", app.ThemeSystem},
 	}
 	for _, tc := range cases {
 		got := themeModeFromString(tc.mode)
@@ -64,7 +64,7 @@ func TestThemeModeMappingRoundTrip(t *testing.T) {
 			t.Errorf("themeModeString(%v) = %q, want %q", got, s, wantStr)
 		}
 	}
-	for _, tm := range []kite.ThemeMode{kite.ThemeSystem, kite.ThemeLight, kite.ThemeDark} {
+	for _, tm := range []app.ThemeMode{app.ThemeSystem, app.ThemeLight, app.ThemeDark} {
 		if back := themeModeFromString(themeModeString(tm)); back != tm {
 			t.Errorf("round trip for %v produced %v", tm, back)
 		}

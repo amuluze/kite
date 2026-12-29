@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/app"
 	"github.com/amuluze/kite/apps/repolens/internal/appui"
 	"github.com/amuluze/kite/ui"
 )
@@ -88,7 +88,7 @@ func makeSmokeGitRepo(root string) (string, error) {
 	return repoDir, nil
 }
 
-func pumpSmokeEngine(w *kite.Window, iterations int) ui.Scene {
+func pumpSmokeEngine(w *app.Window, iterations int) ui.Scene {
 	var sc ui.Scene
 	for range iterations {
 		sc = w.Engine().Scene(float64(appui.DefaultWindowWidth), float64(appui.DefaultWindowHeight), 2)
@@ -114,7 +114,7 @@ func runNativeSmokeChild() (err error) {
 		return fmt.Errorf("create git repo: %w", err)
 	}
 
-	a := kite.NewApp()
+	a := app.NewApp()
 	rt, err := newAppRuntime(a, runtimeOptions{
 		ConfigDir:        filepath.Join(root, "config"),
 		Version:          buildVersion,
@@ -166,7 +166,7 @@ func runNativeSmokeChild() (err error) {
 
 	// ApplyThemeMode hook must switch native window theme mode.
 	m.SetThemeMode("dark")
-	if w.ThemeMode() != kite.ThemeDark {
+	if w.ThemeMode() != app.ThemeDark {
 		return fmt.Errorf("window ThemeMode = %v, want ThemeDark after SetThemeMode(dark)", w.ThemeMode())
 	}
 	m.SetThemeMode("system")

@@ -1,10 +1,9 @@
-package kite
+package app
 
 import (
+	"github.com/amuluze/kite/ui"
 	"math"
 	"testing"
-
-	"github.com/amuluze/kite/ui"
 )
 
 func TestRestoreFramePlanOnScreenOffScreenAndClamp(t *testing.T) {

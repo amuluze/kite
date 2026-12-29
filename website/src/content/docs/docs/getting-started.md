@@ -14,7 +14,7 @@ description: 准备环境，把 Kite 加入 Go 模块，打开第一个窗口。
 
 ## 把 Kite 加入项目
 
-模块路径为 `github.com/amuluze/kite`。当前版本为 `v1.4.0`（minor：`DateInput`、`Monospace` 与 `UpdatePrompt` 家族等 35 个 G8 项转正纳入稳定面，Apache License 2.0），建议按 tag 获取可复现版本：
+Go module 路径为 `github.com/amuluze/kite`；当前 `main` 的桌面应用/窗口壳层包导入路径为 `github.com/amuluze/kite/app`（`package app`），核心 UI 包为 `github.com/amuluze/kite/ui`（正式 tag `v1.4.0` 的壳层 API 仍在 module 根包）。当前版本为 `v1.4.0`（minor：`DateInput`、`Monospace` 与 `UpdatePrompt` 家族等 35 个 G8 项转正纳入稳定面，Apache License 2.0），建议按 tag 获取可复现版本：
 
 ```sh
 mkdir hello && cd hello
@@ -39,7 +39,7 @@ package main
 import (
 	"log"
 
-	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/app"
 	"github.com/amuluze/kite/ui"
 )
 
@@ -57,7 +57,7 @@ func main() {
 		})
 	}
 
-	if err := kite.Run(kite.Config{
+	if err := app.Run(app.Config{
 		Title:     "Hello",
 		Width:     420,
 		Height:    280,
@@ -95,8 +95,8 @@ go version -m /tmp/hello | grep CGO_ENABLED
 
 AppKit 要求 UI 在主线程创建和驱动：
 
-- `kite.NewApp()`、`App.NewWindow`、`App.Run` 以及便捷函数 `kite.Run` 都必须在主 goroutine 调用。
-- `kite.NewApp()` 对应的原生实现先用 `pthread_main_np` 确认处于初始 OS 主线程，再调用 `runtime.LockOSThread()` 把主 goroutine 锁定到该线程；若从非初始主线程的 goroutine 调用，`NewApp` 不会触碰 AppKit（`kite.NewApp()` 签名保持返回 `*App`），之后调用 `NewWindow` 或 `Run` 会返回 `NewApp must be called on the main thread` 错误。
+- `app.NewApp()`、`App.NewWindow`、`App.Run` 以及便捷函数 `app.Run` 都必须在主 goroutine 调用。
+- `app.NewApp()` 对应的原生实现先用 `pthread_main_np` 确认处于初始 OS 主线程，再调用 `runtime.LockOSThread()` 把主 goroutine 锁定到该线程；若从非初始主线程的 goroutine 调用，`NewApp` 不会触碰 AppKit（`app.NewApp()` 签名保持返回 `*App`），之后调用 `NewWindow` 或 `Run` 会返回 `NewApp must be called on the main thread` 错误。
 - 当前的响应式写入与事件回调按主线程单线程模型设计；不要在后台 goroutine 直接 `Signal.Set` 或修改视图树。
 
 ## 未保存更改关闭确认
@@ -104,22 +104,22 @@ AppKit 要求 UI 在主线程创建和驱动：
 `Config.OnShouldClose` 接到 AppKit 窗口的 `windowShouldClose:` 委托：用户点击红色关闭按钮、按 Cmd+W 或触发标准窗口关闭动作时，于主线程同步调用，返回 `false` 取消关闭。可在回调中同步调用 `Window.Alert` 弹原生确认框（回调内不要调用 `Window.Close`）：
 
 ```go
-app := kite.NewApp()
+application := app.NewApp()
 var err error
 edited := ui.NewSignal(false)
 view := func() {}
 
-var win *kite.Window
-win, err = app.NewWindow(kite.Config{
+var win *app.Window
+win, err = application.NewWindow(app.Config{
     Title: "Editor", Width: 640, Height: 480, Resizable: true,
     MinWidth: 480, MinHeight: 360,
     OnShouldClose: func() bool {
         if !edited.Peek() {
             return true
         }
-        idx, err := win.Alert(kite.AlertOptions{
+        idx, err := win.Alert(app.AlertOptions{
             Title: "有未保存更改", Message: "放弃未保存的修改吗？",
-            Buttons: []string{"放弃更改", "取消"}, Style: kite.AlertWarning,
+            Buttons: []string{"放弃更改", "取消"}, Style: app.AlertWarning,
         })
         return err == nil && idx == 0
     },

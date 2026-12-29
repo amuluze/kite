@@ -37,7 +37,7 @@ jobs:
       - name: No cgo imports
         run: '! grep -rn --include="*.go" ''import "C"'' .'
       - name: No cgo imports (Go AST)
-        run: CGO_ENABLED=0 go test -run '^TestNoCgoImportsAST$' .
+        run: CGO_ENABLED=0 go test -run '^TestNoCgoImportsAST$' ./app
       - name: Build (CGO_ENABLED=0)
         run: CGO_ENABLED=0 go build ./...
       - name: Cross-build darwin arm64 (CGO_ENABLED=0)
@@ -48,10 +48,14 @@ jobs:
         run: CGO_ENABLED=0 go test ./...
       - name: Race (CGO_ENABLED=0, ui, update and repolens appui)
         run: CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui
-      - name: Cross-build non-macOS stubs (CGO_ENABLED=0)
+      - name: Cross-build non-macOS stubs and vet root tests (CGO_ENABLED=0)
         run: |
           GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./...
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...
+          # Cross-platform app package tests must typecheck for non-darwin targets too
+          # (darwin-only helpers belong in *_darwin_test.go files).
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go vet ./app
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./app
 
   # Advisory Apple Silicon native execution. Non-required and continue-on-error
   # so arm64 runner-pool acquisition shortages (previously 15m+ timeouts) or

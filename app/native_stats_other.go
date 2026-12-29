@@ -1,6 +1,6 @@
 //go:build !darwin || ios
 
-package kite
+package app
 
 func nativeResourceStatsImpl() ResourceStats {
 	return ResourceStats{}

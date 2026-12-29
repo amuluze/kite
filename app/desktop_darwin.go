@@ -1,6 +1,6 @@
 //go:build darwin && !ios
 
-package kite
+package app
 
 import (
 	"errors"

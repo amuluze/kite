@@ -5,7 +5,7 @@ package main
 import (
 	"log"
 
-	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/app"
 	"github.com/amuluze/kite/ui"
 )
 
@@ -56,7 +56,7 @@ func counterView() func() {
 }
 
 func main() {
-	if err := kite.Run(kite.Config{
+	if err := app.Run(app.Config{
 		Title:     "Kite Counter",
 		Width:     480,
 		Height:    520,

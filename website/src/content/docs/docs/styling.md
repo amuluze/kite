@@ -90,7 +90,7 @@ eng.SetTheme(customTheme)         // 切换并固定这一个引擎（含之后�
 
 自定义主题可以直接从 `ui.DefaultTheme` 或 `ui.DarkTheme` 拷贝后改字段，保留完整 Metrics；若从零写 `ui.Theme{...}` 字面量，`Metrics` 中必填正数的字段（`FontSize*`、`ControlHeight`、`RowHeight`）为 0 时会自动回退内置默认值。
 
-`ui.SetTheme` 会遍历尚未调用过 `Engine.SetTheme` 的存活引擎，重算其主题默认颜色、语义令牌与未显式声明的默认 Metrics；显式设置的具体颜色与显式样式保持不变。调用过 `Engine.SetTheme` 的引擎视为显式固定主题（kite 的每个窗口都会按窗口 ThemeMode 显式设定初始主题），后续全局 `SetTheme` 不会覆盖它，也不会改动 `Window.ThemeMode` 或原生 `NSWindow` 外观；`Engine.SetTheme` 本身不修改全局 `DefaultTheme`。macOS 窗口的 `kite.Config{ThemeMode: kite.ThemeSystem}` 会跟随系统外观，`ThemeLight` / `ThemeDark` 可固定主题；默认 `Background` 跟随主题，显式 `Background` 保持不变。`ThemeMode` 同时作用于**原生窗口外观**（标题栏、原生右键/下拉菜单的明暗）：`ThemeDark` 对应 `NSAppearanceNameDarkAqua`，`ThemeLight` 对应 `NSAppearanceNameAqua`，`ThemeSystem` 将 `NSWindow.appearance` 置为 nil 由系统驱动。运行时可在主线程调用 `Window.SetThemeMode(mode)` 同时切换 UI 主题与原生窗口外观，用 `Window.ThemeMode()` 读取当前模式。
+`ui.SetTheme` 会遍历尚未调用过 `Engine.SetTheme` 的存活引擎，重算其主题默认颜色、语义令牌与未显式声明的默认 Metrics；显式设置的具体颜色与显式样式保持不变。调用过 `Engine.SetTheme` 的引擎视为显式固定主题（kite 的每个窗口都会按窗口 ThemeMode 显式设定初始主题），后续全局 `SetTheme` 不会覆盖它，也不会改动 `Window.ThemeMode` 或原生 `NSWindow` 外观；`Engine.SetTheme` 本身不修改全局 `DefaultTheme`。macOS 窗口的 `app.Config{ThemeMode: app.ThemeSystem}` 会跟随系统外观，`ThemeLight` / `ThemeDark` 可固定主题；默认 `Background` 跟随主题，显式 `Background` 保持不变。`ThemeMode` 同时作用于**原生窗口外观**（标题栏、原生右键/下拉菜单的明暗）：`ThemeDark` 对应 `NSAppearanceNameDarkAqua`，`ThemeLight` 对应 `NSAppearanceNameAqua`，`ThemeSystem` 将 `NSWindow.appearance` 置为 nil 由系统驱动。运行时可在主线程调用 `Window.SetThemeMode(mode)` 同时切换 UI 主题与原生窗口外观，用 `Window.ThemeMode()` 读取当前模式。
 
 ## v0.1.0 → v0.2.0 样式与主题迁移要点
 

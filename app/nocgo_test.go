@@ -1,4 +1,4 @@
-package kite
+package app
 
 import (
 	"go/ast"
@@ -17,13 +17,14 @@ import (
 func TestNoCgoImportsAST(t *testing.T) {
 	fset := token.NewFileSet()
 	checked := 0
-	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, walkErr error) error {
+	rootDir := ".." // package app lives one level below module root
+	err := filepath.WalkDir(rootDir, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
 		if d.IsDir() {
 			name := d.Name()
-			if path != "." && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" || name == "dist") {
+			if path != rootDir && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" || name == "dist") {
 				return filepath.SkipDir
 			}
 			return nil

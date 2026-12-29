@@ -17,7 +17,7 @@ Kite 的自动更新能力由显式导入的独立包 `github.com/amuluze/kite/u
 
 - **HTTPS 强制**：`Config.AppcastURL`、重定向目标、manifest 中所有 artifact `url` 与 `notes_url` 都要求 `https`（公开 `Config` 没有任何 `Insecure` 或自定义 `RoundTripper` 逃逸开关；测试注入钩子仅包内未导出）。私钥永远不进入应用二进制；应用只内置 32 字节 `ed25519.PublicKey`。
 - **`mandatory` 只影响 UI 提示策略**：`mandatory: true` 绝不绕过签名验证、下载长度/hash 校验、Team ID 校验，也不剥夺 `context` 取消权。
-- **防降级**：严格 SemVer 2.0.0 比较（`1.0.0-rc.1 < 1.0.0-rc.2 < 1.0.0`），预发布版也可正常比较；`CurrentVersion` 默认取 `-ldflags "-X github.com/amuluze/kite.Version=..."` 之外的 `debug.ReadBuildInfo` 主 module 版本，若非 semver 需显式在 `Config.CurrentVersion` 指定。
+- **防降级**：严格 SemVer 2.0.0 比较（`1.0.0-rc.1 < 1.0.0-rc.2 < 1.0.0`），预发布版也可正常比较；`CurrentVersion` 默认取 `-ldflags "-X github.com/amuluze/kite/app.Version=..."` 之外的 `debug.ReadBuildInfo` 主 module 版本，若非 semver 需显式在 `Config.CurrentVersion` 指定。
 
 ## 快速接入示例
 
@@ -161,17 +161,17 @@ https://github.com/amuluze/kite/releases/download/v1.0.0-rc.2/Kite.app.zip
 
 ## Release CI 生成 `appcast.json`
 
-`internal/updatetool` 是纯 Go 小工具（只用标准库与 `update` 包），供发布流水线或手动签名使用：
+`internal/tools/updatetool` 是纯 Go 小工具（只用标准库与 `update` 包），供发布流水线或手动签名使用：
 
 ```sh
 # 一次性生成 Ed25519 密钥对（私钥文件强制 0600，公钥 32 字节）
-go run ./internal/updatetool keygen -key-out ed25519.key -pub-out ed25519.pub
+go run ./internal/tools/updatetool keygen -key-out ed25519.key -pub-out ed25519.pub
 
 # 校验私钥文件权限（必须 0600）与公私钥配对 + Ed25519 签名往返自测
-go run ./internal/updatetool selftest -private ed25519.key -public ed25519.pub
+go run ./internal/tools/updatetool selftest -private ed25519.key -public ed25519.pub
 
 # 为本地已签名公证并打包好的 .app.zip 生成带签名 appcast.json（实算 size 与 sha256）
-go run ./internal/updatetool manifest \
+go run ./internal/tools/updatetool manifest \
   -version 1.0.0 -min-os 12.0 \
   -notes-url https://github.com/amuluze/kite/releases/tag/v1.0.0 \
   -key-id kite-release-2026 \

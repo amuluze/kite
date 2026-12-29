@@ -45,7 +45,7 @@
 | 文档门禁命令 | `cd website && npm run doc:check` | 门禁自测（`node --test scripts/*.test.mjs`）→ 源级结构/目录/API/CLI/清单对账（`check-docs.mjs`）→ Go 代码块实编译（`check-code-blocks.mjs`）→ `astro check` → `astro build` → 产物链接/锚点扫描（`check-links.mjs`）→ sitemap/robots 校验（`check-sitemap.mjs`） |
 | 执行验证命令 | 根目录 `CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...` | 对应通用规范的 `doc:verify` 执行子集 |
 | 文档站维护说明 | `website/README.md` | 站点命令、内容契约、品牌资产、容器部署与带日期验证记录 |
-| CI | `.github/workflows/ci.yml`（必需 `go` 在 macos-15-intel，非阻断 `go-arm64` 在 macos-latest，必需 `docs` 在 ubuntu-latest） | `go` job（原生 x86_64 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`go test -race ./ui/... ./update ./apps/repolens/internal/appui`、darwin/arm64 与 linux/windows 交叉 build）、非阻断 `go-arm64` job（`continue-on-error: true`：原生 arm64 `build`/`test` 与上述 `-race`）与 `docs` job（`bun install --frozen-lockfile` + `bun run doc:check`）；`main` 分支保护要求 PR 与 `go`/`docs` 必需检查通过 |
+| CI | `.github/workflows/ci.yml`（必需 `go` 在 macos-15-intel，非阻断 `go-arm64` 在 macos-latest，必需 `docs` 在 ubuntu-latest） | `go` job（原生 x86_64 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`go test -race ./ui/... ./update ./apps/repolens/internal/appui`、darwin/arm64 交叉 build 与 linux/windows 交叉 build/`app` 包交叉 `go vet ./app`）、非阻断 `go-arm64` job（`continue-on-error: true`：原生 arm64 `build`/`test` 与上述 `-race`）与 `docs` job（`bun install --frozen-lockfile` + `bun run doc:check`）；`main` 分支保护要求 PR 与 `go`/`docs` 必需检查通过 |
 | 正文语言 | 简体中文；标识符、命令、配置键保留原样 | 与使用者一致 |
 | Domain Spec 状态 | `draft` / `stable` / `deprecated` | 见 §7 |
 | 任务状态 | `planned` / `in_progress` / `done` / `dropped` | 见 §7；元数据统一用引用块 `> 状态:` |
@@ -88,7 +88,7 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 |----------|---------------|----------|----------|
 | 公开 API 签名（包/函数/方法/struct 字段） | Go 源码导出声明（以 `CGO_ENABLED=0 go doc -all` 为准） | `website/src/content/docs/api.mdx` 与各组件页 `## API` 表 | 手抄后不再对账的旧签名、编造的参数名 |
 | 组件行为、键盘、状态与交互细节 | `ui/*.go` 行为与 `ui/*_test.go` 测试 | 对应 `components/<slug>.md` | 与代码不符的键盘行为、未实现的「可交互 Web 预览」承诺 |
-| 跨组件规则（信号、布局、样式、输入、测试、IME、打包、架构） | `ui/`、根包、`cmd/kite` 实现与测试 | `website/src/content/docs/docs/*.md` | 复制组件页整表造成两处漂移；跨组件规则在指南写一次，组件页摘要+链接 |
+| 跨组件规则（信号、布局、样式、输入、测试、IME、打包、架构） | `ui/`、`app/`（壳层包）、`cmd/kite` 实现与测试 | `website/src/content/docs/docs/*.md` | 复制组件页整表造成两处漂移；跨组件规则在指南写一次，组件页摘要+链接 |
 | 长期不变量（仅当建立 Domain Spec） | `.specs/domain/`（由业务/外部约束建立） | `.specs/domain/<domain>.md` | 临时实现步骤；未建立时不阻塞开发 |
 | 快速开始、项目定位、特性概览 | 可执行示例与当前特性 | 根 `README.md`、`website/src/content/docs/index.mdx`、`docs.mdx` | 第二份完整 API 参考、未标来源的统计数字 |
 | 设计意图与视觉约束 | `DESIGN.md` 与 `ui/theme.go` token | `DESIGN.md`、`docs/styling.md` | 把临时实现反推为不可变设计意图 |
@@ -229,13 +229,13 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 
 ### 3.6 架构与数据流
 
-`docs/architecture.md` 维护平台分层（`kite` / `ui` / `internal/macos`）、依赖方向（`ui` 不依赖 macOS）、渲染与事件链路、无 cgo 边界及「已实现 / 当前边界」对照；`docs/programming-model.md` 维护视图只运行一次、Signal/Memo/Effect/Bind 生命周期、`Show`/`Each` 结构变化与 `Post` 跨线程模型。具体 API 签名引用 `api.mdx` 或写可经 `go doc` 核对的行内签名，不复制整份函数表。
+`docs/architecture.md` 维护平台分层（`app` / `ui` / `internal/macos`）、依赖方向（`ui` 不依赖 macOS）、渲染与事件链路、无 cgo 边界及「已实现 / 当前边界」对照；`docs/programming-model.md` 维护视图只运行一次、Signal/Memo/Effect/Bind 生命周期、`Show`/`Each` 结构变化与 `Post` 跨线程模型。具体 API 签名引用 `api.mdx` 或写可经 `go doc` 核对的行内签名，不复制整份函数表。
 
 ### 3.7 API 参考与签名契约
 
 - `api.mdx` 按分组列出公开 API，表格列为 `名称 | 签名 | 说明`；表格内 Markdown `|` 需转义为 `\|`。
 - 函数/方法签名写 `` `func ...` ``，同一行多个签名用 `·` 分隔；struct 定义写 `` `type X struct { ... }` ``。
-- `check-docs.mjs` 对 `GO_PACKAGES` 列出的全部公开包（根 `github.com/amuluze/kite`、`/ui`、`/update` 与 12 个 `ui/<domain>` 可选包）运行 `CGO_ENABLED=0 go doc -all` 核对签名与字段（忽略 receiver 变量名与空白差异，参数名、参数/返回类型、泛型约束、字段顺序须一致；同名类型 struct 集合按精确字段块匹配）。
+- `check-docs.mjs` 对 `GO_PACKAGES` 列出的全部公开包（`app` 包 `github.com/amuluze/kite/app`、`/ui`、`/update` 与 12 个 `ui/<domain>` 可选包）运行 `CGO_ENABLED=0 go doc -all` 核对签名与字段（忽略 receiver 变量名与空白差异，参数名、参数/返回类型、泛型约束、字段顺序须一致；同名类型 struct 集合按精确字段块匹配）。
 - 源码链接优先给文件或符号链接（`https://github.com/amuluze/kite/blob/main/<path>`），避免写易漂移的 `#L` 行号；链接路径必须在当前仓库存在（门禁检查）。
 - 组件签名或行为变更时，必须同步更新 `api.mdx`、对应组件页 `## API` 与相关示例代码块。
 

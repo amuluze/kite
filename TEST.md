@@ -26,10 +26,10 @@ Kite 按证据成本从低到高分为以下层级。原则：先用最低成本
 | 层级 | 目标 | Kite 典型形态 |
 |------|------|---------------|
 | 静态检查 | 编译、类型、vet、格式、无 cgo | `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`gofmt -l`、`astro check` |
-| Go 单元测试 | 响应式、布局、样式、组件状态、边界与失败语义、打包逻辑、自动更新与可选组件包 | `ui/*_test.go`、`ui/<domain>/*_test.go`（可选组件包）、`update/*_test.go`、根包 `*_test.go`、`cmd/kite/*_test.go`、`internal/macos/*_test.go` |
+| Go 单元测试 | 响应式、布局、样式、组件状态、边界与失败语义、打包逻辑、自动更新与可选组件包 | `ui/*_test.go`、`ui/<domain>/*_test.go`（可选组件包）、`update/*_test.go`、`app/*_test.go`、`cmd/kite/*_test.go`、`internal/macos/*_test.go` |
 | 无窗口 UI 行为测试 | 真实布局、场景绘制、命中、焦点、键盘、指针、拖拽、IME 与剪贴板 | `ui.NewTester` 驱动 `ClickText`/`Press`/`Drag`/`Type` 后断言 `Texts()`、`Scene()`、`Bounds()`、信号值 |
 | 契约 / 门禁测试 | 文档结构与组件章节契约、目录/计划/Task Spec 布局、可选组件清单、站内链接与锚点、公开 API 签名/字段与 G8 冻结、CLI 参数与代码块编译 | `website/scripts/*.test.mjs` 隔离自测 + `check-docs.mjs` / `check-code-blocks.mjs` / `check-links.mjs` / `check-sitemap.mjs` 对真实仓库执行 |
-| 原生主线程与后端测试 | AppKit 回调、purego 桥接、CoreText 度量/绘制、菜单校验、无障碍桥接、窗口生命周期 | `internal/macos` 与根包 darwin 测试（部分使用子进程主 OS 线程冒烟，如 `TestMain` 模式） |
+| 原生主线程与后端测试 | AppKit 回调、purego 桥接、CoreText 度量/绘制、菜单校验、无障碍桥接、窗口生命周期 | `internal/macos` 与 `app` 包 darwin 测试（部分使用子进程主 OS 线程冒烟，如 `TestMain` 模式） |
 | 文档站构建与浏览器检查 | Starlight 构建、类型、Pagefind 索引、站内路由、亮暗主题与响应式布局 | `cd website && npm run doc:check` + 真实浏览器打开预览 |
 | 实机人工冒烟 | 真实输入法候选窗、VoiceOver/辅助功能权限、文件拖入、打包后 `.app` 签名运行 | `CGO_ENABLED=0 go run ./examples/...` 或构建产物在 macOS 上实机操作并记录环境与结果 |
 
@@ -56,7 +56,7 @@ CI 通过标准以 `CGO_ENABLED=0` 构建与测试退出码为准；`purego/inte
 |----|--------|----------|------------|
 | Go 单元 / 组件逻辑 | 对应包维护者 | 同包 `*_test.go`（如 `ui/color_test.go`） | 私有实现细节、无意义的内部调用次数 |
 | 无窗口 UI 行为 | `ui` 维护者 | `ui/*_test.go`，使用 `ui.NewTester`（或 `NewEngine`） | 把 `NewTester` 当截图像素比对工具；测试纯绘制像素应走 CoreGraphics 后端测试 |
-| 原生 / 后端桥接 | `internal/macos` 与根包维护者 | `internal/macos/*_test.go`、根包 `*_darwin_test.go` | 需要用户交互点击的真实输入法弹窗断言塞进无头 CI |
+| 原生 / 后端桥接 | `internal/macos` 与 `app` 包维护者 | `internal/macos/*_test.go`、`app/*_darwin_test.go` | 需要用户交互点击的真实输入法弹窗断言塞进无头 CI |
 | 打包 CLI 与 bundle 实现 | `cmd/kite`、`internal/bundle` 维护者 | `cmd/kite/*_test.go`、`internal/bundle/*_test.go` | 写真实用户目录、覆盖非 `.app` 目录、依赖真实 Apple 证书 |
 | 文档契约 / 门禁 | 文档与门禁维护者 | `website/scripts/*.test.mjs` 与门禁脚本 | 在自测中修改真实仓库文档；断言易变散文措辞 |
 | 浏览器 / 实机冒烟 | 变更执行者 + 评审 | 记录于 `website/README.md` 验证记录或任务 `.plans/` 证据表 | 把未执行的实机操作写成通过 |
@@ -77,7 +77,7 @@ CI 通过标准以 `CGO_ENABLED=0` 构建与测试退出码为准；`purego/inte
 
 Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-intel`；非阻断 `go-arm64` 用 `macos-latest`（arm64）；必需 `docs` 用 `ubuntu-latest`）。必需门禁保留 Intel macOS runner 的原因：2026-12-23 两个独立 workflow 的 `macos-latest`（arm64）job 均在 15m1s 后以 GitHub 注释 `The job was not acquired by Runner of type hosted even after multiple attempts` 被取消（0 步骤执行），为避免 arm64 池排队阻塞合并与打 tag，必需门禁在 Intel 池原生执行 x86_64 AppKit/purego 测试并交叉编译 `darwin/arm64`；同时提供**非阻断**原生 arm64 job（`continue-on-error: true`、`timeout-minutes: 20`），既能在 arm64 runner 可用时给出真实 Apple Silicon 运行与竞态信号，又保证 arm64 容量波动绝不阻塞分支保护：
 
-- `go` job（必需）：checkout、`setup-go`（`go-version: '1.25'` + `check-latest: true` 解析最新 Go 1.25.x 补丁版；`go.mod` 保持 `go 1.25.0` 最低版本声明不抬高下游门槛）后执行 gofmt 检查、无 `import "C"` 扫描、`TestNoCgoImportsAST`（AST 级 `import "C"` 检查）、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
+- `go` job（必需）：checkout、`setup-go`（`go-version: '1.25'` + `check-latest: true` 解析最新 Go 1.25.x 补丁版；`go.mod` 保持 `go 1.25.0` 最低版本声明不抬高下游门槛）后执行 gofmt 检查、无 `import "C"` 扫描、`TestNoCgoImportsAST`（AST 级 `import "C"` 检查）、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译与 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./app` 壳层包测试交叉类型检查（保证无标签测试不引用 darwin-only 符号）。
 - `go-arm64` job（非阻断）：`macos-latest`、`continue-on-error: true`、`timeout-minutes: 20`；`uname -s`/`uname -m` 校验 Darwin/arm64 后执行 `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go test ./... -count=1` 与 `CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`（不纳入分支保护必需检查）。
 - `docs` job：checkout、`setup-go`（供 `go doc` 对账使用）、`setup-node`（Node 22）、`setup-bun`（1.4.2）后，在 `website/` 执行 `bun install --frozen-lockfile`（锁定 `bun.lock`，与 Dockerfile 一致）与 `bun run doc:check`。
 - `main` 分支保护要求通过 PR 且 `go`、`docs` 两个必需 status check 成功（strict 要求分支最新；0 审批人数；`enforce_admins=false` 保留管理员紧急绕过）；远端检查未成功不得合并后打正式 tag。
@@ -100,7 +100,7 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-int
 | `ui` 布局、尺寸、滚动、文本度量/换行/省略 | `ui` 测试断言 `Bounds()`、场景 `Op` 列表与偏移夹取 | 原生 CoreText 度量测试与像素/裁剪测试（`internal/macos` 或既有绘制测试） |
 | 组件交互、键盘、焦点、指针拖拽、禁用、IME、菜单路由 | 用 `ui.NewTester` 或 `Engine` 写确定性行为测试（覆盖正常 + 边界/禁用/移出树路径） | 原生 `NSMenu`/菜单校验、主线程事件冒烟测试 |
 | 公开 API 签名、导出符号或 struct 字段变更 | 受影响包 `go test` + 同步 `api.mdx` / 组件页 `## API`，有意 minor 增量时运行 `cd website && node scripts/check-docs.mjs --update-api-freeze` 更新冻结基线，再跑 `npm run doc:check`（`go doc` 对账 + G8 冻结基线） | 检查示例代码块是否仍编译合理、根 `README.md` 摘要是否同步 |
-| AppKit 窗口、外观、`NSAppearance`、purego 调用、剪贴板、拖放桥接 | `internal/macos` 与根包 `*_darwin_test.go`（必要时子进程主线程模式） | `CGO_ENABLED=0 go run ./examples/gallery` 实机冒烟 |
+| AppKit 窗口、外观、`NSAppearance`、purego 调用、剪贴板、拖放桥接 | `internal/macos` 与 `app/*_darwin_test.go`（必要时子进程主线程模式） | `CGO_ENABLED=0 go run ./examples/gallery` 实机冒烟 |
 | 打包、Info.plist、universal2、签名参数与覆盖保护（`cmd/kite`、`internal/bundle`） | 打包单测：临时目录构建、失败注入（伪 codesign/lipo 或无效参数）、不覆盖无 `Info.plist` 目录（`go test ./cmd/kite ./internal/bundle`） | 真机 `codesign --verify --strict` 与启动 `.app`（未执行标 `未执行`） |
 | 文档站主题、首页、卡片导航、自定义配置 | `npm run doc:check`（含 `astro check`、构建、链接与 `#` 锚点） | 真实浏览器检查 Starlight 亮/暗主题与移动视口 |
 

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/app"
 	"github.com/amuluze/kite/ui"
 )
 
@@ -316,8 +316,8 @@ func v06DrawShowcase(s *galleryState) *ui.Node {
 	})
 }
 
-func galleryMenus(s *galleryState, win *kite.Window) []kite.Menu {
-	return []kite.Menu{
+func galleryMenus(s *galleryState, win *app.Window) []app.Menu {
+	return []app.Menu{
 		{Title: "Gallery", Items: []ui.MenuItem{
 			{Title: "Reset State", OnClick: func() {
 				s.tab.Set("controls")
@@ -350,8 +350,8 @@ func galleryMenus(s *galleryState, win *kite.Window) []kite.Menu {
 
 func main() {
 	s := newGalleryState()
-	app := kite.NewApp()
-	win, err := app.NewWindow(kite.Config{
+	application := app.NewApp()
+	win, err := application.NewWindow(app.Config{
 		Title:     "Kite Gallery",
 		Width:     820,
 		Height:    620,
@@ -362,10 +362,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := app.SetMenu(galleryMenus(s, win)...); err != nil {
+	if err := application.SetMenu(galleryMenus(s, win)...); err != nil {
 		log.Fatal(err)
 	}
-	if err := app.Run(); err != nil {
+	if err := application.Run(); err != nil {
 		log.Fatal(err)
 	}
 }

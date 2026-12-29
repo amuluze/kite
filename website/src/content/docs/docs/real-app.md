@@ -16,8 +16,8 @@ CGO_ENABLED=0 go run ./apps/repolens -repo .
 
 RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test ./...` 每次都会编译并测试它），但按外部下游产品的约束写代码，并由静态 AST 门禁测试 `apps/repolens/import_boundary_test.go` 强制：
 
-- 只允许 import `github.com/amuluze/kite`（根 `kite` 包）、`github.com/amuluze/kite/ui`、`github.com/amuluze/kite/update`、应用自身的 `apps/repolens/...` 子包与 Go 标准库；
-- **禁止 import `github.com/amuluze/kite/internal/...` 或 `cmd/...`**（应用代码拿不到 `macos.TextMeasurer`、窗口指针等内部实现，只能用公开 `kite.Window` 暴露的能力）；
+- 只允许 import `github.com/amuluze/kite/app`（`app` 壳层包）、`github.com/amuluze/kite/ui`、`github.com/amuluze/kite/update`、应用自身的 `apps/repolens/...` 子包与 Go 标准库；
+- **禁止 import `github.com/amuluze/kite/internal/...` 或 `cmd/...`**（应用代码拿不到 `macos.TextMeasurer`、窗口指针等内部实现，只能用公开 `app.Window` 暴露的能力）；
 - **禁止任何第三方直接依赖**（包括直接 import `purego`），也不新建嵌套 `go.mod` 逃避根测试。
 
 应用规模（2026-12-25 实测统计）：**非测试 Go 代码 5,539 行 + 测试代码 4,100 行 = 9,639 行，62 个 `Test` 函数**。它覆盖 Git 工作台桌面软件的核心链路，而不是为凑行数堆样板。
@@ -27,8 +27,8 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 - `internal/gitsvc/`：纯标准库的 Git 执行与 porcelain 解析层。所有 `git` 子进程 argv 直传（不经 shell）、拒绝以 `-` 开头或含 NUL 的 ref/参数防选项注入、强制 `GIT_TERMINAL_PROMPT=0` 与空 `GIT_ASKPASS` 防凭据弹窗挂死、默认 30s `context` 超时、32 MiB 输出上限；提交记录用 NUL（`\x00`）与记录分隔符（`\x1e`）分隔字段，中文、换行 subject/body 不会解析错位。GitHub 公共仓库元信息用 `net/http` 拉取（失败只影响附加信息，不阻塞本地仓库浏览）。
 - `internal/prefs/`：版本宽容的 JSON 偏好存储（未知字段忽略、数值范围 clamp、显式 `false` 正确覆盖默认值），写盘采用同目录 `0600` 临时文件 + `rename` 原子替换 + 进程内互斥锁，损坏 JSON 返回安全默认值加非 nil error 供 UI Toast 提示。
 - `internal/updsvc/`：包装公开 `update.Updater` 与 `update.UpdaterModel` 的自动更新服务，提供同步 `Check`/`Download` 与 UI 模型 `StartCheck`/`StartDownload`，并把“未配置 Appcast URL 或公钥”设计成正常产品状态（`Available()=false` + 中文原因说明，而不是应用启动失败）。
-- `internal/appui/`：纯 `ui` 视图与响应式 `Model`（不 import 根 `kite` 包，所有原生目录面板、外部浏览器打开、跨窗口主题应用、打开设置窗口都通过 `Hooks` 回调注入）。因此**整个主工作台与设置窗口都能用 `ui.NewTester` 无窗口驱动测试**。
-- `main.go`（根 `package main`）：`kite.App`/`kite.Window` 原生装配、主菜单与 `MenuHandle` 原地勾选/禁用、`StatusItem`、主/设置双窗口生命周期、窗口 frame 持久化与自动更新接线。
+- `internal/appui/`：纯 `ui` 视图与响应式 `Model`（不 import 壳层 `app` 包，所有原生目录面板、外部浏览器打开、跨窗口主题应用、打开设置窗口都通过 `Hooks` 回调注入）。因此**整个主工作台与设置窗口都能用 `ui.NewTester` 无窗口驱动测试**。
+- `main.go`（根 `package main`）：`app.App`/`app.Window` 原生装配、主菜单与 `MenuHandle` 原地勾选/禁用、`StatusItem`、主/设置双窗口生命周期、窗口 frame 持久化与自动更新接线。
 
 ## 它用到了哪些 Kite 能力
 
@@ -42,7 +42,7 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 | 提交详情、Diff 与工作区状态 | `ui.Tabs`、`ui.Async`、`ui.Loading`/`ui.Errored`、`ui.List` 行级渲染、`.Monospace()`（`OpTextMono`） | 切换提交/文件时旧异步结果自动取消与丢弃；根提交、rename、二进制文件解析；Diff 行等宽显示并按类型着色（新增行使用 `ThemeSuccess` 语义色） |
 | 新建分支与确认弹窗 | `ui.FormField`/`FieldError`/`Title` + `(*Node).Dialog` | 表单异步校验失败留在弹窗内并显示错误；模态焦点圈定、Tab 不逃出、关闭后焦点归还输入框 |
 | 仓库信息浮层与操作通知 | `(*Node).Popover`、`ui.NewToaster` | 非模态点外部/Escape 关闭、锚点移除自动清理；Toast 自动消退、栈上限与虚拟时钟测试 |
-| 主菜单与多窗口设置 | `App.SetMenu`/`MenuHandle`、`kite.DefaultMainMenu()`、`Window` 多实例、`ui.RadioGroup`（设置页主题模式） | 保留内建 `MenuAction`（Cmd+Z/C/V/A 等在输入框可用）；设置窗口单实例复用与 `OnReopen` 恢复；`RadioGroup` 横向单选绑定 `ThemeModeSig` 并持久化 |
+| 主菜单与多窗口设置 | `App.SetMenu`/`MenuHandle`、`app.DefaultMainMenu()`、`Window` 多实例、`ui.RadioGroup`（设置页主题模式） | 保留内建 `MenuAction`（Cmd+Z/C/V/A 等在输入框可用）；设置窗口单实例复用与 `OnReopen` 恢复；`RadioGroup` 横向单选绑定 `ThemeModeSig` 并持久化 |
 | 窗口与偏好持久化 | `Window.SaveWindowFrame`/`RestoreWindowFrame` + 原子 JSON | 显示器变化/离屏回退（由根包既有测试覆盖）与应用偏好重启后恢复 |
 | 自动更新 | `update.New`、`update.UpdaterModel`、`update.UpdatePromptView`（已纳入 G8 稳定基线）与 `updsvc` | 未配置态清晰展示；Ed25519 签名 appcast、SHA256、解压后 codesign 验证、helper 切换与失败回滚；更新 Dialog 使用 `UpdatePromptView` 的中文 Labels/StatusText/VersionText 与状态驱动按钮 |
 

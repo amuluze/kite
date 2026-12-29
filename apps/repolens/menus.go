@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/amuluze/kite"
+	"github.com/amuluze/kite/app"
 	"github.com/amuluze/kite/apps/repolens/internal/appui"
 	"github.com/amuluze/kite/ui"
 )
@@ -23,15 +23,15 @@ func recentMenuSignature(recent []string) string {
 	return strings.Join(recent, "\x00")
 }
 
-func (r *appRuntime) recentMenuItems() []kite.MenuItem {
+func (r *appRuntime) recentMenuItems() []app.MenuItem {
 	recent := r.model.SnapshotPrefs().RecentRepos
 	if len(recent) == 0 {
-		return []kite.MenuItem{{Title: "（无最近打开的仓库）", Disabled: true}}
+		return []app.MenuItem{{Title: "（无最近打开的仓库）", Disabled: true}}
 	}
-	items := make([]kite.MenuItem, 0, len(recent))
+	items := make([]app.MenuItem, 0, len(recent))
 	for i, p := range recent {
 		path := p // capture loop variable copy per closure
-		items = append(items, kite.MenuItem{
+		items = append(items, app.MenuItem{
 			Title: path,
 			Key:   fmt.Sprintf("menu-recent-%d", i),
 			OnClick: func() {
@@ -45,24 +45,24 @@ func (r *appRuntime) recentMenuItems() []kite.MenuItem {
 
 // buildMainMenus builds the application menu bar: App, File, Edit (Kite's
 // built-in MenuAction items preserved verbatim), Repository, View, Window, Help.
-func (r *appRuntime) buildMainMenus() []kite.Menu {
+func (r *appRuntime) buildMainMenus() []app.Menu {
 	m := r.model
 	mode := m.ThemeModeSig.Peek()
 	hasRepo := m.RepoPathSig.Peek() != ""
 
 	// Start from DefaultMainMenu to keep native selectors and the 7 built-in
 	// Edit MenuAction items (Undo/Redo/Cut/Copy/Paste/SelectAll).
-	base := kite.DefaultMainMenu()
-	var defaultEdit, defaultWindow kite.Menu
+	base := app.DefaultMainMenu()
+	var defaultEdit, defaultWindow app.Menu
 	if len(base) >= 3 {
 		defaultEdit = base[1]
 		defaultWindow = base[2]
 	} else {
-		defaultEdit = kite.Menu{Title: "Edit"}
-		defaultWindow = kite.Menu{Title: "Window"}
+		defaultEdit = app.Menu{Title: "Edit"}
+		defaultWindow = app.Menu{Title: "Window"}
 	}
 
-	appItems := []kite.MenuItem{
+	appItems := []app.MenuItem{
 		{
 			Title: "关于 RepoLens",
 			Key:   "menu-about",
@@ -95,13 +95,13 @@ func (r *appRuntime) buildMainMenus() []kite.Menu {
 		appItems = append(appItems, base[0].Items[2:]...)
 	} else {
 		appItems = append(appItems,
-			kite.MenuItem{Title: "隐藏 RepoLens", Selector: "hide:", Shortcut: "h", Modifiers: ui.ModCmd},
-			kite.MenuItem{Selector: "terminate:", Title: "退出 RepoLens", Shortcut: "q", Modifiers: ui.ModCmd},
+			app.MenuItem{Title: "隐藏 RepoLens", Selector: "hide:", Shortcut: "h", Modifiers: ui.ModCmd},
+			app.MenuItem{Selector: "terminate:", Title: "退出 RepoLens", Shortcut: "q", Modifiers: ui.ModCmd},
 		)
 	}
-	fileMenu := kite.Menu{
+	fileMenu := app.Menu{
 		Title: "File",
-		Items: []kite.MenuItem{
+		Items: []app.MenuItem{
 			{
 				Title:     "打开仓库…",
 				Shortcut:  "o",
@@ -124,9 +124,9 @@ func (r *appRuntime) buildMainMenus() []kite.Menu {
 		},
 	}
 
-	repoMenu := kite.Menu{
+	repoMenu := app.Menu{
 		Title: "Repository",
-		Items: []kite.MenuItem{
+		Items: []app.MenuItem{
 			{
 				Title:     "刷新",
 				Shortcut:  "r",
@@ -166,13 +166,13 @@ func (r *appRuntime) buildMainMenus() []kite.Menu {
 		},
 	}
 
-	viewMenu := kite.Menu{
+	viewMenu := app.Menu{
 		Title: "View",
-		Items: []kite.MenuItem{
+		Items: []app.MenuItem{
 			{
 				Title: "外观",
 				Key:   "menu-appearance",
-				Items: []kite.MenuItem{
+				Items: []app.MenuItem{
 					{
 						Title:   "跟随系统",
 						Key:     "menu-theme-system",
@@ -196,9 +196,9 @@ func (r *appRuntime) buildMainMenus() []kite.Menu {
 		},
 	}
 
-	helpMenu := kite.Menu{
+	helpMenu := app.Menu{
 		Title: "Help",
-		Items: []kite.MenuItem{
+		Items: []app.MenuItem{
 			{
 				Title:     "键盘快捷键",
 				Shortcut:  "/",
@@ -212,7 +212,7 @@ func (r *appRuntime) buildMainMenus() []kite.Menu {
 		},
 	}
 
-	return []kite.Menu{
+	return []app.Menu{
 		{Title: appui.AppName, Items: appItems},
 		fileMenu,
 		defaultEdit,
@@ -223,11 +223,11 @@ func (r *appRuntime) buildMainMenus() []kite.Menu {
 	}
 }
 
-func (r *appRuntime) buildStatusMenus() []kite.Menu {
+func (r *appRuntime) buildStatusMenus() []app.Menu {
 	m := r.model
-	return []kite.Menu{{
+	return []app.Menu{{
 		Title: appui.AppName,
-		Items: []kite.MenuItem{
+		Items: []app.MenuItem{
 			{
 				Title:   "显示主窗口",
 				Key:     "status-show-main",

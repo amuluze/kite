@@ -18,7 +18,7 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_WEBSITE_DIR = path.resolve(SCRIPT_DIR, '..');
 export const DEFAULT_REPO_ROOT = path.resolve(DEFAULT_WEBSITE_DIR, '..');
 export const GO_PACKAGES = [
-  'github.com/amuluze/kite',
+  'github.com/amuluze/kite/app',
   'github.com/amuluze/kite/ui',
   'github.com/amuluze/kite/ui/display',
   'github.com/amuluze/kite/ui/feedback',

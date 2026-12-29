@@ -236,9 +236,9 @@ jobs:
 
           go build -o "$KITE_BIN" ./cmd/kite
           if [ -f "$ENT_PLIST" ]; then
-            APP_OUT="$("$KITE_BIN" build -universal -sign "$IDENTITY" -hardened-runtime -timestamp -name "$APP_NAME" -id "$APP_BUNDLE_ID" -version "$SHORT_VERSION" -build-version "$BUILD_NUMBER" -entitlements "$ENT_PLIST" -ldflags "-X github.com/amuluze/kite.Version=$VERSION" -o dist/build/KiteApp.app "$APP_PACKAGE")"
+            APP_OUT="$("$KITE_BIN" build -universal -sign "$IDENTITY" -hardened-runtime -timestamp -name "$APP_NAME" -id "$APP_BUNDLE_ID" -version "$SHORT_VERSION" -build-version "$BUILD_NUMBER" -entitlements "$ENT_PLIST" -ldflags "-X github.com/amuluze/kite/app.Version=$VERSION" -o dist/build/KiteApp.app "$APP_PACKAGE")"
           else
-            APP_OUT="$("$KITE_BIN" build -universal -sign "$IDENTITY" -hardened-runtime -timestamp -name "$APP_NAME" -id "$APP_BUNDLE_ID" -version "$SHORT_VERSION" -build-version "$BUILD_NUMBER" -ldflags "-X github.com/amuluze/kite.Version=$VERSION" -o dist/build/KiteApp.app "$APP_PACKAGE")"
+            APP_OUT="$("$KITE_BIN" build -universal -sign "$IDENTITY" -hardened-runtime -timestamp -name "$APP_NAME" -id "$APP_BUNDLE_ID" -version "$SHORT_VERSION" -build-version "$BUILD_NUMBER" -ldflags "-X github.com/amuluze/kite/app.Version=$VERSION" -o dist/build/KiteApp.app "$APP_PACKAGE")"
           fi
 
           DMG_OUT="dist/release/${APP_SLUG}-${VERSION}-universal2.dmg"
@@ -274,7 +274,7 @@ jobs:
           ZIP_OUT="dist/release/${APP_SLUG}-${VERSION}-universal2.zip"
           ditto -c -k --keepParent "$APP_OUT" "$ZIP_OUT"
 
-          # Ed25519 update appcast signing (stdlib only via internal/updatetool).
+          # Ed25519 update appcast signing (stdlib only via internal/tools/updatetool).
           # Private key is decoded from env to a 0600 file inside $WORK_DIR only,
           # never placed on argv or echoed; removed immediately after signing
           # (trap cleanup also removes all of $WORK_DIR on any exit path).
@@ -286,7 +286,7 @@ jobs:
           chmod 644 "$UPDATE_PUB_FILE"
 
           UPDATETOOL_BIN="$WORK_DIR/updatetool"
-          go build -o "$UPDATETOOL_BIN" ./internal/updatetool
+          go build -o "$UPDATETOOL_BIN" ./internal/tools/updatetool
           # CI self-test: verify private/public key pair match and Ed25519 roundtrip.
           "$UPDATETOOL_BIN" selftest -private "$UPDATE_PRIV_FILE" -public "$UPDATE_PUB_FILE"
 

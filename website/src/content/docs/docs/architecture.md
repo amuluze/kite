@@ -10,9 +10,9 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 ```text
 应用 main
   │
-  ├─ kite（module github.com/amuluze/kite）
+  ├─ app（壳层公开包，github.com/amuluze/kite/app）
   │    ├─ Config / App / Window / Run / App.SetMenu
-  │    └─ 绑定 ui.Engine 与 internal/macos.Window；根 menu.go 声明 Menu 并将 MenuItem 别名为 ui.MenuItem
+  │    └─ 绑定 ui.Engine 与 internal/macos.Window；app/menu.go 声明 Menu 并将 MenuItem 别名为 ui.MenuItem
   │
   ├─ ui（平台无关，可独立测试）
   │    ├─ reactive     Signal / Memo / Effect / Bind / Batch
@@ -51,10 +51,14 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 仓库目录按“公开 API 稳定性”与“运行时/构建期职责”分层：
 - **可选组件包（`ui/<domain>/`）**：`display`/`feedback`/`overlay`/`inputs`/`navigation`/`media`/`data`/`calendar`/`chart`/`command`/`markdown`/`code` 12 个按需引入的公开包，覆盖 90 个补齐组件；只依赖公开 `ui` 与标准库、无平台后端依赖，不进入核心-only 应用的依赖闭包；12 个可选包均已转正纳入 G8，文档见组件目录「可选组件包」分组。
 
-- **公开包（非 `Experimental:` 符号全部进入 G8 稳定承诺）**：即 `check-docs.mjs` 中 `GO_PACKAGES` 覆盖的公开包集合——根 `github.com/amuluze/kite`（窗口/菜单/通知/状态栏/原生 `Alert` 与文件面板/原生 sheet/`FormModal` 壳层）、`/ui`（平台无关 UI 引擎、核心组件、`Sheet`/`Drawer`、响应式、场景、`Scene`/`TextMeasurer` 契约、`Tester`）、`/update`（显式 opt-in 自动更新，不进入 `ui` 依赖闭包）以及上一项的 12 个 `/ui/<domain>` 可选组件包。公开包目录位置受 1.0 与 G8 API 冻结承诺保护，不因内部整理移动。
-- **`internal/` 顶层只放产品实现包**：`internal/macos`（macOS 原生后端）、`internal/bundle`（`.app`/`universal2`/codesign/DMG/公证/`replaceBundleAtomically` 严格原子替换）、`internal/iconc`（构建期 SVG → `ui.Path` 编译器，被 `kite icon` 调用）与 `internal/updatetool`（更新 appcast 签名工具，被 `release.yml` 构建执行）。这些目录名按领域命名，不含临时版本或计划编号。
-- **`internal/tools/` 放开发/门禁/测量辅助工具**（不进入运行时依赖闭包）：`apidump`（G5/G8 公开导出 AST 清单）、`docblockwrap`（文档 Go 片段编译包装）、`gen_grapheme`（Unicode 字素表生成器）、`perfprobe`（原生冷启动、空闲 CPU/唤醒与过渡帧间隔测量）与 `soakprobe`（`-mode idle` 连续空闲与 `-mode interactive` 生产 `NSApp.run` 循环高频交互 soak 采样及 footprint/CPU/绘制/诊断判据校验，darwin 实现 + 其它平台桩）。文档门禁脚本与说明中的源码路径由 `check-docs.mjs` 链接/存在性检查核对。
+- **公开包（非 `Experimental:` 符号全部进入 G8 稳定承诺）**：即 `check-docs.mjs` 中 `GO_PACKAGES` 覆盖的公开包集合——`github.com/amuluze/kite/app`（`app` 包：窗口/菜单/通知/状态栏/原生 `Alert` 与文件面板/原生 sheet/`FormModal` 壳层）、`/ui`（平台无关 UI 引擎、核心组件、`Sheet`/`Drawer`、响应式、场景、`Scene`/`TextMeasurer` 契约、`Tester`）、`/update`（显式 opt-in 自动更新，不进入 `ui` 依赖闭包）以及上一项的 12 个 `/ui/<domain>` 可选组件包。module 根路径 `github.com/amuluze/kite` 不再对应 Go 包。上述公开包路径在 2026-12-29 一次性预采用期布局迁移后重新冻结，受 G8 与 UI001 保护（迁移映射与例外记录见 [稳定性承诺与迁移](/docs/stability/) 与 `.specs/domain/component-extension.md`）。
+- **`internal/` 顶层只放库包（非 `package main`）**：`internal/macos`（macOS 原生运行时后端）、`internal/bundle`（`.app`/`universal2`/codesign/DMG/公证/`replaceBundleAtomically` 严格原子替换库）与 `internal/iconc`（构建期 SVG → `ui.Path` 编译库，供 `kite icon` 调用）。`internal/updatetool` 已迁入 `internal/tools/updatetool`，不再混在库包顶层。
+- **内部 `package main` 辅助工具统一收在 `internal/tools/`**：`updatetool`（更新 appcast 签名工具，被 `release.yml` 构建执行）、`apidump`（G5/G8 公开导出 AST 清单）、`docblockwrap`（文档 Go 片段编译包装，`knownImports` 中 `app` 映射到 `github.com/amuluze/kite/app`）、`gen_grapheme`（Unicode 字素表生成器）、`perfprobe`（原生冷启动/空闲/过渡测量）与 `soakprobe`（idle/interactive soak 采样与判据）。这些工具不链接进用户应用运行时；对外产品 CLI 只有 `cmd/kite`（`kite build`/`dmg`/`notarize`/`icon`）。
 - **测试夹具随消费者内聚**：`update` 进程级 helper E2E 的测试二进制放在 `update/internal/testapp/`（仅 `update` 测试构建；Go `internal` 可见性规则阻止外部包误 import）；`apps/repolens` 内部子包同理放在 `apps/repolens/internal/` 下，并由 `TestImportBoundary` AST 门禁禁止该应用 import 任何 `kite/internal/...`。
+- **module 根目录零 Go 文件，壳层代码全部位于 `app/`**：根目录普通文件仅保留 8 个锚点——`README.md`、`LICENSE`、`go.mod`/`go.sum`（GitHub 与 Go module 约定）、`AGENTS.md`（Agent 协作发现约定）以及 `DESIGN.md`/`DOCUMENT.md`/`TEST.md`（被 `.omp/skills` 技能的「项目根 `DOCUMENT.md`/`TEST.md`」解析规则与门禁直接引用，见 `DOCUMENT.md` §0.6）。`app/` 内部文件组织如下（只合并同一 build tag 的文件，绝不跨平台合并实现或测试）：
+  - 跨平台类型与纯逻辑：`config.go`（`Config`、`ThemeMode`、`Version`/`ResolveVersion`）、`window.go`（`Point`、`SwipeDirection`、`TitleBarStyle` 与 frame 几何恢复计算）、`dialog.go`（`AlertOptions`、`FileDialogOptions`、`FormModal` 类型与纯视图）、`menu.go`（`Menu`、`DefaultMainMenu`、`MenuHandle`）与 `desktop.go`（本地通知与 `StatusItem` 类型句柄）。
+  - 平台实现与桩分开：`app_darwin.go`/`window_shell_darwin.go`/`desktop_darwin.go`（macOS 实现），`app_other.go`（非 darwin 同名桩），以及保留独立三件套的 `native_stats.go`/`native_stats_darwin.go`/`native_stats_other.go`（跨平台转发与平台实现接缝）。
+  - 测试按 build tag 分组：跨平台测试 `config_test.go`/`window_test.go`/`menu_test.go` 与全仓 AST 无 cgo 扫描 `nocgo_test.go`（从模块根 `..` 遍历并跳过隐藏目录）；darwin 测试 `app_darwin_test.go`/`menu_darwin_test.go`/`window_shell_darwin_test.go`/`app_new_thread_darwin_test.go`，以及持有唯一 `TestMain` 子进程入口的 `main_thread_smoke_test.go`。darwin-only 辅助函数（如 `nativeMenuItems`）只允许在 `_darwin_test.go` 中引用，CI 的 linux/windows 交叉 `go vet ./app` 对此做类型检查兜底；CI 的 `TestNoCgoImportsAST` 同样针对 `./app` 运行。
 - **CLI、示例与真实检验应用**：`cmd/kite` 是构建期 CLI 入口（`build`/`dmg`/`notarize`/`icon` 及内部 `__flags-json` 门禁参数导出，不链接进运行时）；`examples/counter` 是只依赖核心 `ui` 的入门示例，`examples/gallery` 覆盖核心控件与 `optional` 可选包演示页；`apps/repolens` 是非示例真实 Git 工作台，其内部实现内聚在 `apps/repolens/internal/`（`appui`、`gitsvc`、`prefs`、`updsvc`、`appbundle`、`appicons`）与 `assets/icons/`，并通过 AST `TestImportBoundary` 禁止 import 框架 `internal/`。
 - **文档站目录边界**：`website/` 中 `src/content/docs/` 是 Starlight 内容源，`scripts/` 存放门禁脚本、`*.test.mjs` 正反例自测、`api-freeze.json`、`optional-components.json` 与两个确定性生成脚本；`src/pages/` 只放 `sitemap.xml.ts` 与 `robots.txt.ts` 静态资源端点，不存在自定义布局、样式或页面覆盖。
 - **过程产物与长期规格分离**：Domain Spec 长期不变量放在入 git 的 `.specs/domain/`；`.plans/` 顶层只放本地活动 Plan（`.gitignore` 忽略），完成或废弃后连同已完成路线图移入入 git 的 `.plans/archive/`；Task Spec 同理区分本地 `.specs/tasks/*.md`（忽略）与入 git 的 `.specs/tasks/archive/`（`done`/`dropped`）。目录结构、目录地图与计划/Task Spec 存放约定由 `DOCUMENT.md` §2.2/§3.10 和 `check-docs.mjs` 的 `checkRepoLayout` 共同约束（门禁按 git 候选跟踪集核对 `AGENTS.md` 关键目录表、`README.md` 目录树及计划/归档状态）。
@@ -70,7 +74,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 响应式绑定直接更新节点字段并标记失效：布局、文本或结构变化沿节点到根的路径设置 `layoutDirty`/`measureDirty`、引擎 `layoutDirty` 与 `paintDirty`，并调用 `Invalidate`；颜色、圆角、禁用等纯绘制样式只设置 `paintDirty` 并调用 `Invalidate`。绑定不重建节点树，因此视图函数不会再次运行。
 
-主题切换使用同一机制：`ui.SetTheme` 更新全局默认并通过弱引用注册表广播到存活引擎，`Engine.SetTheme` 只切换单个引擎；引擎遍历现有节点重算默认色与 `ThemeColor` 语义令牌，显式 `Color` 覆盖保留，仅标记 `paintDirty`。macOS 后端通过 `viewDidChangeEffectiveAppearance` 驱动 `kite.Config.ThemeMode` 的自动明暗切换。
+主题切换使用同一机制：`ui.SetTheme` 更新全局默认并通过弱引用注册表广播到存活引擎，`Engine.SetTheme` 只切换单个引擎；引擎遍历现有节点重算默认色与 `ThemeColor` 语义令牌，显式 `Color` 覆盖保留，仅标记 `paintDirty`。macOS 后端通过 `viewDidChangeEffectiveAppearance` 驱动 `app.Config.ThemeMode` 的自动明暗切换。
 
 ## 布局与场景
 
@@ -101,7 +105,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 ## 主线程与状态
 
- AppKit 要求 UI 调用在主线程。`macos.NewApp` 先用 `pthread_main_np` 校验当前为初始 OS 主线程（非主线程直接返回错误且不触碰 AppKit），通过后调用 `runtime.LockOSThread()`；根包 `kite.NewApp()` 在非主线程调用时返回携带内部错误的 `*App` 句柄，其 `NewWindow` 与 `Run` 返回该错误，`NewWindow` 与 `Run` 原生入口也各自校验主线程。响应式刷新是同步的，因此事件处理器写入信号后，绑定在同一调用栈内更新节点并请求重绘；下一次 `drawRect:` 生成最新场景。后台 goroutine 不直接修改 UI 状态，而是通过 `ui.Post` / `Engine.Post` 把工作交给主线程队列；原生后端由 `kiteInvalidate:` 唤醒主线程并排空队列，无窗口测试由 `Tester.Pump` / `Scene` 排空。
+ AppKit 要求 UI 调用在主线程。`macos.NewApp` 先用 `pthread_main_np` 校验当前为初始 OS 主线程（非主线程直接返回错误且不触碰 AppKit），通过后调用 `runtime.LockOSThread()`；`app` 包 `app.NewApp()` 在非主线程调用时返回携带内部错误的 `*App` 句柄，其 `NewWindow` 与 `Run` 返回该错误，`NewWindow` 与 `Run` 原生入口也各自校验主线程。响应式刷新是同步的，因此事件处理器写入信号后，绑定在同一调用栈内更新节点并请求重绘；下一次 `drawRect:` 生成最新场景。后台 goroutine 不直接修改 UI 状态，而是通过 `ui.Post` / `Engine.Post` 把工作交给主线程队列；原生后端由 `kiteInvalidate:` 唤醒主线程并排空队列，无窗口测试由 `Tester.Pump` / `Scene` 排空。
 
 ## 当前边界
 
@@ -126,7 +130,7 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 
 当前 `main`（截至 2026-12-29，未打新 tag）：剩余辅助接口、`TableMulti`/`CopyText`、`ScrollbarAutoHide`、`ScrollToSmooth`/`ScrollToXSmooth` 与 `Typeahead` 均已在 dogfooding 后全部转正，核心新增 `Sheet`/`Drawer`，12 个 `ui/<domain>` 可选包全部纳入 G8——公开导出符号与 G8 冻结基线均为 **1766**，`Experimental:` 导出符号为 **0** 个。同时新增 `RichText` 跨 Span 只读拖选、`List`/`Table`/`Tree` 的 `PageUp`/`PageDown` 翻页，以及原生 AX 元素池身份稳定、变更通知、双向焦点、`accessibilityHitTest:` 与 `AXTab`/`AXList` 原生嵌套。各批 G8 数值变化链与归档计划索引见 [稳定性承诺与迁移](/docs/stability/)。
 
-非示例真实应用 dogfooding：仓库 `apps/repolens/` 是内置的本地 Git 工作台产品（非 `examples/` 教学示例），强制只 import 根 `kite`、`ui`、`update` 公开包与标准库，覆盖三栏 Splitter + Table/Tree/Combobox、Async 数据加载、多窗口设置、菜单/快捷键、窗口状态持久化与 `update` 自动更新闭环。应用内弹层 `(*Node).Dialog`、`(*Node).Popover` 与 `ui.NewToaster` 在该产品面上完成 dogfooding，现已与 `Table`/`Tree`/`Combobox`/`Tooltip` 一并纳入 G8 稳定基线。完整架构映射、dogfooding 修复的框架缺陷（overlay 叠层误关、失焦误关模态、Tab 焦点圈定与 Tester 弹层查找）与真实更新证据见 [真实应用检验：RepoLens](/docs/real-app/)。
+非示例真实应用 dogfooding：仓库 `apps/repolens/` 是内置的本地 Git 工作台产品（非 `examples/` 教学示例），强制只 import `app`（`github.com/amuluze/kite/app`）、`ui`、`update` 公开包与标准库，覆盖三栏 Splitter + Table/Tree/Combobox、Async 数据加载、多窗口设置、菜单/快捷键、窗口状态持久化与 `update` 自动更新闭环。应用内弹层 `(*Node).Dialog`、`(*Node).Popover` 与 `ui.NewToaster` 在该产品面上完成 dogfooding，现已与 `Table`/`Tree`/`Combobox`/`Tooltip` 一并纳入 G8 稳定基线。完整架构映射、dogfooding 修复的框架缺陷（overlay 叠层误关、失焦误关模态、Tab 焦点圈定与 Tester 弹层查找）与真实更新证据见 [真实应用检验：RepoLens](/docs/real-app/)。
 
 可选组件包 dogfooding 落点：`apps/repolens/` 的 import 边界已扩展到 `kite/ui/...` 可选组件子包，当前工具条接入 `ui/display.Badge` 验证主题/AX/布局行为；只使用核心 `ui` 的 `examples/counter` 依赖闭包仍不包含任何可选包（由依赖检查守护）。
 

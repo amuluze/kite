@@ -300,7 +300,7 @@ exit 0
 	}
 	t.Setenv("KITE_GO_TRACE", trace)
 	t.Setenv("PATH", fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	ld := "-X main.version=1.2.3 -X github.com/amuluze/kite.Version=1.2.3"
+	ld := "-X main.version=1.2.3 -X github.com/amuluze/kite/app.Version=1.2.3"
 	if _, err := Build(t.Context(), Options{Dir: dir, Package: ".", Output: "Out.app", LDFlags: ld, Universal: true}); err != nil {
 		t.Fatalf("Build with fake go failed: %v", err)
 	}

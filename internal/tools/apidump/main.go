@@ -278,7 +278,7 @@ func buildInventory(pkgs []string) (Output, error) {
 func main() {
 	pkgs := os.Args[1:]
 	if len(pkgs) == 0 {
-		pkgs = []string{"github.com/amuluze/kite", "github.com/amuluze/kite/ui", "github.com/amuluze/kite/update"}
+		pkgs = []string{"github.com/amuluze/kite/app", "github.com/amuluze/kite/ui", "github.com/amuluze/kite/update"}
 	}
 	out, err := buildInventory(pkgs)
 	if err != nil {
