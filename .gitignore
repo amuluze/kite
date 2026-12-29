@@ -1,1 +1,7 @@
 .omp/
+/.plans/*
+!/.plans/archive/
+!/.plans/archive/**
+/.specs/tasks/*
+!/.specs/tasks/archive/
+!/.specs/tasks/archive/**

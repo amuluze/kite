@@ -4,6 +4,7 @@
 
 当前版本：`v1.4.0`（minor：`DateInput`、`.Monospace()`/`MonospaceMeasurer` 与 `update.UpdatePromptView`/`UpdatePrompt` 家族从 `Experimental:` 转正纳入 G8 稳定面，G8 非 Experimental 冻结基线由 866 纯增量增为 **901**（新增 35 个冻结项，0 删除/0 签名变更）；常规 UI 组件构造器与更新提示组件至此全部脱离 `Experimental:`；无破坏性导出签名变化；未验证/未执行非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。<br>
 当前 `main`（未打新 tag，`v1.4.0` 之后）：剩余辅助接口（`Tester` 诊断族、`WriteClipboardText`、`Canvas.CachedPath`、`update.EncodeManifestJSON`、`FormModalHandle.Engine`）已全部转正，`main` 的 G8 冻结基线由 901 纯增量增至 **916**（覆盖全部 916 个既有公开导出符号，该批合入后 `main` 一度无 `Experimental:` 导出符号；`v1.4.0` tag 本身 G8 仍为 901）。此后 `main` 新增实验性接口 `TableMulti` 与 `.CopyText`（选区行复制格式覆盖），G8 仍为 **916** 不变，二者单列在 `api.mdx` 实验区。随后第二批把既有 `.Selectable()` 只读拖选扩展支持到 `RichText`（跨 Span 选区复制、与链接点击/键盘共存，`Selectable` 本身签名不变仍属 G8），并新增实验性滚动接口 `.ScrollbarAutoHide`（叠加滚动条默认闲置约 800ms 自动隐藏）、`.ScrollToSmooth` / `.ScrollToXSmooth`（220ms 平滑滚动、Reduce Motion 立即到位、滚轮/拖拽中断）——G8 基线仍为 **916** 不变，新增导出符号单列在 `api.mdx` 实验区（未打新 tag）。此后 `.ScrollbarAutoHide` 从实验区转正（G8 916 → 917，恰 +1、0 删除 0 签名变更）；同期补齐键盘选中 reveal 与轨道悬停点亮自动隐藏滚动条。最后，剩余 4 个 `Experimental:` 符号（`TableMulti`、`CopyText`、`ScrollToSmooth`、`ScrollToXSmooth`）在 RepoLens 提交多选复制（`TableMulti` + `CopyText`）与 gallery 平滑滚动演示（`ScrollToSmooth`/`ScrollToXSmooth`）真实 dogfooding 后全部转正，`main` 的 G8 冻结基线由 **917 → 921**（恰 +4、0 删除 0 签名变更），**公开导出符号 100% 纳入 G8、当前 `main` 为 0 个 `Experimental:`**；另为 `List`/`Table`/`Tree` 补齐 `PageUp`/`PageDown` 键盘翻页（含 Shift 扩选）。此后又补齐键盘优先级 3 剩余项：新增 `Experimental:` 的 `.Typeahead(on ...bool)` 为 `List`/`Table`/`Tree` 提供 opt-in（默认关闭）700ms 前缀跳转并在 RepoLens 分支树 dogfooding，当时 G8 保持 **921** 不变、公开导出 **921 → 922**、实验区符号 **0 → 1**；随后 `(*Node).Typeahead` 在 RepoLens 分支树与 `gallery` `tools` 页 `Table`/`Tree` dogfooding 后**转正纳入 G8**（G8 **921 → 922**，恰 +1 项、0 删除 0 签名变更，`api-freeze.json` 显式更新），公开导出保持 **922**（= G8），`main` 再次 **0 个 `Experimental:`**（以上均未打新 tag，最新正式 tag 仍为 `v1.4.0`）。<br>
+当前 `main`（2026-12-29，未打新 tag）：新增 12 个按需引入的可选组件包 `ui/<domain>`（`display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code`，覆盖 90 个补齐组件）与核心 `Sheet`/`Drawer` 接口；12 个可选组件包与核心 `Sheet`/`Drawer` 均已转正纳入 G8 稳定面，`main` 当前 0 个 `Experimental:`。`apidump` 公开导出 **1766** 个符号，G8 冻结基线 **1766**（922 + 12 个稳定可选包 832 项 + Sheet/Drawer 12 项，0 删除 0 签名变更）。文档站新增 12 个可选组件包概览页、87 个独立组件页、Sheet/Drawer 组件页与「可选组件包」分组，由 `website/scripts/optional-components.json` 与生成脚本维护；`examples/gallery` 增加 `optional` 页，RepoLens 接入 `ui/display.Badge` dogfooding；完整 Go 门禁与 `website/` `npm run doc:check` 通过（证据见 `website/README.md` 验证记录）。
 当前已发布正式版：`v1.4.0`（source tag；`v1.3.0` 为上一 minor，`v1.1.1` 为上一 patch，`v1.0.0` 为首个 major 正式版，`v1.0.0-rc.1` 为预发布候选）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
 
 ```go
@@ -41,6 +42,7 @@ kite.Run(kite.Config{Title: "Counter", Width: 420, Height: 320}, view)
 - **事件驱动、空闲零帧**：只有状态变化或输入事件才 `setNeedsDisplay`，没有帧循环与轮询。
 - **响应式**：`Signal`、`Memo`、`Effect`、`Bind`、`Batch`、`OnCleanup`；写入相等值不触发；Memo 值未变时截断传播。Effect 每次重跑或 `Stop` 前释放本次运行创建的子 Effect/Memo 与清理回调；`Show`/`Each`/`Dynamic` 分支或行移除、窗口关闭均释放所属 owner。
 - **细粒度数据与异步模型**：`Context`/`CurrentContext` 窗口作用域上下文与窗口私有投递队列；`Watch`/`WatchOn`、`Selector`（按 `Is(k)` 翻转精确唤醒）、键级 `Set`；`Store` + `Field` 字段级缓存与按 key 复用旧引用的 `Reconcile`、`ListValueFunc`；键控 `Async`（取消、`context.Context` 传递、generation 丢弃迟到结果、同 key SWR）与 `Loading`/`Errored` 边界（普通 panic 与内部 pending 严格分离）。
+- **可选组件包（`ui/<domain>`）**：12 个 opt-in 域包提供 90 个补齐组件，仅依赖公开 `ui` 与标准库，不进入核心-only 应用的依赖闭包；12 个可选包均已转正纳入 G8 稳定面；文档见组件目录「可选组件包」分组，示例见 `examples/gallery` 的 `optional` 页。
 - **跨线程投递**：`Engine.Post(fn)` 与 `Context.Post(fn)` 使用窗口私有队列并只唤醒所属窗口（多窗口互不错执行、互不抢唤醒）；`ui.Post(fn)` 保留为进程级兼容队列。AppKit 主线程唤醒后执行，无窗口测试用 `Tester.Pump()` 或 `Scene()` 排空。
 - **控件集**：`Column`、`Row`、`Flow`（横向换行容器，也可 `.Flow(on)` 开关）、`Grid`（固定列数等宽网格，隐式自动行）、`Stack`、`Center`、`Text`、`Wrap`、`RichText`、`Textf`、`Title`、`Button`、`PrimaryButton`、`Tabs`、`TextInput`（别名 `TextField`）、`TextArea`、`Checkbox`、`Select`、`RadioGroup`（roving tabindex 单选组）、`Switch`、`Slider`、`Progress`、`ColorPicker`、`Divider`、`Spacer`、`Scroll`、`HorizontalScroll`、`List`（固定行高虚拟列表）、`Splitter`（两栏拖拽/键盘比例分栏）、`FormField`（标签/帮助/错误字段容器）、`Combobox`（可输入子串过滤单选）、`Table`（可排序多列虚拟表格，支持 `Resizable` 列宽拖拽与 `MinWidth`）、`Tree`（虚拟层级树）/`TreeMulti`（多选树，普通/Cmd+点击/Shift 范围）、`Icon`（`Path` 或 `*Image` 图标）、`ImageView`（位图组件）、`Show`、`Each`。窗口内弹层与提示 `(*Node).Dialog`（模态弹窗、焦点圈定、Escape/外部点击规则）、`(*Node).Popover`（锚点非模态浮层）、`ui.NewToaster`（窗口级 Toast 通知栈）与 `Tooltip`（窗口级悬停气泡，鼠标穿透）同样已纳入 G8 稳定基线（自 `v1.3.0` 起正式生效）。文本节点支持 `.Monospace()` 系统等宽字体（`OpTextMono` 布局与 CoreText 绘制同源，配套可选 `MonospaceMeasurer`），语义色有 `ThemeSuccess`/`ThemeWarning`；`DateInput`（`YYYY-MM-DD` 日期输入与校验/步进）同样可用；其中 `DateInput`、`.Monospace()`/`MonospaceMeasurer` 与 `update.UpdatePrompt*` 自 `v1.4.0` 起转入 G8 稳定基线（常规 UI 组件已无 `Experimental:`）。
 
@@ -301,7 +303,19 @@ npm run preview      # http://localhost:4321
 .
 ├── kite.go / app_darwin.go / app_other.go   根 API（package kite）与平台装配
 ├── version.go                              根包 Version 变量与 ResolveVersion()
-├── ui/                                     公开跨平台 UI 包（信号、组件、弹层、布局、场景、引擎、Tester）
+├── ui/                                     核心公开跨平台 UI 包（信号、基础组件、弹层、布局、场景、引擎、Tester）
+│   ├── display/                            可选展示/排版组件包（Label/Card/Badge/Tag/Item/...）
+│   ├── feedback/                           可选反馈组件包（Alert/Empty/Result/Skeleton/Spinner/ProgressRing/Indicator）
+│   ├── overlay/                            可选浮层组件包（AlertDialog/DropdownMenu/Popconfirm/HoverCard/Tour）
+│   ├── inputs/                             可选高级表单输入组件包（InputNumber/InputOTP/InputTag/Rate/...）
+│   ├── navigation/                         可选导航与页面结构组件包（Accordion/Breadcrumb/Pagination/Sidebar/...）
+│   ├── media/                              可选媒体与内容展示组件包（Avatar/Carousel/Bubble/Message/Comment/...）
+│   ├── data/                               可选数据交互组件包（ColumnResize/ReorderList/ReorderGrid）
+│   ├── calendar/                           可选日历/日期时间选择包（Calendar/DatePicker/TimePicker）
+│   ├── chart/                              可选图表/图形组件包（Chart/ChartArea/ChartBar/ChartDownsample/Graph）
+│   ├── command/                            可选命令面板组件包（Command）
+│   ├── markdown/                           可选 Markdown 渲染包（Markdown）
+│   └── code/                               可选代码展示/编辑包（CodeDiff/CodeMerge/CodeEditor）
 ├── update/                                 公开自动更新包（Ed25519 appcast、验签下载、helper 原子切换与回滚；测试夹具在 update/internal/testapp）
 ├── internal/                               私有包：macos、bundle、iconc、updatetool 为产品实现，tools 为开发辅助工具
 │   ├── macos/                              AppKit/CoreGraphics/CoreText 原生后端（purego，无 cgo）
@@ -314,6 +328,7 @@ npm run preview      # http://localhost:4321
 ├── examples/gallery/                       综合组件示例（Tabs/Select/混合态 Checkbox/富文本链接/菜单）
 ├── apps/repolens/                          非示例真实产品检验：本地 Git 工作台（只准 import 公开包与标准库）
 ├── website/                                Astro + Starlight 默认预设文档站（指南、组件、API、门禁脚本）
+├── .specs/domain/                          Domain Spec 长期不变量（当前 component-extension.md：组件扩展与可选包约束）
 ├── .plans/                                 活动 Plan（.plans/archive/ 存放已完成或废弃归档）
 ├── .github/workflows/ci.yml                CI：Go 无 cgo 构建/测试与文档站 doc:check
 ├── .github/workflows/release.yml           受保护的签名公证与 Release 流水线（含无证书 dry-run）

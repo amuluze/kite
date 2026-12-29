@@ -11,6 +11,7 @@ import (
 	"github.com/amuluze/kite/apps/repolens/internal/gitsvc"
 	"github.com/amuluze/kite/apps/repolens/internal/updsvc"
 	"github.com/amuluze/kite/ui"
+	"github.com/amuluze/kite/ui/display"
 	"github.com/amuluze/kite/update"
 )
 
@@ -193,6 +194,7 @@ func (m *Model) buildToolbar() *ui.Node {
 			m.buildRepoInfoPopover()
 		})
 		ui.Spacer()
+		display.Badge("Kite")
 		ui.Button("设置").Key("rl-settings-btn").OnClick(func() {
 			if fn := m.cfg.Hooks.OpenSettingsWindow; fn != nil {
 				fn()

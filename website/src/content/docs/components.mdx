@@ -44,6 +44,8 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 示例代�
   <LinkCard title="Tabs 标签页切换" href="/components/tabs/" description={"绑定字符串信号的横向标签选择器，支持方向键切换与整体焦点遍历。"} />
   <LinkCard title="Tooltip 悬浮提示" href="/components/tooltip/" description={"悬停延迟显示的窗口级提示气泡：不被 Scroll 裁剪、鼠标穿透且随主题更新。"} />
   <LinkCard title="Dialog 模态对话框" href="/components/dialog/" description={"窗口级模态对话框，含遮罩拦截、Escape 策略、Tab 焦点圈定与关闭后焦点恢复。"} />
+  <LinkCard title="Sheet 边缘面板" href="/components/sheet/" description={"窗口级模态边缘面板，支持右/左/上/下定位、遮罩与焦点恢复。"} />
+  <LinkCard title="Drawer 底部抽屉" href="/components/drawer/" description={"底部边缘模态抽屉，复用 Sheet/Dialog 的遮罩、Escape 与 owner 清理契约。"} />
   <LinkCard title="Popover 非模态浮层" href="/components/popover/" description={"锚定四方向非模态浮层，自然高度测量、外部点击与锚点移除自动关闭。"} />
   <LinkCard title="Toast 通知栈" href="/components/toast/" description={"右下角非模态轻提示栈，自动消退计时、5 条上限淘汰与手动关闭。"} />
 </CardGrid>
@@ -95,4 +97,178 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 示例代�
   <LinkCard title="List 虚拟列表" href="/components/list/" description={"固定行高虚拟列表：只挂载窗口与 overscan 行，支持单/多选、键盘导航与选中项无障碍位置。"} />
 </CardGrid>
 
+## 可选组件包 · Optional Packages
+
+以下组件位于按需引入的 `ui/<domain>` 子包，只 import 核心 `ui` 的应用不会链接它们；`ui/display`、`ui/feedback`、`ui/overlay`、`ui/inputs`、`ui/navigation`、`ui/media`、`ui/data`、`ui/calendar`、`ui/chart`、`ui/command`、`ui/markdown`、`ui/code` 已纳入 G8 稳定面，其余导出符号保持 `Experimental:`。每个组件有独立页面，包概览页汇总该域所有组件的导入方式、主题语义 token 与可访问约定。
+
+### 展示与排版（display）
+
+<LinkCard title="展示与排版（display）概览" href="/components/display/" description={"G8 稳定面可选组件包：Label、Card、Badge、Tag、Kbd、Item、AspectRatio、LabeledDivider、Marker、Typography、ExpandableText、ColorSwatch、ButtonGroup、Descriptions、Statistic、MetricCard、IconHover。"} />
+
+<CardGrid>
+  <LinkCard title="Label（display）" href="/components/label/" description={"展示与排版（display）可选组件：Label。"} />
+  <LinkCard title="Card（display）" href="/components/card/" description={"展示与排版（display）可选组件：Card。"} />
+  <LinkCard title="Badge（display）" href="/components/badge/" description={"展示与排版（display）可选组件：Badge。"} />
+  <LinkCard title="Tag（display）" href="/components/tag/" description={"展示与排版（display）可选组件：Tag。"} />
+  <LinkCard title="Kbd（display）" href="/components/kbd/" description={"展示与排版（display）可选组件：Kbd。"} />
+  <LinkCard title="Item（display）" href="/components/item/" description={"展示与排版（display）可选组件：Item。"} />
+  <LinkCard title="AspectRatio（display）" href="/components/aspect-ratio/" description={"展示与排版（display）可选组件：AspectRatio。"} />
+  <LinkCard title="LabeledDivider（display）" href="/components/labeled-divider/" description={"展示与排版（display）可选组件：LabeledDivider。"} />
+  <LinkCard title="Marker（display）" href="/components/marker/" description={"展示与排版（display）可选组件：Marker。"} />
+  <LinkCard title="Typography（display）" href="/components/typography/" description={"展示与排版（display）可选组件：Typography。"} />
+  <LinkCard title="ExpandableText（display）" href="/components/expandable-text/" description={"展示与排版（display）可选组件：ExpandableText。"} />
+  <LinkCard title="ColorSwatch（display）" href="/components/color-swatch/" description={"展示与排版（display）可选组件：ColorSwatch。"} />
+  <LinkCard title="ButtonGroup（display）" href="/components/button-group/" description={"展示与排版（display）可选组件：ButtonGroup。"} />
+  <LinkCard title="Descriptions（display）" href="/components/descriptions/" description={"展示与排版（display）可选组件：Descriptions。"} />
+  <LinkCard title="Statistic（display）" href="/components/statistic/" description={"展示与排版（display）可选组件：Statistic。"} />
+  <LinkCard title="MetricCard（display）" href="/components/metric-card/" description={"展示与排版（display）可选组件：MetricCard。"} />
+  <LinkCard title="IconHover（display）" href="/components/icon-hover/" description={"展示与排版（display）可选组件：IconHover。"} />
+</CardGrid>
+
+### 反馈（feedback）
+
+<LinkCard title="反馈（feedback）概览" href="/components/feedback/" description={"G8 稳定面可选组件包：Alert、Empty、Result、Skeleton、Spinner、ProgressRing、Indicator，主题语义色与可访问状态。"} />
+
+<CardGrid>
+  <LinkCard title="Alert（feedback）" href="/components/alert/" description={"反馈（feedback）可选组件：Alert。"} />
+  <LinkCard title="Empty（feedback）" href="/components/empty/" description={"反馈（feedback）可选组件：Empty。"} />
+  <LinkCard title="Result（feedback）" href="/components/result/" description={"反馈（feedback）可选组件：Result。"} />
+  <LinkCard title="Skeleton（feedback）" href="/components/skeleton/" description={"反馈（feedback）可选组件：Skeleton。"} />
+  <LinkCard title="Spinner（feedback）" href="/components/spinner/" description={"反馈（feedback）可选组件：Spinner。"} />
+  <LinkCard title="ProgressRing（feedback）" href="/components/progress-ring/" description={"反馈（feedback）可选组件：ProgressRing。"} />
+  <LinkCard title="Indicator（feedback）" href="/components/indicator/" description={"反馈（feedback）可选组件：Indicator。"} />
+</CardGrid>
+
+### 浮层（overlay）
+
+<LinkCard title="浮层（overlay）概览" href="/components/overlay/" description={"G8 稳定面可选组件包：AlertDialog、DropdownMenu、Popconfirm、HoverCard、Tour，基于核心 Dialog/Popover 契约。"} />
+
+<CardGrid>
+  <LinkCard title="AlertDialog（overlay）" href="/components/alert-dialog/" description={"浮层（overlay）可选组件：AlertDialog。"} />
+  <LinkCard title="DropdownMenu（overlay）" href="/components/dropdown-menu/" description={"浮层（overlay）可选组件：DropdownMenu。"} />
+  <LinkCard title="Popconfirm（overlay）" href="/components/popconfirm/" description={"浮层（overlay）可选组件：Popconfirm。"} />
+  <LinkCard title="HoverCard（overlay）" href="/components/hover-card/" description={"浮层（overlay）可选组件：HoverCard。"} />
+  <LinkCard title="Tour（overlay）" href="/components/tour/" description={"浮层（overlay）可选组件：Tour。"} />
+</CardGrid>
+
+### 高级输入（inputs）
+
+<LinkCard title="高级输入（inputs）概览" href="/components/inputs/" description={"G8 稳定面可选组件包：Form、InputNumber、InputOTP、InputTag、Rate、ToggleGroup、SegmentedControl、SplitButton、SingleSelect、MultiSelect、Autocomplete、Mentions、Transfer、Upload、Questionnaire 等。"} />
+
+<CardGrid>
+  <LinkCard title="Form（inputs）" href="/components/form/" description={"高级输入（inputs）可选组件：Form。"} />
+  <LinkCard title="InputGroup（inputs）" href="/components/input-group/" description={"高级输入（inputs）可选组件：InputGroup。"} />
+  <LinkCard title="InputNumber（inputs）" href="/components/input-number/" description={"高级输入（inputs）可选组件：InputNumber。"} />
+  <LinkCard title="InputOTP（inputs）" href="/components/input-otp/" description={"高级输入（inputs）可选组件：InputOTP。"} />
+  <LinkCard title="InputTag（inputs）" href="/components/input-tag/" description={"高级输入（inputs）可选组件：InputTag。"} />
+  <LinkCard title="Autocomplete（inputs）" href="/components/autocomplete/" description={"高级输入（inputs）可选组件：Autocomplete。"} />
+  <LinkCard title="Mentions（inputs）" href="/components/mentions/" description={"高级输入（inputs）可选组件：Mentions。"} />
+  <LinkCard title="MultiSelect（inputs）" href="/components/multi-select/" description={"高级输入（inputs）可选组件：MultiSelect。"} />
+  <LinkCard title="SelectGroups（inputs）" href="/components/select-groups/" description={"高级输入（inputs）可选组件：SelectGroups。"} />
+  <LinkCard title="SingleSelect（inputs）" href="/components/single-select/" description={"高级输入（inputs）可选组件：SingleSelect。"} />
+  <LinkCard title="Rate（inputs）" href="/components/rate/" description={"高级输入（inputs）可选组件：Rate。"} />
+  <LinkCard title="Toggle（inputs）" href="/components/toggle/" description={"高级输入（inputs）可选组件：Toggle。"} />
+  <LinkCard title="ToggleGroup（inputs）" href="/components/toggle-group/" description={"高级输入（inputs）可选组件：ToggleGroup / ToggleGroupMulti。"} />
+  <LinkCard title="SegmentedControl（inputs）" href="/components/segmented-control/" description={"高级输入（inputs）可选组件：SegmentedControl。"} />
+  <LinkCard title="SplitButton（inputs）" href="/components/split-button/" description={"高级输入（inputs）可选组件：SplitButton。"} />
+  <LinkCard title="SliderMarks（inputs）" href="/components/slider-marks/" description={"高级输入（inputs）可选组件：SliderMarks。"} />
+  <LinkCard title="Transfer（inputs）" href="/components/transfer/" description={"高级输入（inputs）可选组件：Transfer。"} />
+  <LinkCard title="Upload（inputs）" href="/components/upload/" description={"高级输入（inputs）可选组件：Upload。"} />
+  <LinkCard title="Questionnaire（inputs）" href="/components/questionnaire/" description={"高级输入（inputs）可选组件：Questionnaire。"} />
+</CardGrid>
+
+### 导航（navigation）
+
+<LinkCard title="导航（navigation）概览" href="/components/navigation/" description={"G8 稳定面可选组件包：Accordion、Collapsible、Anchor、Breadcrumb、Pagination、Steps、Timeline、Sidebar、NavigationMenu、Menubar、EditableTabs、Dock、TreeNavigation。"} />
+
+<CardGrid>
+  <LinkCard title="Accordion（navigation）" href="/components/accordion/" description={"导航（navigation）可选组件：Accordion。"} />
+  <LinkCard title="Collapsible（navigation）" href="/components/collapsible/" description={"导航（navigation）可选组件：Collapsible。"} />
+  <LinkCard title="Anchor（navigation）" href="/components/anchor/" description={"导航（navigation）可选组件：Anchor。"} />
+  <LinkCard title="Breadcrumb（navigation）" href="/components/breadcrumb/" description={"导航（navigation）可选组件：Breadcrumb。"} />
+  <LinkCard title="Pagination（navigation）" href="/components/pagination/" description={"导航（navigation）可选组件：Pagination。"} />
+  <LinkCard title="Steps（navigation）" href="/components/steps/" description={"导航（navigation）可选组件：Steps。"} />
+  <LinkCard title="Timeline（navigation）" href="/components/timeline/" description={"导航（navigation）可选组件：Timeline。"} />
+  <LinkCard title="Dock（navigation）" href="/components/dock/" description={"导航（navigation）可选组件：Dock。"} />
+  <LinkCard title="Sidebar（navigation）" href="/components/sidebar/" description={"导航（navigation）可选组件：Sidebar。"} />
+  <LinkCard title="NavigationMenu（navigation）" href="/components/navigation-menu/" description={"导航（navigation）可选组件：NavigationMenu。"} />
+  <LinkCard title="Menubar（navigation）" href="/components/menubar/" description={"导航（navigation）可选组件：Menubar。"} />
+  <LinkCard title="TreeNavigation（navigation）" href="/components/tree-navigation/" description={"导航（navigation）可选组件：TreeNavigation。"} />
+  <LinkCard title="OverflowList（navigation）" href="/components/overflow-list/" description={"导航（navigation）可选组件：OverflowList。"} />
+  <LinkCard title="EditableTabs（navigation）" href="/components/editable-tabs/" description={"导航（navigation）可选组件：EditableTabs。"} />
+</CardGrid>
+
+### 媒体与内容（media）
+
+<LinkCard title="媒体与内容（media）概览" href="/components/media/" description={"G8 稳定面可选组件包：Avatar、AvatarEditor、Attachment、Carousel、ImagePreview、Bubble、Message、MessageScroller、Comment。"} />
+
+<CardGrid>
+  <LinkCard title="Avatar（media）" href="/components/avatar/" description={"媒体与内容（media）可选组件：Avatar。"} />
+  <LinkCard title="AvatarEditor（media）" href="/components/avatar-editor/" description={"媒体与内容（media）可选组件：AvatarEditor。"} />
+  <LinkCard title="Attachment（media）" href="/components/attachment/" description={"媒体与内容（media）可选组件：Attachment。"} />
+  <LinkCard title="Carousel（media）" href="/components/carousel/" description={"媒体与内容（media）可选组件：Carousel。"} />
+  <LinkCard title="ImagePreview（media）" href="/components/image-preview/" description={"媒体与内容（media）可选组件：ImagePreview。"} />
+  <LinkCard title="Bubble（media）" href="/components/bubble/" description={"媒体与内容（media）可选组件：Bubble。"} />
+  <LinkCard title="Message（media）" href="/components/message/" description={"媒体与内容（media）可选组件：Message。"} />
+  <LinkCard title="MessageScroller（media）" href="/components/message-scroller/" description={"媒体与内容（media）可选组件：MessageScroller。"} />
+  <LinkCard title="Comment（media）" href="/components/comment/" description={"媒体与内容（media）可选组件：Comment。"} />
+</CardGrid>
+
+### 数据交互（data）
+
+<LinkCard title="数据交互（data）概览" href="/components/data/" description={"G8 稳定面可选组件包：ColumnResize 列宽拖拽、ReorderList 与 ReorderGrid 重排。"} />
+
+<CardGrid>
+  <LinkCard title="ColumnResize（data）" href="/components/column-resize/" description={"数据交互（data）可选组件：ColumnResize。"} />
+  <LinkCard title="ReorderList（data）" href="/components/reorder-list/" description={"数据交互（data）可选组件：ReorderList。"} />
+  <LinkCard title="ReorderGrid（data）" href="/components/reorder-grid/" description={"数据交互（data）可选组件：ReorderGrid。"} />
+</CardGrid>
+
+### 日历与时间（calendar）
+
+<LinkCard title="日历与时间（calendar）概览" href="/components/package-calendar/" description={"G8 稳定面可选组件包：Calendar 月历、DatePicker 日期选择与 TimePicker 时间输入。"} />
+
+<CardGrid>
+  <LinkCard title="Calendar（calendar）" href="/components/calendar/" description={"日历与时间（calendar）可选组件：Calendar / CalendarString。"} />
+  <LinkCard title="DatePicker（calendar）" href="/components/date-picker/" description={"日历与时间（calendar）可选组件：DatePicker。"} />
+  <LinkCard title="TimePicker（calendar）" href="/components/time-picker/" description={"日历与时间（calendar）可选组件：TimePicker。"} />
+</CardGrid>
+
+### 图表与图形（chart）
+
+<LinkCard title="图表与图形（chart）概览" href="/components/package-chart/" description={"G8 稳定面可选组件包：Chart、ChartArea、ChartBar、ChartDownsample、Graph，基于公开 Canvas/Path。"} />
+
+<CardGrid>
+  <LinkCard title="Chart（chart）" href="/components/chart/" description={"图表与图形（chart）可选组件：Chart。"} />
+  <LinkCard title="ChartArea（chart）" href="/components/chart-area/" description={"图表与图形（chart）可选组件：ChartArea。"} />
+  <LinkCard title="ChartBar（chart）" href="/components/chart-bar/" description={"图表与图形（chart）可选组件：ChartBar。"} />
+  <LinkCard title="ChartDownsample（chart）" href="/components/chart-downsample/" description={"图表与图形（chart）可选组件：ChartDownsample。"} />
+  <LinkCard title="Graph（chart）" href="/components/graph/" description={"图表与图形（chart）可选组件：Graph。"} />
+</CardGrid>
+
+### 命令面板（command）
+
+<LinkCard title="命令面板（command）概览" href="/components/package-command/" description={"G8 稳定面可选组件包：Command 过滤命令面板与键盘导航。"} />
+
+<CardGrid>
+  <LinkCard title="Command（command）" href="/components/command/" description={"命令面板（command）可选组件：Command。"} />
+</CardGrid>
+
+### Markdown（markdown）
+
+<LinkCard title="Markdown（markdown）概览" href="/components/package-markdown/" description={"G8 稳定面可选组件包：纯 Go 轻量 Markdown 渲染与链接策略。"} />
+
+<CardGrid>
+  <LinkCard title="Markdown（markdown）" href="/components/markdown/" description={"Markdown（markdown）可选组件：Markdown。"} />
+</CardGrid>
+
+### 代码（code）
+
+<LinkCard title="代码（code）概览" href="/components/code/" description={"G8 稳定面可选组件包：CodeDiff、CodeMerge、CodeEditor 与 ComputeDiff/MergeText。"} />
+
+<CardGrid>
+  <LinkCard title="CodeDiff（code）" href="/components/code-diff/" description={"代码（code）可选组件：CodeDiff / ComputeDiff。"} />
+  <LinkCard title="CodeEditor（code）" href="/components/code-editor/" description={"代码（code）可选组件：CodeEditor。"} />
+  <LinkCard title="CodeMerge（code）" href="/components/code-merge/" description={"代码（code）可选组件：CodeMerge / MergeText。"} />
+</CardGrid>
 查看跨组件的节点方法、事件与样式属性，请前往 [API 参考](/api/)。

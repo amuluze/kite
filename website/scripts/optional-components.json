@@ -1,0 +1,199 @@
+{
+  "packages": [
+    {
+      "name": "display",
+      "overview": "display",
+      "title": "展示与排版（display）",
+      "description": "G8 稳定面可选组件包：Label、Card、Badge、Tag、Kbd、Item、AspectRatio、LabeledDivider、Marker、Typography、ExpandableText、ColorSwatch、ButtonGroup、Descriptions、Statistic、MetricCard、IconHover。",
+      "stable": true,
+      "components": [
+        { "slug": "label", "constructors": ["Label"], "source": "ui/display/badge.go" },
+        { "slug": "card", "constructors": ["Card"], "source": "ui/display/card.go" },
+        { "slug": "badge", "constructors": ["Badge"], "source": "ui/display/badge.go" },
+        { "slug": "tag", "constructors": ["Tag"], "source": "ui/display/textparts.go" },
+        { "slug": "kbd", "constructors": ["Kbd"], "source": "ui/display/textparts.go" },
+        { "slug": "item", "constructors": ["Item"], "source": "ui/display/item.go" },
+        { "slug": "aspect-ratio", "constructors": ["AspectRatio"], "source": "ui/display/aspectdivider.go" },
+        { "slug": "labeled-divider", "constructors": ["LabeledDivider"], "source": "ui/display/aspectdivider.go" },
+        { "slug": "marker", "constructors": ["Marker"], "source": "ui/display/textparts.go" },
+        { "slug": "typography", "constructors": ["Typography"], "source": "ui/display/textparts.go" },
+        { "slug": "expandable-text", "constructors": ["ExpandableText"], "source": "ui/display/expandable.go" },
+        { "slug": "color-swatch", "constructors": ["ColorSwatch"], "source": "ui/display/colorswatch.go" },
+        { "slug": "button-group", "constructors": ["ButtonGroup"], "source": "ui/display/buttongroup.go" },
+        { "slug": "descriptions", "constructors": ["Descriptions"], "source": "ui/display/descriptions.go" },
+        { "slug": "statistic", "constructors": ["Statistic"], "source": "ui/display/statistic.go" },
+        { "slug": "metric-card", "constructors": ["MetricCard"], "source": "ui/display/card.go" },
+        { "slug": "icon-hover", "constructors": ["IconHover"], "source": "ui/display/iconhover.go" }
+      ]
+    },
+    {
+      "name": "feedback",
+      "overview": "feedback",
+      "title": "反馈（feedback）",
+      "description": "G8 稳定面可选组件包：Alert、Empty、Result、Skeleton、Spinner、ProgressRing、Indicator，主题语义色与可访问状态。",
+      "stable": true,
+      "components": [
+        { "slug": "alert", "constructors": ["Alert"], "source": "ui/feedback/alert.go" },
+        { "slug": "empty", "constructors": ["Empty"], "source": "ui/feedback/empty.go" },
+        { "slug": "result", "constructors": ["Result"], "source": "ui/feedback/result.go" },
+        { "slug": "skeleton", "constructors": ["Skeleton"], "source": "ui/feedback/skeleton.go" },
+        { "slug": "spinner", "constructors": ["Spinner"], "source": "ui/feedback/spinner.go" },
+        { "slug": "progress-ring", "constructors": ["ProgressRing"], "source": "ui/feedback/progress_ring.go" },
+        { "slug": "indicator", "constructors": ["Indicator"], "source": "ui/feedback/indicator.go" }
+      ]
+    },
+    {
+      "name": "overlay",
+      "overview": "overlay",
+      "title": "浮层（overlay）",
+      "description": "G8 稳定面可选组件包：AlertDialog、DropdownMenu、Popconfirm、HoverCard、Tour，基于核心 Dialog/Popover 契约。",
+      "stable": true,
+      "components": [
+        { "slug": "alert-dialog", "constructors": ["AlertDialog"], "source": "ui/overlay/alert_dialog.go" },
+        { "slug": "dropdown-menu", "constructors": ["DropdownMenu"], "source": "ui/overlay/dropdown_menu.go" },
+        { "slug": "popconfirm", "constructors": ["Popconfirm"], "source": "ui/overlay/popconfirm.go" },
+        { "slug": "hover-card", "constructors": ["HoverCard"], "source": "ui/overlay/hover_card.go" },
+        { "slug": "tour", "constructors": ["Tour"], "source": "ui/overlay/tour.go" }
+      ]
+    },
+    {
+      "name": "inputs",
+      "overview": "inputs",
+      "title": "高级输入（inputs）",
+      "description": "G8 稳定面可选组件包：Form、InputNumber、InputOTP、InputTag、Rate、ToggleGroup、SegmentedControl、SplitButton、SingleSelect、MultiSelect、Autocomplete、Mentions、Transfer、Upload、Questionnaire 等。",
+      "stable": true,
+      "components": [
+        { "slug": "form", "constructors": ["Form"], "source": "ui/inputs/form.go" },
+        { "slug": "input-group", "constructors": ["InputGroup"], "source": "ui/inputs/input_group.go" },
+        { "slug": "input-number", "constructors": ["InputNumber"], "source": "ui/inputs/input_number.go" },
+        { "slug": "input-otp", "constructors": ["InputOTP"], "source": "ui/inputs/input_otp.go" },
+        { "slug": "input-tag", "constructors": ["InputTag"], "source": "ui/inputs/input_tag.go" },
+        { "slug": "autocomplete", "constructors": ["Autocomplete"], "source": "ui/inputs/suggestions.go" },
+        { "slug": "mentions", "constructors": ["Mentions"], "source": "ui/inputs/suggestions.go" },
+        { "slug": "multi-select", "constructors": ["MultiSelect"], "source": "ui/inputs/select_components.go" },
+        { "slug": "select-groups", "constructors": ["SelectGroups"], "source": "ui/inputs/select_components.go" },
+        { "slug": "single-select", "constructors": ["SingleSelect"], "source": "ui/inputs/select_components.go" },
+        { "slug": "rate", "constructors": ["Rate"], "source": "ui/inputs/rate.go" },
+        { "slug": "toggle", "constructors": ["Toggle"], "source": "ui/inputs/toggle.go" },
+        { "slug": "toggle-group", "constructors": ["ToggleGroup", "ToggleGroupMulti"], "source": "ui/inputs/toggle_group.go" },
+        { "slug": "segmented-control", "constructors": ["SegmentedControl"], "source": "ui/inputs/segmented_control.go" },
+        { "slug": "split-button", "constructors": ["SplitButton"], "source": "ui/inputs/split_button.go" },
+        { "slug": "slider-marks", "constructors": ["SliderMarks"], "source": "ui/inputs/slider_marks.go" },
+        { "slug": "transfer", "constructors": ["Transfer"], "source": "ui/inputs/collection.go" },
+        { "slug": "upload", "constructors": ["Upload"], "source": "ui/inputs/collection.go" },
+        { "slug": "questionnaire", "constructors": ["Questionnaire"], "source": "ui/inputs/collection.go" }
+      ]
+    },
+    {
+      "name": "navigation",
+      "overview": "navigation",
+      "title": "导航（navigation）",
+      "description": "G8 稳定面可选组件包：Accordion、Collapsible、Anchor、Breadcrumb、Pagination、Steps、Timeline、Sidebar、NavigationMenu、Menubar、EditableTabs、Dock、TreeNavigation。",
+      "stable": true,
+      "components": [
+        { "slug": "accordion", "constructors": ["Accordion"], "source": "ui/navigation/accordion.go" },
+        { "slug": "collapsible", "constructors": ["Collapsible"], "source": "ui/navigation/collapsible.go" },
+        { "slug": "anchor", "constructors": ["Anchor"], "source": "ui/navigation/anchor.go" },
+        { "slug": "breadcrumb", "constructors": ["Breadcrumb"], "source": "ui/navigation/breadcrumb.go" },
+        { "slug": "pagination", "constructors": ["Pagination"], "source": "ui/navigation/pagination.go" },
+        { "slug": "steps", "constructors": ["Steps"], "source": "ui/navigation/steps.go" },
+        { "slug": "timeline", "constructors": ["Timeline"], "source": "ui/navigation/timeline.go" },
+        { "slug": "dock", "constructors": ["Dock"], "source": "ui/navigation/sidebar_dock.go" },
+        { "slug": "sidebar", "constructors": ["Sidebar"], "source": "ui/navigation/sidebar_dock.go" },
+        { "slug": "navigation-menu", "constructors": ["NavigationMenu"], "source": "ui/navigation/menus.go" },
+        { "slug": "menubar", "constructors": ["Menubar"], "source": "ui/navigation/menus.go" },
+        { "slug": "tree-navigation", "constructors": ["TreeNavigation"], "source": "ui/navigation/tree_navigation.go" },
+        { "slug": "overflow-list", "constructors": ["OverflowList"], "source": "ui/navigation/overflow_list.go" },
+        { "slug": "editable-tabs", "constructors": ["EditableTabs"], "source": "ui/navigation/editable_tabs.go" }
+      ]
+    },
+    {
+      "name": "media",
+      "overview": "media",
+      "title": "媒体与内容（media）",
+      "description": "G8 稳定面可选组件包：Avatar、AvatarEditor、Attachment、Carousel、ImagePreview、Bubble、Message、MessageScroller、Comment。",
+      "stable": true,
+      "components": [
+        { "slug": "avatar", "constructors": ["Avatar"], "source": "ui/media/avatar.go" },
+        { "slug": "avatar-editor", "constructors": ["AvatarEditor"], "source": "ui/media/avatar_editor.go" },
+        { "slug": "attachment", "constructors": ["Attachment"], "source": "ui/media/attachment.go" },
+        { "slug": "carousel", "constructors": ["Carousel"], "source": "ui/media/carousel.go" },
+        { "slug": "image-preview", "constructors": ["ImagePreview"], "source": "ui/media/image_preview.go" },
+        { "slug": "bubble", "constructors": ["Bubble"], "source": "ui/media/bubble.go" },
+        { "slug": "message", "constructors": ["Message"], "source": "ui/media/message.go" },
+        { "slug": "message-scroller", "constructors": ["MessageScroller"], "source": "ui/media/message_scroller.go" },
+        { "slug": "comment", "constructors": ["Comment"], "source": "ui/media/comment.go" }
+      ]
+    },
+    {
+      "name": "data",
+      "overview": "data",
+      "title": "数据交互（data）",
+      "description": "G8 稳定面可选组件包：ColumnResize 列宽拖拽、ReorderList 与 ReorderGrid 重排。",
+      "stable": true,
+      "components": [
+        { "slug": "column-resize", "constructors": ["ColumnResize"], "source": "ui/data/column_resize.go" },
+        { "slug": "reorder-list", "constructors": ["ReorderList"], "source": "ui/data/reorder_list.go" },
+        { "slug": "reorder-grid", "constructors": ["ReorderGrid"], "source": "ui/data/reorder_grid.go" }
+      ]
+    },
+    {
+      "name": "calendar",
+      "overview": "package-calendar",
+      "title": "日历与时间（calendar）",
+      "description": "G8 稳定面可选组件包：Calendar 月历、DatePicker 日期选择与 TimePicker 时间输入。",
+      "stable": true,
+      "components": [
+        { "slug": "calendar", "constructors": ["Calendar", "CalendarString"], "source": "ui/calendar/calendar.go" },
+        { "slug": "date-picker", "constructors": ["DatePicker"], "source": "ui/calendar/date_picker.go" },
+        { "slug": "time-picker", "constructors": ["TimePicker"], "source": "ui/calendar/time_picker.go" }
+      ]
+    },
+    {
+      "name": "chart",
+      "overview": "package-chart",
+      "title": "图表与图形（chart）",
+      "description": "G8 稳定面可选组件包：Chart、ChartArea、ChartBar、ChartDownsample、Graph，基于公开 Canvas/Path。",
+      "stable": true,
+      "components": [
+        { "slug": "chart", "constructors": ["Chart"], "source": "ui/chart/chart.go" },
+        { "slug": "chart-area", "constructors": ["ChartArea"], "source": "ui/chart/chart.go" },
+        { "slug": "chart-bar", "constructors": ["ChartBar"], "source": "ui/chart/chart.go" },
+        { "slug": "chart-downsample", "constructors": ["ChartDownsample"], "source": "ui/chart/downsample.go" },
+        { "slug": "graph", "constructors": ["Graph"], "source": "ui/chart/graph.go" }
+      ]
+    },
+    {
+      "name": "command",
+      "overview": "package-command",
+      "title": "命令面板（command）",
+      "description": "G8 稳定面可选组件包：Command 过滤命令面板与键盘导航。",
+      "stable": true,
+      "components": [
+        { "slug": "command", "constructors": ["Command"], "source": "ui/command/command.go" }
+      ]
+    },
+    {
+      "name": "markdown",
+      "overview": "package-markdown",
+      "title": "Markdown（markdown）",
+      "description": "G8 稳定面可选组件包：纯 Go 轻量 Markdown 渲染与链接策略。",
+      "stable": true,
+      "components": [
+        { "slug": "markdown", "constructors": ["Markdown"], "source": "ui/markdown/markdown.go" }
+      ]
+    },
+    {
+      "name": "code",
+      "overview": "code",
+      "title": "代码（code）",
+      "description": "G8 稳定面可选组件包：CodeDiff、CodeMerge、CodeEditor 与 ComputeDiff/MergeText。",
+      "stable": true,
+      "components": [
+        { "slug": "code-diff", "constructors": ["CodeDiff", "ComputeDiff"], "source": "ui/code/diff.go" },
+        { "slug": "code-editor", "constructors": ["CodeEditor"], "source": "ui/code/editor.go" },
+        { "slug": "code-merge", "constructors": ["CodeMerge", "MergeText"], "source": "ui/code/merge.go" }
+      ]
+    }
+  ]
+}

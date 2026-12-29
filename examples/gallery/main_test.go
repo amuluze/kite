@@ -69,7 +69,7 @@ func TestGalleryViewRunsOnceAcrossTabAndWidgetChanges(t *testing.T) {
 }
 
 func TestGalleryAllTabsHaveCleanTesterDiagnostics(t *testing.T) {
-	for _, tab := range []string{"controls", "text", "layout", "tools"} {
+	for _, tab := range []string{"controls", "text", "layout", "tools", "optional"} {
 		t.Run(tab, func(t *testing.T) {
 			s := newGalleryState()
 			tt := ui.NewTester(galleryView(s, nil), 960, 700)

@@ -71,8 +71,17 @@ func docSummary(doc *ast.CommentGroup) (string, bool) {
 		return "", false
 	}
 	text := strings.TrimSpace(doc.Text())
+	lines := strings.Split(text, "\n")
+	firstLine := ""
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			firstLine = line
+			break
+		}
+	}
 	var para []string
-	for _, line := range strings.Split(text, "\n") {
+	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			if len(para) > 0 {
@@ -83,7 +92,7 @@ func docSummary(doc *ast.CommentGroup) (string, bool) {
 		para = append(para, line)
 	}
 	joined := strings.Join(para, " ")
-	return joined, strings.HasPrefix(joined, "Experimental:")
+	return joined, strings.HasPrefix(firstLine, "Experimental:")
 }
 
 func receiverBaseType(recv ast.Expr) string {
