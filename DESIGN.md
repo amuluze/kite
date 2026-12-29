@@ -72,6 +72,27 @@
 - 自定义状态外观优先级：未显式声明 `Background` 的内置可点击控件沿用主题 `Hover`/`Pressed`（主按钮 `AccentHover`/`AccentPressed`）；一旦用户显式设置 `Background` 或使用 `StyleWhen` 覆盖背景，通用 hover 色不再无条件覆盖它。`Base` 无外观控件不画默认焦点环与底色，由组件/用户在 `BaseStyle` 与 `StyleWhen(Focused()/Hovered()/Pressed())` 中决定焦点可见性（仍须满足焦点可见与不只靠颜色区分的基线）。
 - 行高：单行与默认多行由 CoreText 的 ascent + descent 决定（`ceil`）；`Metrics.LineHeight`（默认 0）作为 `Wrap`/`TextArea` 最小行高 pt，自然高度、绘制、滚动、光标/选区与 IME 矩形共用同一行高。
 
+### 品牌标识与资产
+
+品牌母题是 **Squircle Cut**：圆角方形内嵌一条 45° 圆角负空间槽，形成「界面窗口 / 上升光束 / 方向轨迹」的抽象符号；不依赖具象鸟形、羽毛或字母 K。单一颜色剪影在 16 px 仍可辨认，不使用渐变、描边、阴影或发光。
+
+| 资产 | 路径 | 用途与规则 |
+|---|---|---|
+| 标记 | `website/src/assets/logo.svg` | Starlight 页眉与常规品牌标记；`#007aff` 单色剪影（64×64 网格、1 条复合路径含负空间孔、14 anchors），透明底 |
+| 单色标记 | `website/src/assets/logo-mono.svg` | 单色印刷/浅色底的 `#1d1d1f` 变体，几何与主标记一致 |
+| 横排 lockup（浅色） | `website/src/assets/logo-lockup.svg` | README 首图与浅色底品牌位；标记 + 矢量 `Kite` 字标（无活文本），`i` 点为 `#007aff` |
+| 横排 lockup（深色） | `website/src/assets/logo-lockup-dark.svg` | 深色底品牌位；标记/点为 `#0a84ff`，字标为 `#f5f5f7` |
+| 站点图标 | `website/public/favicon.svg` | 白底圆角方底（`rx=14/64`）+ `#007aff` 标记（缩放约 0.86） |
+| 主屏幕图标 | `website/public/apple-touch-icon.png` | 180×180 不透明全出血白底 + `#007aff` 标记（缩放约 0.95），由同一 64×64 标记几何栅格化 |
+
+| 项 | 规则 |
+|---|---|
+| 品牌色 | 浅色 `#007aff`（`ThemeAccent` light）、深色 `#0a84ff`（`ThemeAccent` dark）；字标浅色底 `#1d1d1f`、深色底 `#f5f5f7`；图标底 `#ffffff` + `#007aff` 标记 |
+| 最小尺寸 | 标记 ≥ 16 px（推荐 ≥ 20 px）；横排 lockup 宽度 ≥ 96 px；站点图标 ≥ 16 px |
+| 留白 | 标记与 lockup 外部留白 ≥ 标记高度 25%；tile 内标记保留约 13–16% 边距 |
+| 禁止 | 改变宽高比、旋转、拉伸、倾斜、加描边/投影/发光/渐变、给标记换色（单色变体除外）、在深色底使用浅色 lockup 或在浅色底使用深色 lockup、给标记再套一层圆角方形底板、改变 45° 槽角度或负空间宽度、把负空间改成具象鸟形/羽毛/字母 K、给字标添加活 `<text>` |
+| 品牌位 | 横排 lockup 用于 README 首图、文档头图与网站品牌位；Starlight 页眉只放标记并以页面标题显示 `Kite`，不在产品界面内重复叠加字标 |
+
 ## 语气与文案规则
 
 - 界面文案用简短、事实性的名词或动词短语，避免完整营销句。

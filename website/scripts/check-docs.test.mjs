@@ -541,7 +541,7 @@ test('repo layout gate rejects missing dirs, unlisted top-level dirs, stale READ
   try {
     const files = {
       'AGENTS.md':
-        '## 关键目录\n\n|目录|职责|\n|---|---|\n| `ui/` | UI |\n| `internal/ghost/` | 不存在 |\n',
+        '## 关键目录\n\n|目录|职责|\n|---|---|\n| `ui/` | UI |\n| `internal/ghost/` | 不存在 |\n| `website/README.md` | 非目录路径 |\n',
       'README.md':
         '## 目录\n\n```text\n├── ui/       UI 包\n├── gone-dir/ 已删目录\n└── README.md 根说明\n```\n',
       '.plans/finished.md': '> 状态: done\n',
@@ -563,8 +563,10 @@ test('repo layout gate rejects missing dirs, unlisted top-level dirs, stale READ
 
     const { errors } = checkRepoLayout({ repoRoot: root });
     assert.ok(errors.some((e) => e.includes('internal/ghost/') && e.includes('不存在')));
+    assert.ok(errors.some((e) => e.includes('website/README.md') && e.includes('以 / 结尾')));
     assert.ok(errors.some((e) => e.includes('未覆盖顶层目录 roguepkg/')));
     assert.ok(errors.some((e) => e.includes('README.md 目录树包含不存在') && e.includes('gone-dir/')));
+    assert.ok(errors.some((e) => e.includes('README.md 目录树未覆盖顶层目录 roguepkg/')));
     assert.ok(errors.some((e) => e.includes('.plans/finished.md') && e.includes('应移入 .plans/archive/')));
     assert.ok(errors.some((e) => e.includes('.plans/no-status.md') && e.includes('缺少有效')));
     assert.ok(!errors.some((e) => e.includes('.plans/open.md')));

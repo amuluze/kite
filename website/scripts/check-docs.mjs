@@ -512,8 +512,12 @@ export function checkRepoLayout({ repoRoot }) {
         const cells = line.split('|');
         const firstCell = cells[1] || '';
         if (/^\s*:?-{2,}/.test(firstCell)) continue;
-        const tokens = [...firstCell.matchAll(/`([^`]+)`/g)].map((x) => x[1]).filter((t) => t.endsWith('/'));
+        const tokens = [...firstCell.matchAll(/`([^`]+)`/g)].map((x) => x[1]);
         for (const raw of tokens) {
+          if (!raw.endsWith('/')) {
+            errors.push(`AGENTS.md 关键目录表第一列须使用以 / 结尾的仓库相对目录路径：${raw}`);
+            continue;
+          }
           const clean = raw.replace(/\\/g, '/');
           listedPaths.push(clean);
           if (clean.startsWith('/') || clean.split('/').includes('..')) {
@@ -559,6 +563,7 @@ export function checkRepoLayout({ repoRoot }) {
       const fence = sec.match(/```[^\n]*\n([\s\S]*?)```/);
       if (fence) {
         const dirStack = [repoRoot];
+        const coveredTopDirs = new Set();
         for (const line of fence[1].split('\n')) {
           const branch = line.match(/^(?:[\s│]*)(├──|└──)\s+(.*)$/);
           if (!branch) continue;
@@ -569,6 +574,7 @@ export function checkRepoLayout({ repoRoot }) {
           const tokens = entry.split(/\s+\/\s+/).map((t) => t.trim()).filter(Boolean);
           for (const t of tokens) {
             if (t.includes('<') || t.includes('*')) continue;
+            if (depth === 0 && t.endsWith('/')) coveredTopDirs.add(t.split('/')[0]);
             stats.readmeTreePaths++;
             const parentRel = path.relative(repoRoot, parentDir).split(path.sep).join('/');
             const relPosix = (parentRel ? parentRel + '/' : '') + t;
@@ -582,6 +588,20 @@ export function checkRepoLayout({ repoRoot }) {
           if (tokens.length === 1 && tokens[0].endsWith('/')) {
             dirStack[depth] = path.join(parentDir, tokens[0]);
             dirStack.length = depth + 1;
+          }
+        }
+        const topNames = new Set();
+        if (cand) {
+          for (const d of cand.dirs) topNames.add(d.split('/')[0]);
+        } else {
+          for (const entry of fs.readdirSync(repoRoot, { withFileTypes: true })) {
+            if (entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules') topNames.add(entry.name);
+          }
+        }
+        for (const top of topNames) {
+          if (top === 'node_modules') continue;
+          if (!coveredTopDirs.has(top)) {
+            errors.push(`README.md 目录树未覆盖顶层目录 ${top}/（目录地图须与 git 候选跟踪集同步）`);
           }
         }
       }

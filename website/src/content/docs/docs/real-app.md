@@ -43,7 +43,7 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 | 新建分支与确认弹窗 | `ui.FormField`/`FieldError`/`Title` + `(*Node).Dialog` | 表单异步校验失败留在弹窗内并显示错误；模态焦点圈定、Tab 不逃出、关闭后焦点归还输入框 |
 | 仓库信息浮层与操作通知 | `(*Node).Popover`、`ui.NewToaster` | 非模态点外部/Escape 关闭、锚点移除自动清理；Toast 自动消退、栈上限与虚拟时钟测试 |
 | 主菜单与多窗口设置 | `App.SetMenu`/`MenuHandle`、`app.DefaultMainMenu()`、`Window` 多实例、`ui.RadioGroup`（设置页主题模式） | 保留内建 `MenuAction`（Cmd+Z/C/V/A 等在输入框可用）；设置窗口单实例复用与 `OnReopen` 恢复；`RadioGroup` 横向单选绑定 `ThemeModeSig` 并持久化 |
-| 窗口与偏好持久化 | `Window.SaveWindowFrame`/`RestoreWindowFrame` + 原子 JSON | 显示器变化/离屏回退（由根包既有测试覆盖）与应用偏好重启后恢复 |
+| 窗口与偏好持久化 | `Window.SaveWindowFrame`/`RestoreWindowFrame` + 原子 JSON | 显示器变化/离屏回退（由 `app` 包既有测试覆盖）与应用偏好重启后恢复 |
 | 自动更新 | `update.New`、`update.UpdaterModel`、`update.UpdatePromptView`（已纳入 G8 稳定基线）与 `updsvc` | 未配置态清晰展示；Ed25519 签名 appcast、SHA256、解压后 codesign 验证、helper 切换与失败回滚；更新 Dialog 使用 `UpdatePromptView` 的中文 Labels/StatusText/VersionText 与状态驱动按钮 |
 
 ### 弹层模型为何先经实验区验证再转正

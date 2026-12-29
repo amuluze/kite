@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="website/src/assets/logo.svg" alt="Kite" height="76" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/src/assets/logo-lockup-dark.svg" />
+    <img src="website/src/assets/logo-lockup.svg" alt="Kite" height="76" />
+  </picture>
 </p>
-
-<h1 align="center">Kite</h1>
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache 2.0 License" />
@@ -11,7 +12,7 @@
   <img src="https://img.shields.io/badge/cgo-disabled-success" alt="CGO disabled" />
 </p>
 
-纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽（展翅、深叉尾、带钩喙的飞鸟标识，不是纸鸢）：采用「视图只运行一次 + 信号驱动绑定」的编程模型与链式组件样式/主题 token，通过 purego 直接调用 AppKit，用 CoreGraphics 与 CoreText 完成 CPU 绘制，交付单个原生可执行文件——无 WebView、无前端构建链、无运行时样式表解析。
+纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽；品牌标识采用 Squircle Cut——圆角方形内嵌 45° 圆角负空间槽的抽象符号，不以具象鸟形或纸鸢表现：采用「视图只运行一次 + 信号驱动绑定」的编程模型与链式组件样式/主题 token，通过 purego 直接调用 AppKit，用 CoreGraphics 与 CoreText 完成 CPU 绘制，交付单个原生可执行文件——无 WebView、无前端构建链、无运行时样式表解析。
 
 当前版本：`v1.5.0`（minor：全部公开导出 **1766** 个符号 100% 纳入 G8 冻结基线、**0** 个 `Experimental:`；12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 均已转正；桌面壳层包一次性由 module 根 `package kite` 迁至 `github.com/amuluze/kite/app`（`package app`），导出签名零变更、仅包路径变化；2026-12-28 高频交互 2h soak 失败根因已定位修复，2026-12-29 按原参数 2h 复跑 `通过`；未验证/不可验证非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。运行要求：macOS 12+、Go 1.25+。许可证：[Apache License 2.0](LICENSE)（Copyright 2026 amuluze）。
 
@@ -326,7 +327,7 @@ npm run doc:check     # 门禁自测 + 源级对账 + 代码块实编译 + astro
 npm run preview       # http://localhost:4321
 ```
 
-`doc:check` 需本机 Go 工具链（供 `go doc` 与 `kite __flags-json` 参数对账及代码块编译）。文档站采用 Starlight 默认布局与主题，标识为展翅、叉尾、带钩喙的鸢（logo 位于 `website/src/assets/logo.svg`，icon 位于 `website/public/favicon.svg`）；内容维护、容器部署（`Dockerfile`/`compose.yml`/`nginx.conf`）与带日期的验证记录见 [`website/README.md`](website/README.md)。
+`doc:check` 需本机 Go 工具链（供 `go doc` 与 `kite __flags-json` 参数对账及代码块编译）。文档站采用 Starlight 默认布局与主题，标识为 Squircle Cut 抽象符号——圆角方形内嵌 45° 圆角负空间槽，表达界面窗口、上升与方向感（标记、横排 lockup、单色变体与图标位于 `website/src/assets/` 与 `website/public/`，使用规范见 [`DESIGN.md`](DESIGN.md)「品牌标识与资产」）；内容维护、容器部署（`Dockerfile`/`compose.yml`/`nginx.conf`）与带日期的验证记录见 [`website/README.md`](website/README.md)。
 
 ## 目录
 
@@ -367,7 +368,7 @@ npm run preview       # http://localhost:4321
 │   └── src/
 │       ├── content/docs/                    内容集合：docs/ 指南、components/ 组件与包概览、api.mdx 及根级 mdx 入口页
 │       ├── pages/                           仅静态端点 sitemap.xml.ts 与 robots.txt.ts（无自定义页面/布局覆盖）
-│       └── assets/                          logo.svg 与 counter.png
+│       └── assets/                          logo.svg、logo-lockup*.svg、logo-mono.svg 与 counter.png
 ├── .specs/
 │   ├── domain/                              Domain Spec 长期不变量（component-extension.md，stable）
 │   └── tasks/archive/                       已归档 Task Spec（活动 .specs/tasks/*.md 被 .gitignore 忽略，不入 git）

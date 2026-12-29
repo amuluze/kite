@@ -17,23 +17,22 @@ Kite 是一个 Go module（模块路径 `github.com/amuluze/kite`），桌面应
 
 | 文档 | 说明 |
 |------|------|
-| `README.md` | 定位、特性、API、架构与当前边界 |
-| `AGENTS.md` | 本文件：协作入口、命令、目录与约束 |
-| `DESIGN.md` | 设计意图基线（受众、视觉语言、文案、禁用套路、视觉主角） |
-| `DOCUMENT.md` | Kite 文档规范（事实归属、写作引用、同步触发与门禁映射） |
-| `TEST.md` | Kite 测试与验证规范（分层、断言隔离、命令与证据四态） |
-| `website/README.md` | 文档站维护手册（命令、页面契约、默认预设约束、品牌资产、容器部署与验证记录） |
-| `website/src/content/docs/` | 文档站内容源：指南 `docs/`、组件页与可选包概览 `components/`、`api.mdx`、`docs.mdx`、`components.mdx` |
+| `DOCUMENT.md` | Kite 文档规范：事实归属、写作引用、同步触发与门禁映射 |
+| `TEST.md` | Kite 测试与验证规范：分层、断言隔离、命令与四态证据 |
+| `AGENTS.md` | 本文件：协作入口、命令、关键目录与关键约束 |
+| `DESIGN.md` | 设计意图基线：受众、视觉语言、文案、禁用套路、视觉主角 |
+| `website/README.md` | 文档站维护手册：命令、页面契约、默认预设约束、品牌资产、容器部署与验证记录 |
+| `website/src/content/docs/` | 文档站内容源：指南 `docs/`、组件页与可选包概览 `components/`、`api.mdx`、`docs.mdx`、`components.mdx`、`showcase.mdx` |
+| `.github/workflows/ci.yml` / `.github/workflows/release.yml` | CI（`go`/`docs` 必需与 `go-arm64` 非阻断）与 Release 流水线（tag preflight、无证书 `dry-run`、受保护签名发布）；细节见 `TEST.md` §2.2 与工作流文件 |
 | `.specs/domain/component-extension.md` | 组件扩展与可选包分层 Domain Spec（`stable`）：公开包分层、依赖边界、扩展契约、稳定化与文档/门禁同步不变量 |
-| `.github/workflows/ci.yml` / `.github/workflows/release.yml` | CI（`setup-go` 用 `go-version: '1.25'` + `check-latest: true` 取最新 Go 1.25.x 补丁版（`go.mod` 仍声明最低 `go 1.25.0`）；必需 `go` 在 `macos-15-intel`：原生 x86_64 AppKit 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`-race ./ui/... ./update ./apps/repolens/internal/appui`、darwin/arm64 交叉构建及 linux/windows 交叉构建与 `app` 包交叉 `go vet ./app`；非阻断 `go-arm64` 在 `macos-latest`（`continue-on-error: true`，`timeout-minutes: 20`）：校验 `arm64` 后跑原生 arm64 `build`/`test` 与上述 `-race`；必需 `docs` 在 `ubuntu-latest`：bun 锁定安装与 `doc:check`）与发布流水线（tag preflight、无证书 dry-run、受保护 `release` Environment 签名公证与 appcast） |
-| `.omp/skills/`（`.gitignore` 本地目录） | 从本地 skills 仓库安装的 Agent 技能集（domain、brainstorm、plan、implement、finish 等）；被 `.gitignore` 忽略、不随 git 分发，在干净 CI checkout 中不存在，因此不写进 `README.md` 与关键目录的受管目录地图 |
+| `README.md` | 用户入口：定位、特性、API 速览、打包、架构、当前边界与文档索引 |
+| `.omp/skills/`（`.gitignore` 本地目录） | 从本地 skills 仓库安装的 Agent 技能集（domain、brainstorm、plan、implement、finish 等）；不随 git 分发，不进入干净 CI checkout 或受管目录地图 |
 
 ## 文档健康
 
-- 状态：代码以 `CGO_ENABLED=0 go test ./...` 与 `CGO_ENABLED=0 go build ./...` 退出码为准；文档站以 `cd website && npm run doc:check` 退出码为准（CI 在 `.github/workflows/ci.yml` 自动执行两者）
-- 检查目标：`app`（壳层 API）、`ui`（核心与 `ui/<domain>` 可选组件包）、`internal/macos`、`cmd/kite`、`examples/counter`、`examples/gallery`、`apps/repolens`（含主线程原生冒烟、import 边界与真实 `kite build` 打包测试）与 `website/`
-- `doc:check` 覆盖内容：门禁反例自测（`scripts/*.test.mjs`）→ 源级结构、目录/计划布局、`go doc` 与 CLI 参数对账（`check-docs.mjs`：sidebar/卡片双向覆盖、页面契约、`checkRepoLayout` 目录地图与 `.plans/`、`.specs/tasks/` 布局检查、可选组件清单与概览/条目契约（`## 示例`/`## API`/`## 相关组件`）、源码/本地链接、函数签名与 struct 字段，`kite __flags-json` 参数名/默认值与 `packaging.md` 三张表逐项核对，`internal/tools/apidump` AST 清单驱动的公开符号反向覆盖 G5（要求 0 缺失，`api.mdx` 实验区单列 `Experimental:`）以及非 Experimental 导出符号/签名与 `website/scripts/api-freeze.json` 的 API 冻结基线对比 G8（增删改必须显式更新基线，`node scripts/check-docs.mjs --update-api-freeze` 仅用于有意变更））→ 代码块编译门禁（`check-code-blocks.mjs`，经 `internal/tools/docblockwrap` 在临时 module 实编译全部非 `no-compile` 块并核对带理由的 `no-compile` 清单）→ `astro check` → `astro build` → 产物链接与 `#` 锚点扫描（`check-links.mjs`）→ `check-sitemap.mjs`（校验 `sitemap.xml` 与 `robots.txt`）
-- 建议：`ui` 行为变化先补 `Tester` 用例；原生后端变化运行 `internal/macos` 测试并实机启动示例；文档、公开 API 或站点内容变化在 `website/` 运行 `npm run doc:check`
+- 状态：以当前检出执行 `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go test ./...` 与 `cd website && npm run doc:check` 的退出码为准（CI 在 `.github/workflows/ci.yml` 自动执行代码与文档门禁）；禁止保存未经执行的「通过」。
+- 检查目标：`app`（壳层 API）、`ui`（核心与 12 个 `ui/<domain>` 可选包）、`update`、`internal/macos`、`cmd/kite`、`examples/`、`apps/repolens`（含主线程原生冒烟、import 边界与真实 `kite build` 打包测试）与 `website/`；各门禁分层与覆盖项的唯一映射见 `DOCUMENT.md` §8.2。
+- 建议：`ui` 行为变化先补 `Tester` 用例；原生后端变化运行 `internal/macos` 测试并实机启动示例；文档、公开 API 或站点内容变化在 `website/` 运行 `npm run doc:check`。
 
 ## 关键目录
 
@@ -54,8 +53,7 @@ Kite 是一个 Go module（模块路径 `github.com/amuluze/kite`），桌面应
 | `examples/counter/` | 参考应用，覆盖计数、文本输入、勾选、滑块与 `Show` |
 | `examples/gallery/` | 综合示例应用，覆盖 Tabs、Select、Slider.Step、Progress、混合态 Checkbox、RichText 链接、菜单栏/右键菜单与 `optional` 可选组件演示页 |
 | `apps/repolens/` | 非示例真实产品检验应用：本地 Git 仓库工作台（三栏 Splitter + Table/Tree/Combobox、Async diff、新建分支 Dialog/Popover/Toast、主菜单/快捷键/StatusItem、双窗口设置与持久化、Ed25519 自动更新）；私有实现内聚在 `apps/repolens/internal/`（`appui`、`gitsvc`、`prefs`、`updsvc`、`appbundle`、`appicons`）与 `assets/icons/`，只准 import 公开 `app`（`github.com/amuluze/kite/app`）/`ui`（含 `ui/<domain>` 可选组件包）/`update` 与标准库（由 AST import 门禁守护） |
-| `website/` | Astro 6 + Starlight 0.40 默认预设中文文档站：内容在 `src/content/docs/`（`docs/` 指南、核心组件页、可选包概览页与生成组件条目页、`api.mdx`）；`scripts/` 存放门禁、`*.test.mjs` 自测、`api-freeze.json`、`optional-components.json` 与两个生成脚本；`src/pages/` 仅有 `sitemap.xml.ts` 与 `robots.txt.ts` 静态端点，无自定义页面/布局/样式覆盖 |
-| `website/README.md` | 文档站命令、Starlight 内容维护、链接门禁、容器部署与品牌资产约定 |
+| `website/` | Astro 6 + Starlight 0.40 默认预设中文文档站：内容在 `src/content/docs/`（`docs/` 指南、核心组件页、可选包概览页与生成组件条目页、`api.mdx`）；`scripts/` 存放门禁、`*.test.mjs` 自测、`api-freeze.json`、`optional-components.json` 与两个生成脚本；`src/pages/` 仅有 `sitemap.xml.ts` 与 `robots.txt.ts` 静态端点，无自定义页面/布局/样式覆盖；维护手册见 `website/README.md` |
 | `.github/workflows/` | GitHub Actions：`ci.yml`（Go 检查与文档站 `doc:check`）与 `release.yml`（tag preflight、无证书 dry-run、`release` Environment 签名公证发布） |
 
 ## 开发命令
@@ -87,12 +85,11 @@ go run ./cmd/kite notarize -h
 go run ./cmd/kite icon -h
 
 # 文档站（Astro 6 + Starlight 0.40 默认预设；Node >= 22.12；CI 以 bun.lock 锁定安装；需本机 Go 供 go doc 与 CLI 参数对账）
-cd website
-bun install --frozen-lockfile
-npm run check
-npm run build
-npm run check:docs   # 仅源级结构、链接与 go doc 签名对账（快速回路）
-npm run doc:check    # 门禁自测 + 源级/目录/API/CLI 对账 + 代码块实编译 + astro check/build + 链接/锚点 + sitemap/robots
+cd website && bun install --frozen-lockfile
+cd website && npm run check
+cd website && npm run build
+cd website && npm run check:docs   # 仅源级结构、链接与 go doc 签名对账（快速回路）
+cd website && npm run doc:check    # 门禁自测 + 源级/目录/API/CLI 对账 + 代码块实编译 + astro check/build + 链接/锚点 + sitemap/robots
 ```
 
 ## 协作工作流
@@ -122,7 +119,7 @@ npm run doc:check    # 门禁自测 + 源级/目录/API/CLI 对账 + 代码块�
 - **主题唯一来源**：全局颜色/圆角/字号默认值来自 `ui/theme.go` 与 `ui/style.go`；示例不得散落第二套主色。
 - **文档与测试按 `DOCUMENT.md` / `TEST.md`**：事实写当前内容；验证结果四态为 `通过` / `失败` / `未执行` / `不可验证`（`TEST.md` §8.1），未执行不得写通过，无证据的事实判断标 `INCONCLUSIVE`（`DOCUMENT.md` §6.1）。
 - **文档站默认预设**：不要给 Starlight 添加 `customCss`、主题/颜色 token 定制、布局/组件覆盖或自定义预览样式；页面内容使用 Starlight 默认布局与内置组件（`Card`/`CardGrid`/`LinkCard`/`Aside` 等），详见 `website/README.md`。
-- **品牌标识语义**：Kite 对应“鸢”（翱翔的猛禽），不是纸鸢；`website/src/assets/logo.svg`（页眉 logo）、`website/public/favicon.svg`、`website/public/apple-touch-icon.png` 均使用展翅、深叉尾、带钩喙的鸢形（俯视滑翔猛禽），新增品牌资产沿用该语义。
+- **品牌标识语义**：Kite 品牌符号为 **Squircle Cut**：圆角方形内嵌一条 45° 圆角负空间槽，表达界面窗口、上升与方向感，不依赖具象鸟形、羽毛或字母 K；`website/src/assets/logo.svg`（标记）、`logo-mono.svg`、`logo-lockup.svg`/`logo-lockup-dark.svg`、`website/public/favicon.svg`、`website/public/apple-touch-icon.png` 均使用该几何；构造、色值、最小尺寸与禁用规则见 `DESIGN.md`「品牌标识与资产」。
 - **公开包与目录归口**：公开包为 `app/`（`package app`，桌面壳层）、`ui/`（核心 UI）、`update/`（更新）与 12 个 `ui/<domain>` 子包；经 2026-12-29 一次性预采用期迁移后路径重新冻结，不因内部整理移动（例外规则见 `.specs/domain/component-extension.md` UI001）。module 根目录不放 `.go` 文件；`internal/` 顶层只放库包（`macos`、`bundle`、`iconc`），内部 `package main` 工具统一放 `internal/tools/`（含 `updatetool`），对外 CLI 为 `cmd/kite`。
 - **分支保护、CI 取消与 tag 门禁**：`main` 开启分支保护，要求通过 PR 且 `go`、`docs` 两个必需 CI job 成功（0 审批人数，strict 要求分支最新；`enforce_admins=false` 允许管理员紧急绕过并产生 GitHub bypass 记录，但绕过 push 门禁不等于免除 tag preflight 的 CI 校验）。`ci.yml` 同一分支 `cancel-in-progress: true`：连续快速直推会取消上一轮未跑完的 job（常为 `go-arm64`），导致旧 run 整体显示 `cancelled`/`failure` 而其 `go`/`docs` 已为 `success`；判读与打 tag 一律以目标 commit SHA 上 `go`/`docs` 最新 check-runs 为准（详见 `TEST.md` §2.2）。`release.yml` preflight 对所有 `v*` tag（含 RC）强制检查祖先为 `origin/main`、`README.md` 含 ``当前版本：`tag` ``、目标提交 `go`/`docs` 最新为 `completed/success` 且无资产覆盖。远端必需 CI 未实际通过时不得打任何 tag 或创建 Release。
 - **已修复 `失败` 与四态诚实规则**：高频交互 soak（`soakprobe -mode interactive`，手工探针、探针运行不进 `go test`/CI）2026-12-28 在第 `1919.6s` 以 `SIGSEGV` `失败`（GC 相关堆/指针损坏），**2026-12-29 根因定位并修复**：`soakprobe` 的 `rusageInfoV4` 只镜像 80 字节而 `proc_pid_rusage` 按 `RUSAGE_INFO_V4` 写入 296 字节，越界覆盖相邻 Go 堆对象；已补全 296 字节镜像并加回归测试 `TestSampleProcDoesNotOverflowStruct`。**2026-12-29 按原失败命令与参数复跑 2h `通过`**（`SOAK_VERDICT ok=true wall=7299.5s samples_idle=240 fp_growth_median=2.39MB cpu_median=9003.2ms/w step_p95_max=19.13ms reasons=[]`，退出码 0）；纯空闲 2h soak 亦为 `通过`。写「测试全绿/通过」时仍须区分「CI/`go test` 门禁通过」与「手工 soak 专项通过」（后者不在 CI 门禁内）；2026-12-24 签字豁免只覆盖 `不可验证`/`未执行` 项、**不豁免 `失败`**；`GOGC=off` 只是诊断性消融证据，严禁当作产品修复或用户规避方案写进文档（完整纪律见 `TEST.md` §5.5）。

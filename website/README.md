@@ -2,6 +2,8 @@
 
 Kite 的中文文档与组件目录，使用 **Astro 6 + Starlight 0.40 默认预设**构建。站点保留 Starlight 默认样式、颜色与布局，不添加 `customCss`、自定义主题或布局覆盖；组件目录与详情页按 Kite 的组件体系组织：按用途分组的侧边栏、组件目录卡片、示例代码、行为说明与 API 表格，并覆盖 12 个可选组件包的包概览与条目页。
 
+**导航**：[环境要求](#环境要求) · [命令](#命令) · [容器镜像与部署](#容器镜像与部署) · [目录](#目录) · [内容维护](#内容维护) · [自动门禁与其他文档的关系](#自动门禁与其他文档的关系) · [品牌资产](#品牌资产) · [验证记录](#验证记录)
+
 ## 环境要求
 
 - Node.js >= 22.12（Astro 6 要求；当前在 22.22.2 验证）。
@@ -93,13 +95,16 @@ website/
 │   ├── generate-optional-component-pages.mjs 生成可选组件条目页、sidebar 可选区间与 components.mdx 可选分组
 │   └── generate-api-reference.mjs 生成 api.mdx 的完整导出参考与实验区区间
 ├── public/
-│   ├── favicon.svg            强调色圆角方块 + 白色鸢（站点 icon）
-│   └── apple-touch-icon.png   iOS/macOS 主屏幕图标
+│   ├── favicon.svg            白底圆角方块 + 蓝色 Squircle Cut 标记（站点 icon）
+│   └── apple-touch-icon.png   iOS/macOS 主屏幕图标（全出血 180×180 栅格）
 └── src/
     ├── content.config.ts      Starlight docsLoader / docsSchema
     ├── assets/
-    │   ├── logo.svg           鸢（bird of prey）飞鸟标记，Starlight 页眉 logo
-    │   └── counter.png        examples/counter 原生窗口截图
+    │   ├── logo.svg               Squircle Cut 抽象标记，Starlight 页眉 logo
+    │   ├── logo-mono.svg          单色 #1d1d1f 标记变体
+    │   ├── logo-lockup.svg        浅色底横排品牌 lockup（标记 + 矢量字标）
+    │   ├── logo-lockup-dark.svg   深色底横排品牌 lockup
+    │   └── counter.png            examples/counter 原生窗口截图
     ├── pages/                 仅静态端点（非页面/布局覆盖）：
     │   ├── sitemap.xml.ts      扫描非 draft 内容页生成 /sitemap.xml
     │   └── robots.txt.ts       生成 /robots.txt（声明绝对 Sitemap 地址）
@@ -162,7 +167,7 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 ### API 与首页
 
 - `api.mdx` 按包与主题分组，使用 Markdown 表格；签名中的 `|` 需转义为 `\|`。「完整导出符号参考」与「实验区」生成区间由 `node scripts/generate-api-reference.mjs` 从 `apidump` 确定性重生成（脚本用 `invoked` 守卫防止测试 import 时误写文件）。
-- **签名写法与自动对账**：表格签名列中的函数/方法写行内 `` `func ...` ``，多个签名用 `·` 分隔（同接收者后续项可写 `Width(v any) *Node` 简写，推荐每项写全 `func (n *Node) ...`）；struct 定义写 `` `type X struct { ... }` ``。`check-docs.mjs` 会提取所有非代码块内的这类行内签名，与 `check-docs.mjs` `GO_PACKAGES` 列出的全部公开包（根、`ui`、`update` 与 12 个 `ui/<domain>` 可选包）的 `CGO_ENABLED=0 go doc -all` 输出对比：忽略 receiver 变量名与空白差异，但参数名、参数/返回类型、泛型约束以及 struct 字段名与顺序必须一致，不一致会同时打印文档值和源码值。代码块内的示例代码不做逐字签名匹配，改签名时仍需人工同步检查示例。
+- **签名写法与自动对账**：表格签名列中的函数/方法写行内 `` `func ...` ``，多个签名用 `·` 分隔（同接收者后续项可写 `Width(v any) *Node` 简写，推荐每项写全 `func (n *Node) ...`）；struct 定义写 `` `type X struct { ... }` ``。`check-docs.mjs` 会提取所有非代码块内的这类行内签名，与 `check-docs.mjs` `GO_PACKAGES` 列出的全部公开包（`app`、`ui`、`update` 与 12 个 `ui/<domain>` 可选包）的 `CGO_ENABLED=0 go doc -all` 输出对比：忽略 receiver 变量名与空白差异，但参数名、参数/返回类型、泛型约束以及 struct 字段名与顺序必须一致，不一致会同时打印文档值和源码值。代码块内的示例代码不做逐字签名匹配，改签名时仍需人工同步检查示例。
 - `index.mdx` 使用 Starlight `template: splash` + `hero.actions`，正文使用内置 `Card`、`CardGrid`、`LinkCard`、`Aside`。
 - `docs.mdx` 使用内置 `CardGrid` / `LinkCard` 作为文档总览。
 
@@ -176,8 +181,8 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 ### 自动门禁与其他文档的关系
 
 - **G1 结构（`check-docs.mjs`）**：sidebar ↔ 文件双向覆盖、`docs.mdx` 指南卡片、`components.mdx` 组件卡片双向一致、frontmatter/一级标题以及组件页（含可选包概览与生成条目页）`## 示例`/`## API`/`## 相关组件` 三个必需小节契约、GitHub `blob/tree` 链接本地路径存在、本地 Markdown 相对链接（含根 `README.md`、`AGENTS.md`、`DESIGN.md`、`DOCUMENT.md`、`TEST.md` 和本文件）目标存在；`checkOptionalComponentManifest` 另核对 `optional-components.json` 的包概览/条目页/卡片/sidebar/构造器源码与链接，并要求 `components.mdx` 可选分组的汇总说明与清单 `stable` 状态一致（由生成器同步）。
-- **G1 目录与计划布局（`check-docs.mjs` 的 `checkRepoLayout`）**：`AGENTS.md` `## 关键目录` 表列出的目录必须在 git 候选跟踪集（`git ls-files --cached --others --exclude-standard`）中存在并覆盖该集合里的全部顶层目录（含 `.github`、`.plans`、`.specs` 等受跟踪隐藏目录；排除 `node_modules` 与本地 gitignored 目录）；`README.md` `## 目录` 树中每个文件/目录路径（含按缩进解析的嵌套子项）必须在同一候选集中存在（这样 `.omp/skills/`、本地 `.plans/*.md` 与 `.specs/tasks/*.md` 草稿即使在开发机存在也不会造成本地与 CI 判定分歧）；非 git 目录下的合成自测夹具回退到文件系统判断并保留非隐藏顶层目录规则。`.plans/` 顶层只能存放 `planned`/`in_progress` 状态的 Plan（必须有 `> 状态:`），`.plans/archive/` 必须为 `done` 或 `dropped`；`.specs/tasks/` 仅检查候选跟踪文件的活动状态（本地被 gitignore 忽略的草稿不检查），`.specs/tasks/archive/` 候选跟踪文件必须为 `done` 或 `dropped`。正反例自测在 `scripts/check-docs.test.mjs`。
-- **G2 签名对账（`check-docs.mjs`）**：`api.mdx` 与组件页中的行内 `func` / `type X struct` 签名对照 `GO_PACKAGES` 全部 15 个公开包的 `go doc`（根、`ui`、`update` 与 12 个 `ui/<domain>`）。
+- **G1 目录与计划布局（`check-docs.mjs` 的 `checkRepoLayout`）**：`AGENTS.md` `## 关键目录` 表第一列须为以 `/` 结尾的目录路径（文件或非目录路径直接判失败），列出的目录必须在 git 候选跟踪集（`git ls-files --cached --others --exclude-standard`）中存在并覆盖该集合里的全部顶层目录（含 `.github`、`.plans`、`.specs` 等受跟踪隐藏目录；排除 `node_modules` 与本地 gitignored 目录）；`README.md` `## 目录` 树中每个文件/目录路径（含按缩进解析的嵌套子项）必须在同一候选集中存在且顶层目录覆盖同一候选跟踪集（这样 `.omp/skills/`、本地 `.plans/*.md` 与 `.specs/tasks/*.md` 草稿即使在开发机存在也不会造成本地与 CI 判定分歧）；非 git 目录下的合成自测夹具回退到文件系统判断并保留非隐藏顶层目录规则。`.plans/` 顶层只能存放 `planned`/`in_progress` 状态的 Plan（必须有 `> 状态:`），`.plans/archive/` 必须为 `done` 或 `dropped`；`.specs/tasks/` 仅检查候选跟踪文件的活动状态（本地被 gitignore 忽略的草稿不检查），`.specs/tasks/archive/` 候选跟踪文件必须为 `done` 或 `dropped`。正反例自测在 `scripts/check-docs.test.mjs`。
+- **G2 签名对账（`check-docs.mjs`）**：`api.mdx` 与组件页中的行内 `func` / `type X struct` 签名对照 `GO_PACKAGES` 全部 15 个公开包的 `go doc`（`app`、`ui`、`update` 与 12 个 `ui/<domain>`）。
 - **G3 CLI 参数对账（`check-docs.mjs`）**：运行 `CGO_ENABLED=0 go run ./cmd/kite __flags-json`（与 CLI 解析共享同一 FlagSet 定义）导出 `build`/`dmg`/`notarize` 参数名与默认值，与 `packaging.md` 的 `### kite build 参数`、`### kite dmg 参数`、`### kite notarize 参数` 三张 Markdown 表逐项双向核对：漏参数、多余参数、重复行、默认值单元格不一致（空字符串写 `` `""` ``）或空说明列都会判失败；`check-docs.test.mjs` 有正反例自测。
 - **G5 公开符号反向覆盖（`check-docs.mjs`）**：运行 `go run ./internal/tools/apidump`（纯 Go `go/parser`/`go/printer` AST 提取导出函数、方法、类型与导出 struct 字段，并由 `internal/tools/apidump/main_test.go` 与 `go doc -all` 交叉核对一致），要求每个公开导出符号都在 `api.mdx` 或组件页签名表中出现：方法与函数签名按接收者类型精确匹配（同名 `Close` 跨接收者不能互替），struct 类型与全部导出字段通过单行 `type X struct { ... }` 规范字段块精确核对。allowlist（`REVERSE_COVERAGE_ALLOWLIST`）初始为空；启用时必须给非空理由，过期或冗余 allowlist 条目同样判失败。`Experimental:` 符号在 `api.mdx` `## 实验区` 单列并由 `checkExperimentalSection` 检查。`api.mdx` 的「实验区」与「完整导出符号参考」生成区间由 `node scripts/generate-api-reference.mjs` 确定性重生成。
 - **G6 代码块编译门禁（`check-code-blocks.mjs`）**：提取全站所有 ```` ```go ```` 代码块（含 `.mdx`），通过 `go run ./internal/tools/docblockwrap`（AST 剪枝未用 import、包裹片段并补齐 `_ =` 引用）生成临时 module 子包后一次 `go build ./blocks/...` 实编译（`CGO_ENABLED=0`）。标注 ```` ```go no-compile 非空原因 ```` 的片段免检编译，但必须带非空原因并在门禁输出中计数、逐条列出清单；`no-compile` 无原因或代码为空直接失败。反例自测在 `scripts/check-code-blocks.test.mjs`。
@@ -190,16 +195,22 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 
 ### 品牌资产
 
-**Kite 指“鸢”（翱翔的猛禽），不是纸鸢。** 标记为展翅、叉尾的飞鸟：
+**Kite 品牌符号为 Squircle Cut**：圆角方形内嵌一条 45° 圆角负空间槽，表达界面窗口、上升与方向感；不依赖具象鸟形、羽毛或字母 K。完整构造、色值与使用规则见 [`../DESIGN.md`](../DESIGN.md) 的「品牌标识与资产」。
 
-- `src/assets/logo.svg`：Starlight 页眉 logo（配置项 `logo.src`），蓝色 `#007aff` 的鸢形——俯视展翅、细长身体、深叉尾，头部转向右侧并带猛禽钩喙。
-- `public/favicon.svg`：强调色圆角方块 + 白色鸢，站点 favicon。
-- `public/apple-touch-icon.png`：180×180 主屏幕图标（配置项 `head` 中链接）。
-- 新增 logo/icon/og 图时沿用鸢的语义，不要使用菱形风筝图案；修改 `src/assets/logo.svg` 后重新构建即可。
+- `src/assets/logo.svg`：主标记（`#007aff` 单色剪影，64×64 网格、1 条复合路径含负空间孔、14 anchors，透明底），Starlight 页眉 logo（配置项 `logo.src`）与各图标的几何母版。
+- `src/assets/logo-mono.svg`：单色 `#1d1d1f` 标记变体（几何与主标记一致）。
+- `src/assets/logo-lockup.svg` / `logo-lockup-dark.svg`：横排品牌 lockup（标记 + 矢量 `Kite` 字标，`i` 点为强调色）；README 首图按 `prefers-color-scheme` 切换浅/深色版本。
+- `public/favicon.svg`：白底圆角方底（`rx=14/64`）+ `#007aff` 标记（缩放约 0.86），SVG 站点图标。
+- `public/apple-touch-icon.png`：180×180 不透明全出血 RGB PNG（白底 + `#007aff` 标记缩放约 0.95），由同一 64×64 标记几何经 `rsvg-convert` 栅格化；修改标记后同步重新生成。
+- 新增 logo/icon/og 图沿用 Squircle Cut 语义——圆角方形 + 45° 圆角负空间槽，不添加具象鸟形、羽毛或字母 K；修改 `src/assets/logo.svg` 后同步 `favicon.svg`/`apple-touch-icon.png` 并重新构建站点。
 
 ## 验证记录
 
 以下列表中的页面数、组件数与链接数为对应执行日期的**历史快照**，不代表当前固定预期值；当前对账数以门禁运行时输出为准。
+
+- 2026-12-30 · macOS 27.2.0 arm64 · Go 1.25.12 · Node 22 · 工作目录仓库根与 `website/` · Kite logo 定稿（用户选定 A · Squircle Cut，彻底放弃鸟类羽毛与字母 K 方向）：将生硬贯穿切口优化为圆角负空间槽，单条复合路径（含负空间孔）、14 anchors 烘焙完成（无 mask/clip）；同步更新 `logo.svg`、`logo-mono.svg`、浅/深 lockup、favicon（白底圆角方底 `rx=14/64` + 蓝色标记缩放 0.86）与 apple-touch-icon（180×180 RGB 白底 + 蓝色标记缩放 0.95）；资产 `svg_audit.py` 全部 100/100 无失败项；16/32/64px、深浅底与 lockup 实渲检查通过；`npm run doc:check` 通过（158 页构建、31568 链接 0 缺失、sitemap 157 URL）。
+
+- 2026-12-30 · macOS 27.2.0 arm64 · Go 1.25.12 · Node 22 · 工作目录仓库根与 `website/` · 按本地 skills 规范（domain/plan/implement/finish）审计并对齐文档系统：`AGENTS.md` 文档地图按「规范 → 实现文档 → 领域约束 → 用户入口」重排、文档健康收敛为门禁退出码唯一判据并移除重复门禁明细、关键目录表移除 `website/README.md` 文件行（并入 `website/` 行）、开发命令统一为显式 `cd website && ...`；`DOCUMENT.md` 统一 G0–G8 门禁命名与映射顺序（补齐 G3/G4/G6/G7 行）、允许 README 顶部居中品牌 lockup 承担唯一一级标题（不再重复 `h1`）；`website/README.md` 增加章节导航并修正 `GO_PACKAGES` 旧「根」包说明为 `app`；`real-app.md` 修正「根包」旧称；`check-docs.mjs` 的 `checkRepoLayout` 强制 `AGENTS.md` 关键目录第一列为 `/` 结尾目录路径，并强制 `README.md` 目录树顶层目录覆盖同一 git 候选跟踪集，均补反例断言。验证：`node --test scripts/check-docs.test.mjs` 通过（22/22）；`npm run doc:check` 通过（核对 157 内容页/156 侧边栏/139 组件页/13 指南、1284 签名/207 结构体/30 CLI 参数、1766 导出与 G8 基线、1509 本地链接；构建 158 页，31568 链接 0 缺失，sitemap 157 URL）。
 
 - 2026-12-30 · macOS 27.2.0 arm64 · Go 1.25.12 · `v1.5.0` 发布后真实端到端验证（全新下游 module → 真实 `go get` → 无 cgo 构建 → 原生 AppKit 窗口运行）— `通过`：全新临时 module（独立 `GOMODCACHE`/`GOCACHE`）执行 `GOPROXY=https://goproxy.io,direct go get github.com/amuluze/kite/app@v1.5.0`（本机访问 `proxy.golang.org`/`goproxy.cn` 超时；`goproxy.io` 的 `v1.5.0.info` 中 `Origin.Hash=3cfe4bb79302994cdee8ea51502c7f8362bc8b9a` 与 tag 提交一致）下载 `github.com/amuluze/kite v1.5.0` 与 `purego v0.11.1`，`go mod verify` 返回 `all modules verified`；未运行 `go mod tidy` 直接 `CGO_ENABLED=0 GOPROXY=off go build -mod=readonly -ldflags "-X github.com/amuluze/kite/app.Version=v1.5.0-e2e" -o consumer .` 成功（实际 import `app`、核心 `ui` 与可选 `ui/display`；`go version -m` 确认 `dep github.com/amuluze/kite v1.5.0 h1:PX65p7TYWRATsQMyOtYykGJqz3HVeVckHfDpqqEAffE=` 与 `CGO_ENABLED=0`）；真实创建原生 `NSWindow` 进入 `app.Run()`，通过 `Engine.Post` 更新 `Signal`、读取 `app.ResolveVersion()` 后 `Window.Close()`，输出 `KITE_V150_E2E_OK count=1 version=v1.5.0-e2e` / `KITE_V150_E2E_EXIT`、退出码 0；临时目录已清理，仓库无改动。
 

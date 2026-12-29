@@ -53,10 +53,10 @@
 
 ### 0.4 落地级别
 
-Kite 采用「L1 规范主体 + G1/G2/G5/G6/G7/G8 与部分 G3 自动化」：
+Kite 采用「L1 规范主体 + G1–G8 自动化门禁（G0 人工清单复核；G4 的 Go 测试/构建由 CI `go` job 执行）」：
 
 - **必备文档**：`README.md`、`AGENTS.md`、`DESIGN.md`、`DOCUMENT.md`、`TEST.md`、`website/README.md`、`website/src/content/docs/` 全套内容页。
-- **核对手段**：分层门禁的唯一映射表见本文件 §8.2（G1 结构/布局/链接、G2 `go doc` 签名、G3 自测/代码块编译/类型检查/构建/Go 测试、G5 反向符号覆盖、G7 sitemap/robots、G8 API 冻结）；不在本节重复列举门禁子项以免漂移。
+- **核对手段**：分层门禁的唯一映射表见本文件 §8.2（G1 结构/布局/产物链接、G2 `go doc` 签名对账、G3 CLI 参数对账、G4 门禁自测/类型检查/构建/Go 测试、G5 反向符号覆盖、G6 文档代码块编译、G7 sitemap/robots、G8 API 冻结）；不在本节重复列举门禁子项以免漂移。
 - 从其他仓库复制通用规范或技能文件时，禁止把原模板的项目背景、尖括号命令占位符或不适用的目录默认值留在正文中充当项目事实。
 
 ### 0.5 规范、规则与实例的分工
@@ -336,7 +336,7 @@ Kite 过程产物使用 `.plans/<task-id>.md`（Plan）与 `.specs/tasks/<task-i
 ### 6.5 语言与格式
 
 - 正文用简体中文；接口、类型、命令、参数键、token 与代码标识保留原样。
-- 每个文档页面只有一个渲染的一级标题：Starlight 页面在 frontmatter 写 `title`、正文不写 `#`（门禁检查）；根级 `.md` 文件用一个 `#` 一级标题。
+- 每个文档页面只有一个渲染的一级标题：Starlight 页面在 frontmatter 写 `title`、正文不写 `#`（门禁检查）；根级 `.md` 文件使用一个一级标题（Markdown `#` 或 `<h1>`）；`README.md` 顶部若使用包含完整字标的居中品牌 lockup（`alt` 含项目名），由该 lockup 承担标题，不再重复放置 `h1`。
 - 枚举、状态、参数与对比优先使用表格；Markdown 表格单元格内的 `|` 必须转义为 `\|`（包括反引号内的签名）。
 - 命令块标注语言（`sh` 或 `bash`），多命令保持可复制并写清工作目录（如 `cd website` 注释或上下文说明）。
 - 不使用营销性绝对化表述；平台限制（macOS 版本、主线程要求）、未实现项和环境前提必须显式写出。
@@ -384,13 +384,15 @@ Kite 过程产物使用 `.plans/<task-id>.md`（Plan）与 `.specs/tasks/<task-i
 |------|----------|----------------|-------------------------|
 | G0 人工清单 | §9 评审清单、示例代码逻辑审查、浏览器目视检查 | 评审流程 | 人工 |
 | G1 源级结构检查 | sidebar ↔ 内容页双向覆盖（豁免 `index`/`404`/草稿）、`docs.mdx` 指南卡片覆盖、`components.mdx` 组件卡片双向覆盖、frontmatter `title`/`description`、正文无重复 `#`、组件页（含可选包概览与生成条目页）`## 示例`/`## API`/`## 相关组件` 与 GitHub 源码链接存在、GitHub `blob/tree` 路径在本地存在、本地 Markdown 相对链接目标存在；可选清单校验包概览/条目页/卡片/sidebar/构造器源码/链接一致且 `components.mdx` 可选分组汇总说明与 `pkg.stable` 一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（构建前运行，快速失败） |
-| G1 目录与计划布局检查（`checkRepoLayout`） | `AGENTS.md` `## 关键目录` 表路径在 git 候选跟踪集存在并覆盖其中全部顶层目录（含受跟踪的隐藏顶层目录）、`README.md` `## 目录` 树路径（含嵌套）存在；`.plans/` 顶层只含 `planned`/`in_progress` 且具 `> 状态:`，`.plans/archive/` 只含 `done`/`dropped`；`.specs/tasks/` 候选跟踪活动文件具合法状态且未归档，`.specs/tasks/archive/` 候选跟踪文件只含 `done`/`dropped` | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs` 正反例） | 是（随 `runDocChecks` 执行） |
+| G1 目录与计划布局检查（`checkRepoLayout`） | `AGENTS.md` `## 关键目录` 表第一列须为以 `/` 结尾的目录路径，路径在 git 候选跟踪集存在并覆盖其中全部顶层目录（含受跟踪的隐藏顶层目录）、`README.md` `## 目录` 树路径（含嵌套）存在且顶层目录覆盖同一候选跟踪集；`.plans/` 顶层只含 `planned`/`in_progress` 且具 `> 状态:`，`.plans/archive/` 只含 `done`/`dropped`；`.specs/tasks/` 候选跟踪活动文件具合法状态且未归档，`.specs/tasks/archive/` 候选跟踪文件只含 `done`/`dropped` | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs` 正反例） | 是（随 `runDocChecks` 执行） |
 | G1 产物链接检查 | 构建产物全部 `.html` 的非外部 `href`/`src` 目标文件存在（含目录 `index.html`、相对路径、URL 解码），以及 `#fragment` 对应 HTML `id` 存在（含同页 `#x` 与跨页 `/x/#y`） | `website/scripts/check-links.mjs`（自测 `check-links.test.mjs`） | 是（`astro build` 后运行） |
 | G2 事实对账（Kite 范围） | `api.mdx` 与组件页中行内 `` `func ...` `` 函数/方法签名（含 `·` 串联的同接收者方法简写）与 `` `type X struct { ... }` `` 字段，对照 `CGO_ENABLED=0 go doc -all`（`GO_PACKAGES` 全部公开包：`app`（`github.com/amuluze/kite/app`）、`ui`、`update` 与 12 个 `ui/<domain>`）逐字规范化比对 | `website/scripts/check-docs.mjs` | 是（缺 `go` 工具链或 `go doc` 失败即非零退出） |
+| G3 CLI 参数对账 | `kite __flags-json` 导出的参数名与默认值与 `packaging.md` 参数表逐项一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（需本机 Go 构建/运行 `cmd/kite`） |
+| G4 执行验证 | 门禁自测（`node:test` 临时目录夹具）、`astro check` 类型检查、`astro build` 与 Pagefind 索引构建；Go 侧 `build`/`vet`/`test`（`CGO_ENABLED=0`）由 CI `go` job 执行 | `package.json` `doc:check`、`.github/workflows/ci.yml` | `doc:check` 含门禁自测/类型检查/构建；Go 命令在根目录/CI 运行 |
 | G5 公开符号反向覆盖与 `Experimental:` 分区 | AST（`apidump`）与 `go doc` 导出的函数/方法（精确到接收者）/类型/导出字段必须在 `api.mdx` 或组件页出现；`Experimental:` 符号单列在 `api.mdx` 实验区，allowlist 必须显式非空理由 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是 |
+| G6 文档 Go 代码块编译 | 文档站全部非 `no-compile` 的 Go 代码块经 `internal/tools/docblockwrap` 包装在临时 module 实编译；`no-compile` 片段必须带非空理由并逐条列出 | `website/scripts/check-code-blocks.mjs`（自测 `check-code-blocks.test.mjs`） | 是（`astro build` 前） |
+| G7 sitemap/robots 校验 | 构建产物 `sitemap.xml` 的合法 `urlset`/绝对 URL 下限与 `/docs/getting-started/` 收录、`robots.txt` 的 `User-agent` 与绝对 `Sitemap:` 地址 | `website/scripts/check-sitemap.mjs`（自测 `check-sitemap.test.mjs`） | 是（`astro build` 后） |
 | G8 公开 API 冻结基线 | 非 `Experimental:` 导出函数/方法/类型/struct 字段的规范化快照对照 `website/scripts/api-freeze.json`：删除、接收者或签名/字段变更、未记录的新增符号都判失败；有意 minor 增量用 `--update-api-freeze` 显式更新基线 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（复用 G5 同一 `apidump` 清单） |
-| CLI 参数对账 | `kite __flags-json` 导出的参数名与默认值与 `packaging.md` 参数表逐项一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（需本机 Go 构建/运行 `cmd/kite`） |
-| G3 执行验证 | 门禁自测（`node:test` 临时目录夹具）、文档非 `no-compile` Go 代码块在临时 module 实编译、`astro check` 类型检查、`astro build` 与 Pagefind 索引构建、构建产物链接与 `#` 锚点扫描、`sitemap.xml`/`robots.txt` 检查；Go 侧 `build`/`vet`/`test`（`CGO_ENABLED=0`）由 CI `go` job 执行 | `package.json` `doc:check`、`website/scripts/check-code-blocks.mjs`、`check-links.mjs`、`check-sitemap.mjs`、`.github/workflows/ci.yml` | `doc:check` 含上述全部文档门禁；Go 命令在根目录/CI 运行 |
 
 门禁实现约束（沿用通用规范并已在 Kite 落地）：
 
@@ -426,7 +428,7 @@ Kite 过程产物使用 `.plans/<task-id>.md`（Plan）与 `.specs/tasks/<task-i
 - [ ] 命令写清工作目录并真实可执行；版本要求（Go 1.25+、macOS 12+、Node 22.12+、TypeScript 6）与配置一致。
 - [ ] 没有在正文手抄新的固定页面/组件/技能/链接计数（历史带日期验证记录除外）。
 - [ ] 没有 `#L` 行号锚点或不存在的 `#` 片段；站内链接与相对文件链接通过门禁扫描。
-- [ ] 没有 `customCss`、自定义主题/布局覆盖或 Web 模拟组件预览；品牌语义仍为「鸢（猛禽）」而非纸鸢。
+- [ ] 没有 `customCss`、自定义主题/布局覆盖或 Web 模拟组件预览；品牌语义仍为 Squircle Cut（圆角方形 + 45° 圆角负空间槽），不依赖具象鸟形、羽毛或字母 K。
 - [ ] 没有密钥、私钥、证书凭据或不可公开的环境值。
 - [ ] 需要运行的 `doc:check`、Go 测试/构建与必要的浏览器验收已实际执行，并按 `TEST.md` §8.1 如实记录结果与日期。
 
