@@ -2,9 +2,9 @@
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它吸收 MyGo 1.0 beta 原生 UI 的视图只运行一次与信号模型，以及 Viva 的组件链式外观与主题 token 思路：状态绑定到属性、无反射驱动视图、无运行时样式表解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
-当前版本：`v1.4.0`（minor：`DateInput`、`.Monospace()`/`MonospaceMeasurer` 与 `update.UpdatePromptView`/`UpdatePrompt` 家族从 `Experimental:` 转正纳入 G8 稳定面，G8 非 Experimental 冻结基线由 866 纯增量增为 **901**（新增 35 个冻结项，0 删除/0 签名变更）；常规 UI 组件构造器与更新提示组件至此全部脱离 `Experimental:`；无破坏性导出签名变化；未验证/未执行非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。<br>
-当前 `main`（截至 2026-12-29，未打新 tag）：公开导出符号与 G8 冻结基线均为 **1766**（自 `v1.4.0` 的 901 纯增量演进，0 删除、0 既有签名变更），`Experimental:` 导出符号为 **0** 个（全部公开导出 100% 纳入 G8）。`v1.4.0` 之后的主要增量包括：剩余诊断/剪贴板/缓存等辅助接口转正，`TableMulti`/`CopyText`、`Typeahead` 与平滑滚动/滚动条自动隐藏经 dogfooding 后转正，`RichText` 跨 Span 只读拖选，原生 AX 元素池/通知/焦点与 `AXTab`/`AXList` 层级嵌套，以及 12 个按需引入且已纳入 G8 的可选组件包 `ui/<domain>`（`display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code`，覆盖差距分析中的 90 个补齐组件，文档提供包概览页与生成组件条目页）和核心 `Sheet`/`Drawer`。可选组件文档由 `website/scripts/optional-components.json` 与 `node scripts/generate-optional-component-pages.mjs` 维护；`examples/gallery` 提供 `optional` 演示页，RepoLens 接入 `ui/display.Badge` dogfooding。逐批 G8 演进与未验证边界见[稳定性承诺与迁移](website/src/content/docs/docs/stability.md)，带日期的实测证据见 `website/README.md` 验证记录。<br>
-当前已发布正式版：`v1.4.0`（source tag；`v1.3.0` 为上一 minor，`v1.1.1` 为上一 patch，`v1.0.0` 为首个 major 正式版，`v1.0.0-rc.1` 为预发布候选）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
+当前版本：`v1.5.0-rc.1`（预发布候选 `prerelease`：12 个 `ui/<domain>` 可选组件包、核心 `Sheet`/`Drawer` 与自 `v1.4.0` 以来的增量全部纳入 G8 稳定面，G8 与公开导出均为 **1766**、**0** 个 `Experimental:`；桌面壳层包一次性由 module 根 `package kite` 迁至 `github.com/amuluze/kite/app`（`package app`），仓库根目录零 `.go` 文件。与 `v1.4.0` 相比含**壳层导入路径迁移**，详见下文与 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)；未验证/不可验证非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。<br>
+`v1.5.0-rc.1` 与当前 `main`（2026-12-29）：公开导出符号与 G8 冻结基线均为 **1766**（自 `v1.4.0` 的 901 纯增量演进，0 删除、0 既有签名变更），`Experimental:` 导出符号为 **0** 个（全部公开导出 100% 纳入 G8）。`v1.4.0` 之后的主要增量包括：剩余诊断/剪贴板/缓存等辅助接口转正，`TableMulti`/`CopyText`、`Typeahead` 与平滑滚动/滚动条自动隐藏经 dogfooding 后转正，`RichText` 跨 Span 只读拖选，原生 AX 元素池/通知/焦点与 `AXTab`/`AXList` 层级嵌套，以及 12 个按需引入且已纳入 G8 的可选组件包 `ui/<domain>`（`display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code`，覆盖差距分析中的 90 个补齐组件，文档提供包概览页与生成组件条目页）和核心 `Sheet`/`Drawer`。可选组件文档由 `website/scripts/optional-components.json` 与 `node scripts/generate-optional-component-pages.mjs` 维护；`examples/gallery` 提供 `optional` 演示页，RepoLens 接入 `ui/display.Badge` dogfooding。逐批 G8 演进与未验证边界见[稳定性承诺与迁移](website/src/content/docs/docs/stability.md)，带日期的实测证据见 `website/README.md` 验证记录。<br>
+当前已发布正式版：`v1.4.0`（source tag；`v1.3.0` 为上一 minor，`v1.1.1` 为上一 patch，`v1.0.0` 为首个 major 正式版；最新预发布候选为 `v1.5.0-rc.1`）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
 
 ```go
 count := ui.NewSignal(0)
@@ -56,7 +56,7 @@ app.Run(app.Config{Title: "Counter", Width: 420, Height: 320}, view)
 
 要求：macOS 12+、Go 1.25+。不需要 WebView、前端构建或 cgo。
 
-作为 Go module 依赖使用时执行 `go get github.com/amuluze/kite@v1.4.0`（module 路径不变；`v1.4.0` tag 的壳层 API 在根包 `github.com/amuluze/kite`，当前 `main` 未打新 tag 的壳层包为 `github.com/amuluze/kite/app`（`package app`），核心 UI 为 `github.com/amuluze/kite/ui`）；在本仓库检出中直接构建与运行：
+作为 Go module 依赖使用时，使用新壳层布局（`app` 包，与当前 `main` 一致）执行 `go get github.com/amuluze/kite@v1.5.0-rc.1`（module 路径 `github.com/amuluze/kite` 不变，壳层包导入 `github.com/amuluze/kite/app`（`package app`），核心 UI 为 `github.com/amuluze/kite/ui`；壳层导入路径仍为旧根包的正式版 `v1.4.0` 用 `go get github.com/amuluze/kite@v1.4.0`）；在本仓库检出中直接构建与运行：
 
 ```bash
 CGO_ENABLED=0 go build ./...

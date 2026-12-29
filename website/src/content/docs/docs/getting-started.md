@@ -14,12 +14,13 @@ description: 准备环境，把 Kite 加入 Go 模块，打开第一个窗口。
 
 ## 把 Kite 加入项目
 
-Go module 路径为 `github.com/amuluze/kite`；当前 `main` 的桌面应用/窗口壳层包导入路径为 `github.com/amuluze/kite/app`（`package app`），核心 UI 包为 `github.com/amuluze/kite/ui`（正式 tag `v1.4.0` 的壳层 API 仍在 module 根包）。当前版本为 `v1.4.0`（minor：`DateInput`、`Monospace` 与 `UpdatePrompt` 家族等 35 个 G8 项转正纳入稳定面，Apache License 2.0），建议按 tag 获取可复现版本：
+Go module 路径为 `github.com/amuluze/kite`；预发布候选 `v1.5.0-rc.1` 与当前 `main` 的桌面应用/窗口壳层包导入路径为 `github.com/amuluze/kite/app`（`package app`），核心 UI 包为 `github.com/amuluze/kite/ui`；正式 tag `v1.4.0` 的壳层 API 仍在 module 根包 `github.com/amuluze/kite`。当前版本为 `v1.5.0-rc.1`（预发布候选，含 12 个已转正 `ui/<domain>` 可选包与壳层包路径迁移，G8 共 1766 个稳定符号；最新正式版仍为 `v1.4.0`，Apache License 2.0），建议按 tag 获取可复现版本：
 
 ```sh
 mkdir hello && cd hello
 go mod init example.com/hello
-go get github.com/amuluze/kite@v1.4.0
+go get github.com/amuluze/kite@v1.5.0-rc.1   # 使用新壳层包 github.com/amuluze/kite/app
+# 若需钉住正式版（根包 github.com/amuluze/kite）：go get github.com/amuluze/kite@v1.4.0
 ```
 
 在 Kite 仓库内改框架本身，或者不想发布模块时，用 `replace` 指向本地检出：
