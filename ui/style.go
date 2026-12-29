@@ -793,7 +793,7 @@ func TextAlignment(a TextAlign) Attr {
 	}}
 }
 
-// --- chaining helpers mirroring Viva's ergonomic widget API ---
+// --- chainable styling helpers ---
 
 func (n *Node) Width(v any) *Node           { return n.Style(lengthAttr(stylePropWidth, "Width", v)) }
 func (n *Node) Height(v any) *Node          { return n.Style(lengthAttr(stylePropHeight, "Height", v)) }

@@ -242,7 +242,7 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 ### 3.8 打包、代码签名与部署文档
 
 - `docs/packaging.md` 的 `build`/`dmg`/`notarize` 参数名、默认值与约束必须与 `go run ./cmd/kite __flags-json`（与 `kite build -h`、`dmg -h`、`notarize -h` 共享 FlagSet）及 `cmd/kite` 校验逻辑一致（G3 三表门禁自动核对，标题固定为 `### kite build 参数` 等）；写清 `-dir` 与相对路径解析规则、`CGO_ENABLED=0` 行为、`universal2` 合并顺序与签名时机、临时 staging 目录构建验签后的同卷严格原子替换（`internal/bundle` `replaceBundleAtomically`：已有目标先 rename 到同级 `.kite-backup-*` 备份目录，再 rename staging 就位；发布失败时备份 rename 回滚，回滚本身失败时保留备份并在错误中返回备份路径）与不覆盖非 `.app` 目录（缺 `Contents/Info.plist`）的安全边界。
-- `kite dmg`、`kite notarize`、`.github/workflows/release.yml` 与 `update/` 自动更新包均已实现：文档必须按 `TEST.md` §8.1 四态区分“已实现且有自动化测试”与“真实凭据/干净机结果”——本机已验证 1 个 Developer ID 身份硬签 app/DMG 的 `codesign`/`lipo`/`hdiutil` 检查；Apple 云端公证票据（stapler 真实票据）、带 quarantine 的干净 Mac Gatekeeper 放行与正式签名更新链路在缺 App Store Connect 公证凭据或 `release` Environment secrets 时标 `不可验证` 或 `未执行`（沿用 `docs/stability.md` 已记录的签字豁免），**禁止把伪工具契约测试或 ad-hoc 测试写成真实 Apple 公证/正式分发通过**。`kite icon` 参数不写进 `packaging.md` G3 三表，而在 `components/icon.md` 的 `### 参数一览` 表维护（改动 `icon` 参数时同步核对 `kite icon -h` 与该表）。自动更新的 `update/` 细节归 `docs/updating.md`，跨包规则引用时不整段复制参数链。
+- `kite dmg`、`kite notarize`、`.github/workflows/release.yml` 与 `update/` 自动更新包均已实现：文档必须按 `TEST.md` §8.1 四态区分“已实现且有自动化测试”与“真实凭据/干净机结果”——曾于 2026-12-25 在本机用 1 个 Developer ID 身份实测硬签 app/DMG 的 `codesign`/`lipo`/`hdiutil` 检查通过（当前钥匙串已复核为 0 个有效身份）；Apple 云端公证票据（stapler 真实票据）、带 quarantine 的干净 Mac Gatekeeper 放行与正式签名更新链路在缺 App Store Connect 公证凭据或 `release` Environment secrets 时标 `不可验证` 或 `未执行`（沿用 `docs/stability.md` 已记录的签字豁免），**禁止把伪工具契约测试或 ad-hoc 测试写成真实 Apple 公证/正式分发通过**。`kite icon` 参数不写进 `packaging.md` G3 三表，而在 `components/icon.md` 的 `### 参数一览` 表维护（改动 `icon` 参数时同步核对 `kite icon -h` 与该表）。自动更新的 `update/` 细节归 `docs/updating.md`，跨包规则引用时不整段复制参数链。
 - `website/README.md` 容器章节与 `Dockerfile`、`compose.yml`、`nginx.conf` 保持一致（基础镜像、构建命令、端口映射与环境变量 `KITE_WEBSITE_PORT`、缓存策略）；未执行过的部署验证不得写成通过。
 
 ### 3.9 台账与证据记录
@@ -250,7 +250,7 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 Kite 不维护独立的 `project-analysis.md` 盘点台账；盘点与验证证据按以下方式记录：
 
 - **自动库存**：由 `check-docs.mjs`（含 `checkRepoLayout` 输出的目录地图/目录树项数与计划/Task Spec 计数）与 `check-links.mjs` 在运行时统计并打印页面数、组件数、指南数、签名数与链接数，正文只引用统计来源；目录清单本身用 `git ls-files` 盘点，不在正文手抄固定目录总数。
-- **验证记录**：写在 `website/README.md` 的「验证记录」节或对应任务 `.plans/<task-id>.md` 的证据表中，每条带执行日期、环境、工作目录、完整命令与结果（格式按 `TEST.md` §8.1 四态：`通过`/`失败`/`未执行`/`不可验证`）。历史记录保留日期，不改写成当前承诺。
+- **验证记录**：写在 `website/README.md` 的「验证记录」节或对应任务 `.plans/<task-id>.md` 的证据表中，每条带执行日期、环境、工作目录、完整命令与结果（格式按 `TEST.md` §8.1 四态：`通过`/`失败`/`未执行`/`不可验证`）。历史记录保留日期，不改写成当前承诺；但若某专项验收（如手工 soak 探针）已有当前仍有效的 `失败` 记录，正文不得写「所有测试/验收全部通过」而必须限定范围并紧邻披露该 `失败`（完整纪律见 `TEST.md` §5.5：豁免只覆盖 `未执行`/`不可验证`，绝不覆盖 `失败`）。
 
 ### 3.10 任务与计划
 
@@ -308,6 +308,7 @@ Kite 过程产物使用 `.plans/<task-id>.md`（Plan）与 `.specs/tasks/<task-i
 ### 6.1 事实与证据
 
 - **事实**必须有当前源码、配置、测试或运行证据；没有证据的判断写 `INCONCLUSIVE`，不写成结论。
+- **聚焦 Kite 自身表述**：描述 Kite 的编程模型、组件 API、链式样式、主题 token、绘制与测试能力时直接陈述 Kite 自身的设计与实现落点，不写“吸收/借鉴自某外部框架”“与某外部路线不同”或“参考外部组件库文档组织”等描述；仓库文档站卡片/概览也直接按 Kite 的分组与能力命名。已归档的历史 Plan（`.plans/archive/`）与 `website/README.md` 中带日期的历史验证记录作为快照保留原样，不回改历史。
 - 门禁通过只证明门禁覆盖的规则（结构、链接/锚点、签名对账、构建），不证明业务行为正确、示例代码运行无误或视觉一致。
 - 命令结论必须带执行日期、工作目录与结果（四态格式见 `TEST.md` §8.1）；「应当可以」不是验证。
 - 禁止写真实密钥、Token、私钥或不可公开的环境值；Apple 证书 identity 示例使用占位写法（如 `"Developer ID Application: ..."`）或公开的 `-`（ad-hoc）。
@@ -385,7 +386,7 @@ Kite 过程产物使用 `.plans/<task-id>.md`（Plan）与 `.specs/tasks/<task-i
 | G1 源级结构检查 | sidebar ↔ 内容页双向覆盖（豁免 `index`/`404`/草稿）、`docs.mdx` 指南卡片覆盖、`components.mdx` 组件卡片双向覆盖、frontmatter `title`/`description`、正文无重复 `#`、组件页（含可选包概览与生成条目页）`## 示例`/`## API`/`## 相关组件` 与 GitHub 源码链接存在、GitHub `blob/tree` 路径在本地存在、本地 Markdown 相对链接目标存在；可选清单校验包概览/条目页/卡片/sidebar/构造器源码/链接一致且 `components.mdx` 可选分组汇总说明与 `pkg.stable` 一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（构建前运行，快速失败） |
 | G1 目录与计划布局检查（`checkRepoLayout`） | `AGENTS.md` `## 关键目录` 表路径在 git 候选跟踪集存在并覆盖其中全部顶层目录（含受跟踪的隐藏顶层目录）、`README.md` `## 目录` 树路径（含嵌套）存在；`.plans/` 顶层只含 `planned`/`in_progress` 且具 `> 状态:`，`.plans/archive/` 只含 `done`/`dropped`；`.specs/tasks/` 候选跟踪活动文件具合法状态且未归档，`.specs/tasks/archive/` 候选跟踪文件只含 `done`/`dropped` | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs` 正反例） | 是（随 `runDocChecks` 执行） |
 | G1 产物链接检查 | 构建产物全部 `.html` 的非外部 `href`/`src` 目标文件存在（含目录 `index.html`、相对路径、URL 解码），以及 `#fragment` 对应 HTML `id` 存在（含同页 `#x` 与跨页 `/x/#y`） | `website/scripts/check-links.mjs`（自测 `check-links.test.mjs`） | 是（`astro build` 后运行） |
-| G2 事实对账（Kite 范围） | `api.mdx` 与组件页中行内 `` `func ...` `` 函数/方法签名（含 `·` 串联的同接收者方法简写）与 `` `type X struct { ... }` `` 字段，对照 `CGO_ENABLED=0 go doc -all`（`GO_PACKAGES` 全部公开包：根、`ui`、`update` 与 12 个 `ui/<domain>`）逐字规范化比对 | `website/scripts/check-docs.mjs` | 是（缺 `go` 工具链或 `go doc` 失败即非零退出） |
+| G2 事实对账（Kite 范围） | `api.mdx` 与组件页中行内 `` `func ...` `` 函数/方法签名（含 `·` 串联的同接收者方法简写）与 `` `type X struct { ... }` `` 字段，对照 `CGO_ENABLED=0 go doc -all`（`GO_PACKAGES` 全部公开包：`app`（`github.com/amuluze/kite/app`）、`ui`、`update` 与 12 个 `ui/<domain>`）逐字规范化比对 | `website/scripts/check-docs.mjs` | 是（缺 `go` 工具链或 `go doc` 失败即非零退出） |
 | G5 公开符号反向覆盖与 `Experimental:` 分区 | AST（`apidump`）与 `go doc` 导出的函数/方法（精确到接收者）/类型/导出字段必须在 `api.mdx` 或组件页出现；`Experimental:` 符号单列在 `api.mdx` 实验区，allowlist 必须显式非空理由 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是 |
 | G8 公开 API 冻结基线 | 非 `Experimental:` 导出函数/方法/类型/struct 字段的规范化快照对照 `website/scripts/api-freeze.json`：删除、接收者或签名/字段变更、未记录的新增符号都判失败；有意 minor 增量用 `--update-api-freeze` 显式更新基线 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（复用 G5 同一 `apidump` 清单） |
 | CLI 参数对账 | `kite __flags-json` 导出的参数名与默认值与 `packaging.md` 参数表逐项一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（需本机 Go 构建/运行 `cmd/kite`） |

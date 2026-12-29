@@ -2,7 +2,7 @@
 
 > 状态: stable
 > 最后更新: 2026-12-29
-> 来源: 用户 2026-12-28 确认的 Kite 与 Viva 组件差距分析及目录/组件补齐方案；结合既有 `AGENTS.md`（无 cgo、单一场景语言、主题唯一来源、公开包保护）、`DESIGN.md`（设计意图基线）与 `DOCUMENT.md`（文档/G8 冻结）整理，不把当前实现偶然升格为领域不变量。2026-12-29 用户明确说明 Kite 为尚未广泛使用的新框架并授权彻底目录重排：特批准一次性把 module 根 `package kite`（导入路径 `github.com/amuluze/kite`）迁至公开子包 `github.com/amuluze/kite/app`（`package app`），并将内部工具 `internal/updatetool` 迁至 `internal/tools/updatetool`；该一次性例外完成后所有新公开包路径重新进入长期冻结。
+> 来源: 用户 2026-12-28 确认的 Kite 可选组件包与目录/组件补齐方案；结合既有 `AGENTS.md`（无 cgo、单一场景语言、主题唯一来源、公开包保护）、`DESIGN.md`（设计意图基线）与 `DOCUMENT.md`（文档/G8 冻结）整理，不把当前实现偶然升格为领域不变量。2026-12-29 用户明确说明 Kite 为尚未广泛使用的新框架并授权彻底目录重排：特批准一次性把 module 根 `package kite`（导入路径 `github.com/amuluze/kite`）迁至公开子包 `github.com/amuluze/kite/app`（`package app`），并将内部工具 `internal/updatetool` 迁至 `internal/tools/updatetool`；该一次性例外完成后所有新公开包路径重新进入长期冻结。
 
 ## 设计意图与边界
 

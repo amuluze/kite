@@ -3,7 +3,7 @@ title: 架构与边界
 description: ui 场景层、purego AppKit 后端与无 cgo 约束。
 ---
 
-Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它吸收 MyGo 1.0 beta（上游 `v1.0.0-beta` 系列）的“视图只运行一次 + 信号”模型与 Viva 的组件链式外观、主题 token 思路，由 Kite 自身的纯 purego AppKit 后端与 CoreGraphics/CoreText CPU 绘制路径实现，目标是在 `CGO_ENABLED=0` 下交付单个原生可执行文件（无 Metal/GPU 主路径；Viva 自身的 CPU 兜底是自研软件光栅器而非 CoreGraphics，且在 macOS 使用 cgo）。
+Kite 由一个平台无关核心 UI 层（`ui`）、桌面应用/窗口壳层包（`app`）和一个 macOS 原生后端组成。它采用“视图只运行一次 + 信号驱动绑定”的编程模型与组件链式样式/主题 token 体系，由 Kite 自身的纯 purego AppKit 后端与 CoreGraphics/CoreText CPU 绘制路径实现，目标是在 `CGO_ENABLED=0` 下交付单个原生可执行文件：无 WebView、无前端构建链、无 Metal/GPU 自定义管线，Go 侧唯一直接依赖是 `purego`。
 
 ## 分层
 

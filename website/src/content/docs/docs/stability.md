@@ -1,11 +1,13 @@
 ---
 title: 稳定性承诺与迁移
-description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一览、1.0 后 semver 规则与全量实机证据矩阵。
+description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 API 冻结状态、迁移一览、semver 规则与全量实机证据矩阵。
 ---
 
 ## 1.0 API 冻结承诺
 
-自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：承诺稳定面在 `v1.0.0-rc.1` 之后**不再修改导出签名**，除非出现安全或数据损坏缺陷且无法通过内部修复解决。允许进入 1.0 版本的改动仅限缺陷修复、性能改进与纯增量 API；`v1.0.0` 相对 `v1.0.0-rc.1` 无任何导出签名或行为变化（仅版本与文档收口）。`v1.1.0` 为 1.0 后首个 minor：仅纯增量新增 `ui.Grid(columns int)`（G8 冻结基线由 808 有意更新为 809 个非 Experimental 符号），并加入 G8 公开 API 冻结基线门禁与 post-1.0 生产硬化（原生 smoke 扩展、本机真实 Developer ID 硬签/DMG 验证记录），不改任何既有导出签名或默认行为。`v1.1.1` 为 patch 版本：仅含向后兼容的缺陷修复、性能优化、文档修正与 `Experimental:` 增量（`Table`/`Tree`/`Combobox`/`FormField`/`Splitter`/`RadioGroup`/`Tooltip`/`Title`、`(*Node).Dialog`/`(*Node).Popover`/`ui.NewToaster`、Tester 诊断、`(*Engine).WriteClipboardText`、`kite icon`），非 `Experimental:` 导出签名与 G8 冻结基线 809 个符号保持不变。`v1.2.0` 为第二个 minor：转正 `Splitter`/`RadioGroup`/`FormField`/`Title` 共 8 个原 `Experimental:` 符号并使 G8 冻结基线有意由 809 更新为 **817**（既有 809 个非 Experimental 符号零删除/零修改），尾部追加 `OpTextMono=14` 与 `ThemeSuccess`/`ThemeWarning` 常量，并新增一批 `Experimental:` 原语（等宽字体、`DateInput`、Table 列宽拖拽、`TreeMulti`、`UpdatePromptView`），详见下文「`v1.2.0` 版本内容」。`v1.3.0` 为第三个 minor：将 `Table`/`Tree`（含 `TreeMulti`）/`Combobox`/`Tooltip` 与 `Dialog`/`Popover`/`Toaster` 弹层体系转正，使 G8 冻结基线由 817 纯增量增为 **866**（新增 49 项、0 删除/0 签名变更），并将 `ToastSuccess`/`ToastWarning` 色条对齐 `ThemeSuccess`/`ThemeWarning`，详见下文「v1.3.0 版本内容」。`v1.4.0` 为第四个 minor：将 `DateInput`、`.Monospace()`/`MonospaceMeasurer` 与 `update.UpdatePrompt*` 转正，使 G8 冻结基线由 866 纯增量增为 **901**（新增 35 项、0 删除/0 签名变更），常规 UI 组件与更新提示组件全部脱离实验区，详见下文「v1.4.0 版本内容」。`v1.4.0` tag 之后的 `main` 又将最后一批实验辅助接口（`Tester` 诊断、`WriteClipboardText`、`CachedPath`、`EncodeManifestJSON`、`FormModalHandle.Engine`）收敛契约后全部转正，`main` 工作树的 G8 基线已显式更新为 **916**（覆盖当前全部 916 个公开导出符号，`main` 公开包已无 `Experimental:` 符号；尚未打新 tag），详见下文「`v1.4.0` 之后未发布增量」。
+自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：在正式 1.x 系列中，承诺稳定面的**导出签名**不做破坏性修改（除非出现安全或数据损坏缺陷且无法通过内部修复解决），新增能力以纯增量或先标 `Experimental:` 的方式引入。正式版演进链为 `v1.0.0`（G8 809 前的稳定面起点，冻结门禁自 `v1.1.0` 起上线）→ `v1.1.0`（`ui.Grid`，G8 **809**）→ `v1.2.0`（G8 **817**）→ `v1.3.0`（G8 **866**）→ `v1.4.0`（G8 **901**）。各正式版逐项变化见下文「从 v0.1 到 v1.5.0-rc.1 迁移一览」及「v1.x 版本内容」各节，本节不再堆叠历次中间基线流水账。
+
+当前最新正式版仍为 **`v1.4.0`**（G8 **901**，壳层包在 module 根 `github.com/amuluze/kite`）；最新预发布候选为 **`v1.5.0-rc.1`**（2026-12-29，`prerelease=true`、不占 `/releases/latest`，G8 与公开导出均为 **1766**、**0** 个 `Experimental:`）。与 `v1.4.0` 相比，`v1.5.0-rc.1` 与当前 `main` 包含**壳层包导入路径的一次性迁移**：`github.com/amuluze/kite`（`package kite`）→ `github.com/amuluze/kite/app`（`package app`），所有导出类型/函数/方法/字段签名逐字不变（仅包路径变化）。该路径迁移经 Domain Spec `UI001` 登记的预采用期一次性例外批准，迁移完成后 `app` 等新公开包路径重新进入长期冻结，不构成正式 minor 可随意移动公开包路径的通用先例；详见下文「v1.4.0 之后的演进与 v1.5.0-rc.1 预发布候选」与「`v1.5.0-rc.1` 发布状态与已知风险」。
 
 承诺稳定的 API 面（GoDoc 首行标有 `Experimental:` 的符号、`internal/` 内部包除外）：
 
@@ -23,16 +25,16 @@ description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一�
 
 ## 1.0 之后 semver 规则（v1.0.0 正式版起）
 
-遵循语义化版本 SemVer 2.0.0（Go module 路径在 v1 下保持 `github.com/amuluze/kite`）：
+遵循语义化版本 SemVer 2.0.0（Go module 路径在 v1 下保持 `github.com/amuluze/kite`）。公开包导入路径同样受稳定承诺保护（见 Domain Spec `UI001`/`UI011`）；唯一已发生的路径变更例外是 `v1.5.0-rc.1` 预发布候选与当前 `main` 的壳层包迁入 `app/`（预采用期一次性特批，迁移后 `app` 路径重新冻结），后续正式 `v1.x` 系列不再移动公开包路径：
 
 - **Patch（`v1.x.Z`）**：向后兼容的缺陷修复、性能优化、文档修正与内部实现调整。不新增破坏性导出变更、不修改既有 `Op` 字段语义与 `OpKind` 数值、不改变稳定组件默认交互契约（纯视觉对齐 bug 修复除外并写入 Release Notes）。
 - **Minor（`v1.Y.0`）**：只增不改。可以新增包/类型/函数/方法、追加 struct 末尾字段（新增字段需考虑位置初始化字面量风险：Kite 所有公开 struct 均推荐字段名字面量，新增字段会在 Release Notes 注明）、追加 `OpKind` 枚举常量值、给已有非可选参数函数新增顶层可选包装函数。不得重排 `OpKind` 数值、不得改方法参数个数或类型、不得把可选配置改成必填。
 - **弃用（Deprecation）**：任何计划移除或替换的稳定导出符号，必须至少提前**一个 minor 版本**在 GoDoc 首行段落以标准 `Deprecated: ...` 标记写明弃用原因与替代 API，并同步 `api.mdx` 与迁移指南给出可编译的替代路径示例；移除或改签名只能发生在下一个 major 版本（如 `v2.0.0`）。
 - **不纳入承诺的范围**：`internal/` 下所有包、`Experimental:` 标注符号、非文档承诺的私有协议细节（如 updater helper 的 `job.json` 文件字段布局——它只在单次 helper 调用内传递，不是跨版本持久格式）。
 
-## 从 v0.1 到 v1.4.0 迁移一览
+## 从 v0.1 到 v1.5.0-rc.1 迁移一览
 
-如果你在 v0.1–v1.3.0 任一次预览版、候选版或正式版上构建应用，升级到 `v1.4.0` 时请对照下表逐项检查（完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
+如果你在 v0.1–v1.3.0 等早期版本上构建应用，升级到目标正式版（当前最新正式版为 `v1.4.0`）请对照下表对应行逐项检查；若主动采用预发布候选 `v1.5.0-rc.1`，还需额外按 `v1.5.0-rc.1` 行完成壳层包 `app` 导入路径迁移（完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
 
 | 版本 | 主要行为与破坏性变化 | 迁移做法 |
 | --- | --- | --- |
@@ -123,9 +125,9 @@ description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一�
 - **剩余实验区范围**：本次后**常规 UI 组件构造器与更新提示组件已无一处于 `Experimental:`**；仅剩面向白盒测试与底层/便捷辅助的接口：`Tester` 诊断族（`Remake`/`Remakes`/`ViewRuns`/`Untracked`/`OwnedWrites`/`StaticEffects`/`FindAX`/`PressAX`）、`(*Engine).WriteClipboardText`、`(*Canvas).CachedPath`（缓存键与淘汰语义）、`update.EncodeManifestJSON`（便捷序列化包装）与根包 `(*FormModalHandle).Engine`（子窗口引擎白盒句柄）。
 - **兼容与迁移**：相对 `v1.3.0` 的 G8 866 为纯增量扩充，既有稳定签名零删除/零修改，行为与默认值不变，调用方无需改代码：`go get github.com/amuluze/kite@v1.4.0` 即可，这三族自 `v1.4.0` 起受 1.x semver 保护（在 `v1.3.0` tag 中仍为 `Experimental:`）。
 
-## `v1.4.0` 之后未发布增量（截至 2026-12-26，`main`）
+## G8 逐批演进档案（自 `v1.4.0` 的 G8 901 到 1766 的各批次）
 
-`v1.4.0` tag（G8 基线 **901**）之后，最后一批 `Experimental:` 辅助接口已在 `main` 上完成契约收敛与转正，但**尚未打新 tag 发布**（当前最新已发布正式 tag 仍为 `v1.4.0`；`main` 的 `website/scripts/api-freeze.json` 已显式更新）：
+`v1.4.0` tag（G8 基线 **901**）之后，`main` 上的各批 `Experimental:` 转正与增量过程记录如下。**当前最新已发布正式 tag 仍为 `v1.4.0`**，这些批次首次作为候选集合一起发布在预发布候选 `v1.5.0-rc.1`（tag 提交 `6776da1`）中；当前 `main` 的 `website/scripts/api-freeze.json` 为 **1766**：
 
 - **Experimental → Stable 转正（`main` G8 901 → 916）**（共新增 **15 个冻结项**：1 个类型、3 个 struct 字段、1 个函数、10 个方法；既有 901 项 **0 删除、0 签名变更**，导出签名零修改）：
   - **Tester 诊断族（11 项）**：`Remake`（含 `Kind`/`Initial`/`Nodes` 字段）、`(*Tester).Remakes`、`ViewRuns`、`Untracked`、`OwnedWrites`、`StaticEffects`、`FindAX`、`PressAX`。转正前在 GoDoc 收敛并明确：nil `*Tester` 上 `Remakes`/`Untracked`/`OwnedWrites`/`StaticEffects` 返回 `nil`、`ViewRuns` 返回 `0`、`FindAX` 返回非 nil 空切片、`PressAX` 返回 `false`；诊断字符串为人类可读文本，调用方应断言条数或子串而非解析精确文件行号。这些边界均有 `ui/tester_diag_test.go` 测试覆盖。
@@ -220,6 +222,9 @@ description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一�
 | v1.3.0 准备：Table/Tree/Combobox 与弹层转正（G8 817 → 866）与 Toast 语义色条 | `通过` | `ui/{table,tree,combobox,dialog,popover,toast,tooltip}.go` 移除目标符号 `Experimental:`；`api-freeze.json` 恰新增 49 项（9 类型 + 5 函数 + 12 方法 + 23 字段），既有 817 项 0 删除 0 变更；`ui/toast_test.go` `TestToastKindSemanticTokens` 先 RED（`toastKindToken(1)=ThemeAccent`，want `ThemeSuccess`）后 GREEN；本地 `CGO_ENABLED=0 go build/vet/test ./...`、`-race ./ui ./update ./apps/repolens/internal/appui`、三平台交叉构建与 `website/` 完整 `npm run doc:check` 全部退出 0（详见 `website/README.md` 验证记录） |
 | v1.4.0 版本内容：DateInput、Monospace 与 UpdatePrompt 转正（G8 866 → 901） | `通过` | `ui/{dateinput,style,text,paint}.go` 与 `update/prompt.go` 移除目标符号及 `OpTextMono` 的 `Experimental:` 注释（共 8 处类型/函数/方法注释段 + 1 处常量尾注）；`api-freeze.json` 由 866 恰新增 35 项（4 类型 + 3 函数 + 1 方法 + 27 字段），既有 866 项 0 删除 0 变更；`api.mdx` 生成对账与 G5/G8 门禁通过；本地 `CGO_ENABLED=0 go build/vet/test ./... -count=1`、`-race ./ui ./update ./apps/repolens/internal/appui`、三平台交叉构建与完整 `npm run doc:check` 全部退出 0（详见 `website/README.md` 验证记录） |
 | v1.4.0 正式发布（PR #31 → squash 合并 → main CI 必需双绿 → tag/Release/release.yml） | `通过` | PR #31（分支 `chore/v1.4.0-release`，提交 `db631265f8eaab652b1390d7dc7daf2e2b052186`）CI run [`51906630587`](https://github.com/amuluze/kite/actions/runs/51906630587)（`docs` 51s、`go` 4m49s）双绿后 squash 合并为 `b0f06434dc3ceeee66ba6bfeedc80a43e9b43eb8`；`main` CI run [`51907176164`](https://github.com/amuluze/kite/actions/runs/51907176164)（`docs` 44s、`go` 5m06s，单轮）最新 `go`/`docs` check-runs 均 `completed/success` 后发布 annotated tag `v1.4.0`（tag object `f409023eec9dab154ffb02454a2a209204ef9721`，API peel 至 `b0f0643`）与公开源码正式 Release [Kite v1.4.0](https://github.com/amuluze/kite/releases/tag/v1.4.0)（REST ID `498108061`，`publishedAt=2026-12-26T06:16:18Z`、`draft=false`、`prerelease=false`、`assets=0`，`/releases/latest` 指向 `v1.4.0`，源码归档 HTTP 200）；tag 触发 Release workflow run [`51907762886`](https://github.com/amuluze/kite/actions/runs/51907762886) 结论 `success`：`preflight` 7s、`dry-run` 1m32s，`build-signed` 按设计 `skipped` |
+| `v1.5.0-rc.1` 壳层包一次性迁移与目录重排（根包 → `app`） | `通过` | 根 `package kite`（`github.com/amuluze/kite`）迁入公开 `app/`（`package app`，导入 `github.com/amuluze/kite/app`），module 根零 `.go` 文件（仅 8 个非 Go 锚点文件），`internal/updatetool` 归入 `internal/tools/updatetool`；G8 快照等价比对：146 个根包键前缀改为 `github.com/amuluze/kite/app|` 后总数仍 **1766**、缺失 0、多余 0、签名变更 **0**；Domain Spec `UI001`/`UI011` 登记一次性预采用期例外。本地 `CGO_ENABLED=0` build/vet/全量 `go test ./...`、三平台交叉 build 与 linux/windows 交叉 `go vet ./app` 全部 `通过`，文档站 `npm run doc:check` 退出码 0 |
+| `v1.5.0-rc.1` 预发布候选发布（tag CI → Release workflow → prerelease Release → 下游 `go get`） | `通过` | `main` 推送后 tag 提交 `6776da1` 的 CI run `52495116525` 中 `go`（job `162402744021`）与 `docs`（job `162402743532`）均 `completed/success` 后才打 annotated tag `v1.5.0-rc.1`（对象 `04f24cd30e831f28350bdaa99868db5b70b34919`）；tag 触发 Release workflow run `52495850074` 结论 `success`（`preflight` job `162405193706` 4s、`dry-run` 无证书 universal2 构建/DMG 校验 job `162405296131` 均 `success`，`build-signed` `skipped`）；源码预发布 Release [Kite v1.5.0-rc.1](https://github.com/amuluze/kite/releases/tag/v1.5.0-rc.1) `draft=false`、`prerelease=true`、`assets=0`，`/releases/latest` 仍为 `v1.4.0`。经 `GOPROXY=https://proxy.golang.org,direct` 在全新临时 module 用包级 `go get github.com/amuluze/kite/app@v1.5.0-rc.1` 后直接 `CGO_ENABLED=0 go build` 运行通过 |
+| 当前 `main` 最新远端 CI（含非阻断 `go-arm64`） | `通过` | 提交 `1c8325f5937a2b61a2c537de92e87f78ff4cfd57` 的 CI run `52498480605` 三个 job `go`、`docs`、`go-arm64` 均 `completed` + `success`。注：`1f93aa7`/`6776da1` 的历史 run `52494258820`/`52495116525` 整体显示 `cancelled`/`failure` 仅因 `ci.yml` 同分支 `cancel-in-progress: true` 在下一次推送到达时取消了尚未跑完的 `go-arm64`，两者的 `go`/`docs` job 本身均为 `success`（详见 `TEST.md` §2.2） |
 | `v1.4.0` 之后（`main`）：剩余辅助接口全部转正（G8 901 → 916，Experimental 清零） | `通过` | 12 处 GoDoc 移除 `Experimental:` 并按收敛结论补充边界契约；`api-freeze.json` 由 901 恰新增 15 项（1 类型 + 3 字段 + 1 函数 + 10 方法），既有 901 项 0 删除 0 变更；`apidump` 916 个公开导出符号与 G8 916 完全相等（0 个未冻结导出）；`generate-api-reference.mjs` 支持 0 实验区时输出说明并保留 `#实验区experimental-api` 锚点，生成 `api.mdx` 通过 G5/G8 与链接锚点扫描；本地 `CGO_ENABLED=0 go build/vet/test ./... -count=1`、`-race ./ui ./update ./apps/repolens/internal/appui`、三平台交叉构建与完整 `npm run doc:check` 全部退出 0（详见 `website/README.md` 验证记录） |
 | `v1.4.0` 之后（`main`）：数据控件包（`TableMulti`/`CopyText` 实验区新增 + 数据选区复制 + `ContextMenuAt` 浮层修复） | `通过` | `TableMulti` 与 `CopyText` 标 `Experimental:`（`apidump` 总导出 918，G8 冻结基线保持 **916** 不变，既有 916 项 0 删除 0 变更）；`ui/table_multi_test.go`、`ui/data_copy_test.go` 覆盖多选手势/键盘/排序映射/外部信号、TSV/label/自定义复制、让位规则、右键不改选区与 Dialog 浮层内 `ContextMenuAt`；破坏性自检（改错 `\t`/`\n` 分隔符）确认测试变红后恢复通过；RepoLens `TestCleanupBranchesMultiSelectConfirmAndDelete` 集成验证 `rl-cleanup-tree` 菜单复制（全量门禁与文档构建证据见归档计划 `.plans/archive/data-table-multi-copy.md`） |
 | `v1.4.0` 之后（`main`）：`ScrollbarAutoHide` 转正 G8（916 → 917）与键盘/悬停点亮滚动条 | `通过` | G8 `api-freeze.json` diff 恰新增 1 个方法项 `*Node.ScrollbarAutoHide`（移除 0、既有 916 项签名变更 0）；`ui/scroll_motion_test.go` 新增键盘 End/Home 点亮与重排隐藏计时、悬停 reveal 不动偏移/驻留保持/移出轨道与离窗隐藏测试全通过，3 项破坏性变异均如期失败；`TestScrollbar*` 与全量 `ui` 测试无回归 |
@@ -285,7 +290,13 @@ description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一�
 5. 插拔外接显示器验证 `SaveWindowFrame`/`RestoreWindowFrame` 回退与恢复；合盖/睡眠唤醒后跨 Retina 与非 Retina 屏移动窗口与明暗切换；跨 Safari/备忘录/Terminal 双向复制粘贴文本与图片。
 6. 运行 2 小时连续压力脚本（反复开关窗口 500 次 + `Show`/`Each` 切换 + `Async` 取消循环），记录活动监视器/`footprint` 首尾内存数值与 `Engine.Diagnostics`/`app.NativeResourceStats` 基线对比。
 7. 发布后使用旧正式签名包在干净测试账户内从固定 appcast URL 更新到 `v1.0.0`（或预发布 `v1.0.0-rc.2`），并人为注入损坏包（错误签名、错 size、启动即崩溃包）验证拒绝与自动回滚，确认 `codesign TeamIdentifier` 前后一致。
-8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。
+8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。2026-12-24 豁免只覆盖 `未执行`/`不可验证`，**永不覆盖已跑出的 `失败`**；1.0 之后 RC 与正式版对已知 `失败` 项的披露/放行纪律见 `TEST.md` §5.5。
+
+## `v1.5.0-rc.1` 发布状态与已知风险
+
+- **发布结果（2026-12-29）**：纯源码预发布候选 [Kite v1.5.0-rc.1](https://github.com/amuluze/kite/releases/tag/v1.5.0-rc.1)（`draft=false`、`prerelease=true`、`assets=0`），annotated tag peel 至 `6776da1`（tag 后 `main` 仅有安装命令与文档收口提交，G8 仍为 **1766** 不变）。推荐安装命令为包级 `go get github.com/amuluze/kite/app@v1.5.0-rc.1`（自动写入 `purego` 校验和，无需额外 `go mod tidy`）。
+- **壳层迁移兼容说明**：`v1.4.0` 正式版与钉住旧 tag 的用户**完全不受迁移影响**（仍可 `go get github.com/amuluze/kite@v1.4.0` 并使用根包 `kite`）；只有显式切到 `v1.5.0-rc.1` 或当前 `main` 的下游代码需按上文 `v1.5.0-rc.1` 迁移行改 `app` 导入与 `-X` 路径。
+- **未解决 `失败` 与正式版阻塞边界**：高频交互 soak（`soakprobe -mode interactive`）于 2026-12-28 在第 `1919.6s` 触发 `SIGSEGV`（四态 `失败`，GC 相关堆/字符串指针损坏，根因未定位；详见上文「程序化高频交互 soak 实测记录」）。该项已写入 `v1.5.0-rc.1` Release Notes 顶部显著位置，但**不被 2026-12-24 豁免覆盖**。在按原参数复跑通过（或项目负责人按正式流程显式裁决）之前，不建议发布正式 `v1.5.0`；`GOGC=off` 仅为诊断性消融证据，不是修复或面向用户的规避方案（`TEST.md` §5.5）。
 
 ## v1.4.0 发布状态与豁免
 

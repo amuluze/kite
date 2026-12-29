@@ -154,4 +154,14 @@ rm -rf "$d"
 | CI Intel macOS runner 的同口径基线数值 | `未执行` | CI 负责正确性门禁；托管 runner 负载不稳定，不把 CI 单次耗时写成基线台账 |
 | 120 Hz vsync 锁相过渡帧率（`CVDisplayLink` 等） | `未执行` | 本批未引入 vsync 泵，实测记录的是现有 16ms timer 路径 |
 | 真实打包 `.app` 双击 Gatekeeper 冷启动到首屏 | `未执行` | 未做带启动计时的用户双击实测；上表为进程内直接调用建窗测量 |
-| 2 小时以上长时间空闲 soak 的累计 CPU 与内存曲线 | `未执行` | 超出本批短时基线测量范围（短时 1s×8 已证 0 绘制/0 唤醒） |
+| 2 小时纯空闲 soak 的累计 CPU 与内存曲线（`soakprobe -mode idle`） | `通过`（2026-12-26） | 实跑 `7200.008s`、240 个 30s 窗口，footprint 首尾中位增长 `+0.094 MB`、CPU 中位 `25.9 ms/30s`、空闲绘制与活动过渡全程 `0`（该结果晚于本页早期短时基线批次，完整证据见 [稳定性承诺与迁移](/docs/stability/)） |
+| 2 小时程序化高频交互 soak（`soakprobe -mode interactive`） | `失败`（2026-12-28，已知未解决缺陷） | 第 `1919.6s` 因 GC 相关字符串/堆指针损坏触发 `SIGSEGV`（根因未定位）；不被 `go test`/CI 全绿覆盖，且不受 2026-12-24 `未执行`/`不可验证` 豁免覆盖（纪律见 `TEST.md` §5.5） |
+
+## 长时 soak 与压测复跑（`soakprobe`）
+
+`internal/tools/soakprobe` 是独立的手工压力测量工具（darwin 原生窗口 + 父进程看门狗，其它平台为桩），**不由 `go test ./...` 或 CI 执行**。运行命令与参数细节见 `TEST.md` §5.5，常用两条：
+
+- 纯空闲：仓库根目录执行 `caffeinate -dimsu go run ./internal/tools/soakprobe -mode idle -duration 2h -warmup 30s -settle 5s -sample 30s -out /tmp/kite-soak-idle`
+- 程序化高频交互：仓库根目录执行 `caffeinate -dimsu go run ./internal/tools/soakprobe -mode interactive -duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25 -seed 20261228 -out /tmp/kite-soak-interactive`
+
+`-seed` 默认 `20261228` 可固定交互随机序列用于对照回归；`GOGC=off` 下的存活结果只能作为定位 GC 相关指针损坏的诊断证据，**不能当作修复判据或用户配置建议**。每次重跑请把日期、命令与环境写入验证记录；只有原参数完整跑满且满足判据才可把 `失败` 更新为 `通过`。

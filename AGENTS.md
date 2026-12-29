@@ -1,6 +1,6 @@
 # Kite
 
-纯 Go、无 cgo 的 macOS 原生桌面框架：MyGo 1.0 beta 的 one-time views + signals，加 Viva 风格的链式组件外观与主题 token，由 Kite 自身的纯 purego AppKit 桥和 CoreGraphics/CoreText CPU 路径绘制。
+纯 Go、无 cgo 的 macOS 原生桌面框架：一次性构建视图（one-time views）+ 信号（signals）驱动更新，链式组件样式与主题 token，由 Kite 自身的纯 purego AppKit 桥和 CoreGraphics/CoreText CPU 路径绘制。
 
 ## 摘要
 
@@ -32,7 +32,7 @@ Kite 是一个 Go module（模块路径 `github.com/amuluze/kite`），桌面应
 
 - 状态：代码以 `CGO_ENABLED=0 go test ./...` 与 `CGO_ENABLED=0 go build ./...` 退出码为准；文档站以 `cd website && npm run doc:check` 退出码为准（CI 在 `.github/workflows/ci.yml` 自动执行两者）
 - 检查目标：`app`（壳层 API）、`ui`（核心与 `ui/<domain>` 可选组件包）、`internal/macos`、`cmd/kite`、`examples/counter`、`examples/gallery`、`apps/repolens`（含主线程原生冒烟、import 边界与真实 `kite build` 打包测试）与 `website/`
-- `doc:check` 覆盖内容：门禁反例自测（`scripts/*.test.mjs`）→ 源级结构、目录/计划布局、`go doc` 与 CLI 参数对账（`check-docs.mjs`：sidebar/卡片双向覆盖、页面契约、`checkRepoLayout` 目录地图与 `.plans/` 布局检查、源码/本地链接、函数签名与 struct 字段，`kite __flags-json` 参数名/默认值与 `packaging.md` 三张表逐项核对，`internal/tools/apidump` AST 清单驱动的公开符号反向覆盖 G5（要求 0 缺失，`api.mdx` 实验区单列 `Experimental:`）以及非 Experimental 导出符号/签名与 `website/scripts/api-freeze.json` 的 API 冻结基线对比 G8（增删改必须显式更新基线，`node scripts/check-docs.mjs --update-api-freeze` 仅用于有意变更））→ 代码块编译门禁（`check-code-blocks.mjs`，经 `internal/tools/docblockwrap` 在临时 module 实编译全部非 `no-compile` 块并核对带理由的 `no-compile` 清单）→ `astro check` → `astro build` → 产物链接与 `#` 锚点扫描（`check-links.mjs`）→ `check-sitemap.mjs`（校验 `sitemap.xml` 与 `robots.txt`）
+- `doc:check` 覆盖内容：门禁反例自测（`scripts/*.test.mjs`）→ 源级结构、目录/计划布局、`go doc` 与 CLI 参数对账（`check-docs.mjs`：sidebar/卡片双向覆盖、页面契约、`checkRepoLayout` 目录地图与 `.plans/`、`.specs/tasks/` 布局检查、可选组件清单与概览/条目契约（`## 示例`/`## API`/`## 相关组件`）、源码/本地链接、函数签名与 struct 字段，`kite __flags-json` 参数名/默认值与 `packaging.md` 三张表逐项核对，`internal/tools/apidump` AST 清单驱动的公开符号反向覆盖 G5（要求 0 缺失，`api.mdx` 实验区单列 `Experimental:`）以及非 Experimental 导出符号/签名与 `website/scripts/api-freeze.json` 的 API 冻结基线对比 G8（增删改必须显式更新基线，`node scripts/check-docs.mjs --update-api-freeze` 仅用于有意变更））→ 代码块编译门禁（`check-code-blocks.mjs`，经 `internal/tools/docblockwrap` 在临时 module 实编译全部非 `no-compile` 块并核对带理由的 `no-compile` 清单）→ `astro check` → `astro build` → 产物链接与 `#` 锚点扫描（`check-links.mjs`）→ `check-sitemap.mjs`（校验 `sitemap.xml` 与 `robots.txt`）
 - 建议：`ui` 行为变化先补 `Tester` 用例；原生后端变化运行 `internal/macos` 测试并实机启动示例；文档、公开 API 或站点内容变化在 `website/` 运行 `npm run doc:check`
 
 ## 关键目录
@@ -99,6 +99,7 @@ npm run doc:check    # 门禁自测 + 源级/目录/API/CLI 对账 + 代码块�
 
 - 先读本文件和目标代码；设计/文档任务读 `DESIGN.md` 与相关技能。
 - 行为变化优先在 `ui` 用 `NewTester` 写可重放断言；事件/布局/绑定都要有确定性测试。
+- 文档与注释表述聚焦 Kite 自身：直接说明 Kite 的编程模型、组件与绘制/测试设计，不写外部框架的借鉴来源、路线对标比较或外部组件库文档组织参考叙述（已归档的历史快照除外；规则见 `DOCUMENT.md` 写作规范）。
 - 文档同步遵守 `DOCUMENT.md`：公开 API 签名/struct 字段变更必须同步 `api.mdx` 与对应组件页 `## API`；组件行为变更同步组件页并检查 `docs/input.md` 等跨组件列表；新增/移动指南或组件必须同步 `astro.config.mjs` sidebar 与 `docs.mdx`/`components.mdx` 卡片。
 - 原生后端变化保持 `internal/macos` 仅依赖 purego 与系统框架，禁止 `import "C"`；用 `CGO_ENABLED=0` 构建验证。
 - 新组件/样式先复用 `ui.Theme` token 与现有布局语义，不新增第二套配色或间距体系。
@@ -123,16 +124,18 @@ npm run doc:check    # 门禁自测 + 源级/目录/API/CLI 对账 + 代码块�
 - **文档站默认预设**：不要给 Starlight 添加 `customCss`、主题/颜色 token 定制、布局/组件覆盖或自定义预览样式；页面内容使用 Starlight 默认布局与内置组件（`Card`/`CardGrid`/`LinkCard`/`Aside` 等），详见 `website/README.md`。
 - **品牌标识语义**：Kite 对应“鸢”（翱翔的猛禽），不是纸鸢；`website/src/assets/logo.svg`（页眉 logo）、`website/public/favicon.svg`、`website/public/apple-touch-icon.png` 均使用展翅、深叉尾、带钩喙的鸢形（俯视滑翔猛禽），新增品牌资产沿用该语义。
 - **公开包与目录归口**：公开包为 `app/`（`package app`，桌面壳层）、`ui/`（核心 UI）、`update/`（更新）与 12 个 `ui/<domain>` 子包；经 2026-12-29 一次性预采用期迁移后路径重新冻结，不因内部整理移动（例外规则见 `.specs/domain/component-extension.md` UI001）。module 根目录不放 `.go` 文件；`internal/` 顶层只放库包（`macos`、`bundle`、`iconc`），内部 `package main` 工具统一放 `internal/tools/`（含 `updatetool`），对外 CLI 为 `cmd/kite`。
-- **分支保护与合并门禁**：`main` 开启分支保护，要求通过 PR 且 `go`、`docs` 两个必需 CI job 成功（0 审批人数，strict 要求分支最新；管理员保留紧急绕过）。远端 CI 未实际通过时不得打 tag 或创建正式 Release。
+- **分支保护、CI 取消与 tag 门禁**：`main` 开启分支保护，要求通过 PR 且 `go`、`docs` 两个必需 CI job 成功（0 审批人数，strict 要求分支最新；`enforce_admins=false` 允许管理员紧急绕过并产生 GitHub bypass 记录，但绕过 push 门禁不等于免除 tag preflight 的 CI 校验）。`ci.yml` 同一分支 `cancel-in-progress: true`：连续快速直推会取消上一轮未跑完的 job（常为 `go-arm64`），导致旧 run 整体显示 `cancelled`/`failure` 而其 `go`/`docs` 已为 `success`；判读与打 tag 一律以目标 commit SHA 上 `go`/`docs` 最新 check-runs 为准（详见 `TEST.md` §2.2）。`release.yml` preflight 对所有 `v*` tag（含 RC）强制检查祖先为 `origin/main`、`README.md` 含 ``当前版本：`tag` ``、目标提交 `go`/`docs` 最新为 `completed/success` 且无资产覆盖。远端必需 CI 未实际通过时不得打任何 tag 或创建 Release。
+- **已知 `失败` 与四态诚实规则**：高频交互 soak（`soakprobe -mode interactive`，手工探针、不进 `go test`/CI）于 2026-12-28 在第 `1919.6s` 以 `SIGSEGV` `失败`（GC 相关堆/指针损坏，根因未定位；纯空闲 2h soak 为 `通过`）。写「测试全绿/通过」时必须区分「CI/`go test` 门禁通过」与该未解决 `失败`；2026-12-24 签字豁免只覆盖 `不可验证`/`未执行` 项、**不豁免 `失败`**；`GOGC=off` 只是诊断性消融证据，严禁当作产品修复或用户规避方案写进文档（完整纪律见 `TEST.md` §5.5）。当前未解决 soak `失败` 是发布正式 `v1.5.0` 前必须显式处理的风险项。
 
 ## 发布与版本
 
 当前状态速查（历史逐批演进不在本节重复，统一见 `website/src/content/docs/docs/stability.md` 与 `website/README.md` 带日期验证记录）：
 
-- **最新已发布正式 tag**：`v1.4.0`（源码 Release，无预构建二进制资产；该 tag 的 G8 非 Experimental 冻结基线为 **901**）。许可证为 Apache License 2.0（`LICENSE`）。
-- **当前 `main`（截至 2026-12-29，未打新 tag）**：`apidump` 公开导出 **1766** 个符号，G8 冻结基线 **1766**（12 个 `ui/<domain>` 可选包与核心 `Sheet`/`Drawer` 均已转正；`main` 为 **0** 个 `Experimental:`）。G8 与 `go doc` 门禁覆盖 `check-docs.mjs` 的 `GO_PACKAGES` 全部公开包（`app`、`ui`、`update` 与全部 `ui/<domain>` 子包）；`api.mdx` 保留「实验区」标题锚点供未来实验符号使用。
+- **最新已发布正式 tag**：`v1.4.0`（源码正式 Release，`/releases/latest` 指向它，无预构建二进制资产；该 tag 的 G8 非 Experimental 冻结基线为 **901**，壳层导入路径为旧根包 `github.com/amuluze/kite`）。许可证为 Apache License 2.0（`LICENSE`）。
+- **最新预发布候选 tag**：`v1.5.0-rc.1`（2026-12-29 发布的 `prerelease` 源码候选 Release，不占 `latest`；annotated tag peel 至提交 `6776da16b055460a14cf5416bf06e59f33ee70cf`，该提交必需 `go`/`docs` CI 与 tag Release workflow 的 preflight/无证书 universal2 `dry-run` 均实测 `通过`）。自该候选版起桌面壳层包位于 `github.com/amuluze/kite/app`（`package app`）。tag 之后的 `main` 仅前进到文档安装命令（改为包级 `go get github.com/amuluze/kite/app@v1.5.0-rc.1`）与验证记录更新（截至 2026-12-29 文档同步前 HEAD 为 `1c8325f`，其 CI run `52498480605` 的 `go`/`docs`/`go-arm64` 三个 job 均为 `success`）。
+- **当前 `main` API 面（截至 2026-12-29）**：`apidump` 公开导出 **1766** 个符号，G8 冻结基线 **1766**（12 个 `ui/<domain>` 可选包与核心 `Sheet`/`Drawer` 均已转正；`main` 为 **0** 个 `Experimental:`）。G8 与 `go doc` 门禁覆盖 `check-docs.mjs` 的 `GO_PACKAGES` 全部公开包（`app`、`ui`、`update` 与全部 `ui/<domain>` 子包）；`api.mdx` 保留「实验区」标题锚点供未来实验符号使用。
 - **发布与打包边界**：`app` 包提供 `Version`/`ResolveVersion()`；`cmd/kite` 提供 `kite build`/`dmg`/`notarize`/`icon`，`.github/workflows/release.yml` 在 tag push 通过 preflight 后运行无证书 universal2 `dry-run`，仅在仓库 Variable `KITE_SIGNED_RELEASE=true` 且 push tag 时进入 GitHub Environment `release` 做签名公证发布（手动 `workflow_dispatch` 只跑 dry-run）。preflight 与 publish 拒绝覆盖已有任意资产的 Release；对 0 资产的纯源码 Release 用无 `--clobber` 的 `gh release upload` 首次上传且不改动既有 Release Notes。无 Apple 公证凭据/干净机时对应实机项只能标 `不可验证` 或 `未执行`，不得把伪工具契约测试或 ad-hoc 签名写成真实公证通过。
-- **自动更新发布约定**：`update/` 显式 opt-in（Ed25519 appcast、纯 Go helper 同卷切换与回滚；helper 校验 `0600` job 文件/`0700` 目录并在切换前按旧包身份复核 staged 包签名、TeamID/ad-hoc 与 BundleID）。`release.yml` 使用 secrets `UPDATE_ED25519_PRIVATE_KEY`/`UPDATE_ED25519_PUBLIC_KEY` 为 `APP_PACKAGE` 生成 `appcast.json`；应用固定 appcast 地址用**应用自身仓库**的 `releases/latest/download/appcast.json`（框架仓 `amuluze/kite` 默认只发源码 Release，不提供框架 appcast），RC 演练钉住具体版本 Release URL。自 `v1.0.0-rc.1` 起非安全/数据损坏缺陷不改稳定导出签名（`Experimental:` 除外）。
+- **自动更新发布约定**：`update/` 显式 opt-in（Ed25519 appcast、纯 Go helper 同卷切换与回滚；helper 校验 `0600` job 文件/`0700` 目录并在切换前按旧包身份复核 staged 包签名、TeamID/ad-hoc 与 BundleID）。`release.yml` 使用 secrets `UPDATE_ED25519_PRIVATE_KEY`/`UPDATE_ED25519_PUBLIC_KEY` 为 `APP_PACKAGE` 生成 `appcast.json`；应用固定 appcast 地址用**应用自身仓库**的 `releases/latest/download/appcast.json`（框架仓 `amuluze/kite` 默认只发源码 Release，不提供框架 appcast；框架预发布候选亦以 `--prerelease` 发布且不改动 `/releases/latest`），RC 演练钉住具体版本 Release URL。自 `v1.0.0-rc.1` 起非安全/数据损坏缺陷不改稳定导出签名（`Experimental:` 除外；包路径迁移仅发生过 2026-12-29 经 UI001 特批的一次性预采用期例外，迁移后新路径重新冻结）。
 - **历史计划**：v0.2–v1.4 路线图与各专项 Plan 均已归档在 `.plans/archive/`（如 `roadmap-v0-2-v1.md`、`ui-opt-in-components.md`），归档计划不作为当前事实来源。
 
 未来若新增实验性能力，须在 GoDoc 首行标 `Experimental:`（自动列入 `api.mdx` 实验区且不进入 G8 基线）；转正或新增稳定符号须显式更新 `api-freeze.json` 并跑完整 `npm run doc:check`。

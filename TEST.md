@@ -31,6 +31,7 @@ Kite 按证据成本从低到高分为以下层级。原则：先用最低成本
 | 契约 / 门禁测试 | 文档结构与组件章节契约、目录/计划/Task Spec 布局、可选组件清单、站内链接与锚点、公开 API 签名/字段与 G8 冻结、CLI 参数与代码块编译 | `website/scripts/*.test.mjs` 隔离自测 + `check-docs.mjs` / `check-code-blocks.mjs` / `check-links.mjs` / `check-sitemap.mjs` 对真实仓库执行 |
 | 原生主线程与后端测试 | AppKit 回调、purego 桥接、CoreText 度量/绘制、菜单校验、无障碍桥接、窗口生命周期 | `internal/macos` 与 `app` 包 darwin 测试（部分使用子进程主 OS 线程冒烟，如 `TestMain` 模式） |
 | 文档站构建与浏览器检查 | Starlight 构建、类型、Pagefind 索引、站内路由、亮暗主题与响应式布局 | `cd website && npm run doc:check` + 真实浏览器打开预览 |
+| 性能与长时 soak 探针 | 冷启动/空闲/过渡指标采样、纯空闲或程序化高频交互长时稳定性与 footprint/CPU 曲线 | `go run ./internal/tools/perfprobe`（`-runs`，默认 8 次子进程）与 `go run ./internal/tools/soakprobe`（`-mode idle` 或 `-mode interactive`；darwin 实现、其它平台桩，**不进 `go test ./...` 也不进 CI**） |
 | 实机人工冒烟 | 真实输入法候选窗、VoiceOver/辅助功能权限、文件拖入、打包后 `.app` 签名运行 | `CGO_ENABLED=0 go run ./examples/...` 或构建产物在 macOS 上实机操作并记录环境与结果 |
 
 ### 0.3 Kite 工具链与命令
@@ -80,7 +81,8 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-int
 - `go` job（必需）：checkout、`setup-go`（`go-version: '1.25'` + `check-latest: true` 解析最新 Go 1.25.x 补丁版；`go.mod` 保持 `go 1.25.0` 最低版本声明不抬高下游门槛）后执行 gofmt 检查、无 `import "C"` 扫描、`TestNoCgoImportsAST`（AST 级 `import "C"` 检查）、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译与 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./app` 壳层包测试交叉类型检查（保证无标签测试不引用 darwin-only 符号）。
 - `go-arm64` job（非阻断）：`macos-latest`、`continue-on-error: true`、`timeout-minutes: 20`；`uname -s`/`uname -m` 校验 Darwin/arm64 后执行 `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go test ./... -count=1` 与 `CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`（不纳入分支保护必需检查）。
 - `docs` job：checkout、`setup-go`（供 `go doc` 对账使用）、`setup-node`（Node 22）、`setup-bun`（1.4.2）后，在 `website/` 执行 `bun install --frozen-lockfile`（锁定 `bun.lock`，与 Dockerfile 一致）与 `bun run doc:check`。
-- `main` 分支保护要求通过 PR 且 `go`、`docs` 两个必需 status check 成功（strict 要求分支最新；0 审批人数；`enforce_admins=false` 保留管理员紧急绕过）；远端检查未成功不得合并后打正式 tag。
+- `main` 分支保护要求通过 PR 且 `go`、`docs` 两个必需 status check 成功（strict 要求分支最新；0 审批人数；`enforce_admins=false` 保留管理员紧急绕过——管理员直推会绕过 PR/检查并在 GitHub 输出 bypass 记录，但不豁免打 tag 前的远端 CI 门禁）。`ci.yml` 配置 `concurrency: group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: true`：同一分支连续快速推送会取消前一次 run 中尚未完成的 job（常见于非阻断 `go-arm64` 排队/运行阶段被取消），使该次 run 整体显示 `cancelled` 或 `failure` 而其 `go`/`docs` job 实际已为 `success`（如 2026-12-29 `1f93aa7` 与 `6776da1` 的 run）。判断某提交的 CI 是否达标必须查该 commit SHA 上名为 `go`/`docs` 的最新 check-runs（与 `release.yml` preflight 同一口径），不能只看历史 run 的整体颜色。
+- `release.yml` preflight 对**所有**推送的 `v*` tag（含 `v1.5.0-rc.1` 这类 RC 预发布 tag）强制校验：严格 SemVer、tag 提交在 `origin/main` 祖先链上、`README.md` 含 ``当前版本：`tag` ``（默认 `README_VERSION_CHECK=1`）、该提交 SHA 上 `go` 与 `docs` check-runs 最新状态均为 `completed/success`，以及同名 Release 若存在则资产数为 0。因此预发布候选同样不得绕开「tag 提交必需 CI 先绿」；框架仓 `KITE_SIGNED_RELEASE` 未设置时只跑 preflight + 无证书 `dry-run`，GitHub Release 需另行以 `gh release create`（RC 加 `--prerelease`）创建。
 
 新增 / 删除 CI job、测试脚本或门禁步骤时，必须同步 `.github/workflows/ci.yml`、`website/package.json`、`AGENTS.md`（开发命令）与 `DOCUMENT.md` §8（门禁映射）。平台或权限限制导致 CI 无法覆盖的检查（如真实公证证书、完整 VoiceOver），必须在文档中标明需本地/实机验收。
 
@@ -146,7 +148,7 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-int
 
 ### 5.2 文档站与浏览器验收
 
-- 文档站内容以代码块展示 Kite 原生组件，不写模拟 Web 组件，因此文档测试集中在：frontmatter 契约、sidebar/卡片双向覆盖、链接与锚点有效性、`go doc` 签名一致性（`check-docs.mjs`、`check-links.mjs`）。
+- 文档站内容以代码块展示 Kite 原生组件，不写模拟 Web 组件，因此文档测试集中在：frontmatter 与组件页章节契约、sidebar/卡片双向覆盖、目录/计划布局与可选清单一致性、链接与锚点有效性、`go doc` 签名/字段一致性与 G5/G8（`check-docs.mjs`、`check-links.mjs`），以及非 `no-compile` Go 代码块实编译（`check-code-blocks.mjs`）。
 - 视觉布局、亮暗主题切换、导航折叠与搜索交互不能只靠 `astro build` 退出码证明；改动涉及站点布局/首页 hero/导航分组/品牌资产展示时，必须补真实浏览器验收（桌面 1280px 与移动 ~390px 视口、亮暗主题），并在记录中写明日期与环境。
 - Starlight 默认预设检查：确认未添加 `customCss` 或自定义覆盖文件（详见 `AGENTS.md` 关键约束）。
 
@@ -162,6 +164,22 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-int
 - `cmd/kite` 变更必须有临时目录隔离测试，覆盖：正常 bundle 布局与 `Info.plist` 字段、参数默认值与非法值校验、外部命令失败时不破坏旧有效 bundle、非 `.app` 目录保护、`-universal` 参数传递顺序（lipo 合并后才签名）。
 - 测试不写 `/Applications`、真实用户 `~/Library` 或远端；需要 `codesign`/`lipo` 真实执行的检查在 macOS 上运行，无法运行项标 `不可验证` 并写明缺少的条件（如 Developer ID 证书、公证凭据）。
 - 文档站的容器验证（`docker compose build` 等）未执行时不得写成通过；参考 `website/README.md` 带日期的验证记录格式。
+
+### 5.5 长时 soak 探针与「已记录失败」管理
+
+`internal/tools/soakprobe` 是独立于 `go test` 与 CI 的手工长时压力验收工具（darwin 原生窗口，其它平台为桩）。它用父进程管理内部 `-child` 子进程并带父进程死亡自退出看门狗，子进程异常退出且未产出报告时父进程以非零码退出并输出 `soak failed: soak child failed ... wall=<秒>s`；不要把内部 `-child` 参数当作用户调用方式。`internal/tools/perfprobe` 同样为 darwin 手工测量工具（默认 `-runs 8` 个独立子进程），不进 `go test` 或 CI。
+
+常用命令（工作目录均为仓库根目录，macOS 图形会话下执行）：
+
+- 纯空闲模式（`-mode` 默认即 `idle`）：`caffeinate -dimsu go run ./internal/tools/soakprobe -mode idle -duration 2h -warmup 30s -settle 5s -sample 30s -out <临时输出目录>`（输出 `SOAK_REPORT_JSON=...`、`soak-samples.csv` 与周期心跳行）。
+- 程序化高频交互模式：`caffeinate -dimsu go run ./internal/tools/soakprobe -mode interactive -duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25 -seed 20261228 -out <临时输出目录>`（`-rate` 默认 25 动作/秒，`-seed` 固定随机序列以便复现对比）。
+
+当前已知状态（2026-12-29 复核，完整数据见 `website/src/content/docs/docs/stability.md`「程序化高频交互 soak 实测记录」与 `README.md` 当前边界）：`-mode idle` 2h 于 2026-12-26 `通过`；`-mode interactive` 2h 于 2026-12-28 在 `wall=1919.6s` `失败`（`SIGSEGV`，GC 相关堆/字符串指针损坏，在 `lruCache.getOrAdd` 删除键哈希时解引用被改写指针，根因未定位；关 GC 即 `GOGC=off` 的对照组 12 实例存活）——该记录**仍然有效**，在本文件与对外文档中必须按下列规则处理：
+
+1. **CI/单测通过不等于 soak 通过**：`CGO_ENABLED=0 go test ./...`、`-race` 或 CI `go`/`docs`/`go-arm64` 全绿只覆盖其执行的测试范围，不得用来推翻或稀释已记录的 soak `失败`；反向亦然，soak `失败` 不影响 `go test` 门禁本身的判定。写摘要时必须分别写明「CI 必需门禁 `通过`」与「高频交互 soak 专项 `失败`（未解决）」两个独立范围。
+2. **豁免只覆盖 `未执行`/`不可验证`，永不覆盖 `失败`**：2026-12-24 项目负责人签字豁免仅适用于缺凭据/未实机的人工项；已实际跑出 `失败` 的验收项不得以「沿用豁免」改写状态，也不得从摘要中删去。摘要里若写「无失败」，必须明确限定为「CI 必需门禁无失败」并紧邻披露未解决的 soak `失败`。
+3. **诊断性消融（如 `GOGC=off`）不是修复或用户规避方案**：`GOGC=off` 下不崩只能作为「与 GC 相关的堆/指针损坏」的定位证据；严禁把设置 `GOGC=off` 写成产品修复、用户建议配置或文档推荐规避手段（关闭 GC 会导致内存无界增长）。只有不改运行参数跑原失败命令并在原判据下达到 `通过`，才可把该项标为修复后 `通过`。
+4. **发布分级披露**：预发布候选（`*-rc.N` 等 `prerelease=true` Release）在显著位置完整披露未解决 `失败` 项、且满足 release preflight 的 tag CI/README/祖先规则时，可以作为验证用途发布（如 `v1.5.0-rc.1`），但不占用 `/releases/latest`；正式 major/minor 发布不得把已知 `失败` 混入「全部通过」表述，`v1.0.0` 一类正式里程碑严格执行「任一必需项 `失败` 禁止发布」，后续正式 minor 是否放行任何非必需 `失败` 须由项目所有者显式裁决并写入该版本 `stability.md` 小节与 Release Notes。
 
 ## 6. 失败、跳过与不稳定测试
 
@@ -213,7 +231,8 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-int
 
 ### 8.3 门禁边界
 
-- `npm run doc:check` 通过证明：文档结构/覆盖契约通过、`go doc` 签名对账通过、TypeScript 检查与站点构建通过、构建后站内文件与 `#` 锚点扫描通过。它不证明组件业务代码正确（由 Go 测试证明），也不证明示例代码块整体可编译。
+- `npm run doc:check` 通过证明：门禁自测、文档结构/组件章节/目录与计划布局/可选清单契约通过、`go doc` 签名与 struct 字段对账、G5 反向覆盖与 G8 API 冻结通过、非 `no-compile` Go 代码块在临时 module 实编译通过、`astro check` 类型检查与站点构建通过、构建后站内链接与 `#` 锚点扫描以及 `sitemap.xml`/`robots.txt` 校验通过。它不证明组件业务代码正确（由 Go 测试证明），也不证明每段代码块在所属页面上下文中的业务语义或实机交互正确（代码块是逐段独立包装编译，`no-compile` 块按清单豁免实编译）。
+- 证据汇总同样遵守 §5.5：CI 必跑门禁全绿（含非阻断 `go-arm64` 最新运行全绿）不代表仓库所有专项验收（如 `-mode interactive` soak）均无 `失败`；引用「全绿/全部通过」时必须写明具体命令范围。
 - 执行验证（Go `build`/`vet`/`test`）只跑其命令定义的包集合；`CGO_ENABLED=0` 通过证明纯 Go 构建与对应测试通过，不代表公证、DMG 或全 VoiceOver 流程通过。
 - 历史失败和未执行记录可以在带日期的验证记录中保留，但必须明确原因和处置，且当前检出的必跑门禁不得处于失败状态。
 
@@ -249,7 +268,9 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-int
 | Go 静态检查与构建（无 cgo） | 根目录：`CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go build ./...` |
 | 打包 CLI 测试与帮助核对 | 根目录：`CGO_ENABLED=0 go test ./cmd/kite ./internal/bundle && go run ./cmd/kite build -h` |
 | 文档快速源级对账 | `website/`：`npm run check:docs` |
-| 文档完整门禁（自测+对账+类型+构建+链接/锚点） | `website/`：`npm run doc:check` |
+| 文档完整门禁（自测+对账+代码块实编译+类型+构建+链接/锚点+sitemap） | `website/`：`npm run doc:check` |
+| 长时纯空闲 / 高频交互 soak（手工压力探针，非 CI） | 根目录：`caffeinate -dimsu go run ./internal/tools/soakprobe -mode idle -duration 2h` 或 `-mode interactive`（详见 §5.5） |
+| 启动/空闲/过渡性能采样（手工工具，非 CI） | 根目录：`go run ./internal/tools/perfprobe -runs 8`（仅 darwin 有测量实现） |
 | 文档站单独类型检查 / 单独构建 / 单独链接扫描 | `website/`：`npm run check` / `npm run build` / `npm run check:links` |
 | 文档站本地预览 | `website/`：`npm run preview`（默认 http://localhost:4321） |
 | 原生示例实机冒烟 | 根目录：`CGO_ENABLED=0 go run ./examples/counter` 或 `./examples/gallery` |

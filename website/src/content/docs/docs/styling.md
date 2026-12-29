@@ -103,7 +103,7 @@ eng.SetTheme(customTheme)         // 切换并固定这一个引擎（含之后�
 同一套样式能力有两种写法：
 
 ```go
-// 链式方法（Viva 风格；间距链式保持 float64）
+// 链式方法（间距链式参数保持 float64）
 ui.Column().Fill().Pad(24).Gap(12)
 ui.PrimaryButton("Save").Grow(1).Margin(4).Radius(8).FontSize(14)
 

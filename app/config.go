@@ -1,7 +1,6 @@
 // Package app provides Kite's native desktop application and window shell for macOS, written in pure Go
-// with no cgo. It combines MyGo 1.0 beta's one-time views and signals with
-// Viva-inspired component chaining and theme tokens, drawn directly with
-// CoreGraphics and CoreText through a purego AppKit backend.
+// with no cgo. It offers one-time views, signal-driven bindings, chainable component styling and theme
+// tokens, drawn directly with CoreGraphics and CoreText through a purego AppKit backend.
 package app
 
 import (

@@ -102,7 +102,7 @@ RepoLens 虽然与框架同仓（这样根 CI 的 `CGO_ENABLED=0 go build/test .
 | 原生主线程真实 NSWindow 下的 RepoLens 构建、Scene 生成与窗口 frame 持久化 | `通过` | 根 `apps/repolens` 原生冒烟测试通过子进程初始主线程机制自动执行（非手工人肉操作） |
 | `kite build` 为 RepoLens 打出带真实 icns 的 `.app` 并通过 codesign 校验与启动检查 | `通过` | 用 `appbundle` 纯 Go 绘制生成 iconset 并经 `iconutil` 转 `.icns` 的真实打包链路 |
 | ad-hoc 签名包的自动下载、验签、helper 换包重启与坏版本自动回滚 | `通过` | 见上一节真实子进程闭环 |
-| 打破“自产自销”的**外部独立生态采用**（对标 MyGo 的多个第三方应用、Viva 的生产终端应用） | `未执行` | RepoLens 是仓库内自建的真实产品面，仍不等同于外部独立用户或第三方仓库采用；公开 star/fork/外部使用者并未因此增加 |
+| 打破“自产自销”的**外部独立生态采用**（仓库外独立开发者或组织在真实产品中采用 Kite） | `未执行` | RepoLens 是仓库内自建的真实产品面，仍不等同于外部独立用户或第三方仓库采用；公开 star/fork/外部使用者并未因此增加 |
 | Developer ID 正式签名 + 云端公证 staple/spctl 链路上的 RepoLens 更新 | `不可验证` | 当前无 App Store Connect 公证凭据与远端 `release` Environment secrets（与 1.0 豁免矩阵一致）；ad-hoc codesign-only 链路与 TeamID 校验单测已覆盖 |
 | 人肉把 RepoLens 当主力 Git 工具连续使用数周 / 2 小时以上 soak | `未执行` | 自动化测试与短时实测不等价于长期日常使用 soak |
 
