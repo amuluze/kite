@@ -39,10 +39,10 @@
 | 协作入口 | `AGENTS.md` | 协作命令、目录地图、约束与工作流；当前不维护 `CLAUDE.md` 副本（若日后新增副本则必须逐字一致） |
 | 设计意图实例 | 根 `DESIGN.md` | 受众与核心任务、视觉语言、语气文案、禁用套路、唯一视觉主角（无分层模块 DESIGN.md） |
 | 领域约束目录 | `.specs/domain/`（已启用；当前 `component-extension.md`） | Domain Spec 长期不变量：Kite 组件扩展、可选包分层/依赖边界、稳定化与文档/门禁同步；其他领域按需新增 |
-| 任务规格目录 | `.specs/tasks/`（可选） | Task Spec（过程产物） |
+| 任务规格目录 | `.specs/tasks/`（本地活动）与 `.specs/tasks/archive/`（归档入 git） | 活动 Task Spec 被 `.gitignore` 忽略、仅本地使用；完成后标 `done`/`dropped` 移入 `archive/` 并随 git 分发（归档状态由 `checkRepoLayout` 核对） |
 | 实施计划目录 | `.plans/`（活动）与 `.plans/archive/`（归档） | `.plans/<task-id>.md` 只放 `planned`/`in_progress` 活动计划；`done`/`dropped` 计划移入 `.plans/archive/<task-id>.md`（由 `checkRepoLayout` 门禁核对） |
 | 文档清单 | 不显式维护 `MANIFEST.yml` | 受管内容页集合 = `website/src/content/docs/` 下非草稿文件集合，与 `sidebar` 双向对账 |
-| 文档门禁命令 | `cd website && npm run doc:check` | 门禁自测（`node --test scripts/*.test.mjs`）+ 源级对账（`check-docs.mjs`）+ `astro check` + `astro build` + 产物链接/锚点扫描（`check-links.mjs`） |
+| 文档门禁命令 | `cd website && npm run doc:check` | 门禁自测（`node --test scripts/*.test.mjs`）→ 源级结构/目录/API/CLI/清单对账（`check-docs.mjs`）→ Go 代码块实编译（`check-code-blocks.mjs`）→ `astro check` → `astro build` → 产物链接/锚点扫描（`check-links.mjs`）→ sitemap/robots 校验（`check-sitemap.mjs`） |
 | 执行验证命令 | 根目录 `CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...` | 对应通用规范的 `doc:verify` 执行子集 |
 | 文档站维护说明 | `website/README.md` | 站点命令、内容契约、品牌资产、容器部署与带日期验证记录 |
 | CI | `.github/workflows/ci.yml`（必需 `go` 在 macos-15-intel，非阻断 `go-arm64` 在 macos-latest，必需 `docs` 在 ubuntu-latest） | `go` job（原生 x86_64 测试、gofmt、无 `import "C"`、`CGO_ENABLED=0` build/vet/test、`go test -race ./ui/... ./update ./apps/repolens/internal/appui`、darwin/arm64 与 linux/windows 交叉 build）、非阻断 `go-arm64` job（`continue-on-error: true`：原生 arm64 `build`/`test` 与上述 `-race`）与 `docs` job（`bun install --frozen-lockfile` + `bun run doc:check`）；`main` 分支保护要求 PR 与 `go`/`docs` 必需检查通过 |
@@ -53,10 +53,10 @@
 
 ### 0.4 落地级别
 
-Kite 采用「L1 主体 + 部分 G2/G3 自动化」：
+Kite 采用「L1 规范主体 + G1/G2/G5/G6/G7/G8 与部分 G3 自动化」：
 
 - **必备文档**：`README.md`、`AGENTS.md`、`DESIGN.md`、`DOCUMENT.md`、`TEST.md`、`website/README.md`、`website/src/content/docs/` 全套内容页。
-- **核对手段**：G1 结构检查（侧边栏双向覆盖、总览/目录覆盖、页面契约、链接与锚点）与 G2 子集（公开 Go 函数/方法签名与 struct 字段和 `go doc -all` 对账）已自动化；G3 执行子集（类型检查、构建、Go 测试）进入 CI。
+- **核对手段**：分层门禁的唯一映射表见本文件 §8.2（G1 结构/布局/链接、G2 `go doc` 签名、G3 自测/代码块编译/类型检查/构建/Go 测试、G5 反向符号覆盖、G7 sitemap/robots、G8 API 冻结）；不在本节重复列举门禁子项以免漂移。
 - 从其他仓库复制通用规范或技能文件时，禁止把原模板的项目背景、尖括号命令占位符或不适用的目录默认值留在正文中充当项目事实。
 
 ### 0.5 规范、规则与实例的分工
@@ -151,8 +151,9 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 | `website/src/content/docs/docs.mdx` | 文档总览维护者 | 全部指南与参考入口卡片 | 漏掉某篇非草稿指南的卡片集 |
 | `website/src/content/docs/docs/*.md` | 对应主题负责人 | 编程模型、布局、样式、输入、测试、架构、打包指南 | 组件页已有大表的逐字副本 |
 | `website/astro.config.mjs` | 站点导航维护者 | 站点元数据、locale、sidebar slug 与分组标签 | 自定义样式与主题覆盖 |
-| `website/scripts/*.mjs` | 门禁维护者 | 可复用检查逻辑、CLI 入口、基于临时目录/合成输入的反例自测 | 写死的页面数量或组件 slug 白名单 |
-| `.plans/`（活动）、`.plans/archive/`（归档）、`.specs/tasks/`（可选） | 任务执行者 | 目标、范围、计划、进度、证据映射；归档时保持原样并同步所有引用路径 | 长期约束的唯一副本 |
+| `website/scripts/*.mjs` | 门禁维护者 | 可复用检查逻辑、CLI 入口、基于临时目录/合成输入的反例自测与确定性生成器 | 写死的页面数量或组件 slug 白名单（组件清单写在 JSON 数据文件） |
+| `website/scripts/optional-components.json`、`generate-optional-component-pages.mjs` | 可选包文档维护者 | 可选包/组件条目、slug、构造器与 `source` 映射、`stable` 状态及生成模板 | 手改生成产物后不运行生成器同步 |
+| `.plans/`（本地活动）、`.plans/archive/`（归档）、`.specs/tasks/`（本地活动）与 `.specs/tasks/archive/`（归档） | 任务执行者 | 目标、范围、计划、进度、证据映射；归档时保持原样并同步所有引用路径 | 长期约束的唯一副本 |
 | `.specs/domain/`（可选） | 领域负责人 | 长期不变量、规则、状态、失败语义、验收 | 临时实现路径、视觉取值 |
 
 ### 2.2 入口文件约束
@@ -161,13 +162,14 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 - `AGENTS.md` 中的命令必须写明执行目录，且在该目录真实可执行（非交互）。
 - Kite 当前不维护 `CLAUDE.md` 副本；若未来创建工具副本，必须逐字同步并在门禁或人工核对中保持一致。
 - 入口只做导航与约束，不复制组件页或 Domain Spec 正文。
-- **目录地图与目录树同步**：`AGENTS.md` 的 `## 关键目录` 表第一列必须用反引号给出以 `/` 结尾的仓库相对目录路径，且列出的每个目录必须存在、覆盖全部非隐藏非 `node_modules` 顶层目录（新增/移动顶层目录时必须同步该行或子目录路径）；`README.md` 的 `## 目录` 代码树中每一项首字段（多文件用 ` / ` 分隔）必须是仓库根下真实存在的文件或目录路径。目录或 `.plans/` 布局调整后由 `check-docs.mjs` 的 `checkRepoLayout` 自动核对。存在性判断在 git 仓库内基于 `git ls-files --cached --others --exclude-standard`（git 跟踪索引 + 未被 `.gitignore` 忽略的新文件），**禁止使用 `fs.existsSync` 判断被忽略的本地目录（如 `.omp/skills/`）是否存在**——本地有而干净 CI checkout 没有的路径必须明确拒绝，保证本地与 CI 判定一致。
+- **目录地图与目录树同步**：`AGENTS.md` 的 `## 关键目录` 表第一列必须用反引号给出以 `/` 结尾的仓库相对目录路径，且列出的每个目录必须在 git 候选跟踪集中存在，并覆盖该集合里的全部顶层目录（包含 `.github`、`.plans`、`.specs` 等被 git 跟踪的隐藏顶层目录；仅排除本地忽略目录与 `node_modules`）；`README.md` 的 `## 目录` 代码树中每一项首字段（多文件用 ` / ` 分隔）必须是仓库根下真实存在的文件或目录路径（含按缩进解析的嵌套子项）。目录、`.plans/` 或 `.specs/tasks/` 布局调整后由 `check-docs.mjs` 的 `checkRepoLayout` 自动核对。存在性判断在 git 仓库内基于 `git ls-files --cached --others --exclude-standard`（git 跟踪索引 + 未被 `.gitignore` 忽略的新文件），**禁止使用 `fs.existsSync` 判断被忽略的本地目录（如 `.omp/skills/`）是否存在**——本地有而干净 CI checkout 没有的路径必须明确拒绝，保证本地与 CI 判定一致；同理 `.specs/tasks/*.md` 的本地被忽略草稿也不参与 CI 状态判定。
 
 ### 2.3 生成与人工维护
 
 - 门禁与 `go doc` 负责核对签名、结构体字段、文件集合与链接；人工负责示例可读性、边界解释与结论。
 - 禁止用通用模板整体覆盖已有正文；修订必须基于当前内容增量完成（保留技能引用的章节锚点）。
 - 自动对账的计数由脚本运行时输出（如 `check-docs.mjs` 的汇总行），不在文档正文手抄维护。
+- 可选组件条目页、`astro.config.mjs` 的 `optional-components` 区间、`components.mdx` 的「可选组件包 · Optional Packages」区间以及 `api.mdx` 的生成区间均由对应生成脚本确定性重生成；生成脚本使用 `invoked` 守卫（仅直接执行时写文件），纯构造函数导出供 `*.test.mjs` 直接断言。
 - 示例代码中的 API 调用必须来自真实导出符号；修改组件签名时必须同步检查示例代码块（即使示例块没有参与逐字签名匹配）。
 
 ## 3. 文档类型与最低结构
@@ -210,16 +212,18 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 - 阈值必须写清测量方法与适用范围；无法解释的阈值标为待验证假设。
 - 当前实现的偶然不升格为领域不变量；确需记录时标为实现事实。
 
-### 3.5 组件页与指南页
+### 3.5 组件页、可选包概览页与指南页
 
-组件页 `website/src/content/docs/components/<slug>.md` 约定结构：
+`components/` 下的页面分三类，三类页面均须满足门禁强制的最低章节契约（`checkStructure` 核对非空 `title`/`description`、正文无一级标题 `#`、GitHub `blob/...` 源码链接本地存在、`## 示例`、`## API`、`## 相关组件` 三个二级标题以及 `components.mdx`/sidebar 卡片覆盖）：
 
-1. frontmatter：`title`、`description` 非空（门禁强制）；正文不写重复的一级标题 `#`（门禁强制）。
-2. 简介段落 + 至少一个指向本仓库真实源码文件的 GitHub `blob/main/...` 链接（如 `[页面 API 源码（ui/widgets.go）](...)`，门禁核对链接与本地文件存在性）。
-3. `## 示例`：一个或多个 `###` 小标题 + 说明 + `go` 代码块。
-4. 行为/状态章节：交互组件写键盘与焦点（如 `## 键盘与状态` 或明确的键盘表），布局/文本组件写布局与边界规则。
-5. `## API` 表格（门禁强制必须有该标题）：列 `名称 | 签名 | 说明`，签名放在行内反引号中；同一行多个签名用 `·` 分隔，函数/方法签名以 `func ...` 开头以便 `go doc` 门禁核对；struct 字段签名写 `` `type X struct { ... }` ``。
-6. `## 相关组件`：链接到相关组件页。
+1. **核心手写组件页**（如 `components/button.md`）：
+   - 简介段落 + 至少一个指向本仓库真实源码文件的 GitHub `blob/main/...` 链接。
+   - `## 示例`：一个或多个 `###` 小标题 + 说明 + `go` 代码块（非 `no-compile` 块由 `check-code-blocks.mjs` 实编译）。
+   - 行为/状态章节：交互组件写键盘与焦点（如 `## 键盘与状态` 或明确的键盘表），布局/文本组件写布局与边界规则（`Sheet`/`Drawer` 等简短页可将行为写入示例说明小节，标题名不强制统一）。
+   - `## API` 表格：首列标题用 `名称`，签名列放 `` `func ...` `` 或 `` `type X struct { ... }` ``；同一行多个签名用 `·` 分隔以便 `go doc` 门禁核对。
+   - `## 相关组件`：链接到相关组件页。
+2. **可选组件包概览页**（手写维护，12 个可选域各一篇）：`optional-components.json` 的 `overview` 指定 slug；与组件条目 slug 冲突的 4 个域使用 `package-calendar`、`package-chart`、`package-command`、`package-markdown` 文件名（例如 `package-calendar.md` 是 `ui/calendar` 包概览，`calendar.md` 是 `Calendar` 组件条目页）。正文含包定位与源码链接、可编译的 `## 示例` 组合代码块、简短的 `## 使用边界` 说明、索引本包构造器/类型的 `## API` 表（首列可用 `组件`）和指向本包代表组件页的 `## 相关组件`。生成器要求概览页预先存在，不会覆盖它。
+3. **可选包组件条目页**（生成文件，当前由清单生成紧凑参考页）：由 `node scripts/generate-optional-component-pages.mjs` 从 `optional-components.json` 生成，正文含符号来源与 `stable`/`Experimental:` 说明、源码链接、`## 示例`（导入与构造器引用代码块，并链接到包概览的组合示例）、`## API`（首列 `符号`，签名来自 `apidump`）以及链接回包概览与同包条目的 `## 相关组件`。具体组件的键盘/状态细节不在各生成条目页重复手抄，统一由包概览的「使用边界」与源码测试承载。
 
 指南页 `website/src/content/docs/docs/<slug>.md` 约定：frontmatter 含 `title`/`description`，正文不含一级标题，顺序由 `astro.config.mjs` sidebar 控制，并在 `docs.mdx` 有入口卡片（门禁强制）。指南必须写清适用前提、边界与未实现项，跨组件规则不在多个指南里各写一套。
 
@@ -230,7 +234,8 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 ### 3.7 API 参考与签名契约
 
 - `api.mdx` 按分组列出公开 API，表格列为 `名称 | 签名 | 说明`；表格内 Markdown `|` 需转义为 `\|`。
-- 函数/方法签名写 `` `func ...` ``，同一行多个签名用 `·` 分隔；struct 定义写 `` `type X struct { ... }` ``。`check-docs.mjs` 使用 `CGO_ENABLED=0 go doc -all github.com/amuluze/kite` 与 `.../ui` 核对签名与字段（忽略 receiver 变量名与空白差异，参数名、参数/返回类型、泛型约束、字段顺序须一致）。
+- 函数/方法签名写 `` `func ...` ``，同一行多个签名用 `·` 分隔；struct 定义写 `` `type X struct { ... }` ``。
+- `check-docs.mjs` 对 `GO_PACKAGES` 列出的全部公开包（根 `github.com/amuluze/kite`、`/ui`、`/update` 与 12 个 `ui/<domain>` 可选包）运行 `CGO_ENABLED=0 go doc -all` 核对签名与字段（忽略 receiver 变量名与空白差异，参数名、参数/返回类型、泛型约束、字段顺序须一致；同名类型 struct 集合按精确字段块匹配）。
 - 源码链接优先给文件或符号链接（`https://github.com/amuluze/kite/blob/main/<path>`），避免写易漂移的 `#L` 行号；链接路径必须在当前仓库存在（门禁检查）。
 - 组件签名或行为变更时，必须同步更新 `api.mdx`、对应组件页 `## API` 与相关示例代码块。
 
@@ -244,18 +249,18 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 
 Kite 不维护独立的 `project-analysis.md` 盘点台账；盘点与验证证据按以下方式记录：
 
-- **自动库存**：由 `check-docs.mjs` 与 `check-links.mjs` 在运行时统计并打印页面数、组件数、指南数、签名数与链接数，正文只引用统计来源。
+- **自动库存**：由 `check-docs.mjs`（含 `checkRepoLayout` 输出的目录地图/目录树项数与计划/Task Spec 计数）与 `check-links.mjs` 在运行时统计并打印页面数、组件数、指南数、签名数与链接数，正文只引用统计来源；目录清单本身用 `git ls-files` 盘点，不在正文手抄固定目录总数。
 - **验证记录**：写在 `website/README.md` 的「验证记录」节或对应任务 `.plans/<task-id>.md` 的证据表中，每条带执行日期、环境、工作目录、完整命令与结果（格式按 `TEST.md` §8.1 四态：`通过`/`失败`/`未执行`/`不可验证`）。历史记录保留日期，不改写成当前承诺。
 
 ### 3.10 任务与计划
 
-Kite 活动过程产物使用 `.plans/<task-id>.md`（计划）与可选 `.specs/tasks/<task-id>.md`（任务规格）；同一任务的 Task Spec 与 Plan 复用同一 `task-id`（小写短横线主题词），元数据统一使用引用块 `> 状态:`。已完成或废弃的 Plan 归档在 `.plans/archive/<task-id>.md`。
+Kite 过程产物使用 `.plans/<task-id>.md`（Plan）与 `.specs/tasks/<task-id>.md`（Task Spec）；同一任务的 Task Spec 与 Plan 复用同一 `task-id`（小写短横线主题词），元数据统一使用引用块 `> 状态:`。`.plans/*.md` 与 `.specs/tasks/*.md` 顶层活动文件均被根 `.gitignore` 忽略（只保留本地）；完成或废弃后将状态改为 `done`/`dropped` 并分别移入 `.plans/archive/<task-id>.md` 与 `.specs/tasks/archive/<task-id>.md`（两者通过 `.gitignore` 白名单规则纳入 git，是仓库中唯一受版本管理的计划/任务规格快照）。
 
 - **Task Spec**：目标、来源、状态、范围（3–6 项，每项含根因与可客观判定的验收）、非目标（3–5 项，记录原因）、Domain Spec 同步说明（无 Domain Spec 时说明约束落点）、验证。
 - **Plan**：状态、实施顺序、证据映射（每条验收 → 证据类型与通过判据）、风险与回滚 / 幂等语义；多写入者时增加吞吐检查点（阻塞步骤、可并行工作、共享可变状态）。
 - 状态使用 §0.3 约定的枚举（`planned` / `in_progress` / `done` / `dropped`），必须与产物一致。
 - 任务文档不得成为长期约束的唯一副本；稳定结论回写 `README.md`、`DESIGN.md` 或 `website/src/content/docs/` 对应页面。
-- **归档生命周期**：`.plans/` 顶层只允许 `planned` 或 `in_progress` 状态；当 Plan 标为 `done`/`dropped` 且稳定结论已回写后，用 `git mv` 移入 `.plans/archive/`（或先在任务收口步完成归档再结束任务）。移入归档时必须同步更新头部最终状态（若涉及 PR/提交结果，写明实际合并 PR 与提交号，不把中间阶段的“未提交/未推送”留在最终摘要里）以及全仓指向旧 `.plans/<file>` 路径的 Markdown 链接和反引号路径引用；历史带日期的 diff/验证输出正文保留原样。以上由 `checkRepoLayout` 门禁强制。
+- **归档生命周期**：`.plans/` 顶层只允许 `planned` 或 `in_progress` 状态；当 Plan 标为 `done`/`dropped` 且稳定结论已回写后，移入 `.plans/archive/`（未跟踪文件用普通 `mv` 即可进入候选跟踪集，已跟踪文件用 `git mv`）。归档 Task Spec 同理移入 `.specs/tasks/archive/` 并保留 `> task-id:` 与 `done`/`dropped` 状态。移入归档时必须同步更新头部最终状态（若涉及 PR/提交结果，写明实际合并 PR 与提交号，不把中间阶段的“未提交/未推送”留在最终摘要里）以及全仓指向旧 `.plans/<file>` 路径的 Markdown 链接和反引号路径引用；历史带日期的 diff/验证输出正文保留原样。`.plans/` 全量顶层/归档状态与 `.specs/tasks/` 候选跟踪文件、归档状态均由 `checkRepoLayout` 强制；`.specs/tasks/*.md` 中被 `.gitignore` 忽略的本地草稿不检查，以保证本地与 CI 一致。
 
 ## 4. 新增与迁移文档
 
@@ -377,10 +382,10 @@ Kite 活动过程产物使用 `.plans/<task-id>.md`（计划）与可选 `.specs
 | 层级 | 检查内容 | Kite 实现位置 | 是否随 `doc:check` 执行 |
 |------|----------|----------------|-------------------------|
 | G0 人工清单 | §9 评审清单、示例代码逻辑审查、浏览器目视检查 | 评审流程 | 人工 |
-| G1 源级结构检查 | sidebar ↔ 内容页双向覆盖（豁免 `index`/`404`/草稿）、`docs.mdx` 指南卡片覆盖、`components.mdx` 组件卡片双向覆盖、frontmatter `title`/`description`、正文无重复 `#`、组件页 `## API` 与 GitHub 源码链接存在、GitHub `blob/tree` 路径在本地存在、本地 Markdown 相对链接目标存在 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（构建前运行，快速失败） |
-| G1 目录与计划布局检查（`checkRepoLayout`） | `AGENTS.md` `## 关键目录` 表路径存在与顶层非隐藏目录覆盖、`README.md` `## 目录` 树路径存在；`.plans/` 顶层只含 `planned`/`in_progress` 且具 `> 状态:`，`.plans/archive/` 只含 `done`/`dropped` | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs` 正反例） | 是（随 `runDocChecks` 执行） |
+| G1 源级结构检查 | sidebar ↔ 内容页双向覆盖（豁免 `index`/`404`/草稿）、`docs.mdx` 指南卡片覆盖、`components.mdx` 组件卡片双向覆盖、frontmatter `title`/`description`、正文无重复 `#`、组件页（含可选包概览与生成条目页）`## 示例`/`## API`/`## 相关组件` 与 GitHub 源码链接存在、GitHub `blob/tree` 路径在本地存在、本地 Markdown 相对链接目标存在；可选清单校验包概览/条目页/卡片/sidebar/构造器源码/链接一致且 `components.mdx` 可选分组汇总说明与 `pkg.stable` 一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（构建前运行，快速失败） |
+| G1 目录与计划布局检查（`checkRepoLayout`） | `AGENTS.md` `## 关键目录` 表路径在 git 候选跟踪集存在并覆盖其中全部顶层目录（含受跟踪的隐藏顶层目录）、`README.md` `## 目录` 树路径（含嵌套）存在；`.plans/` 顶层只含 `planned`/`in_progress` 且具 `> 状态:`，`.plans/archive/` 只含 `done`/`dropped`；`.specs/tasks/` 候选跟踪活动文件具合法状态且未归档，`.specs/tasks/archive/` 候选跟踪文件只含 `done`/`dropped` | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs` 正反例） | 是（随 `runDocChecks` 执行） |
 | G1 产物链接检查 | 构建产物全部 `.html` 的非外部 `href`/`src` 目标文件存在（含目录 `index.html`、相对路径、URL 解码），以及 `#fragment` 对应 HTML `id` 存在（含同页 `#x` 与跨页 `/x/#y`） | `website/scripts/check-links.mjs`（自测 `check-links.test.mjs`） | 是（`astro build` 后运行） |
-| G2 事实对账（Kite 范围） | `api.mdx` 与组件页中行内 `` `func ...` `` 函数/方法签名（含 `·` 串联的同接收者方法简写）与 `` `type X struct { ... }` `` 字段，对照 `CGO_ENABLED=0 go doc -all`（包 `kite` 与 `ui`）逐字规范化比对 | `website/scripts/check-docs.mjs` | 是（缺 `go` 工具链或 `go doc` 失败即非零退出） |
+| G2 事实对账（Kite 范围） | `api.mdx` 与组件页中行内 `` `func ...` `` 函数/方法签名（含 `·` 串联的同接收者方法简写）与 `` `type X struct { ... }` `` 字段，对照 `CGO_ENABLED=0 go doc -all`（`GO_PACKAGES` 全部公开包：根、`ui`、`update` 与 12 个 `ui/<domain>`）逐字规范化比对 | `website/scripts/check-docs.mjs` | 是（缺 `go` 工具链或 `go doc` 失败即非零退出） |
 | G5 公开符号反向覆盖与 `Experimental:` 分区 | AST（`apidump`）与 `go doc` 导出的函数/方法（精确到接收者）/类型/导出字段必须在 `api.mdx` 或组件页出现；`Experimental:` 符号单列在 `api.mdx` 实验区，allowlist 必须显式非空理由 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是 |
 | G8 公开 API 冻结基线 | 非 `Experimental:` 导出函数/方法/类型/struct 字段的规范化快照对照 `website/scripts/api-freeze.json`：删除、接收者或签名/字段变更、未记录的新增符号都判失败；有意 minor 增量用 `--update-api-freeze` 显式更新基线 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（复用 G5 同一 `apidump` 清单） |
 | CLI 参数对账 | `kite __flags-json` 导出的参数名与默认值与 `packaging.md` 参数表逐项一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（需本机 Go 构建/运行 `cmd/kite`） |

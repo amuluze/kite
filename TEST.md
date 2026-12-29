@@ -26,9 +26,9 @@ Kite 按证据成本从低到高分为以下层级。原则：先用最低成本
 | 层级 | 目标 | Kite 典型形态 |
 |------|------|---------------|
 | 静态检查 | 编译、类型、vet、格式、无 cgo | `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`gofmt -l`、`astro check` |
-| Go 单元测试 | 响应式、布局、样式、组件状态、边界与失败语义、打包逻辑 | `ui/*_test.go`、根包 `*_test.go`、`cmd/kite/*_test.go`、`internal/macos/*_test.go` |
+| Go 单元测试 | 响应式、布局、样式、组件状态、边界与失败语义、打包逻辑、自动更新与可选组件包 | `ui/*_test.go`、`ui/<domain>/*_test.go`（可选组件包）、`update/*_test.go`、根包 `*_test.go`、`cmd/kite/*_test.go`、`internal/macos/*_test.go` |
 | 无窗口 UI 行为测试 | 真实布局、场景绘制、命中、焦点、键盘、指针、拖拽、IME 与剪贴板 | `ui.NewTester` 驱动 `ClickText`/`Press`/`Drag`/`Type` 后断言 `Texts()`、`Scene()`、`Bounds()`、信号值 |
-| 契约 / 门禁测试 | 文档结构、站内链接与锚点、公开 API 签名与 struct 字段对账 | `website/scripts/*.test.mjs` 隔离自测 + `check-docs.mjs` / `check-links.mjs` 对真实仓库执行 |
+| 契约 / 门禁测试 | 文档结构与组件章节契约、目录/计划/Task Spec 布局、可选组件清单、站内链接与锚点、公开 API 签名/字段与 G8 冻结、CLI 参数与代码块编译 | `website/scripts/*.test.mjs` 隔离自测 + `check-docs.mjs` / `check-code-blocks.mjs` / `check-links.mjs` / `check-sitemap.mjs` 对真实仓库执行 |
 | 原生主线程与后端测试 | AppKit 回调、purego 桥接、CoreText 度量/绘制、菜单校验、无障碍桥接、窗口生命周期 | `internal/macos` 与根包 darwin 测试（部分使用子进程主 OS 线程冒烟，如 `TestMain` 模式） |
 | 文档站构建与浏览器检查 | Starlight 构建、类型、Pagefind 索引、站内路由、亮暗主题与响应式布局 | `cd website && npm run doc:check` + 真实浏览器打开预览 |
 | 实机人工冒烟 | 真实输入法候选窗、VoiceOver/辅助功能权限、文件拖入、打包后 `.app` 签名运行 | `CGO_ENABLED=0 go run ./examples/...` 或构建产物在 macOS 上实机操作并记录环境与结果 |
@@ -44,7 +44,7 @@ Kite 全仓统一使用以下命令（不引入 Vitest、数据库迁移或服�
 | 竞态验证 | `CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`（与 CI `go` job 竞态步骤一致） | 仓库根目录 |
 | Go 构建 | `CGO_ENABLED=0 go build ./...` | 仓库根目录 |
 | 无 cgo 产物确认 | `CGO_ENABLED=0 go build -o /tmp/kite-counter ./examples/counter && go version -m /tmp/kite-counter \| grep CGO_ENABLED` | 仓库根目录 |
-| 文档门禁（含文档契约测试） | `npm run doc:check`（等价于 `npm run check` + 构建 + 自测 + 源级与产物链接扫描） | `website/` |
+| 文档门禁（含文档契约测试） | `npm run doc:check`（顺序：门禁自测 `scripts/*.test.mjs` → `check-docs.mjs` → `check-code-blocks.mjs` → `astro check`（即 `npm run check`）→ `astro build` → `check-links.mjs` → `check-sitemap.mjs`；快速源级回路用 `npm run check:docs`） | `website/` |
 | 文档站类型检查 / 构建 | `npm run check` / `npm run build`（TypeScript 6 + Node >= 22.12） | `website/` |
 | 打包 CLI 测试 | `CGO_ENABLED=0 go test ./cmd/kite` | 仓库根目录 |
 
@@ -77,7 +77,7 @@ CI 通过标准以 `CGO_ENABLED=0` 构建与测试退出码为准；`purego/inte
 
 Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-intel`；非阻断 `go-arm64` 用 `macos-latest`（arm64）；必需 `docs` 用 `ubuntu-latest`）。必需门禁保留 Intel macOS runner 的原因：2026-12-23 两个独立 workflow 的 `macos-latest`（arm64）job 均在 15m1s 后以 GitHub 注释 `The job was not acquired by Runner of type hosted even after multiple attempts` 被取消（0 步骤执行），为避免 arm64 池排队阻塞合并与打 tag，必需门禁在 Intel 池原生执行 x86_64 AppKit/purego 测试并交叉编译 `darwin/arm64`；同时提供**非阻断**原生 arm64 job（`continue-on-error: true`、`timeout-minutes: 20`），既能在 arm64 runner 可用时给出真实 Apple Silicon 运行与竞态信号，又保证 arm64 容量波动绝不阻塞分支保护：
 
-- `go` job（必需）：checkout、`setup-go`（`go-version: '1.25'` + `check-latest: true` 解析最新 Go 1.25.x 补丁版；`go.mod` 保持 `go 1.25.0` 最低版本声明不抬高下游门槛）后执行 gofmt 检查、无 `import "C"` 扫描、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
+- `go` job（必需）：checkout、`setup-go`（`go-version: '1.25'` + `check-latest: true` 解析最新 Go 1.25.x 补丁版；`go.mod` 保持 `go 1.25.0` 最低版本声明不抬高下游门槛）后执行 gofmt 检查、无 `import "C"` 扫描、`TestNoCgoImportsAST`（AST 级 `import "C"` 检查）、`CGO_ENABLED=0 go build ./...`（含 darwin/x86_64 原生构建）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...`、`CGO_ENABLED=0 go test ./...`、`CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`，以及 `GOOS=linux/GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./...` 桩交叉编译。
 - `go-arm64` job（非阻断）：`macos-latest`、`continue-on-error: true`、`timeout-minutes: 20`；`uname -s`/`uname -m` 校验 Darwin/arm64 后执行 `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go test ./... -count=1` 与 `CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`（不纳入分支保护必需检查）。
 - `docs` job：checkout、`setup-go`（供 `go doc` 对账使用）、`setup-node`（Node 22）、`setup-bun`（1.4.2）后，在 `website/` 执行 `bun install --frozen-lockfile`（锁定 `bun.lock`，与 Dockerfile 一致）与 `bun run doc:check`。
 - `main` 分支保护要求通过 PR 且 `go`、`docs` 两个必需 status check 成功（strict 要求分支最新；0 审批人数；`enforce_admins=false` 保留管理员紧急绕过）；远端检查未成功不得合并后打正式 tag。

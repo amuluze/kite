@@ -2,7 +2,7 @@
 // Source-level documentation gates for Kite:
 //  - sidebar <-> content file bidirectional coverage (no missing or orphan pages)
 //  - overview/catalog coverage (docs.mdx guides, components.mdx component pages)
-//  - page contracts (frontmatter title/description, single H1, component API + source link)
+//  - page contracts (frontmatter title/description, single H1, component 示例/API/相关组件 + source link)
 //  - GitHub blob/tree links and local Markdown links resolving to real repo files
 //  - Go API fact reconciliation: inline `func ...` and `type X struct {...}` spans match `go doc`
 //  - G8 public API freeze baseline: non-Experimental exported symbols/signatures must match website/scripts/api-freeze.json
@@ -171,6 +171,25 @@ function checkLocalMarkdownLinks(filePath, text, repoRoot, errors, stats) {
   }
 }
 
+// optionalCatalogSummary is the single source for the generated catalog intro so
+// stable/experimental wording cannot drift from optional-components.json.
+export function optionalCatalogSummary(packages) {
+  const fmt = (list) => list.map((p) => `\`ui/${p.name}\``).join('、');
+  const stable = packages.filter((p) => p.stable);
+  const unstable = packages.filter((p) => !p.stable);
+  let statusText = '';
+  if (stable.length > 0 && unstable.length === 0) {
+    statusText = `本清单全部可选组件包（${fmt(stable)}）均已纳入 G8 稳定面，无 \`Experimental:\` 导出符号`;
+  } else if (stable.length === 0 && unstable.length > 0) {
+    statusText = `本清单可选组件包（${fmt(unstable)}）的导出符号在稳定化前均标 \`Experimental:\``;
+  } else if (stable.length > 0 && unstable.length > 0) {
+    statusText = `${fmt(stable)} 已纳入 G8 稳定面，${fmt(unstable)} 的导出符号在稳定化前标 \`Experimental:\``;
+  } else {
+    statusText = '当前可选组件包清单为空';
+  }
+  return `以下组件位于按需引入的 \`ui/<domain>\` 子包，只 import 核心 \`ui\` 的应用不会链接它们；${statusText}。每个组件有独立页面，包概览页汇总该域的组件入口、主题语义 token 约定与可编译示例。`;
+}
+
 export function checkOptionalComponentManifest({ repoRoot, websiteDir }) {
   const errors = [];
   const stats = { optionalPackages: 0, optionalComponents: 0 };
@@ -201,8 +220,10 @@ export function checkOptionalComponentManifest({ repoRoot, websiteDir }) {
   }
   const catalogPath = path.join(contentDir, 'components.mdx');
   const cardSlugs = new Set();
+  let catalogText = '';
   if (fs.existsSync(catalogPath)) {
-    for (const m of fs.readFileSync(catalogPath, 'utf8').matchAll(/href="\/components\/([^/"]+)\/"/g)) {
+    catalogText = fs.readFileSync(catalogPath, 'utf8');
+    for (const m of catalogText.matchAll(/href="\/components\/([^/"]+)\/"/g)) {
       cardSlugs.add(`components/${m[1]}`);
     }
   }
@@ -289,6 +310,17 @@ export function checkOptionalComponentManifest({ repoRoot, websiteDir }) {
           errors.push(`optional-components.json: 组件页 ${slug} API 未覆盖构造器 ${name}`);
         }
       }
+    }
+  }
+  const catalogHeading = '## 可选组件包 · Optional Packages';
+  const catalogStart = catalogText.indexOf(catalogHeading);
+  if (catalogStart < 0) {
+    errors.push(`components.mdx 缺少 "${catalogHeading}" 分组标题`);
+  } else {
+    const endIdx = catalogText.indexOf('查看跨组件的节点方法', catalogStart);
+    const sectionText = catalogText.slice(catalogStart, endIdx > catalogStart ? endIdx : undefined);
+    if (!sectionText.includes(optionalCatalogSummary(manifest.packages))) {
+      errors.push('components.mdx 可选组件包汇总说明与 optional-components.json 的 stable 状态不一致（请运行 node scripts/generate-optional-component-pages.mjs）');
     }
   }
   return { errors, stats };
@@ -393,6 +425,12 @@ export function checkStructure({ repoRoot, websiteDir }) {
     if (!/^##\s+API\s*$/m.test(body)) {
       errors.push(`src/content/docs/${path.relative(contentDir, file)}: 组件页缺少 "## API" 小节`);
     }
+    if (!/^##\s+示例\s*$/m.test(body)) {
+      errors.push(`src/content/docs/${path.relative(contentDir, file)}: 组件页缺少 "## 示例" 小节`);
+    }
+    if (!/^##\s+相关组件\s*$/m.test(body)) {
+      errors.push(`src/content/docs/${path.relative(contentDir, file)}: 组件页缺少 "## 相关组件" 小节`);
+    }
     if (!/https:\/\/github\.com\/amuluze\/kite\/blob\/[^/]+\//.test(text)) {
       errors.push(`src/content/docs/${path.relative(contentDir, file)}: 组件页缺少页面 API 源码 GitHub 链接`);
     }
@@ -455,7 +493,7 @@ function loadCandidatePaths(repoRoot) {
 
 export function checkRepoLayout({ repoRoot }) {
   const errors = [];
-  const stats = { layoutDirs: 0, readmeTreePaths: 0, activePlans: 0, archivedPlans: 0 };
+  const stats = { layoutDirs: 0, readmeTreePaths: 0, activePlans: 0, archivedPlans: 0, activeTaskSpecs: 0, archivedTaskSpecs: 0 };
   const cand = loadCandidatePaths(repoRoot);
   const isTrackedDir = (cleanWithSlash) => {
     if (cand) return cand.dirs.has(cleanWithSlash);
@@ -495,7 +533,9 @@ export function checkRepoLayout({ repoRoot }) {
         if (cand) {
           for (const d of cand.dirs) topNames.add(d.split('/')[0]);
           for (const top of topNames) {
-            if (top.startsWith('.') || top === 'node_modules') continue;
+            // cand only contains git-tracked/non-ignored dirs, so hidden tracked
+            // roots such as .specs/ and .github/ must also be documented.
+            if (top === 'node_modules') continue;
             if (!coveredTopDirs.has(top)) {
               errors.push(`AGENTS.md 关键目录表未覆盖顶层目录 ${top}/（新增或移动目录必须同步目录地图）`);
             }
@@ -575,6 +615,40 @@ export function checkRepoLayout({ repoRoot }) {
           errors.push(`.plans/archive/${entry.name}: 归档 Plan 的 "> 状态:" 必须为 done 或 dropped（当前为 ${status || '缺失'}）`);
         } else {
           stats.archivedPlans++;
+        }
+      }
+    }
+  }
+
+  // .specs/tasks/*.md is git-ignored for local active drafts; only candidate
+  // tracked files (and non-git fixture files) are checked so local ignored drafts
+  // never change CI outcomes. Archived Task Specs are tracked and must be closed.
+  const specsTasksDir = path.join(repoRoot, '.specs', 'tasks');
+  if (fs.existsSync(specsTasksDir) && fs.statSync(specsTasksDir).isDirectory()) {
+    for (const entry of fs.readdirSync(specsTasksDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+      const rel = `.specs/tasks/${entry.name}`;
+      if (cand && !cand.files.has(rel)) continue;
+      const status = statusOf(fs.readFileSync(path.join(specsTasksDir, entry.name), 'utf8'));
+      if (!status) {
+        errors.push(`${rel}: 缺少有效的 "> 状态: planned|in_progress|done|dropped" 元数据`);
+      } else if (status === 'done' || status === 'dropped') {
+        errors.push(`${rel}: 状态为 ${status} 的已完成/废弃 Task Spec 应移入 .specs/tasks/archive/`);
+      } else {
+        stats.activeTaskSpecs++;
+      }
+    }
+    const tasksArchiveDir = path.join(specsTasksDir, 'archive');
+    if (fs.existsSync(tasksArchiveDir) && fs.statSync(tasksArchiveDir).isDirectory()) {
+      for (const entry of fs.readdirSync(tasksArchiveDir, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+        const rel = `.specs/tasks/archive/${entry.name}`;
+        if (cand && !cand.files.has(rel)) continue;
+        const status = statusOf(fs.readFileSync(path.join(tasksArchiveDir, entry.name), 'utf8'));
+        if (status !== 'done' && status !== 'dropped') {
+          errors.push(`${rel}: 归档 Task Spec 的 "> 状态:" 必须为 done 或 dropped（当前为 ${status || '缺失'}）`);
+        } else {
+          stats.archivedTaskSpecs++;
         }
       }
     }
@@ -1280,7 +1354,7 @@ if (invoked) {
           `反向覆盖 ${stats.checkedSymbols} 个导出符号（缺失 ${stats.missingSymbols}、豁免 ${stats.allowlistedSymbols}）、` +
           `API 冻结基线 ${stats.frozenSymbols} 个符号、` +
           `${stats.githubLinks} 个 GitHub 源码链接、${stats.localLinks} 个本地链接、` +
-          `目录地图 ${stats.layoutDirs} 项/目录树 ${stats.readmeTreePaths} 项（活动计划 ${stats.activePlans}、归档计划 ${stats.archivedPlans}）`,
+          `目录地图 ${stats.layoutDirs} 项/目录树 ${stats.readmeTreePaths} 项（活动计划 ${stats.activePlans}、归档计划 ${stats.archivedPlans}；任务规格 活动 ${stats.activeTaskSpecs}/归档 ${stats.archivedTaskSpecs}）`,
       );
     }
   }

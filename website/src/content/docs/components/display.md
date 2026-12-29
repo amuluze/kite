@@ -7,6 +7,27 @@ description: "Kite 可选展示组件包 ui/display：Label、Card、Badge、Tag
 
 源码：[ui/display/doc.go](https://github.com/amuluze/kite/blob/main/ui/display/doc.go)
 
+## 示例
+
+```go
+import (
+	"github.com/amuluze/kite/ui"
+	"github.com/amuluze/kite/ui/display"
+)
+
+ui.Row().Align(ui.AlignCenter).Gap(8).Children(func() {
+	display.Badge("Stable")
+	display.Tag("opt-in")
+	display.Kbd("⌘", "K")
+	display.LabeledDivider("display")
+})
+```
+
+## 使用边界
+
+- 本包提供展示与排版组合件，不新增第二套配色；状态色与表面色均解析 `ui.Theme*` token。
+- 单组件明细页由清单生成，侧重导入与构造器签名；需要同时组合多个组件时参考上方代码与 [gallery 可选组件页](https://github.com/amuluze/kite/blob/main/examples/gallery/optional.go)。
+
 ## API
 
 | 组件 | 构造器/类型 | 说明 |
@@ -26,3 +47,8 @@ description: "Kite 可选展示组件包 ui/display：Label、Card、Badge、Tag
 | Descriptions | `Descriptions`、`DescriptionItem`、`DescriptionsOptions` | 键值描述列表 |
 | Statistic | `Statistic`、`StatisticOptions`、`TrendDirection` | 指标数值与趋势 |
 | IconHover | `IconHover`、`IconHoverOptions` | 悬停显示内容的图标 |
+
+## 相关组件
+
+- [Label](/components/label/) · [Card](/components/card/) · [Badge](/components/badge/) · [Tag](/components/tag/) · [Typography](/components/typography/)
+- 核心文本基础：[Text](/components/text/) · [RichText](/components/rich-text/)

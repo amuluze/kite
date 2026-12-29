@@ -7,6 +7,22 @@ description: "Kite 可选反馈组件包 ui/feedback：Alert、Empty、Result、
 
 源码：[ui/feedback/doc.go](https://github.com/amuluze/kite/blob/main/ui/feedback/doc.go)
 
+## 示例
+
+```go
+import "github.com/amuluze/kite/ui/feedback"
+
+feedback.Alert(feedback.AlertOptions{
+	Title:       "构建完成",
+	Description: "Alert、Result 与 ProgressRing 等反馈组件可按需引入。",
+})
+```
+
+## 使用边界
+
+- `Skeleton` 是静态占位块（不运行无限动画），`Spinner` 为确定性静态/受控加载指示器，不擅自启动后台帧循环。
+- `Empty` 在未提供操作时不会渲染占位假按钮；`Indicator` 叠加状态点/计数徽标时不吞掉底层点击。
+
 ## API
 
 | 组件 | 构造器/类型 | 说明 |
@@ -18,3 +34,8 @@ description: "Kite 可选反馈组件包 ui/feedback：Alert、Empty、Result、
 | Spinner | `Spinner`、`SpinnerOptions` | 确定性静态/受控加载指示器 |
 | ProgressRing | `ProgressRing`、`ProgressRingOptions` | 绑定数值源的环形进度，边界夹取 |
 | Indicator | `Indicator`、`IndicatorOptions` | 叠加状态点/计数徽标，不吞掉底层点击 |
+
+## 相关组件
+
+- [Alert](/components/alert/) · [Empty](/components/empty/) · [Result](/components/result/) · [ProgressRing](/components/progress-ring/) · [Indicator](/components/indicator/)
+- 核心提示与进度：[Progress](/components/progress/) · [Toast](/components/toast/)

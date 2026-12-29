@@ -7,6 +7,26 @@ description: "Kite 可选导航组件包 ui/navigation：Accordion、Collapsible
 
 源码：[ui/navigation/doc.go](https://github.com/amuluze/kite/blob/main/ui/navigation/doc.go)
 
+## 示例
+
+```go
+import (
+	"github.com/amuluze/kite/ui"
+	"github.com/amuluze/kite/ui/navigation"
+)
+
+navigation.Collapsible(navigation.CollapsibleOptions{
+	Title: "可选折叠区", DefaultOpen: true,
+}, func() {
+	ui.Text("内容由核心 Show 挂载并在折叠时释放。").FontSize(12)
+})
+```
+
+## 使用边界
+
+- 窗口内 `Menubar` 是绘制在应用窗口中的组件菜单栏；macOS 屏幕顶部原生应用菜单栏仍使用 `App.SetMenu` / `DefaultMainMenu`。
+- `Collapsible`/`Accordion` 折叠关闭时释放内容绑定；`TreeNavigation` 基于核心 `Tree` 构建层级导航。
+
 ## API
 
 | 组件 | 构造器/类型 | 说明 |
@@ -24,3 +44,8 @@ description: "Kite 可选导航组件包 ui/navigation：Accordion、Collapsible
 | EditableTabs | `EditableTabs`、`EditableTabsOptions` | 可选中/重命名/关闭/新增标签 |
 | Dock | `Dock`、`DockItem`、`DockOptions` | 水平图标停靠栏 |
 | TreeNavigation | `TreeNavigation`、`TreeNavigationNode`、`TreeNavigationOptions` | 层级导航树（基于核心 Tree） |
+
+## 相关组件
+
+- [Collapsible](/components/collapsible/) · [Breadcrumb](/components/breadcrumb/) · [Pagination](/components/pagination/) · [Menubar](/components/menubar/) · [TreeNavigation](/components/tree-navigation/)
+- 核心导航基础：[Tabs](/components/tabs/) · [Tree](/components/tree/)

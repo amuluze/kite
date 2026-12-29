@@ -18,9 +18,11 @@ import {
   checkStructure,
   collectGoDeclarations,
   extractSidebarSlugs,
+  optionalCatalogSummary,
   parseCLIFlagSpecs,
   runDocChecks,
 } from './check-docs.mjs';
+import { buildCatalogBlock, buildComponentPage } from './generate-optional-component-pages.mjs';
 
 const GO_DOC_UI = `package ui // import "github.com/amuluze/kite/ui"
 
@@ -133,7 +135,7 @@ function makeFixture(overrides = {}) {
     'website/src/content/docs/components/button.md':
       '---\ntitle: Button\ndescription: 按钮\n---\n\n' +
       '[源码](https://github.com/amuluze/kite/blob/main/ui/widgets.go)\n\n## 示例\n\n正文。\n\n## API\n\n' +
-      '| Button | `func Button[V StringValue](label V) *Node` |\n',
+      '| Button | `func Button[V StringValue](label V) *Node` |\n\n## 相关组件\n\n- 无\n',
     'website/src/assets/pic.png': '',
     'ui/widgets.go': 'package ui\n',
     'website/scripts/api-freeze.json': `${JSON.stringify(buildAPIFreezeSnapshot(FIXTURE_INVENTORY), null, 2)}\n`,
@@ -452,7 +454,24 @@ test('rejects broken page contracts, bad GitHub source links and missing local l
     assert.ok(errors.some((e) => e.includes('not-there.go')));
     assert.ok(errors.some((e) => e.includes('missing.md')));
     assert.ok(errors.some((e) => e.includes('缺少 "## API" 小节')));
+    assert.ok(errors.some((e) => e.includes('缺少 "## 相关组件" 小节')));
     assert.ok(errors.some((e) => e.includes('缺少页面 API 源码 GitHub 链接')));
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('component page contract rejects missing 示例 and 相关组件 sections separately', () => {
+  const fx = makeFixture({
+    files: {
+      'website/src/content/docs/components/button.md':
+        '---\ntitle: Button\ndescription: 按钮\n---\n\n[源码](https://github.com/amuluze/kite/blob/main/ui/widgets.go)\n\n## API\n\n| Button | `func Button[V StringValue](label V) *Node` |\n',
+    },
+  });
+  try {
+    const { errors } = checkStructure({ repoRoot: fx.root, websiteDir: fx.website });
+    assert.ok(errors.some((e) => e.includes('缺少 "## 示例" 小节')));
+    assert.ok(errors.some((e) => e.includes('缺少 "## 相关组件" 小节')));
   } finally {
     fx.cleanup();
   }
@@ -530,6 +549,9 @@ test('repo layout gate rejects missing dirs, unlisted top-level dirs, stale READ
       '.plans/open.md': '> 状态: in_progress\n',
       '.plans/archive/open-archive.md': '> 状态: planned\n',
       '.plans/archive/bad-status.md': '> 状态: doing\n',
+      '.specs/tasks/finished-task.md': '> 状态: done\n',
+      '.specs/tasks/no-status-task.md': '# 无状态任务\n',
+      '.specs/tasks/archive/open-task.md': '> 状态: in_progress\n',
     };
     for (const [rel, body] of Object.entries(files)) {
       const full = path.join(root, rel);
@@ -548,6 +570,52 @@ test('repo layout gate rejects missing dirs, unlisted top-level dirs, stale READ
     assert.ok(!errors.some((e) => e.includes('.plans/open.md')));
     assert.ok(errors.some((e) => e.includes('.plans/archive/open-archive.md') && e.includes('必须为 done 或 dropped')));
     assert.ok(errors.some((e) => e.includes('.plans/archive/bad-status.md') && e.includes('必须为 done 或 dropped')));
+    assert.ok(errors.some((e) => e.includes('.specs/tasks/finished-task.md') && e.includes('应移入 .specs/tasks/archive/')));
+    assert.ok(errors.some((e) => e.includes('.specs/tasks/no-status-task.md') && e.includes('缺少有效')));
+    assert.ok(errors.some((e) => e.includes('.specs/tasks/archive/open-task.md') && e.includes('必须为 done 或 dropped')));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('repo layout gate checks archived Task Specs and hidden git-tracked top-level dirs with local==CI gitignore parity', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-layout-specs-git-'));
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    fs.writeFileSync(
+      path.join(root, '.gitignore'),
+      '.specs/tasks/*\n!/.specs/tasks/archive/\n!/.specs/tasks/archive/**\n',
+    );
+    fs.mkdirSync(path.join(root, '.specs', 'tasks', 'archive'), { recursive: true });
+    fs.mkdirSync(path.join(root, '.hiddenpkg'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'ui'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.specs', 'tasks', 'local-draft.md'), '# 本地活动草稿\n\n> 状态: in_progress\n');
+    fs.writeFileSync(path.join(root, '.specs', 'tasks', 'archive', 'done-task.md'), '> 状态: done\n');
+    fs.writeFileSync(path.join(root, '.hiddenpkg', 'doc.md'), '# hidden tracked\n');
+    fs.writeFileSync(path.join(root, 'ui', 'ui.go'), 'package ui\n');
+    fs.writeFileSync(
+      path.join(root, 'AGENTS.md'),
+      '## 关键目录\n\n|目录|职责|\n|---|---|\n| `ui/` | UI |\n',
+    );
+    execFileSync('git', ['add', '.'], { cwd: root });
+
+    const bad = checkRepoLayout({ repoRoot: root });
+    assert.ok(bad.errors.some((e) => e.includes('未覆盖顶层目录 .hiddenpkg/')));
+    assert.ok(bad.errors.some((e) => e.includes('未覆盖顶层目录 .specs/')));
+    assert.ok(!bad.errors.some((e) => e.includes('local-draft.md')));
+
+    fs.writeFileSync(path.join(root, '.specs', 'tasks', 'archive', 'done-task.md'), '> 状态: planned\n');
+    const badTask = checkRepoLayout({ repoRoot: root });
+    assert.ok(badTask.errors.some((e) => e.includes('.specs/tasks/archive/done-task.md') && e.includes('必须为 done 或 dropped')));
+
+    fs.writeFileSync(path.join(root, '.specs', 'tasks', 'archive', 'done-task.md'), '> 状态: done\n');
+    fs.writeFileSync(
+      path.join(root, 'AGENTS.md'),
+      '## 关键目录\n\n|目录|职责|\n|---|---|\n| `ui/` | UI |\n| `.hiddenpkg/` | 隐藏受管目录 |\n| `.specs/` | 规格目录 |\n',
+    );
+    const ok = checkRepoLayout({ repoRoot: root });
+    assert.deepEqual(ok.errors, []);
+    assert.equal(ok.stats.archivedTaskSpecs, 1);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -587,28 +655,24 @@ test('repo layout gate excludes git-ignored local directories like clean CI chec
 function makeOptionalManifestFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kite-optional-manifest-'));
   const website = path.join(root, 'website');
+  const packages = [
+    {
+      name: 'display',
+      overview: 'display',
+      title: '展示',
+      description: '展示组件包',
+      stable: true,
+      components: [
+        { slug: 'label', constructors: ['Label'], source: 'ui/display/badge.go' },
+      ],
+    },
+  ];
   const files = {
-    'website/scripts/optional-components.json': JSON.stringify(
-      {
-        packages: [
-          {
-            name: 'display',
-            overview: 'display',
-            title: '展示',
-            description: '展示组件包',
-            components: [
-              { slug: 'label', constructors: ['Label'], source: 'ui/display/badge.go' },
-            ],
-          },
-        ],
-      },
-      null,
-      2,
-    ),
+    'website/scripts/optional-components.json': JSON.stringify({ packages }, null, 2),
     'website/astro.config.mjs':
       "export default { sidebar: ['components/display', 'components/label'] };\n",
     'website/src/content/docs/components.mdx':
-      '<LinkCard href="/components/display/" />\n<LinkCard href="/components/label/" />\n',
+      `## 可选组件包 · Optional Packages\n\n${optionalCatalogSummary(packages)}\n\n<LinkCard href="/components/display/" />\n<LinkCard href="/components/label/" />\n\n查看跨组件的节点方法\n`,
     'website/src/content/docs/components/display.md':
       '---\ntitle: 展示\ndescription: 展示\n---\n\n## API\n',
     'website/src/content/docs/components/label.md':
@@ -644,16 +708,56 @@ test('optional component manifest gate validates pages, sidebar, cards, API and 
       'package display\n\nfunc Other() {}\n',
     );
     fs.writeFileSync(path.join(fx.website, 'astro.config.mjs'), "export default { sidebar: ['components/display'] };\n");
-    fs.writeFileSync(path.join(fx.website, 'src/content/docs/components.mdx'), '<LinkCard href="/components/display/" />\n');
+    fs.writeFileSync(
+      path.join(fx.website, 'src/content/docs/components.mdx'),
+      `## 可选组件包 · Optional Packages\n\n以下组件已纳入 G8 稳定面，其余导出符号保持 \`Experimental:\`。\n\n<LinkCard href="/components/display/" />\n`,
+    );
     const broken = checkOptionalComponentManifest({ repoRoot: fx.root, websiteDir: fx.website });
     assert.ok(broken.errors.some((e) => e.includes('Label') && e.includes('未在 ui/display/badge.go 中导出')));
     assert.ok(broken.errors.some((e) => e.includes('缺少源码链接')));
     assert.ok(broken.errors.some((e) => e.includes('API 未覆盖构造器 Label')));
     assert.ok(broken.errors.some((e) => e.includes('组件页 components/label 未登记到 sidebar')));
     assert.ok(broken.errors.some((e) => e.includes('组件页 components/label 缺少 components.mdx 卡片')));
+    assert.ok(broken.errors.some((e) => e.includes('stable 状态不一致')));
   } finally {
     fx.cleanup();
   }
+});
+
+test('optional catalog summary and component page generator stay consistent across stable and experimental mixes', () => {
+  const allStable = [
+    { name: 'display', overview: 'display', title: '展示', description: '展示组件', stable: true, components: [] },
+    { name: 'code', overview: 'code', title: '代码', description: '代码组件', stable: true, components: [] },
+  ];
+  assert.match(optionalCatalogSummary(allStable), /均已纳入 G8 稳定面，无 `Experimental:` 导出符号/);
+  assert.doesNotMatch(optionalCatalogSummary(allStable), /其余导出符号保持/);
+
+  const mixed = [{ name: 'display', stable: true }, { name: 'code', stable: false }];
+  assert.match(optionalCatalogSummary(mixed), /`ui\/display` 已纳入 G8 稳定面，`ui\/code` 的导出符号在稳定化前标 `Experimental:`/);
+
+  const catalogBlock = buildCatalogBlock({ packages: allStable });
+  assert.ok(catalogBlock.includes(optionalCatalogSummary(allStable)));
+
+  const pkg = {
+    name: 'code',
+    overview: 'code',
+    title: '代码',
+    stable: true,
+    components: [
+      { slug: 'code-editor', constructors: ['CodeEditor'] },
+      { slug: 'code-diff', constructors: ['CodeDiff'] },
+    ],
+  };
+  const page = buildComponentPage(
+    pkg,
+    pkg.components[0],
+    { funcs: [{ name: 'CodeEditor', signature: 'func CodeEditor(v string) *ui.Node', doc: '构造编辑器。' }] },
+  );
+  assert.match(page, /^## 示例$/m);
+  assert.match(page, /^## API$/m);
+  assert.match(page, /^## 相关组件$/m);
+  assert.ok(page.includes('](/components/code-diff/)'));
+  assert.ok(!page.includes('](/components/code-editor/)'));
 });
 
 test('optional component manifest gate ignores absent manifest for minimal fixtures', () => {

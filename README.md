@@ -3,8 +3,7 @@
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽，不是纸鸢；标识是一只在飞行中的鸢。它吸收 MyGo 1.0 beta 原生 UI 的视图只运行一次与信号模型，以及 Viva 的组件链式外观与主题 token 思路：状态绑定到属性、无反射驱动视图、无运行时样式表解析；窗口与绘制直接走系统 API，产物是单个可执行文件。
 
 当前版本：`v1.4.0`（minor：`DateInput`、`.Monospace()`/`MonospaceMeasurer` 与 `update.UpdatePromptView`/`UpdatePrompt` 家族从 `Experimental:` 转正纳入 G8 稳定面，G8 非 Experimental 冻结基线由 866 纯增量增为 **901**（新增 35 个冻结项，0 删除/0 签名变更）；常规 UI 组件构造器与更新提示组件至此全部脱离 `Experimental:`；无破坏性导出签名变化；未验证/未执行非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。<br>
-当前 `main`（未打新 tag，`v1.4.0` 之后）：剩余辅助接口（`Tester` 诊断族、`WriteClipboardText`、`Canvas.CachedPath`、`update.EncodeManifestJSON`、`FormModalHandle.Engine`）已全部转正，`main` 的 G8 冻结基线由 901 纯增量增至 **916**（覆盖全部 916 个既有公开导出符号，该批合入后 `main` 一度无 `Experimental:` 导出符号；`v1.4.0` tag 本身 G8 仍为 901）。此后 `main` 新增实验性接口 `TableMulti` 与 `.CopyText`（选区行复制格式覆盖），G8 仍为 **916** 不变，二者单列在 `api.mdx` 实验区。随后第二批把既有 `.Selectable()` 只读拖选扩展支持到 `RichText`（跨 Span 选区复制、与链接点击/键盘共存，`Selectable` 本身签名不变仍属 G8），并新增实验性滚动接口 `.ScrollbarAutoHide`（叠加滚动条默认闲置约 800ms 自动隐藏）、`.ScrollToSmooth` / `.ScrollToXSmooth`（220ms 平滑滚动、Reduce Motion 立即到位、滚轮/拖拽中断）——G8 基线仍为 **916** 不变，新增导出符号单列在 `api.mdx` 实验区（未打新 tag）。此后 `.ScrollbarAutoHide` 从实验区转正（G8 916 → 917，恰 +1、0 删除 0 签名变更）；同期补齐键盘选中 reveal 与轨道悬停点亮自动隐藏滚动条。最后，剩余 4 个 `Experimental:` 符号（`TableMulti`、`CopyText`、`ScrollToSmooth`、`ScrollToXSmooth`）在 RepoLens 提交多选复制（`TableMulti` + `CopyText`）与 gallery 平滑滚动演示（`ScrollToSmooth`/`ScrollToXSmooth`）真实 dogfooding 后全部转正，`main` 的 G8 冻结基线由 **917 → 921**（恰 +4、0 删除 0 签名变更），**公开导出符号 100% 纳入 G8、当前 `main` 为 0 个 `Experimental:`**；另为 `List`/`Table`/`Tree` 补齐 `PageUp`/`PageDown` 键盘翻页（含 Shift 扩选）。此后又补齐键盘优先级 3 剩余项：新增 `Experimental:` 的 `.Typeahead(on ...bool)` 为 `List`/`Table`/`Tree` 提供 opt-in（默认关闭）700ms 前缀跳转并在 RepoLens 分支树 dogfooding，当时 G8 保持 **921** 不变、公开导出 **921 → 922**、实验区符号 **0 → 1**；随后 `(*Node).Typeahead` 在 RepoLens 分支树与 `gallery` `tools` 页 `Table`/`Tree` dogfooding 后**转正纳入 G8**（G8 **921 → 922**，恰 +1 项、0 删除 0 签名变更，`api-freeze.json` 显式更新），公开导出保持 **922**（= G8），`main` 再次 **0 个 `Experimental:`**（以上均未打新 tag，最新正式 tag 仍为 `v1.4.0`）。<br>
-当前 `main`（2026-12-29，未打新 tag）：新增 12 个按需引入的可选组件包 `ui/<domain>`（`display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code`，覆盖 90 个补齐组件）与核心 `Sheet`/`Drawer` 接口；12 个可选组件包与核心 `Sheet`/`Drawer` 均已转正纳入 G8 稳定面，`main` 当前 0 个 `Experimental:`。`apidump` 公开导出 **1766** 个符号，G8 冻结基线 **1766**（922 + 12 个稳定可选包 832 项 + Sheet/Drawer 12 项，0 删除 0 签名变更）。文档站新增 12 个可选组件包概览页、87 个独立组件页、Sheet/Drawer 组件页与「可选组件包」分组，由 `website/scripts/optional-components.json` 与生成脚本维护；`examples/gallery` 增加 `optional` 页，RepoLens 接入 `ui/display.Badge` dogfooding；完整 Go 门禁与 `website/` `npm run doc:check` 通过（证据见 `website/README.md` 验证记录）。
+当前 `main`（截至 2026-12-29，未打新 tag）：公开导出符号与 G8 冻结基线均为 **1766**（自 `v1.4.0` 的 901 纯增量演进，0 删除、0 既有签名变更），`Experimental:` 导出符号为 **0** 个（全部公开导出 100% 纳入 G8）。`v1.4.0` 之后的主要增量包括：剩余诊断/剪贴板/缓存等辅助接口转正，`TableMulti`/`CopyText`、`Typeahead` 与平滑滚动/滚动条自动隐藏经 dogfooding 后转正，`RichText` 跨 Span 只读拖选，原生 AX 元素池/通知/焦点与 `AXTab`/`AXList` 层级嵌套，以及 12 个按需引入且已纳入 G8 的可选组件包 `ui/<domain>`（`display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code`，覆盖差距分析中的 90 个补齐组件，文档提供包概览页与生成组件条目页）和核心 `Sheet`/`Drawer`。可选组件文档由 `website/scripts/optional-components.json` 与 `node scripts/generate-optional-component-pages.mjs` 维护；`examples/gallery` 提供 `optional` 演示页，RepoLens 接入 `ui/display.Badge` dogfooding。逐批 G8 演进与未验证边界见[稳定性承诺与迁移](website/src/content/docs/docs/stability.md)，带日期的实测证据见 `website/README.md` 验证记录。<br>
 当前已发布正式版：`v1.4.0`（source tag；`v1.3.0` 为上一 minor，`v1.1.1` 为上一 patch，`v1.0.0` 为首个 major 正式版，`v1.0.0-rc.1` 为预发布候选）。Copyright 2026 amuluze；许可证：[Apache License 2.0](LICENSE)。
 
 ```go
@@ -273,7 +272,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 - 绘制走 CoreGraphics/CoreText（系统合成器可加速），暂未实现 Metal 自定义管线或 GPU 特效。
 - `Text` 为单行文本，`Wrap` 支持按内容宽度自动换行，`RichText` 支持多个 Span 行内混排字号、字重与颜色/主题令牌并跨片段换行；三者支持 `MaxLines` 行数限制与 `…` 省略（Text 限 1 行），Text、Wrap 与 `RichText`（`main` 扩展，支持链接共存）支持 `.Selectable()` 只读拖选与 `Cmd/Ctrl+C`/`MenuActionCopy` 复制（RichText 另支持 `LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 链接点击（默认经 `NSWorkspace openURL:` 打开 URL，可用 `Engine.SetURLOpener` 覆盖）；含链接时支持 Tab 聚焦链接组并用方向键切换、Enter/Space 激活（含 URL 链接）；跨控件连续选区与行内图片暂不支持）。
 - IME 预编辑/提交、`replacementRange` 精确替换（UTF-16 组合文本坐标空间）、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑、组合文本上下文查询（`attributedSubstring` 与 `selectedRange` 同下标空间）、鼠标点选字符索引（`characterIndexForPoint`）已接入；无障碍已提供语义快照并桥接原生 AppKit 无障碍树（角色、标签、值、启用状态、屏幕坐标与 Press/Increment/Decrement 动作，密码控件值以掩码暴露；`main` 另补齐原生元素池化身份稳定与旧引用实时值原地同步、值/标签/布局/焦点变更通知、`"focus"` 动作与 `accessibilityFocused` 双向焦点及 `accessibilityHitTest:`，并补齐 `Tabs` 的 `AXTab` 逐项节点与 `AXList`/`AXTabGroup` 原生父子层级嵌套，经真实窗口 selector 级冒烟验证）；自动填充与真人开启 VoiceOver 的逐控件实机听读（需在辅助功能权限环境人工验证）仍未执行/未完整覆盖。
-- 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（`main` 默认闲置自动隐藏、滚轮/键盘选中 reveal/轨道悬停均点亮，可用已纳入 G8 的 `ScrollbarAutoHide` 关闭；`ScrollToSmooth`/`ScrollToXSmooth` 平滑程序化滚动亦已纳入 G8 并尊重 Reduce Motion；无自绘橡皮筋回弹或鼠标滚轮物理惯性，触控板原生 `momentumPhase` 惯性尾抑制已支持，见文档站输入指南）；受控过渡仅覆盖背景/前景/边框色与透明度（v0.7 `Transition`）；打包侧 `kite build`/`kite dmg`/`kite notarize` 与 `release.yml` 已实现 codesign 硬化参数、DMG、notarytool/stapler 调用与受保护发布流水线，本机现具备 1 个 `Developer ID Application` 身份，并已实测 universal2 硬签 app/DMG 的 `codesign --verify --deep --strict`、`lipo` 双架构与 `hdiutil verify` 通过（`TeamIdentifier=<redacted>`、hardened runtime + timestamp），但真实 Apple 公证、干净 Mac Gatekeeper 放行与正式签名更新链路在缺少 App Store Connect 公证凭据、`release` Environment secrets 与干净测试机的环境仍属于未验证（`不可验证`）；代码编辑器尚未实现。自动更新已由显式 opt-in 的独立包 `github.com/amuluze/kite/update` 提供（不进 `ui` 依赖闭包；Ed25519 签名 JSON appcast、HTTPS 强制、严格 SemVer 防降级、流式 size/SHA-256 核对、ZIP/DMG 提取、codesign `--deep --strict` 与 Team ID 比对及 stapler/spctl 票据校验、`__kite_updater_helper` 纯 Go 同卷 rename 切换与崩溃/非零退出自动回滚；helper 安装前校验 `0600` job 文件/`0700` 目录与结果路径边界，并在切换前按现有目标包身份复核新包 codesign、TeamID/ad-hoc 与 BundleID），另提供可选 `UpdaterModel`，不含 Sparkle XPC 守护，要求应用显式 import 并主动调用 `Check`/`Download`/`InstallAndRelaunch` + `App.Quit()`。自 `v1.0.0` 起正式 API 冻结（`v1.0.0-rc.1` 起候选冻结；`Experimental:` 符号与 `internal/` 除外）。
+- 滚动容器支持垂直与横向滚动及可拖拽叠加滚动条（`main` 默认闲置自动隐藏、滚轮/键盘选中 reveal/轨道悬停均点亮，可用已纳入 G8 的 `ScrollbarAutoHide` 关闭；`ScrollToSmooth`/`ScrollToXSmooth` 平滑程序化滚动亦已纳入 G8 并尊重 Reduce Motion；无自绘橡皮筋回弹或鼠标滚轮物理惯性，触控板原生 `momentumPhase` 惯性尾抑制已支持，见文档站输入指南）；受控过渡仅覆盖背景/前景/边框色与透明度（v0.7 `Transition`）；打包侧 `kite build`/`kite dmg`/`kite notarize` 与 `release.yml` 已实现 codesign 硬化参数、DMG、notarytool/stapler 调用与受保护发布流水线，曾于 2026-12-25 在本机使用 1 个 `Developer ID Application` 身份实测 universal2 硬签 app/DMG 的 `codesign --verify --deep --strict`、`lipo` 双架构与 `hdiutil verify` 通过（`TeamIdentifier=<redacted>`、hardened runtime + timestamp；当前钥匙串复核已为 0 个身份，见下条），但真实 Apple 公证、干净 Mac Gatekeeper 放行与正式签名更新链路在缺少 App Store Connect 公证凭据、`release` Environment secrets 与干净测试机的环境仍属于未验证（`不可验证`）。代码编辑与差异展示可由可选包 `ui/code` 提供（`CodeEditor` 为基于核心 `TextArea` 的等宽、行号、支持 IME/选区/撤销重做与只读/禁用编辑的包装，另有行级 `CodeDiff`/`CodeMerge`，均不含语法高亮或 LSP，也不是原生专用代码控件）；原生 `NSDatePicker` 日期/时间选择桥接未实现（纯 UI 月历与日期/时间选择见可选包 `ui/calendar`）。自动更新已由显式 opt-in 的独立包 `github.com/amuluze/kite/update` 提供（不进 `ui` 依赖闭包；Ed25519 签名 JSON appcast、HTTPS 强制、严格 SemVer 防降级、流式 size/SHA-256 核对、ZIP/DMG 提取、codesign `--deep --strict` 与 Team ID 比对及 stapler/spctl 票据校验、`__kite_updater_helper` 纯 Go 同卷 rename 切换与崩溃/非零退出自动回滚；helper 安装前校验 `0600` job 文件/`0700` 目录与结果路径边界，并在切换前按现有目标包身份复核新包 codesign、TeamID/ad-hoc 与 BundleID），另提供可选 `UpdaterModel`，不含 Sparkle XPC 守护，要求应用显式 import 并主动调用 `Check`/`Download`/`InstallAndRelaunch` + `App.Quit()`。自 `v1.0.0` 起正式 API 冻结（`v1.0.0-rc.1` 起候选冻结；`Experimental:` 符号与 `internal/` 除外）。
 
 以下 `v1.0.0` / `v1.1.0` / `v1.1.1` / `v1.2.0` / `v1.3.0` / `v1.4.0` 全量实机矩阵的非关键边界按 `TEST.md` §8.1 四态如实标为 `不可验证` 或 `未执行`（**无任何必需项处于 `失败`**）。项目负责人已于 2026-12-24 明确签字豁免以下全部未验证/未执行非关键边界，该豁免继续适用于 `v1.4.0`，豁免不改变四态且已逐条写入 `v1.4.0` Release Notes；本版本正式分发以源码与 Go module 为主（GitHub Release 无二进制资产）（不藏脚注，完整逐项环境/日期/证据路径见文档站 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)）：
 
@@ -301,37 +300,55 @@ npm run preview      # http://localhost:4321
 
 ```text
 .
-├── kite.go / app_darwin.go / app_other.go   根 API（package kite）与平台装配
-├── version.go                              根包 Version 变量与 ResolveVersion()
-├── ui/                                     核心公开跨平台 UI 包（信号、基础组件、弹层、布局、场景、引擎、Tester）
-│   ├── display/                            可选展示/排版组件包（Label/Card/Badge/Tag/Item/...）
-│   ├── feedback/                           可选反馈组件包（Alert/Empty/Result/Skeleton/Spinner/ProgressRing/Indicator）
-│   ├── overlay/                            可选浮层组件包（AlertDialog/DropdownMenu/Popconfirm/HoverCard/Tour）
-│   ├── inputs/                             可选高级表单输入组件包（InputNumber/InputOTP/InputTag/Rate/...）
-│   ├── navigation/                         可选导航与页面结构组件包（Accordion/Breadcrumb/Pagination/Sidebar/...）
-│   ├── media/                              可选媒体与内容展示组件包（Avatar/Carousel/Bubble/Message/Comment/...）
-│   ├── data/                               可选数据交互组件包（ColumnResize/ReorderList/ReorderGrid）
-│   ├── calendar/                           可选日历/日期时间选择包（Calendar/DatePicker/TimePicker）
-│   ├── chart/                              可选图表/图形组件包（Chart/ChartArea/ChartBar/ChartDownsample/Graph）
-│   ├── command/                            可选命令面板组件包（Command）
-│   ├── markdown/                           可选 Markdown 渲染包（Markdown）
-│   └── code/                               可选代码展示/编辑包（CodeDiff/CodeMerge/CodeEditor）
-├── update/                                 公开自动更新包（Ed25519 appcast、验签下载、helper 原子切换与回滚；测试夹具在 update/internal/testapp）
-├── internal/                               私有包：macos、bundle、iconc、updatetool 为产品实现，tools 为开发辅助工具
-│   ├── macos/                              AppKit/CoreGraphics/CoreText 原生后端（purego，无 cgo）
-│   ├── bundle/                             打包分发实现（.app、universal2、签名硬化、DMG、公证、原子替换）
-│   ├── iconc/                              构建期 SVG 子集到 ui.Path 的纯 Go 编译器（供 kite icon 调用）
-│   ├── updatetool/                         更新签名工具（keygen / selftest / manifest）
-│   └── tools/                              辅助工具（apidump、docblockwrap、gen_grapheme、perfprobe、soakprobe）
-├── cmd/kite/                               纯 Go CLI 入口（kite build / dmg / notarize / icon）
-├── examples/counter/                       入门参考应用（计数器/文本框/勾选/滑块/Show）
-├── examples/gallery/                       综合组件示例（Tabs/Select/混合态 Checkbox/富文本链接/菜单）
-├── apps/repolens/                          非示例真实产品检验：本地 Git 工作台（只准 import 公开包与标准库）
-├── website/                                Astro + Starlight 默认预设文档站（指南、组件、API、门禁脚本）
-├── .specs/domain/                          Domain Spec 长期不变量（当前 component-extension.md：组件扩展与可选包约束）
-├── .plans/                                 活动 Plan（.plans/archive/ 存放已完成或废弃归档）
-├── .github/workflows/ci.yml                CI：Go 无 cgo 构建/测试与文档站 doc:check
-├── .github/workflows/release.yml           受保护的签名公证与 Release 流水线（含无证书 dry-run）
-├── AGENTS.md / DESIGN.md                   项目协作入口与设计意图
-└── DOCUMENT.md / TEST.md                   Kite 文档规范与测试验证规范
+├── kite.go / app_darwin.go / app_other.go   根包入口：Config、App、Run 与平台装配
+├── window_types.go / menu.go / dialog.go    根包窗口、菜单、对话框/Sheet/通知/状态栏等其余 API（含 *_darwin.go 实现）
+├── version.go                               根包 Version 变量与 ResolveVersion()
+├── go.mod                                   module github.com/amuluze/kite（唯一直接依赖 purego，Go 1.25+）
+├── ui/                                      核心公开跨平台 UI 包（信号、基础组件、Sheet/Drawer、弹层、布局、场景、引擎、Tester）
+│   ├── display/                             可选展示/排版组件包（Label/Card/Badge/Tag/Item/...）
+│   ├── feedback/                            可选反馈组件包（Alert/Empty/Result/Skeleton/Spinner/...）
+│   ├── overlay/                             可选浮层组件包（AlertDialog/DropdownMenu/Popconfirm/HoverCard/Tour）
+│   ├── inputs/                              可选高级表单输入组件包（InputNumber/InputOTP/InputTag/Rate/...）
+│   ├── navigation/                          可选导航与页面结构组件包（Accordion/Breadcrumb/Sidebar/Menubar/...）
+│   ├── media/                               可选媒体与内容展示组件包（Avatar/Carousel/Bubble/Message/...）
+│   ├── data/                                可选数据交互组件包（ColumnResize/ReorderList/ReorderGrid）
+│   ├── calendar/                            可选日历/日期时间选择包（Calendar/DatePicker/TimePicker）
+│   ├── chart/                               可选图表/图形组件包（Chart/ChartArea/ChartBar/Graph/...）
+│   ├── command/                             可选命令面板组件包（Command）
+│   ├── markdown/                            可选 Markdown 渲染包（Markdown）
+│   └── code/                                可选代码展示/编辑包（CodeDiff/CodeMerge/CodeEditor，无语法高亮）
+├── update/                                  公开自动更新包（Ed25519 appcast、验签下载、helper 原子切换与回滚、UpdatePrompt）
+│   └── internal/testapp/                    updater 进程级测试夹具可执行程序（仅测试构建）
+├── internal/                                私有包：顶层为产品实现，tools/ 为开发辅助工具
+│   ├── macos/                               AppKit/CoreGraphics/CoreText 原生后端（purego，无 cgo，含 ax.go）
+│   ├── bundle/                              打包分发实现（.app、universal2、签名硬化、DMG、公证、原子替换）
+│   ├── iconc/                               构建期 SVG 子集到 ui.Path 的纯 Go 编译器（供 kite icon 调用）
+│   ├── updatetool/                          更新签名工具（keygen / selftest / manifest）
+│   └── tools/                               辅助工具（apidump、docblockwrap、gen_grapheme、perfprobe、soakprobe）
+├── cmd/kite/                                纯 Go CLI 入口（kite build / dmg / notarize / icon / __flags-json）
+├── examples/
+│   ├── counter/                             入门参考应用（计数器/文本框/勾选/滑块/Show；只依赖核心 ui）
+│   └── gallery/                             综合示例应用（含 optional 可选组件演示页、菜单与富文本）
+├── apps/repolens/                           非示例真实产品检验：本地 Git 工作台（只准 import 公开包与标准库）
+│   ├── assets/                              应用图标资源（icons/）
+│   └── internal/                            应用私有子包（appui、gitsvc、prefs、updsvc、appbundle、appicons）
+├── website/                                 Astro 6 + Starlight 0.40 默认预设中文文档站
+│   ├── scripts/                             门禁与自测（*.test.mjs）、api-freeze.json、optional-components.json 与生成器
+│   ├── public/                              favicon.svg 与 apple-touch-icon.png
+│   └── src/
+│       ├── content/docs/                    内容集合：docs/ 指南、components/ 组件与包概览、api.mdx 及根级 mdx 入口页
+│       ├── pages/                           仅静态端点 sitemap.xml.ts 与 robots.txt.ts（无自定义页面/布局覆盖）
+│       └── assets/                          logo.svg 与 counter.png
+├── .specs/
+│   ├── domain/                              Domain Spec 长期不变量（component-extension.md，stable）
+│   └── tasks/archive/                       已归档 Task Spec（活动 .specs/tasks/*.md 被 .gitignore 忽略，不入 git）
+├── .plans/
+│   └── archive/                             已完成/废弃 Plan 归档（活动 Plan 放 .plans/ 顶层且不入 git）
+├── .github/workflows/
+│   ├── ci.yml                               CI：go（macos-15-intel）、go-arm64（非阻断）与 docs（ubuntu-latest）
+│   └── release.yml                          受保护的签名公证与 Release 流水线（含无证书 dry-run）
+├── README.md / AGENTS.md / DESIGN.md        用户入口、协作入口与视觉设计意图
+├── DOCUMENT.md / TEST.md                    Kite 文档规范与测试验证规范
+└── LICENSE                                  Apache License 2.0
 ```
+目录门禁 `checkRepoLayout` 按 git 候选跟踪集（`git ls-files --cached --others --exclude-standard`）核对上树路径与 `AGENTS.md` 关键目录；被 `.gitignore` 忽略的本地活动文件（如 `.plans/<task>.md`、`.specs/tasks/<task>.md`、`.omp/skills/`）不进入受管目录地图（详见 `DOCUMENT.md` §2.2/§3.10）。

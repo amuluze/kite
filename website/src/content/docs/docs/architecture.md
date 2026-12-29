@@ -26,6 +26,10 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
   │    ├─ text.go      TextMeasurer 接口与启发式兜底
   │    └─ engine.go    命中测试、焦点、输入、场景构建
   │
+  ├─ 按需公开包（显式 import 后才参与构建，不进核心-only 闭包）
+  │    ├─ ui/<domain>  12 个组件域包（display/feedback/overlay/inputs/navigation/media/data/calendar/chart/command/markdown/code）
+  │    └─ update       Ed25519 appcast、验签下载、helper 原子切换回滚与 UpdatePromptView/UpdatePrompt
+  │
   └─ internal/macos（darwin && !ios）
        ├─ objc.go      purego、Objective-C runtime、msgSend 包装
        ├─ app.go       NSApplication / NSWindow / KiteAppDelegate（含菜单动作路由）
@@ -34,7 +38,8 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
        ├─ dialog.go    AppKit NSOpenPanel / NSSavePanel 配置、扩展名过滤、runModal 与 URL 路径提取
        ├─ view.go      KiteView：左/右键鼠标、滚轮 / 键盘 / drawRect 回调
        ├─ paint.go     CoreGraphics + CoreText 绘制 Scene
-       └─ text.go      CoreText 文本度量
+       ├─ text.go      CoreText 文本度量
+       └─ ax.go        原生 AX 元素池、通知、父子层级与动作桥接（另有 window_shell/sheet/notify/status_item 等壳层文件）
 ```
 
 `ui` 不导入任何 macOS 包；`internal/macos` 只依赖 `purego`、系统框架与 `ui` 的公开类型（`Scene`、`KeyEvent`、`Color`、`FontWeight`、`TextMetrics`）。第三方无法导入 `internal/macos`，自定义后端可以直接实现 `ui.TextMeasurer` 并消费 `ui.Scene`。
@@ -46,11 +51,13 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 仓库目录按“公开 API 稳定性”与“运行时/构建期职责”分层：
 - **可选组件包（`ui/<domain>/`）**：`display`/`feedback`/`overlay`/`inputs`/`navigation`/`media`/`data`/`calendar`/`chart`/`command`/`markdown`/`code` 12 个按需引入的公开包，覆盖 90 个补齐组件；只依赖公开 `ui` 与标准库、无平台后端依赖，不进入核心-only 应用的依赖闭包；12 个可选包均已转正纳入 G8，文档见组件目录「可选组件包」分组。
 
-- **公开包（稳定或显式标注 Experimental）**：根 `github.com/amuluze/kite`（窗口/菜单/通知/状态栏/sheet/表单弹窗壳层）、`/ui`（平台无关 UI 引擎、组件、响应式、场景、`Scene`/`TextMeasurer` 契约、`Tester`）与 `/update`（显式 opt-in 的自动更新；不进入 `ui` 依赖闭包）。公开包目录位置受 1.0 与 G8 API 冻结承诺保护，不因内部整理移动。
+- **公开包（非 `Experimental:` 符号全部进入 G8 稳定承诺）**：即 `check-docs.mjs` 中 `GO_PACKAGES` 覆盖的公开包集合——根 `github.com/amuluze/kite`（窗口/菜单/通知/状态栏/原生 `Alert` 与文件面板/原生 sheet/`FormModal` 壳层）、`/ui`（平台无关 UI 引擎、核心组件、`Sheet`/`Drawer`、响应式、场景、`Scene`/`TextMeasurer` 契约、`Tester`）、`/update`（显式 opt-in 自动更新，不进入 `ui` 依赖闭包）以及上一项的 12 个 `/ui/<domain>` 可选组件包。公开包目录位置受 1.0 与 G8 API 冻结承诺保护，不因内部整理移动。
 - **`internal/` 顶层只放产品实现包**：`internal/macos`（macOS 原生后端）、`internal/bundle`（`.app`/`universal2`/codesign/DMG/公证/`replaceBundleAtomically` 严格原子替换）、`internal/iconc`（构建期 SVG → `ui.Path` 编译器，被 `kite icon` 调用）与 `internal/updatetool`（更新 appcast 签名工具，被 `release.yml` 构建执行）。这些目录名按领域命名，不含临时版本或计划编号。
-- **`internal/tools/` 放开发/门禁/测量辅助工具**（不进入运行时依赖闭包）：`apidump`（G5/G8 公开导出 AST 清单）、`docblockwrap`（文档 Go 片段编译包装）、`gen_grapheme`（Unicode 字素表生成器）与 `perfprobe`（原生冷启动、空闲 CPU/唤醒与过渡帧间隔测量工具）。文档门禁脚本与说明中的源码路径均由 `check-docs.mjs` 链接/存在性检查核对。
+- **`internal/tools/` 放开发/门禁/测量辅助工具**（不进入运行时依赖闭包）：`apidump`（G5/G8 公开导出 AST 清单）、`docblockwrap`（文档 Go 片段编译包装）、`gen_grapheme`（Unicode 字素表生成器）、`perfprobe`（原生冷启动、空闲 CPU/唤醒与过渡帧间隔测量）与 `soakprobe`（`-mode idle` 连续空闲与 `-mode interactive` 生产 `NSApp.run` 循环高频交互 soak 采样及 footprint/CPU/绘制/诊断判据校验，darwin 实现 + 其它平台桩）。文档门禁脚本与说明中的源码路径由 `check-docs.mjs` 链接/存在性检查核对。
 - **测试夹具随消费者内聚**：`update` 进程级 helper E2E 的测试二进制放在 `update/internal/testapp/`（仅 `update` 测试构建；Go `internal` 可见性规则阻止外部包误 import）；`apps/repolens` 内部子包同理放在 `apps/repolens/internal/` 下，并由 `TestImportBoundary` AST 门禁禁止该应用 import 任何 `kite/internal/...`。
-- **过程计划与归档分离**：`.plans/` 顶层只放 `planned`/`in_progress` 活动 Plan，完成或废弃后连同已完成路线图一起移入 `.plans/archive/`；目录结构与计划存放约定由 `DOCUMENT.md` §3.10 和 `check-docs.mjs` 的 `checkRepoLayout` 门禁共同约束（门禁同时核对根 `AGENTS.md` 关键目录表与根 `README.md` 目录树）。
+- **CLI、示例与真实检验应用**：`cmd/kite` 是构建期 CLI 入口（`build`/`dmg`/`notarize`/`icon` 及内部 `__flags-json` 门禁参数导出，不链接进运行时）；`examples/counter` 是只依赖核心 `ui` 的入门示例，`examples/gallery` 覆盖核心控件与 `optional` 可选包演示页；`apps/repolens` 是非示例真实 Git 工作台，其内部实现内聚在 `apps/repolens/internal/`（`appui`、`gitsvc`、`prefs`、`updsvc`、`appbundle`、`appicons`）与 `assets/icons/`，并通过 AST `TestImportBoundary` 禁止 import 框架 `internal/`。
+- **文档站目录边界**：`website/` 中 `src/content/docs/` 是 Starlight 内容源，`scripts/` 存放门禁脚本、`*.test.mjs` 正反例自测、`api-freeze.json`、`optional-components.json` 与两个确定性生成脚本；`src/pages/` 只放 `sitemap.xml.ts` 与 `robots.txt.ts` 静态资源端点，不存在自定义布局、样式或页面覆盖。
+- **过程产物与长期规格分离**：Domain Spec 长期不变量放在入 git 的 `.specs/domain/`；`.plans/` 顶层只放本地活动 Plan（`.gitignore` 忽略），完成或废弃后连同已完成路线图移入入 git 的 `.plans/archive/`；Task Spec 同理区分本地 `.specs/tasks/*.md`（忽略）与入 git 的 `.specs/tasks/archive/`（`done`/`dropped`）。目录结构、目录地图与计划/Task Spec 存放约定由 `DOCUMENT.md` §2.2/§3.10 和 `check-docs.mjs` 的 `checkRepoLayout` 共同约束（门禁按 git 候选跟踪集核对 `AGENTS.md` 关键目录表、`README.md` 目录树及计划/归档状态）。
 
 ## 响应式模型
 
@@ -102,18 +109,22 @@ Kite 由一个小型平台无关 UI 层和一个 macOS 原生后端组成。它�
 | --- | --- | --- |
 | 平台 | macOS 桌面（arm64 开发验证；CI 必需 `go` 在 `macos-15-intel` 原生验证 x86_64，非阻断 `go-arm64` 在 `macos-latest` 原生验证 arm64） | Linux、Windows、iOS |
 | 绘制 | CoreGraphics 圆角矩形/描边/线段、纯 Go `Path`（填充规则/线帽/连接/虚线）、标准库解码位图（Fit/圆角裁剪、LRU `CGImage` 缓存）、外阴影、线性渐变、组透明度、2D 仿射变换（四链路同步）、paint-only `Transition`（尊重 Reduce Motion）；CoreText 文字（CTLine 与颜色解耦、绘制时设填充色与字距）、Retina 点坐标 | Metal 自定义管线、内阴影、全属性 spring / FLIP 布局动画 |
-| 文本 | 单行 Text、Wrap 自动换行、Text/Wrap 支持 `.Selectable()` 只读选择与剪贴板复制、RichText 多段行内混排（字号/字重/颜色与主题令牌、MaxLines 省略、`OnClick`/`LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 默认 URL 打开（NSWorkspace）、链接键盘 Tab 聚焦与 Enter/Space 激活）、Textf 响应式格式化、行数限制与省略号（MaxLines）、选区高亮、系统字体回退、CoreText 精确度量 | 行内图片与富文本编辑 |
+| 文本 | 单行 Text、Wrap 自动换行、RichText 多段行内混排（字号/字重/颜色与主题令牌、MaxLines 省略、`OnClick`/`LinkSpan` 回调链接与 `URLLinkSpan`/`Span.URL` 默认 URL 打开（NSWorkspace）、链接键盘 Tab 聚焦与 Enter/Space 激活）；Text、Wrap 与 RichText 均支持 `.Selectable()` 只读选择（RichText 跨 Span 拖选）与剪贴板复制；Textf 响应式格式化、行数限制与省略号（MaxLines）、选区高亮、系统字体回退、CoreText 精确度量 | 行内图片与富文本编辑 |
 | 输入 | 鼠标、悬停/按下/拖拽、文本鼠标定位与拖选、双击选词与三击选行及按词/行拖选、滚轮滚动、单行/多行文本编辑（TextInput 超宽文本裁剪与随光标水平滚动、TextArea 手动横纵滚轮滚动与程序化偏移）、Shift 选区（键盘与 Shift+点击/拖动）、禁用控件吞掉点击不穿透、Option/Cmd 词/行/文档导航与删除、Cmd/Ctrl+Z 撤销与 Shift+Cmd+Z/Ctrl+Y 重做、Cmd/Ctrl+A/C/X/V 剪贴板、IME 预编辑/提交（含 `replacementRange` 精确替换、预编辑内部 `selectedRange` 子选区与局部 `setMarkedText` 编辑）、Tab/Shift+Tab 焦点遍历、按钮 Enter/空格激活与焦点环、Checkbox（含不确定态短横线）/Switch 空格切换、Tabs Left/Right/Home/End 切换、Select 上下/Home/End 与 Space/Enter 弹原生菜单、Slider 方向/Home/End/PageUp/PageDown、禁用态、Enter 提交 | 自动填充与高级密码自动完成、完整 VoiceOver 实机交互覆盖（原生 AX 元素桥接已接入，需辅助功能权限环境实测） |
-| 组件 | 布局 Column/Row/Flow/Stack/Center/`Grid`（固定列数等宽网格）、`Splitter`（两栏拖拽/键盘比例分栏）、文本 Text/Wrap/RichText/Textf/`Title`（标题 token）、按钮、TextInput/TextArea、`DateInput`（`YYYY-MM-DD` 校验/范围/步进）、`Combobox`（输入子串过滤单选）、`RadioGroup`（roving tabindex 单选组）、复选框、Switch、Select、Tabs、Slider、Progress、ColorPicker、`FormField`（帮助/错误/AX 提示字段容器）、`Tooltip`（窗口级悬停气泡、鼠标穿透）、Scroll 与 HorizontalScroll（可拖拽叠加滚动条）、虚拟 `List`（固定行高、按 key 复用行 owner）、`Table`/`TableMulti`（权重分列/排序表头/Resizable 列宽拖拽虚拟表格，key 单选与 G8 多选）、`Tree`（拍平可见行的虚拟层级树）/`TreeMulti`（多选树）、Icon/ImageView、Spacer、Divider、Show、Dynamic/DynamicOn、Each、`ButtonBase`/`CheckboxBase`/`SwitchBase`/`SliderBase`/`TextFieldBase` 无外观行为组件、`Draw`/`Canvas` 自定义绘制、`App.SetMenu` 原生应用菜单栏与 `MenuHandle` 原地更新、`Node.ContextMenu` 原生右键菜单、`MenuAction` 内置编辑命令、`Window.Alert` 原生警告框、`OpenFile`/`SaveFile` 面板、`AlertSheet`/`OpenFileSheet`/`SaveFileSheet` 非阻塞 sheet、`ShowFormModal` 自定义表单弹窗、`(*Node).Dialog`（窗口内模态弹窗、Tab 焦点圈定、LIFO Escape 与叠层外部点击规则）、`(*Node).Popover`（锚点非模态浮层、边界翻转与锚点失效回收）、`ui.NewToaster`（窗口级 Toast 栈与虚拟时钟消退）、窗口位置/置顶/全屏/透明度/frame JSON 持久化与 `WindowDrag` 自绘头部拖动、StatusItem 状态栏菜单项、本地通知（非打包返回 `ErrNotificationsUnavailable`）、`.OnDropFiles` 文件拖入与文件拖出 | 日期/日历/时间选择器（原生 `NSDatePicker` 与可选时间）、Table 跨列固定/跨行与自定义单元格构建器、Tree 拖拽节点移动、代码编辑器与语法高亮、Tooltip 富内容自定义视图、NSPopover 内嵌引擎、全局热键、Keychain 凭据、应用内 i18n 框架（带 `Experimental:` 的组件签名不进 G8 冻结基线） |
-| 工程 | `CGO_ENABLED=0` 单文件、无窗口 `Tester`（含虚拟时钟与修饰键模拟）、CoreText 度量 + CoreGraphics 位图像素测试、`Engine.Post`/`Context.Post` 每窗口私有队列与 `ui.Post` 兼容队列、布局/绘制失效分离与脏路径增量布局、隐藏窗口主线程冒烟（子进程 `TestMain` 模式，随 `go test` 自动运行）、原生 AX 桥接、`kite build`（`.app`/universal2/hardened runtime/entitlements/原子替换）与 `kite dmg`、`kite notarize` CLI、Ed25519 签名 `update` 包（HTTPS/防降级/hash/签名/TeamID 校验、helper 复核与原子替换回滚）、G5 文档反向符号覆盖、文档 Go 代码块实编译、目录/计划布局门禁（`checkRepoLayout`）与 G8 API 冻结基线门禁、原生生命周期一致性测试（`TestLifecycleConformance`） | 真实 Apple 云端公证与干净机 Gatekeeper 双击放行（缺凭据与干净机，当前 `不可验证`）、Intel/Rosetta 2 实机运行正式公证包（`不可验证`）、bsdiff 增量更新与内置更新提示窗口、跨平台完整 UI 一致性套件（目前生命周期一致性已在原生 macOS CI 覆盖） |
+| 组件 | 布局 Column/Row/Flow/Stack/Center/`Grid`（固定列数等宽网格）、`Splitter`（两栏拖拽/键盘比例分栏）、文本 Text/Wrap/RichText/Textf/`Title`（标题 token）、按钮、TextInput/TextArea、`DateInput`（`YYYY-MM-DD` 校验/范围/步进）、`Combobox`（输入子串过滤单选）、`RadioGroup`（roving tabindex 单选组）、复选框、Switch、Select、Tabs、Slider、Progress、ColorPicker、`FormField`（帮助/错误/AX 提示字段容器）、`Tooltip`（窗口级悬停气泡、鼠标穿透）、Scroll 与 HorizontalScroll（可拖拽叠加滚动条）、虚拟 `List`（固定行高、按 key 复用行 owner）、`Table`/`TableMulti`（权重分列/排序表头/Resizable 列宽拖拽虚拟表格，key 单选与 G8 多选）、`Tree`（拍平可见行的虚拟层级树）/`TreeMulti`（多选树）、Icon/ImageView、Spacer、Divider、Show、Dynamic/DynamicOn、Each、`ButtonBase`/`CheckboxBase`/`SwitchBase`/`SliderBase`/`TextFieldBase` 无外观行为组件、`Draw`/`Canvas` 自定义绘制、`App.SetMenu` 原生应用菜单栏与 `MenuHandle` 原地更新、`Node.ContextMenu` 原生右键菜单、`MenuAction` 内置编辑命令、`Window.Alert` 原生警告框、`OpenFile`/`SaveFile` 面板、`AlertSheet`/`OpenFileSheet`/`SaveFileSheet` 非阻塞 sheet、`ShowFormModal` 自定义表单弹窗、`(*Node).Dialog`（窗口内模态弹窗、Tab 焦点圈定、LIFO Escape 与叠层外部点击规则）、`(*Node).Popover`（锚点非模态浮层、边界翻转与锚点失效回收）、`ui.NewToaster`（窗口级 Toast 栈与虚拟时钟消退）、窗口位置/置顶/全屏/透明度/frame JSON 持久化与 `WindowDrag` 自绘头部拖动、StatusItem 状态栏菜单项、本地通知（非打包返回 `ErrNotificationsUnavailable`）、`.OnDropFiles` 文件拖入与文件拖出 | 原生 `NSDatePicker` 日期/时间选择器桥接（纯 UI 月历、`DatePicker`/`TimePicker` 已在可选包 `ui/calendar` 提供）、Table 跨列固定/跨行与自定义单元格构建器、Tree 拖拽节点移动、代码语法高亮与 LSP/原生专用代码控件（行号等宽 `ui/code.CodeEditor` 与行级 `CodeDiff`/`CodeMerge` 已在可选包 `ui/code` 提供）、Tooltip 富内容自定义视图、NSPopover 内嵌引擎、全局热键、Keychain 凭据、应用内 i18n 框架（未来若新增 `Experimental:` 组件，其签名不进 G8 冻结基线） |
+| 工程 | `CGO_ENABLED=0` 单文件、无窗口 `Tester`（含虚拟时钟与修饰键模拟）、CoreText 度量 + CoreGraphics 位图像素测试、`Engine.Post`/`Context.Post` 每窗口私有队列与 `ui.Post` 兼容队列、布局/绘制失效分离与脏路径增量布局、隐藏窗口主线程冒烟（子进程 `TestMain` 模式，随 `go test` 自动运行）、原生 AX 桥接、`kite build`（`.app`/universal2/hardened runtime/entitlements/原子替换）与 `kite dmg`、`kite notarize` CLI、Ed25519 签名 `update` 包（HTTPS/防降级/hash/签名/TeamID 校验、helper 复核与原子替换回滚）、G5 文档反向符号覆盖、文档 Go 代码块实编译、目录/计划/Task Spec 布局门禁（`checkRepoLayout`）与 G8 API 冻结基线门禁、原生生命周期一致性测试（`TestLifecycleConformance`） | 真实 Apple 云端公证与干净机 Gatekeeper 双击放行（缺凭据与干净机，当前 `不可验证`）、Intel/Rosetta 2 实机运行正式公证包（`不可验证`）、bsdiff 增量更新，以及由框架默认自动弹出的更新窗口（opt-in 的 `update.UpdatePrompt`/`update.UpdatePromptView` 已实现，由应用决定挂载时机）、跨平台完整 UI 一致性套件（目前生命周期一致性已在原生 macOS CI 覆盖） |
 
 这些边界不影响当前已提供 API 的稳定使用，后续新增能力应保持 `ui` 平台无关与 `Scene` 协议不变。
 
-第二梯队原语与转正（已在 `v1.2.0` 发布，详见 [稳定性承诺与迁移](/docs/stability/)）：`Splitter`/`RadioGroup`/`FormField`/`Title` 已从实验区转正（G8 冻结基线 809 → 817）；新增 `Experimental:` 等宽文本（`.Monospace()`、可选 `MonospaceMeasurer`、追加 `OpTextMono=14`）、`ThemeSuccess`/`ThemeWarning` 语义令牌、`DateInput`、`Table` 可调列宽（`Resizable`/`MinWidth`）、`TreeMulti` 与 `update.UpdatePromptView`/`UpdatePrompt`。
+以下三段转正记录为对应发布版本时点的历史快照（当前 `main` 状态见其后；完整承诺与矩阵见 [稳定性承诺与迁移](/docs/stability/)）：
+
+第二梯队原语与转正（已在 `v1.2.0` 发布）：`Splitter`/`RadioGroup`/`FormField`/`Title` 已从实验区转正（G8 冻结基线 809 → 817）；新增 `Experimental:` 等宽文本（`.Monospace()`、可选 `MonospaceMeasurer`、追加 `OpTextMono=14`）、`ThemeSuccess`/`ThemeWarning` 语义令牌、`DateInput`、`Table` 可调列宽（`Resizable`/`MinWidth`）、`TreeMulti` 与 `update.UpdatePromptView`/`UpdatePrompt`。
 
 第三梯队组件收敛（已在 `v1.3.0` 发布，详见 [稳定性承诺与迁移](/docs/stability/)）：`Table`/`TableColumn`/`TableSort`、`Tree`/`TreeMulti`/`ExpandAll`/`CollapseAll`、`Combobox`、`Tooltip`/`TooltipDelay` 以及 `Dialog`/`Popover`/`NewToaster` 弹层体系（含对应 Options 与原因/方向/类型枚举）已从实验区转正并纳入 G8 稳定基线（G8 由 817 纯增量增至 **866**，0 删除/0 签名变更）。
 
-第四批原语收敛（已在 `v1.4.0` 发布，详见 [稳定性承诺与迁移](/docs/stability/)）：`DateInput`/`DateInputOptions`、`.Monospace()`/`MonospaceMeasurer`（`OpTextMono` 常量同步去 `Experimental:` 尾注）与 `update.UpdatePromptView`/`UpdatePrompt`（含 `UpdatePromptOptions`/`UpdatePromptLabels`）已从实验区转正，G8 基线由 866 纯增量增至 **901**（+35 项，0 删除/0 签名变更）；常规 UI 组件与更新提示组件至此全部进入 G8，实验区仅剩 `Tester` 诊断、白盒/底层剪贴板与缓存键/序列化辅助句柄。
+第四批原语收敛（已在 `v1.4.0` 发布，详见 [稳定性承诺与迁移](/docs/stability/)）：`DateInput`/`DateInputOptions`、`.Monospace()`/`MonospaceMeasurer`（`OpTextMono` 常量同步去 `Experimental:` 尾注）与 `update.UpdatePromptView`/`UpdatePrompt`（含 `UpdatePromptOptions`/`UpdatePromptLabels`）已从实验区转正，G8 基线由 866 纯增量增至 **901**（+35 项，0 删除/0 签名变更）；`v1.4.0` 时点常规 UI 组件与更新提示组件全部进入 G8，当时实验区仅剩 `Tester` 诊断、白盒/底层剪贴板与缓存键/序列化辅助句柄。
+
+当前 `main`（截至 2026-12-29，未打新 tag）：剩余辅助接口、`TableMulti`/`CopyText`、`ScrollbarAutoHide`、`ScrollToSmooth`/`ScrollToXSmooth` 与 `Typeahead` 均已在 dogfooding 后全部转正，核心新增 `Sheet`/`Drawer`，12 个 `ui/<domain>` 可选包全部纳入 G8——公开导出符号与 G8 冻结基线均为 **1766**，`Experimental:` 导出符号为 **0** 个。同时新增 `RichText` 跨 Span 只读拖选、`List`/`Table`/`Tree` 的 `PageUp`/`PageDown` 翻页，以及原生 AX 元素池身份稳定、变更通知、双向焦点、`accessibilityHitTest:` 与 `AXTab`/`AXList` 原生嵌套。各批 G8 数值变化链与归档计划索引见 [稳定性承诺与迁移](/docs/stability/)。
 
 非示例真实应用 dogfooding：仓库 `apps/repolens/` 是内置的本地 Git 工作台产品（非 `examples/` 教学示例），强制只 import 根 `kite`、`ui`、`update` 公开包与标准库，覆盖三栏 Splitter + Table/Tree/Combobox、Async 数据加载、多窗口设置、菜单/快捷键、窗口状态持久化与 `update` 自动更新闭环。应用内弹层 `(*Node).Dialog`、`(*Node).Popover` 与 `ui.NewToaster` 在该产品面上完成 dogfooding，现已与 `Table`/`Tree`/`Combobox`/`Tooltip` 一并纳入 G8 稳定基线。完整架构映射、dogfooding 修复的框架缺陷（overlay 叠层误关、失焦误关模态、Tab 焦点圈定与 Tester 弹层查找）与真实更新证据见 [真实应用检验：RepoLens](/docs/real-app/)。
 
@@ -136,6 +147,7 @@ go version -m /tmp/kite-counter | grep CGO_ENABLED
 
 ```sh
 cd website
-npm run check
-npm run build
+bun install --frozen-lockfile
+npm run check:docs   # 快速源级对账（需本机 Go 供 go doc / apidump / CLI 参数核对）
+npm run doc:check    # 完整门禁：自测、源级对账、代码块实编译、类型检查、构建、链接/锚点与 sitemap
 ```

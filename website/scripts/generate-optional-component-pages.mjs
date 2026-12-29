@@ -7,7 +7,9 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { optionalCatalogSummary } from './check-docs.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WEBSITE_DIR = path.resolve(SCRIPT_DIR, '..');
@@ -67,7 +69,7 @@ function exampleRef(pkgName, fn) {
   return `${pkgName}.${fn.name}[${args.join(', ')}]`;
 }
 
-function buildComponentPage(pkg, comp, pkgInventory) {
+export function buildComponentPage(pkg, comp, pkgInventory) {
   const funcs = new Map((pkgInventory?.funcs ?? []).map((fn) => [fn.name, fn]));
   const rows = [];
   for (const name of comp.constructors) {
@@ -87,19 +89,30 @@ function buildComponentPage(pkg, comp, pkgInventory) {
     `\`${names.join('` / `')}\` 来自可选组件包 \`github.com/amuluze/kite/ui/${pkg.name}\`，需显式 import 后才参与构建；${pkg.stable ? '导出符号已纳入 G8 稳定面。' : '导出符号在稳定化前标 `Experimental:`。'}`,
     '',
   );
+  out.push(`源码：[${comp.source}](https://github.com/amuluze/kite/blob/main/${comp.source})`, '');
+  out.push('## 示例', '');
+  out.push('### 导入与构造器引用', '');
+  out.push(
+    `以下片段核对包导入路径与构造器符号；可编译的包内组合示例见 [${pkg.title}概览](/components/${pkg.overview}/) 的「示例」一节，行为与键盘边界以包概览和源码测试为准。`,
+    '',
+  );
   out.push('```go');
   out.push(`import "github.com/amuluze/kite/ui/${pkg.name}"`);
   out.push('');
   for (const { fn } of rows) out.push(`_ = ${exampleRef(pkg.name, fn)}`);
   out.push('```', '');
-  out.push(`返回 [${pkg.title}概览](/components/${pkg.overview}/)。`, '');
-  out.push(`源码：[${comp.source}](https://github.com/amuluze/kite/blob/main/${comp.source})`, '');
   out.push('## API', '');
   out.push('| 符号 | 签名 | 说明 |');
   out.push('| --- | --- | --- |');
   for (const { name, fn } of rows) {
     const doc = fn.doc ? mdCell(fn.doc) : '';
     out.push(`| \`${name}\` | \`${mdCell(fn.signature)}\` | ${doc} |`);
+  }
+  out.push('', '## 相关组件', '');
+  out.push(`- [${pkg.title}概览](/components/${pkg.overview}/)`);
+  for (const sibling of pkg.components) {
+    if (sibling.slug === comp.slug) continue;
+    out.push(`- [${sibling.constructors.join(' / ')}](/components/${sibling.slug}/)`);
   }
   out.push('');
   return out.join('\n');
@@ -140,13 +153,10 @@ function updateSidebar(manifest) {
   fs.writeFileSync(ASTRO_CONFIG, next);
 }
 
-function buildCatalogBlock(manifest) {
+export function buildCatalogBlock(manifest) {
   const lines = [];
   lines.push(CATALOG_START, '');
-  lines.push(
-    `以下组件位于按需引入的 \`ui/<domain>\` 子包，只 import 核心 \`ui\` 的应用不会链接它们；${manifest.packages.filter((pkg) => pkg.stable).map((pkg) => `\`ui/${pkg.name}\``).join('、')} 已纳入 G8 稳定面，其余导出符号保持 \`Experimental:\`。每个组件有独立页面，包概览页汇总该域所有组件的导入方式、主题语义 token 与可访问约定。`,
-    '',
-  );
+  lines.push(optionalCatalogSummary(manifest.packages), '');
   for (const pkg of manifest.packages) {
     lines.push(`### ${pkg.title}`, '');
     lines.push(
@@ -203,4 +213,5 @@ function main() {
   console.log(`已生成 ${count} 个可选组件页并同步 sidebar/components.mdx`);
 }
 
-main();
+const invoked = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (invoked) main();

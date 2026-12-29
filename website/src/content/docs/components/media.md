@@ -7,6 +7,25 @@ description: "Kite 可选媒体组件包 ui/media：Avatar、AvatarEditor、Atta
 
 源码：[ui/media/doc.go](https://github.com/amuluze/kite/blob/main/ui/media/doc.go)
 
+## 示例
+
+```go
+import (
+	"github.com/amuluze/kite/ui"
+	"github.com/amuluze/kite/ui/media"
+)
+
+ui.Row().Align(ui.AlignCenter).Gap(12).Children(func() {
+	media.Avatar(media.AvatarOptions{Name: "Kite User", Size: 36})
+	media.Bubble(media.BubbleOptions{Text: "按需引入的对话气泡", Variant: media.BubbleAccent})
+})
+```
+
+## 使用边界
+
+- `Avatar` 在无图像时使用名称首字母；`AvatarEditor` 针对已加载的 `ui.Image` 做平移/缩放裁剪，不负责网络下载或系统相册选取。
+- `Carousel` 是有限页轮播导航，`ImagePreview` 是窗口内预览对话框组合，均不引入额外渲染管线。
+
 ## API
 
 | 组件 | 构造器/类型 | 说明 |
@@ -20,3 +39,8 @@ description: "Kite 可选媒体组件包 ui/media：Avatar、AvatarEditor、Atta
 | Message | `Message`、`MessageAction`、`MessageOptions` | 消息组合（头像/名称/时间/正文/动作） |
 | MessageScroller | `MessageScrollerOptions` | 可滚动消息窗口与偏移跳转 |
 | Comment | `Comment`、`CommentAction`、`CommentOptions` | 评论与递归回复 |
+
+## 相关组件
+
+- [Avatar](/components/avatar/) · [Attachment](/components/attachment/) · [Carousel](/components/carousel/) · [Bubble](/components/bubble/) · [Message](/components/message/)
+- 核心图像基础：[ImageView](/components/image-view/) · [Icon](/components/icon/)

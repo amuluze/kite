@@ -1,6 +1,6 @@
 ---
 title: 稳定性承诺与迁移
-description: v1.4.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 semver 规则与全量实机证据矩阵。
+description: v1.4.0 与当前 main 的 API 冻结状态、从 v0.1 的迁移一览、1.0 后 semver 规则与全量实机证据矩阵。
 ---
 
 ## 1.0 API 冻结承诺
@@ -12,12 +12,14 @@ description: v1.4.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | 包 | 承诺稳定面 |
 | --- | --- |
 | `github.com/amuluze/kite`（根） | `Config`、`App`、`Window`、`Menu`/`MenuItem`/`MenuHandle`、`Dialog` 与 `AlertOptions`/`FileDialogOptions`/`FormModalOptions` 相关类型、`ThemeMode`、窗口生命周期与打包公开接口 |
-| `github.com/amuluze/kite/ui` | `Signal`/`Memo`/`Effect`/`NewEffect`/`Bind`/`Watch`/`Context`/`OnCleanup`、布局与 `Style`/`Theme`/`Metrics`、稳定组件构造器及核心链式方法、`Tester`、`Scene` 与 `Op` 结构、`OpKind` 既有数值、`TextMeasurer` |
+| `github.com/amuluze/kite/ui` | `Signal`/`Memo`/`Effect`/`NewEffect`/`Bind`/`Watch`/`Context`/`OnCleanup`、布局与 `Style`/`Theme`/`Metrics`、稳定组件构造器（含 `Sheet`/`Drawer`）及核心链式方法、`Tester`、`Scene` 与 `Op` 结构、`OpKind` 既有数值、`TextMeasurer` |
+| `github.com/amuluze/kite/update` | 显式 opt-in 自动更新：`UpdaterModel`、`Manifest` 签名/验证与下载、安装/回滚入口及已转正的 `UpdatePrompt`/`UpdatePromptView` 提示组件（非 `Experimental:` 导出全部纳入 G8） |
+| `ui/<domain>`（12 个可选组件子包） | `display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code` 的非 `Experimental:` 导出符号；12 包在 `main` 已全部转正纳入 G8（当前无 `Experimental:` 导出），只依赖公开 `ui` 与标准库 |
 | `Scene` 布局 | `Op` 通用字段与载荷表索引布局已在 v0.6 定稿；既有 `Op` 字段顺序/类型不变，新 `OpKind` 只允许在常量末尾追加，严禁重排 `OpRect=0..OpUnclip=5` 与 `OpPath=6..OpPopTransform=13` |
 
 - **实验区与可选组件包**：GoDoc 标有 `Experimental:` 的符号（`main` 当前 0 个，12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 均已转正纳入 G8，基线由 922 纯增量增至 **1766**，0 删除 0 签名变更；实时清单以 [API 参考 · 实验区](/api/#实验区experimental-api) 为准）会自动单列在 [API 参考 · 实验区](/api/#实验区experimental-api)，不纳入稳定承诺，仍可在后续 minor 版本调整；可选组件包按需引入，不影响只使用核心 `ui` 的应用依赖闭包。
 - **完整符号表**：所有公开导出函数、精确到接收者类型的方法、类型与 struct 导出字段（不含 `internal/`）都由 `apidump` 清单驱动生成并与 `go doc` 自动对账，见 [完整导出符号参考](/api/#完整导出符号参考)。任何文档漏写公开符号都会使 `doc:check` 反向覆盖门禁失败。
-- **`update` 包状态**：`update` 是 `v1.0.0` 新增的显式 opt-in 独立包。本机已用真实编译多版本 `.app` 完成更新成功、非零退出回滚、崩溃回滚、PID 退出超时保护测试；正式 Developer ID + 公证签名包的 `rc.1 → v1.0.0`（或 `rc.2`）端到端更新演练需在具备 App Store Connect 公证凭据后执行，当前标 `未执行`，不冒充通过。
+- **`update` 包状态**：`update` 于 `v1.0.0-rc.1` 引入，是显式 opt-in 独立包。本机已用真实编译多版本 `.app` 完成更新成功、非零退出回滚、崩溃回滚、PID 退出超时保护测试；正式 Developer ID + 公证签名包的 `rc.1 → v1.0.0`（或 `rc.2`）端到端更新演练需在具备 App Store Connect 公证凭据后执行，当前标 `未执行`，不冒充通过。
 
 ## 1.0 之后 semver 规则（v1.0.0 正式版起）
 
@@ -49,6 +51,15 @@ description: v1.4.0 的 API 冻结承诺、从 v0.1 的迁移一览、1.0 后 se
 | v1.2.0 | minor：8 个原 `Experimental:` 组件符号转正（`Splitter`/`MinPane`、`RadioGroup`/`RadioDirection`、`FormField`/`FieldHelp`/`FieldError`、`Title`），G8 非 Experimental 冻结基线由 809 增为 817（仅新增转正符号、无删除/签名变更）；`OpKind` 尾部追加 `OpTextMono=14`（等宽文本）、`ThemeColor` 尾部追加 `ThemeSuccess`/`ThemeWarning`；新增 `Experimental:` 原语：`.Monospace()`/`MonospaceMeasurer`、`DateInput`、`TableColumn.Resizable`/`MinWidth`、`TreeMulti`、`update.UpdatePromptView`/`UpdatePrompt`；RepoLens 接入上述能力 | 无需迁移：既有稳定导出签名与默认行为不变（8 个转正符号签名不变，仅脱离实验区承诺），`go get github.com/amuluze/kite@v1.2.0` 升级即可；自写 `OpKind` 分发/后端或处理 Scene 文本 Op 的代码如需识别等宽文本应处理尾部追加的 `OpTextMono`（macOS 内置后端已支持）；`Experimental:` 符号仍可在后续版本调整，采用前见 [API 参考 · 实验区](/api/#实验区experimental-api) |
 | v1.3.0 | minor：`Table`/`TableColumn`/`TableSort`、`Tree`/`TreeMulti`/`ExpandAll`/`CollapseAll`、`Combobox`、`Tooltip`/`TooltipDelay` 与 `Dialog`/`Popover`/`NewToaster`（含对应 Options、原因/方向/类型枚举及 `Toaster` 方法）从 `Experimental:` 转正，G8 冻结基线由 817 增为 **866**（49 个新增项含 23 个 struct 字段，既有 817 项 0 删除/0 签名变更）；`ToastSuccess`/`ToastWarning` 色条对齐到 `ThemeSuccess`/`ThemeWarning` | 函数签名无需改动：`go get github.com/amuluze/kite@v1.3.0` 升级即可，上述组件签名与交互契约不变并纳入 1.x semver 保护；仅 Toast 成功/警告色条默认颜色由强调色/正文色变为语义绿/琥珀色（随明暗主题解析），若对色条色值有截图硬编码断言需同步更新 |
 | v1.4.0 | minor：`DateInput`/`DateInputOptions`、`.Monospace()`/`MonospaceMeasurer`（`OpTextMono` 值保持 `14` 不变）与 `update.UpdatePromptView`/`UpdatePrompt`（含 `UpdatePromptOptions`/`UpdatePromptLabels`）从 `Experimental:` 转正，G8 冻结基线由 866 增为 **901**（35 个新增项含 27 个 struct 字段，既有 866 项 0 删除/0 签名变更）；常规 UI 组件与更新提示组件全部脱离实验区 | 无需迁移：`go get github.com/amuluze/kite@v1.4.0` 升级即可，签名、默认值与行为均不变并纳入 1.x semver 保护；`MonospaceMeasurer` 为可选扩展接口，既有 `TextMeasurer` 实现无需补方法；自写 Scene 消费/后端若尚未处理 `OpTextMono` 应识别该稳定枚举值（macOS 内置后端已支持） |
+
+## v1.4.0 之后的 `main`（截至 2026-12-29，未打新 tag）
+
+以下为已合入 `main`、尚未包含在任何正式 tag 中的纯增量演进；`v1.4.0` tag 本身 G8 基线仍为 **901**，升级到 `main` 不需要修改既有源码，但自研 Scene 消费方应识别既有 `OpKind` 语义并保持未知 `OpKind` 安全忽略：
+
+- **G8 基线演进链（每次均 0 删除、0 既有签名变更）**：`901`（v1.4.0）→ `916`（Tester 诊断、`WriteClipboardText`、`Canvas.CachedPath`、`update.EncodeManifestJSON`、`FormModalHandle.Engine` 等辅助接口转正）→ `917`（`ScrollbarAutoHide` 转正，同期补齐键盘选中 reveal 与轨道悬停点亮滚动条）→ `921`（`TableMulti`、`CopyText`、`ScrollToSmooth`、`ScrollToXSmooth` dogfooding 后转正，同期为 `List`/`Table`/`Tree` 补 `PageUp`/`PageDown`）→ `922`（`Typeahead` 引入后 dogfooding 转正）→ **1766**（12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 全部转正，+832 可选包项与 +12 Sheet/Drawer 项）。
+- **签名不变的既有行为扩展**：`.Selectable()` 扩展至 `RichText` 跨 Span 只读拖选并与链接点击/键盘共存；原生 AX 桥增加 `KiteAXElement` 池化身份稳定、diff 通知、`"focus"` 字符串动作、双向焦点与 `accessibilityHitTest:`，并新增 `Tabs` 的 `AXTab` 子项及 `AXList`/`AXTabGroup` 原生层级（方法签名未变，跨进程 AX IPC 测试抓出的三处桥接缺陷已修复）。
+- **外部实测边界（未随本次文档整理重跑，沿用带日期记录）**：2 小时纯空闲 soak 于 2026-12-26 通过；`soakprobe -mode interactive` 高频交互 soak 于 2026-12-28 在第 `1919.6s` 触发 `SIGSEGV`（`lruCache.getOrAdd` 删除缓存键读到被改写指针，**已知未解决缺陷、根因未定位**）；真人 VoiceOver 听读为 `未执行`；Apple 云端公证与干净机 Gatekeeper 在当前缺凭据环境为 `不可验证`（详见下方矩阵与 [打包指南](/docs/packaging/)）。
+- **过程证据与归档 Plan**：`.plans/archive/converge-remaining-experimental.md`、`promote-last-experimental-pageupdown.md`、`promote-typeahead-g8.md`、`ax-accessibility-bridge-foundation.md`、`ax-tabs-items-container-hierarchy.md`、`priority-4-soak-and-ax-ipc.md`、`interactive-soak-2h.md` 与 `ui-opt-in-components.md`（均为归档快照，不作为当前约束的唯一来源）。
 
 ## v1.1.1 版本内容（2026-12-25 发布）
 

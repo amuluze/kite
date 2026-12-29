@@ -7,6 +7,26 @@ description: "Kite 可选表单输入组件包 ui/inputs：Form、InputGroup、I
 
 源码：[ui/inputs/doc.go](https://github.com/amuluze/kite/blob/main/ui/inputs/doc.go)
 
+## 示例
+
+```go
+import (
+	"github.com/amuluze/kite/ui"
+	"github.com/amuluze/kite/ui/inputs"
+)
+
+quantity := ui.NewSignal(2.0)
+inputs.InputNumber(quantity, inputs.InputNumberOptions{
+	Min: 0, Max: 10, Step: 1, Label: "数量",
+})
+ui.Textf("当前数量: %.0f", quantity).FontSize(12)
+```
+
+## 使用边界
+
+- 数值、标签与选择控件绑定核心 `ui.Signal`，范围夹取与非法输入回退在组件内完成；`ToggleGroup` 单选与 `ToggleGroupMulti` 多选是两个独立构造器。
+- `Upload` 提供文件拖放区域与浏览回调；原生文件打开/保存面板仍使用根包 `Window.OpenFile`/`SaveFile`。核心基础输入（`TextInput`、`Select`、`Slider` 等）见核心组件分组。
+
 ## API
 
 | 组件 | 构造器/类型 | 说明 |
@@ -28,3 +48,8 @@ description: "Kite 可选表单输入组件包 ui/inputs：Form、InputGroup、I
 | Transfer | `Transfer`、`TransferOptions` | 双栏穿梭选择 |
 | Upload | `Upload`、`UploadOptions` | 文件拖放区域与浏览回调 |
 | Questionnaire | `Questionnaire`、`QuestionnaireQuestion`、`QuestionnaireOptions` | 问卷表单与必答提交控制 |
+
+## 相关组件
+
+- [InputNumber](/components/input-number/) · [InputTag](/components/input-tag/) · [SegmentedControl](/components/segmented-control/) · [MultiSelect](/components/multi-select/) · [Upload](/components/upload/)
+- 核心表单基础：[TextInput](/components/text-input/) · [Select](/components/select/) · [FormField](/components/form-field/)

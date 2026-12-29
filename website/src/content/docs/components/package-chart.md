@@ -7,6 +7,22 @@ description: "Kite 可选图表组件包 ui/chart：Chart、ChartArea、ChartBar
 
 源码：[ui/chart/doc.go](https://github.com/amuluze/kite/blob/main/ui/chart/doc.go)
 
+## 示例
+
+```go
+import "github.com/amuluze/kite/ui/chart"
+
+chart.ChartArea(chart.ChartData{
+	Labels: []string{"Mon", "Tue", "Wed"},
+	Series: []chart.Series{{Name: "Load", Values: []float64{2, 5, 3}}},
+}, chart.ChartOptions{Title: "负载趋势", Width: 360, Height: 180})
+```
+
+## 使用边界
+
+- 图表通过核心 `Canvas`/`Path` 绘制，走既有 CoreGraphics CPU 路径，不引入 Metal/GPU 图表管线；NaN 数据点在面积/折线中作为断点处理。
+- `ChartDownsample` 是纯函数降采样工具（保留首尾与峰谷），不返回 `ui.Node`；需要把百万级点集降到像素宽度以内时可先调用它再传给图表。
+
 ## API
 
 | 组件 | 构造器/类型 | 说明 |
@@ -16,3 +32,7 @@ description: "Kite 可选图表组件包 ui/chart：Chart、ChartArea、ChartBar
 | ChartBar | `ChartBar` | 分组柱状图 |
 | ChartDownsample | `ChartDownsample` | 保留首尾与峰谷的确定性降采样函数 |
 | Graph | `Graph`、`GraphNode`、`GraphEdge`、`GraphOptions` | 节点/边图，支持选择与键盘导航 |
+
+## 相关组件
+
+- [Chart](/components/chart/) · [ChartArea](/components/chart-area/) · [ChartBar](/components/chart-bar/) · [ChartDownsample](/components/chart-downsample/) · [Graph](/components/graph/)

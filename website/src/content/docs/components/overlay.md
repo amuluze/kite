@@ -7,6 +7,28 @@ description: "Kite 可选浮层组件包 ui/overlay：AlertDialog、DropdownMenu
 
 源码：[ui/overlay/doc.go](https://github.com/amuluze/kite/blob/main/ui/overlay/doc.go)
 
+## 示例
+
+```go
+import (
+	"github.com/amuluze/kite/ui"
+	"github.com/amuluze/kite/ui/overlay"
+)
+
+open := ui.NewSignal(false)
+ui.Button("打开确认框").OnClick(func() { open.Set(true) })
+overlay.AlertDialog(open, overlay.AlertDialogOptions{
+	Title:        "确认操作",
+	Description:  "复用核心 Dialog 的焦点圈定与 Escape 契约。",
+	ConfirmLabel: "确认",
+})
+```
+
+## 使用边界
+
+- 浮层的打开/关闭状态由调用方 `Signal[bool]` 驱动；`AlertDialog` 等复用核心 `Dialog` 的焦点圈定、LIFO Escape 与外部点击规则。
+- 核心边缘面板 `(*ui.Node).Sheet` 与 `(*ui.Node).Drawer`（`SheetOptions`、`SheetPlacement`）位于核心 `ui` 包，不在本包；组件页见 [Sheet](/components/sheet/) 与 [Drawer](/components/drawer/)。
+
 ## API
 
 | 组件 | 构造器/类型 | 说明 |
@@ -17,4 +39,7 @@ description: "Kite 可选浮层组件包 ui/overlay：AlertDialog、DropdownMenu
 | HoverCard | `HoverCard`、`HoverCardOptions` | 悬停展开的锚定卡片 |
 | Tour | `Tour`、`TourStep`、`TourOptions` | 分步引导浮层，支持前进/后退/完成/跳过 |
 
-核心边缘面板能力见 `(*ui.Node).Sheet` 与 `(*ui.Node).Drawer`（`SheetOptions`、`SheetPlacement`、`DialogCloseReason`）。
+## 相关组件
+
+- [AlertDialog](/components/alert-dialog/) · [DropdownMenu](/components/dropdown-menu/) · [Popconfirm](/components/popconfirm/) · [Tour](/components/tour/)
+- 核心弹层：[Dialog](/components/dialog/) · [Popover](/components/popover/) · [Sheet](/components/sheet/)
