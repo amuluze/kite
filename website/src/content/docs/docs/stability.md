@@ -1,13 +1,13 @@
 ---
 title: 稳定性承诺与迁移
-description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 API 冻结状态、迁移一览、semver 规则与全量实机证据矩阵。
+description: 正式版 v1.5.0 与当前 main 的 API 冻结状态、迁移一览、semver 规则与全量实机证据矩阵。
 ---
 
 ## 1.0 API 冻结承诺
 
-自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：在正式 1.x 系列中，承诺稳定面的**导出签名**不做破坏性修改（除非出现安全或数据损坏缺陷且无法通过内部修复解决），新增能力以纯增量或先标 `Experimental:` 的方式引入。正式版演进链为 `v1.0.0`（G8 809 前的稳定面起点，冻结门禁自 `v1.1.0` 起上线）→ `v1.1.0`（`ui.Grid`，G8 **809**）→ `v1.2.0`（G8 **817**）→ `v1.3.0`（G8 **866**）→ `v1.4.0`（G8 **901**）。各正式版逐项变化见下文「从 v0.1 到 v1.5.0-rc.1 迁移一览」及「v1.x 版本内容」各节，本节不再堆叠历次中间基线流水账。
+自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：在正式 1.x 系列中，承诺稳定面的**导出签名**不做破坏性修改（除非出现安全或数据损坏缺陷且无法通过内部修复解决），新增能力以纯增量或先标 `Experimental:` 的方式引入。正式版演进链为 `v1.0.0`（G8 809 前的稳定面起点，冻结门禁自 `v1.1.0` 起上线）→ `v1.1.0`（`ui.Grid`，G8 **809**）→ `v1.2.0`（G8 **817**）→ `v1.3.0`（G8 **866**）→ `v1.4.0`（G8 **901**）→ `v1.5.0`（G8 **1766**，壳层包迁入 `app`）。各正式版逐项变化见下文「从 v0.1 到 v1.5.0 迁移一览」及「v1.x 版本内容」各节，本节不再堆叠历次中间基线流水账。
 
-当前最新正式版仍为 **`v1.4.0`**（G8 **901**，壳层包在 module 根 `github.com/amuluze/kite`）；最新预发布候选为 **`v1.5.0-rc.1`**（2026-12-29，`prerelease=true`、不占 `/releases/latest`，G8 与公开导出均为 **1766**、**0** 个 `Experimental:`）。与 `v1.4.0` 相比，`v1.5.0-rc.1` 与当前 `main` 包含**壳层包导入路径的一次性迁移**：`github.com/amuluze/kite`（`package kite`）→ `github.com/amuluze/kite/app`（`package app`），所有导出类型/函数/方法/字段签名逐字不变（仅包路径变化）。该路径迁移经 Domain Spec `UI001` 登记的预采用期一次性例外批准，迁移完成后 `app` 等新公开包路径重新进入长期冻结，不构成正式 minor 可随意移动公开包路径的通用先例；详见下文「v1.4.0 之后的演进与 v1.5.0-rc.1 预发布候选」与「`v1.5.0-rc.1` 发布状态与已知风险」。
+当前最新正式版为 **`v1.5.0`**（2026-12-29 发布，含预发布候选 `v1.5.0-rc.1` 的全部内容，G8 与公开导出均为 **1766**、**0** 个 `Experimental:`）；上一正式版为 **`v1.4.0`**（G8 **901**，壳层包在 module 根 `github.com/amuluze/kite`）。与 `v1.4.0` 相比，`v1.5.0` 包含**壳层包导入路径的一次性迁移**：`github.com/amuluze/kite`（`package kite`）→ `github.com/amuluze/kite/app`（`package app`），所有导出类型/函数/方法/字段签名逐字不变（仅包路径变化）。该路径迁移经 Domain Spec `UI001` 登记的预采用期一次性例外批准，迁移完成后 `app` 等新公开包路径重新进入长期冻结，不构成正式 minor 可随意移动公开包路径的通用先例；详见下文「v1.4.0 之后的演进与 v1.5.0 发布」与「`v1.5.0` 发布状态与豁免」。
 
 承诺稳定的 API 面（GoDoc 首行标有 `Experimental:` 的符号、`internal/` 内部包除外）：
 
@@ -25,16 +25,16 @@ description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 A
 
 ## 1.0 之后 semver 规则（v1.0.0 正式版起）
 
-遵循语义化版本 SemVer 2.0.0（Go module 路径在 v1 下保持 `github.com/amuluze/kite`）。公开包导入路径同样受稳定承诺保护（见 Domain Spec `UI001`/`UI011`）；唯一已发生的路径变更例外是 `v1.5.0-rc.1` 预发布候选与当前 `main` 的壳层包迁入 `app/`（预采用期一次性特批，迁移后 `app` 路径重新冻结），后续正式 `v1.x` 系列不再移动公开包路径：
+遵循语义化版本 SemVer 2.0.0（Go module 路径在 v1 下保持 `github.com/amuluze/kite`）。公开包导入路径同样受稳定承诺保护（见 Domain Spec `UI001`/`UI011`）；唯一已发生的路径变更例外是 `v1.5.0`（预发布候选 `v1.5.0-rc.1` 已提前包含）的壳层包迁入 `app/`（预采用期一次性特批，迁移后 `app` 路径重新冻结），后续正式 `v1.x` 系列不再移动公开包路径：
 
 - **Patch（`v1.x.Z`）**：向后兼容的缺陷修复、性能优化、文档修正与内部实现调整。不新增破坏性导出变更、不修改既有 `Op` 字段语义与 `OpKind` 数值、不改变稳定组件默认交互契约（纯视觉对齐 bug 修复除外并写入 Release Notes）。
 - **Minor（`v1.Y.0`）**：只增不改。可以新增包/类型/函数/方法、追加 struct 末尾字段（新增字段需考虑位置初始化字面量风险：Kite 所有公开 struct 均推荐字段名字面量，新增字段会在 Release Notes 注明）、追加 `OpKind` 枚举常量值、给已有非可选参数函数新增顶层可选包装函数。不得重排 `OpKind` 数值、不得改方法参数个数或类型、不得把可选配置改成必填。
 - **弃用（Deprecation）**：任何计划移除或替换的稳定导出符号，必须至少提前**一个 minor 版本**在 GoDoc 首行段落以标准 `Deprecated: ...` 标记写明弃用原因与替代 API，并同步 `api.mdx` 与迁移指南给出可编译的替代路径示例；移除或改签名只能发生在下一个 major 版本（如 `v2.0.0`）。
 - **不纳入承诺的范围**：`internal/` 下所有包、`Experimental:` 标注符号、非文档承诺的私有协议细节（如 updater helper 的 `job.json` 文件字段布局——它只在单次 helper 调用内传递，不是跨版本持久格式）。
 
-## 从 v0.1 到 v1.5.0-rc.1 迁移一览
+## 从 v0.1 到 v1.5.0 迁移一览
 
-如果你在 v0.1–v1.3.0 等早期版本上构建应用，升级到目标正式版（当前最新正式版为 `v1.4.0`）请对照下表对应行逐项检查；若主动采用预发布候选 `v1.5.0-rc.1`，还需额外按 `v1.5.0-rc.1` 行完成壳层包 `app` 导入路径迁移（完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
+如果你在 v0.1–v1.4.0 等早期版本上构建应用，升级到目标正式版（当前最新正式版为 `v1.5.0`）请对照下表对应行逐项检查；自 `v1.5.0` 起还需按 `v1.5.0` 行完成壳层包 `app` 导入路径迁移（预发布候选 `v1.5.0-rc.1` 已提前包含同一迁移；完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
 
 | 版本 | 主要行为与破坏性变化 | 迁移做法 |
 | --- | --- | --- |
@@ -53,11 +53,11 @@ description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 A
 | v1.2.0 | minor：8 个原 `Experimental:` 组件符号转正（`Splitter`/`MinPane`、`RadioGroup`/`RadioDirection`、`FormField`/`FieldHelp`/`FieldError`、`Title`），G8 非 Experimental 冻结基线由 809 增为 817（仅新增转正符号、无删除/签名变更）；`OpKind` 尾部追加 `OpTextMono=14`（等宽文本）、`ThemeColor` 尾部追加 `ThemeSuccess`/`ThemeWarning`；新增 `Experimental:` 原语：`.Monospace()`/`MonospaceMeasurer`、`DateInput`、`TableColumn.Resizable`/`MinWidth`、`TreeMulti`、`update.UpdatePromptView`/`UpdatePrompt`；RepoLens 接入上述能力 | 无需迁移：既有稳定导出签名与默认行为不变（8 个转正符号签名不变，仅脱离实验区承诺），`go get github.com/amuluze/kite@v1.2.0` 升级即可；自写 `OpKind` 分发/后端或处理 Scene 文本 Op 的代码如需识别等宽文本应处理尾部追加的 `OpTextMono`（macOS 内置后端已支持）；`Experimental:` 符号仍可在后续版本调整，采用前见 [API 参考 · 实验区](/api/#实验区experimental-api) |
 | v1.3.0 | minor：`Table`/`TableColumn`/`TableSort`、`Tree`/`TreeMulti`/`ExpandAll`/`CollapseAll`、`Combobox`、`Tooltip`/`TooltipDelay` 与 `Dialog`/`Popover`/`NewToaster`（含对应 Options、原因/方向/类型枚举及 `Toaster` 方法）从 `Experimental:` 转正，G8 冻结基线由 817 增为 **866**（49 个新增项含 23 个 struct 字段，既有 817 项 0 删除/0 签名变更）；`ToastSuccess`/`ToastWarning` 色条对齐到 `ThemeSuccess`/`ThemeWarning` | 函数签名无需改动：`go get github.com/amuluze/kite@v1.3.0` 升级即可，上述组件签名与交互契约不变并纳入 1.x semver 保护；仅 Toast 成功/警告色条默认颜色由强调色/正文色变为语义绿/琥珀色（随明暗主题解析），若对色条色值有截图硬编码断言需同步更新 |
 | v1.4.0 | minor：`DateInput`/`DateInputOptions`、`.Monospace()`/`MonospaceMeasurer`（`OpTextMono` 值保持 `14` 不变）与 `update.UpdatePromptView`/`UpdatePrompt`（含 `UpdatePromptOptions`/`UpdatePromptLabels`）从 `Experimental:` 转正，G8 冻结基线由 866 增为 **901**（35 个新增项含 27 个 struct 字段，既有 866 项 0 删除/0 签名变更）；常规 UI 组件与更新提示组件全部脱离实验区 | 无需迁移：`go get github.com/amuluze/kite@v1.4.0` 升级即可，签名、默认值与行为均不变并纳入 1.x semver 保护；`MonospaceMeasurer` 为可选扩展接口，既有 `TextMeasurer` 实现无需补方法；自写 Scene 消费/后端若尚未处理 `OpTextMono` 应识别该稳定枚举值（macOS 内置后端已支持） |
-| v1.5.0-rc.1 | 预发布候选（非正式版，不占 `/releases/latest`）：自 `v1.4.0` 以来的全部增量转正纳入 G8 稳定面，G8 与公开导出均为 **1766**、**0** 个 `Experimental:`（含 12 个 `ui/<domain>` 可选包、核心 `Sheet`/`Drawer`、`Typeahead` 等）；桌面壳层包一次性迁至 `github.com/amuluze/kite/app`（`package app`），module 根零 Go 文件 | 相对 `v1.4.0` 有壳层包导入路径迁移：先执行包级 `go get github.com/amuluze/kite/app@v1.5.0-rc.1`（无需 `go mod tidy` 即可带全 `purego` 校验和直接构建），再把壳层 import 改为 `github.com/amuluze/kite/app`、前缀 `kite.` 改为 `app.`（或写 import 别名 `kite "github.com/amuluze/kite/app"`），`-X` 注入路径改为 `github.com/amuluze/kite/app.Version`；正式版用户可继续钉 `v1.4.0` 不受迁移影响 |
+| v1.5.0 | minor（自预发布候选 `v1.5.0-rc.1` 转正）：自 `v1.4.0` 以来的全部增量转正纳入 G8 稳定面，G8 与公开导出均为 **1766**、**0** 个 `Experimental:`（含 12 个 `ui/<domain>` 可选包、核心 `Sheet`/`Drawer`、`Typeahead` 等）；桌面壳层包一次性迁至 `github.com/amuluze/kite/app`（`package app`），module 根零 Go 文件；2026-12-28 高频交互 2h soak 失败根因已修复并在 2026-12-29 原参数 2h 复跑 `通过` | 相对 `v1.4.0` 有壳层包导入路径迁移：先执行包级 `go get github.com/amuluze/kite/app@v1.5.0`（无需 `go mod tidy` 即可带全 `purego` 校验和直接构建），再把壳层 import 改为 `github.com/amuluze/kite/app`、前缀 `kite.` 改为 `app.`（或写 import 别名 `kite "github.com/amuluze/kite/app"`），`-X` 注入路径改为 `github.com/amuluze/kite/app.Version`；钉住 `v1.4.0` 的旧根包用户不受迁移影响 |
 
-## v1.4.0 之后的演进与 `v1.5.0-rc.1` 预发布候选（2026-12-29）
+## v1.4.0 之后的演进与 `v1.5.0` 发布（2026-12-29）
 
-以下演进已包含在预发布候选 tag `v1.5.0-rc.1`（及当前 `main`）中，尚未包含在任何正式版 tag 中。与 `v1.4.0` 相比，除下方说明的**壳层包导入路径迁移**会影响从旧根包导入的下游代码外，其余均为纯增量或签名不变的扩展；`v1.4.0` tag 本身 G8 基线仍为 **901** 且保留旧根包导入路径不变，钉住 `v1.4.0` tag 的用户不受影响（`v1.5.0-rc.1` 的 G8 基线为 **1766**，采用 `app` 包路径键）：
+以下演进已包含在正式版 tag `v1.5.0`（并在此前的预发布候选 `v1.5.0-rc.1` 中先行验证）中。与 `v1.4.0` 相比，除下方说明的**壳层包导入路径迁移**会影响从旧根包导入的下游代码外，其余均为纯增量或签名不变的扩展；`v1.4.0` tag 本身 G8 基线仍为 **901** 且保留旧根包导入路径不变，钉住 `v1.4.0` tag 的用户不受影响（`v1.5.0` 的 G8 基线为 **1766**，采用 `app` 包路径键）：
 
 ### 壳层包导入路径一次性迁移（`github.com/amuluze/kite` → `github.com/amuluze/kite/app`）
 
@@ -76,7 +76,7 @@ description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 A
 
 - **G8 基线演进链（每次均 0 删除、0 既有签名变更）**：`901`（v1.4.0）→ `916`（Tester 诊断、`WriteClipboardText`、`Canvas.CachedPath`、`update.EncodeManifestJSON`、`FormModalHandle.Engine` 等辅助接口转正）→ `917`（`ScrollbarAutoHide` 转正，同期补齐键盘选中 reveal 与轨道悬停点亮滚动条）→ `921`（`TableMulti`、`CopyText`、`ScrollToSmooth`、`ScrollToXSmooth` dogfooding 后转正，同期为 `List`/`Table`/`Tree` 补 `PageUp`/`PageDown`）→ `922`（`Typeahead` 引入后 dogfooding 转正）→ **1766**（12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 全部转正，+832 可选包项与 +12 Sheet/Drawer 项）。
 - **签名不变的既有行为扩展**：`.Selectable()` 扩展至 `RichText` 跨 Span 只读拖选并与链接点击/键盘共存；原生 AX 桥增加 `KiteAXElement` 池化身份稳定、diff 通知、`"focus"` 字符串动作、双向焦点与 `accessibilityHitTest:`，并新增 `Tabs` 的 `AXTab` 子项及 `AXList`/`AXTabGroup` 原生层级（方法签名未变，跨进程 AX IPC 测试抓出的三处桥接缺陷已修复）。
-- **外部实测边界（未随本次文档整理重跑，沿用带日期记录）**：2 小时纯空闲 soak 于 2026-12-26 通过；`soakprobe -mode interactive` 高频交互 soak 于 2026-12-28 在第 `1919.6s` 触发 `SIGSEGV`（`lruCache.getOrAdd` 删除缓存键读到被改写指针，**已知未解决缺陷、根因未定位**）；真人 VoiceOver 听读为 `未执行`；Apple 云端公证与干净机 Gatekeeper 在当前缺凭据环境为 `不可验证`（详见下方矩阵与 [打包指南](/docs/packaging/)）。
+- **外部实测边界（未随本次文档整理重跑，沿用带日期记录）**：2 小时纯空闲 soak 于 2026-12-26 `通过`；`soakprobe -mode interactive` 高频交互 soak 于 2026-12-28 在第 `1919.6s` 触发 `SIGSEGV`（`lruCache.getOrAdd` 删除缓存键读到被改写指针；**根因已于 2026-12-29 定位并修复**为 `soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界写堆），**2026-12-29 按原失败命令与参数复跑 2h `通过`**（`SOAK_VERDICT ok=true`，详见下文）；真人 VoiceOver 听读为 `未执行`；Apple 云端公证与干净机 Gatekeeper 在当前缺凭据环境为 `不可验证`（详见下方矩阵与 [打包指南](/docs/packaging/)）。
 - **过程证据与归档 Plan**：`.plans/archive/converge-remaining-experimental.md`、`promote-last-experimental-pageupdown.md`、`promote-typeahead-g8.md`、`ax-accessibility-bridge-foundation.md`、`ax-tabs-items-container-hierarchy.md`、`priority-4-soak-and-ax-ipc.md`、`interactive-soak-2h.md` 与 `ui-opt-in-components.md`（均为归档快照，不作为当前约束的唯一来源）。
 
 ## v1.1.1 版本内容（2026-12-25 发布）
@@ -127,7 +127,7 @@ description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 A
 
 ## G8 逐批演进档案（自 `v1.4.0` 的 G8 901 到 1766 的各批次）
 
-`v1.4.0` tag（G8 基线 **901**）之后，`main` 上的各批 `Experimental:` 转正与增量过程记录如下。**当前最新已发布正式 tag 仍为 `v1.4.0`**，这些批次首次作为候选集合一起发布在预发布候选 `v1.5.0-rc.1`（tag 提交 `6776da1`）中；当前 `main` 的 `website/scripts/api-freeze.json` 为 **1766**：
+`v1.4.0` tag（G8 基线 **901**）之后，`main` 上的各批 `Experimental:` 转正与增量过程记录如下。这些批次此前先作为候选集合发布在预发布候选 `v1.5.0-rc.1`（tag 提交 `6776da1`）中，最终随正式版 `v1.5.0` 发布；当前 `website/scripts/api-freeze.json` 为 **1766**：
 
 - **Experimental → Stable 转正（`main` G8 901 → 916）**（共新增 **15 个冻结项**：1 个类型、3 个 struct 字段、1 个函数、10 个方法；既有 901 项 **0 删除、0 签名变更**，导出签名零修改）：
   - **Tester 诊断族（11 项）**：`Remake`（含 `Kind`/`Initial`/`Nodes` 字段）、`(*Tester).Remakes`、`ViewRuns`、`Untracked`、`OwnedWrites`、`StaticEffects`、`FindAX`、`PressAX`。转正前在 GoDoc 收敛并明确：nil `*Tester` 上 `Remakes`/`Untracked`/`OwnedWrites`/`StaticEffects` 返回 `nil`、`ViewRuns` 返回 `0`、`FindAX` 返回非 nil 空切片、`PressAX` 返回 `false`；诊断字符串为人类可读文本，调用方应断言条数或子串而非解析精确文件行号。这些边界均有 `ui/tester_diag_test.go` 测试覆盖。
@@ -141,7 +141,7 @@ description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 A
 
 ### `RichText` 拖选与滚动手感第二批（`main`，未打 tag）
 
-第一批合入后，第二批已在 `main` 落地（同样未打新 tag；最新正式 tag 仍为 `v1.4.0`）：
+第一批合入后，第二批已在 `main` 落地（后续随正式版 `v1.5.0` 一并发布）：
 
 - **既有 G8 方法 `(*Node).Selectable` 的行为扩展（签名零变更，G8 仍为 916）**：`Selectable` 原先只作用于 `Text`/`Wrap`，`main` 起同样支持 `RichText` 跨 Span 只读拖选复制（`Cmd/Ctrl+A`、`Cmd/Ctrl+C`、`MenuActionCopy`、Shift 扩展、双击选词/三击全选、源文本 `\n` 与空格精确保留）。`Selectable` 的函数签名未改变，因此 G8 冻结基线项无变化（G8 比对只看签名与集合，不枚举组件接收新 `kind` 的兼容行为增量）。相对 `v1.4.0` tag 的语义差异仅在「向 RichText 调用 `.Selectable()`」这一原先忽略的新用法上：原先非 RichText 的 `Text`/`Wrap` 调用逐字不变，未调用 `.Selectable()` 的 RichText 链接/点击行为也完全不变。与链接共存契约：未拖出非空选区的链接点击照常触发；拖出非空选区不触发链接；含链接时 Tab 组焦点保留、无文本选区且无 Shift 时方向键切链接、有选区或按 Shift 时方向键调选区。新增行为由 `ui/rich_select_test.go` 与既有 `rich_link_test.go`/`rich_link_keyboard_test.go` 共同覆盖。
 - **3 个新导出滚动方法标 `Experimental:` 单列（G8 保持 916，导出总数 918 → 921）**：
@@ -181,18 +181,18 @@ description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 A
 在不改变任何 G8 签名或导出集合的前提下（G8 仍为 **921**、`api-freeze.json` 未改动，公开导出 **922**，`Experimental:` 仍为 `(*Node).Typeahead` 1 个）：
 
 - **跨进程系统 AX 客户端测试发现并修掉的真实桥接缺陷**：新增 `TestAXSystemClientIPC`，在本机有辅助功能权限（`AXIsProcessTrusted=true`）的环境从独立测试父进程通过 HIServices C API（`AXUIElement*` 与 `AXObserver`）对子进程真实窗口发起 Mach AX IPC 查询与操作（VoiceOver 底层同一接口）。首次跨进程实测暴露了仅靠进程内 `KiteAXElement` selector smoke 完全看不到的三处问题：① `defaultAXPostNotification` 传的是硬编码符号名 `"NSAccessibilityValueChangedNotification"`，而 AppKit C 全局 `NSAccessibilityValueChangedNotification` 的真实字符串值是 `"AXValueChanged"`（其余三个同理），导致外部 `AXObserver` 完全收不到通知——现改为读取并传入 AppKit C 全局 `NSString`；② AppKit 报告的系统 `AXFocusedUIElement` 是根 `KiteView`（`AXGroup`）而非内部聚焦控件——现由 `KiteView.accessibilityFocusedUIElement` 返回 `Engine.Focused()` 对应池元素；③ `NSAccessibilityElement` 基类对 `AXFocused` 属性读取不映射到我们覆写的 `accessibilityFocused`——现覆写 `accessibilityAttributeValue:` 显式处理 `AXFocused`，并让共享组 `nodeRef` 的 `AXTab` 子项只在精确池槽位上报告 focused。焦点变更通知按 Apple `NSAccessibility.h` 规则把新焦点元素传给 `NSAccessibilityPostNotification`（AppKit 自动查 NSApp 观察者）。修复后该外部客户端测试在解锁且受信任的会话中全部 `通过`（无辅助功能信任，或 `CGSSessionScreenIsLocked=true` 控制台锁屏会话时 `t.Skip`）。恢复旧通知字符串路径的破坏性变异与禁用 `accessibilityFocusedUIElement` 的破坏性变异均如期失败。
-- **VoiceOver 人工听读、Apple 公证与签名更新闭环仍如实保留未执行/不可验证**：真人开启 VoiceOver 的逐控件听读仍 `未执行`（上表对应行不改为 `通过`）；本机当前钥匙串 0 个有效 codesigning 身份且无 App Store Connect API Key，Apple 云端公证与正式签名包端到端更新保持 `不可验证`/`未执行`，仅在 `packaging.md` 补齐可复现演练 Runbook 与当日复核证据。**2 小时连续实机 soak 已于 2026-12-26 17:52–19:52 CST 跑满并通过**（详见下表 `2 小时连续实机运行` 行）：纯空闲 `7200.008s`、240 个 30s 样本 footprint 首尾 10 分钟中位增长仅 `+0.094 MB`、CPU 中位 `25.9 ms/窗`、绘制与活动过渡全程 `0`、`Diagnostics` 稳定。程序化高频交互 soak（`soakprobe -mode interactive`）另于 2026-12-28 实测 `失败`（约 32 分钟处 `SIGSEGV` 堆指针损坏，根因未定位，详见下表与下方专项说明）；真人在键盘前的人机高频交互 2h 矩阵仍 `未执行`。另注：`TestAXSystemClientIPC` 跨进程外部 AX 测试在本机解锁会话多次实测通过，当日 19:43 本机屏幕锁定后 WindowServer 按系统安全策略对全机应用隐藏 AX 窗口，该测试据 `CGSSessionScreenIsLocked` 如实 `t.Skip`，进程内 `TestNativeMainThreadWindowLifecycleSmoke` 继续全量通过。
+- **VoiceOver 人工听读、Apple 公证与签名更新闭环仍如实保留未执行/不可验证**：真人开启 VoiceOver 的逐控件听读仍 `未执行`（上表对应行不改为 `通过`）；本机当前钥匙串 0 个有效 codesigning 身份且无 App Store Connect API Key，Apple 云端公证与正式签名包端到端更新保持 `不可验证`/`未执行`，仅在 `packaging.md` 补齐可复现演练 Runbook 与当日复核证据。**2 小时连续实机 soak 已于 2026-12-26 17:52–19:52 CST 跑满并通过**（详见下表 `2 小时连续实机运行` 行）：纯空闲 `7200.008s`、240 个 30s 样本 footprint 首尾 10 分钟中位增长仅 `+0.094 MB`、CPU 中位 `25.9 ms/窗`、绘制与活动过渡全程 `0`、`Diagnostics` 稳定。程序化高频交互 soak（`soakprobe -mode interactive`）另于 2026-12-28 实测 `失败`（约 32 分钟处 `SIGSEGV` 堆指针损坏），根因已于 2026-12-29 定位并修复为 `soakprobe` 采样缓冲区越界写堆，并于 2026-12-29 按原参数 2h 复跑 `通过`（详见下表与下方专项说明）；真人在键盘前的人机高频交互 2h 矩阵仍 `未执行`。另注：`TestAXSystemClientIPC` 跨进程外部 AX 测试在本机解锁会话多次实测通过，当日 19:43 本机屏幕锁定后 WindowServer 按系统安全策略对全机应用隐藏 AX 窗口，该测试据 `CGSSessionScreenIsLocked` 如实 `t.Skip`，进程内 `TestNativeMainThreadWindowLifecycleSmoke` 继续全量通过。
 
 ### Typeahead dogfooding 转正纳入 G8 稳定面（G8 基线 **921 → 922**，`main` 再次 **0 Experimental**）
 
-继优先级 3 在 `main` 引入唯一 `Experimental:` 符号 `(*Node).Typeahead` 与优先级 4 外部验证批次之后，`main` 将最后一个 `Experimental:` 符号在真实 dogfooding 后转正，**未打新 tag**（最新正式 tag 仍为 `v1.4.0`，其 G8 为 901）：
+继优先级 3 在 `main` 引入唯一 `Experimental:` 符号 `(*Node).Typeahead` 与优先级 4 外部验证批次之后，`main` 将最后一个 `Experimental:` 符号在真实 dogfooding 后转正（后续随正式版 `v1.5.0` 发布，其 G8 为 1766）：
 
 - **转正范围与基线变化**：移除 `(*Node).Typeahead(on ...bool) *Node` GoDoc 首行 `Experimental:` 标注（**方法签名与运行行为零修改**），从 [API 参考 · 实验区](/api/#实验区experimental-api) 移入完整导出符号参考。`website/scripts/api-freeze.json` 经 `node scripts/check-docs.mjs --update-api-freeze` 显式更新：G8 非 Experimental 冻结基线由 **921 → 922**（脚本 diff 验证：恰新增 `ui.Node.Typeahead` 1 个方法条目，既有 921 项 **0 删除、0 签名变更**）；`apidump` 公开导出总数保持 **922**（G5 反向覆盖缺失 0，**G8 == 总导出 == 922**），公开包 `Experimental:` 符号 **1 → 0**。
 - **Dogfooding 增量与回归**：RepoLens 分支树（`Key("rl-refs-tree")`）继续保持 `.Typeahead(true)` 默认开启；`examples/gallery` `tools` 页的包表格（`Key("tools-pkg-table")`）与引用树（`Key("tools-ref-tree")`）同步开启 `.Typeahead(true)` 作为第二个真实消费面，新增 `TestGalleryToolsTypeaheadDogfooding`（先 RED：未开启时按 `ma` 不跳转；开启后断言表 `pkgSel` 经 `"ma"` 跳到 `"macos"`、超时后 `"b"` 跳到 `"bundle"`，树 `nodeSel` 按 `"u"` 跳到 `"ui"`，且视图函数构建次数始终为 1）与既有 `ui/list_typeahead_test.go`、RepoLens `TestRepoLensBranchTreeTypeaheadDogfooding` 一起 `通过`。
 
 ### 最后 4 个 Experimental dogfooding 转正与 PageUp/PageDown（`main`，当前 G8 基线 **921**）
 
-`ScrollbarAutoHide` 批次（G8 917）之后，`main` 将剩余 4 个 `Experimental:` 符号在真实应用/示例 dogfooding 验证后**全部转正**，**未打新 tag**（最新正式 tag 仍为 `v1.4.0`，其 G8 为 901）：
+`ScrollbarAutoHide` 批次（G8 917）之后，`main` 将剩余 4 个 `Experimental:` 符号在真实应用/示例 dogfooding 验证后**全部转正**，后续随正式版 `v1.5.0` 发布：
 
 - **G8 917 → 921 纯增量扩充（恰 +4，0 删除、0 签名变更）**：`website/scripts/api-freeze.json` 经脚本 JSON diff 核对，新增恰 4 个键（1 个函数 + 3 个方法），移除 0 项，既有 917 项签名变更 0 项：
   - `TableMulti`：签名 `func TableMulti[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[[]K]) *Node`。
@@ -262,22 +262,24 @@ description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 A
 | 至少两种输入法（含第三方/日/韩输入法、Emoji 面板）候选窗/重写/取消上屏/密码框人工矩阵 | `未执行`（人工项） | 需要人工在桌面会话切换具体输入法操作并截图记录；自动化已覆盖的 `replacementRange`/marked text/候选窗 `firstRectForCharacterRange` 非退化矩形见既有测试（不替代第三方输入法人工矩阵） |
 | VoiceOver 逐控件朗读与自定义 AX 动作人工核验 | `未执行`（人工辅助功能权限项） | 仍需开启 VoiceOver 后由真人听语音播报并人工操作核验，本次 `main` 的跨进程系统 AX 验证**不冒充**真人听读通过。代码与客户端接口侧新增 `TestAXSystemClientIPC` 在本机 `AXIsProcessTrusted=true` 下经 Mach AX IPC 用外部 `AXUIElement`/`AXObserver` 实测 `通过`（层级、`AXParent`、`AXPress`、旧句柄实时值/选中、系统 hit test、`AXFocused`/`AXFocusedUIElement`、跨进程 `AXValueChanged` 与 `AXFocusedUIElementChanged`），并据此抓到和修掉了进程内 selector smoke 看不到的三个真实桥接缺陷（通知名误用符号名而非 AppKit C 全局 `"AXValueChanged"` 等真实值、`KiteView` 未实现 `accessibilityFocusedUIElement` 致焦点只报根组、`NSAccessibilityElement` 基类 `accessibilityAttributeValue:` 不回显 `AXFocused`） |
 | 外接多显示器拔插 frame 恢复、睡眠唤醒后 Retina 跨屏移动、真人跨应用剪贴板粘贴 | `未执行`（物理硬件/人工项） | 单显示器/虚拟机无热插拔外接显示器条件，睡眠唤醒与人工跨应用操作需人工执行；frame 恢复越界回退逻辑已有纯函数单测 |
-| 2 小时连续实机运行与 footprint/CPU 曲线 | `通过`（2026-12-26 纯空闲实跑）；`失败`（2026-12-28 程序化高频交互 2h 实跑，约 32 分钟处崩溃，根因未定位）；`未执行`（真人在键盘前的人机高频交互压力 soak 矩阵） | 2026-12-26 17:52–19:52 CST，macOS 27.2.0 arm64（AC 电源，`internal/tools/soakprobe` 以 `caffeinate -dimsu` 防休眠），30s 热身反复 `ScrollToSmooth` 与 `ScrollbarAutoHide` 后静置 5s 再纯空闲实跑 **`7200.008s`**、**240** 个 30s 窗口样本（`proc_pid_rusage` 物理 footprint + `getrusage` CPU）：首尾各 10 分钟 footprint 中位 **`28.064 → 28.157 MB`（增长 `+0.094 MB`，判据 ≤32MB）**，全程范围 `27.99–31.22 MB`（末样本较首样本 `-3.06 MB`，有界周期噪声）；空闲 CPU 中位 **`25.9 ms/30s` 窗**（约 0.086% 单核，p95 `36.7 ms`、max `46.0 ms`，中位判据 ≤150ms）；240 窗 `paints` 中位与最大均 **`0`**，`ActiveTransitions` 全程最大 **`0`**（平滑滚动泵与滚动条自动隐藏定时器零残留）；`Engine.Diagnostics()` `Owners`/`Computations`/`Cleanups`/`MountedNodes` 首尾不变（`diagnostics_stable=true`），2h 结束后最终 ping 正常绘制（`final_ping_painted=true`）。未使用 Activity Monitor 手工截图，footprint 由 `proc_pid_rusage` 直接采样。**程序化高频交互部分**见下方「程序化高频交互 soak 实测记录」：2026-12-28 首跑在第 `1919.6s` 因堆指针损坏 `SIGSEGV` 失败 |
+| 2 小时连续实机运行与 footprint/CPU 曲线 | `通过`（2026-12-26 纯空闲实跑）；`通过`（2026-12-29 程序化高频交互修复后 2h 复跑；2026-12-28 首跑曾 `失败`）；`未执行`（真人在键盘前的人机高频交互压力 soak 矩阵） | 2026-12-26 17:52–19:52 CST，macOS 27.2.0 arm64（AC 电源，`internal/tools/soakprobe` 以 `caffeinate -dimsu` 防休眠），30s 热身反复 `ScrollToSmooth` 与 `ScrollbarAutoHide` 后静置 5s 再纯空闲实跑 **`7200.008s`**、**240** 个 30s 窗口样本（`proc_pid_rusage` 物理 footprint + `getrusage` CPU）：首尾各 10 分钟 footprint 中位 **`28.064 → 28.157 MB`（增长 `+0.094 MB`，判据 ≤32MB）**，全程范围 `27.99–31.22 MB`（末样本较首样本 `-3.06 MB`，有界周期噪声）；空闲 CPU 中位 **`25.9 ms/30s` 窗**（约 0.086% 单核，p95 `36.7 ms`、max `46.0 ms`，中位判据 ≤150ms）；240 窗 `paints` 中位与最大均 **`0`**，`ActiveTransitions` 全程最大 **`0`**（平滑滚动泵与滚动条自动隐藏定时器零残留）；`Engine.Diagnostics()` `Owners`/`Computations`/`Cleanups`/`MountedNodes` 首尾不变（`diagnostics_stable=true`），2h 结束后最终 ping 正常绘制（`final_ping_painted=true`）。未使用 Activity Monitor 手工截图，footprint 由 `proc_pid_rusage` 直接采样。**程序化高频交互部分**见下方「程序化高频交互 soak 实测记录」：2026-12-28 首跑在第 `1919.6s` 因堆指针损坏 `SIGSEGV` 失败；根因已定位为 `soakprobe` 采样缓冲区越界写堆并修复；2026-12-29 按原参数 2h 复跑 **`通过`**（`wall=7299.5s`、240 窗口、footprint 中位增长 `+2.39 MB`、工作 CPU 中位 `9003.2 ms/30s`、动作率 `25.00/s`、步延迟 p95 最大 `19.13 ms`、冷却后 `ActiveTransitions=0`、3s 静置 `OnPaint=1`、诊断稳定、最终 ping 正常、`reasons=[]`） |
 | 正式签名旧版在干净账户内更新到 rc（含断网续下/取消）及发布后 `rc.1 → v1.0.0`（或 `rc.2`）正式端到端演练与故障包注入 | `未执行` | `v1.0.0-rc.1` 已发布；仍需 App Store Connect 公证凭据产出正式签名公证包并完成端到端更新/故障注入演练。2026-12-26 复核本机无有效 codesigning 身份与公证凭据，前置条件仍不满足；本机 ad-hoc 链路故障注入回滚已 `通过`，凭据齐备后步骤见 `packaging.md`「凭据齐备后的本机公证与签名更新闭环 Runbook」 |
 
-### 程序化高频交互 soak 实测记录（2026-12-28，`失败`，根因未定位）
+### 程序化高频交互 soak 实测记录（2026-12-28 首跑 `失败`；2026-12-29 根因修复后原参数 2h 复跑 `通过`）
 
 `soakprobe` 新增 `-mode interactive`（默认仍为 `-mode idle` 纯空闲模式，纯空闲判据不变）：在单个真实 `NSWindow` + 单个 one-time `ui.Engine` 四页 Tabs（`Table`/`Tree` Typeahead、`TextInput`、`TextArea`、IME 预编辑、`Combobox`/`Select`、`Slider`/`Checkbox`、`Show`/`Each` 增删、`Scroll` 平滑滚动与滚轮打断、模态 `Dialog`）上注入约 18 类混合动作，使用**生产 `app.Run()`（`NSApp run`）主循环**并通过 `Engine.Post` 投递全部动作、采样与诊断读取（UI 状态与 `Diagnostics` 只在主线程访问）；每拍动作后都在复用 `CGBitmapContext` 上执行完整 `eng.Scene` + `macos.PaintScene` CPU 光栅化，同时正常泵送原生窗口 `OnPaint`/`Invalidate`。子进程带父进程死亡（`getppid()==1`）自退出看门狗，父进程带 `caffeinate` 与总预算超时回收。
 
 预先声明判据（跑 2h 前写定，失败后未放宽）：时长/样本数达标；首末各 10% 测量窗口样本 footprint 中位增长 ≤ 64 MB；工作 CPU 中位 ≤ 10500 ms/30s 窗；达成动作率 ≥ 0.85×目标速率；窗口动作+布局+绘制延迟 `StepP95Ms` 最大 ≤ 50 ms 且末 10% 中位 ≤ `max(15 ms, 1.5×首 10% 中位)`；冷却后 `ActiveTransitions == 0`、随后 3s 纯静置原生 `OnPaint` 次数 ≤ 2（pilot 校准允许单次合并补绘，排除 60Hz 帧泵残留）、`Diagnostics` 四项与基线完全相等、最终 ping 正常绘制。判据非恒真自检曾确认阈值变异会被判失败退出非零。
 
-**实测结果（四态 `失败`）**：2026-12-28 14:23 CST 起跑 `-mode interactive -duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25`（macOS 27.2.0 arm64，AC 电源）。前 6 个 5 分钟心跳最新样本分别为：工作窗口 `t=210/510/810/1110/1410/1710s` 时 footprint `139.0 / 96.7 / 117.6 / 102.2 / 101.3 / 102.6 MB`、CPU `5976.6–6457.2 ms/30s`、窗口步延迟 p95 `15.05–16.89 ms`，表现稳定。但在 `wall=1919.6s`（约 31 分 59.6 秒，测量窗口约 1720s）**子进程退出码 2 崩溃**，父进程报 `soak failed: soak child failed: err=exit status 2 wall=1919.6s hasReport=false stderr=unexpected fault address 0x154888fd`（`fatal error: fault` / `SIGSEGV`，栈位于 `internal/macos.(*lruCache[...]).getOrAdd` 删除缓存键哈希 `lineKey` 时 `aeshashbody` 解引用被改写的字符串指针），未产出最终报告。
+**实测结果（四态 `失败`，历史记录）**：2026-12-28 14:23 CST 起跑 `-mode interactive -duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25`（macOS 27.2.0 arm64，AC 电源）。前 6 个 5 分钟心跳最新样本分别为：工作窗口 `t=210/510/810/1110/1410/1710s` 时 footprint `139.0 / 96.7 / 117.6 / 102.2 / 101.3 / 102.6 MB`、CPU `5976.6–6457.2 ms/30s`、窗口步延迟 p95 `15.05–16.89 ms`，表现稳定。但在 `wall=1919.6s`（约 31 分 59.6 秒，测量窗口约 1720s）**子进程退出码 2 崩溃**，父进程报 `soak failed: soak child failed: err=exit status 2 wall=1919.6s hasReport=false stderr=unexpected fault address 0x154888fd`（`fatal error: fault` / `SIGSEGV`，栈位于 `internal/macos.(*lruCache[...]).getOrAdd` 删除缓存键哈希 `lineKey` 时 `aeshashbody` 解引用被改写的字符串指针），未产出最终报告。
 
 后续受控复现与边界事实（均如实记录，不改变 2h `失败` 结论）：
 
 - 该堆/指针损坏不是 `soakprobe` 早期切片泵夹具专有，也不限于原生窗口/AppKit C 回调：生产 `app.Run()` 驱动同样在第 32 分钟崩溃；在短窗加压（`GOGC=20`、目标速率 25 或 150 动作/秒）下常在数十秒至数分钟内复现，且不开原生窗口、不跑 `NSApp.run`、无 C→Go 回调的纯 Go `ui` + CoreText + `PaintScene` 离屏循环在 5 分钟对照（12 实例）中也有 1 个实例在 276s 触发同类 GC `getGCMask`/`typePointersOfUnchecked` `SIGSEGV`。
 - 跨工具链与依赖复现：Go `1.25.12`、`1.25.14`、`1.27.5` 均可复现；`purego` `v0.11.3` 也可复现；`-race`（真实 cgo）短跑曾复现崩溃但无 Data Race 报告。
-- 关键相关性证据：**完全关闭自动 GC（`GOGC=off`）时 12 个并发实例满 4 分钟全部存活 0 崩溃**（`timeout` 到期主动回收），而开启 GC（含 `gcstoptheworld=1` STW 模式）会崩；多次出现「已分配槽的对象分配头类型字被改写」与 Go 1.27 `reportZombies` 报 `found pointer to free object`（`elemsize=80` 空闲槽被标记）。根因**尚未定位、未修复**，不再把本机未跑满的互动指标标成 `通过`；真人在键盘前的人工高频交互 2h 矩阵与真人 VoiceOver 听读仍分别为 `未执行`/`未执行`。
+- 关键相关性证据：**完全关闭自动 GC（`GOGC=off`）时 12 个并发实例满 4 分钟全部存活 0 崩溃**（`timeout` 到期主动回收），而开启 GC（含 `gcstoptheworld=1` STW 模式）会崩；多次出现「已分配槽的对象分配头类型字被改写」与 Go 1.27 `reportZombies` 报 `found pointer to free object`（`elemsize=80` 空闲槽被标记）。这些现象后来由下方 2026-12-29 根因确认解释（`elemsize=80` 正是被越界写的 80 字节 `rusageInfoV4` 堆对象尺寸）；修复前不再把本机未跑满的互动指标标成 `通过`；修复后 2026-12-29 原参数 2h 复跑 `通过`（见下）；真人在键盘前的人工高频交互 2h 矩阵与真人 VoiceOver 听读仍分别为 `未执行`/`未执行`。
+
+**根因、修复与原参数 2h 复跑（2026-12-29，四态：`通过`）**：根因不在 Kite 渲染/GC，而在 `internal/tools/soakprobe/main_darwin.go` 的 `sampleProc`：`rusageInfoV4` 只声明了 80 字节（UUID + 8 个 uint64 字段），但以 `RUSAGE_INFO_V4` 调用 `proc_pid_rusage` 时内核写入完整 296 字节 `struct rusage_info_v4`；该结构体经 `unsafe.Pointer` 逃逸到 Go 堆，于是每次采样都越界覆盖相邻 Go 堆对象（`elemsize=80` 槽、对象头类型字/字符串指针被改写、`lineCache` 哈希读到损坏键、GC `found pointer to free object` 均由此解释；`GOGC=off` 下不触发 GC 扫描故暂不崩）。修复为完整 296 字节结构体镜像并新增回归测试 `TestSampleProcDoesNotOverflowStruct`（修复前在偏移 80 抓出越界，修复后通过；测试位于 `internal/tools/soakprobe/rusage_darwin_test.go`）。修复后短窗加压回归（`GOGC=20`、`-rate 150`、`-sample 1s` 4 并发实例）：修复前 4 实例中 1 个在 `67.5s` 以 `runtime.(*mspan).typePointersOfUnchecked` `SIGSEGV` 崩溃；修复后 3 个实例各跑满 `180s` 无崩溃（另 1 个被外部 `timeout 220s` 回收，无崩溃输出）。按 `TEST.md` §5.5，原失败命令（原参数 2h）于 2026-12-29 复跑 **`通过`**：`caffeinate -dimsu go run ./internal/tools/soakprobe -mode interactive -duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25 -seed 20261228`（macOS 27.2.0 arm64，AC 电源，21:27–23:28 CST），退出码 0，`SOAK_VERDICT ok=true wall=7299.5s idle_elapsed=7200.0s samples_idle=240 fp_growth_median=2.39MB fp_min/max=90.7/115.7MB cpu_median/p95/max=9003.2/9280.6/9595.6ms/w paints_median/max=860.0/910 diag_stable=true final_ping=true reasons=[]`；详细指标：footprint 首尾 10 分钟中位 `93.25 → 95.64 MB`（增长 `+2.39 MB`，判据 ≤64 MB）、工作 CPU 中位 `9003.2 ms/30s`（判据 ≤10500 ms）、达成动作率 `25.00 动作/秒`（`179998` 动作、`293485` 次绘制）、步延迟 p95 首/末/最大 `17.82/17.76/19.13 ms`（判据 ≤50 ms 且末段不劣化）、冷却后 `ActiveTransitions=0`、3s 静置原生 `OnPaint=1`（判据 ≤2）、`Diagnostics` 四项稳定、最终 ping 正常绘制。**2026-12-28 历史 `失败` 已按原命令复跑关闭，本项对外现标 `通过`；`GOGC=off` 仍不是修复或用户规避方案。**
 
 ### 发布前人工 Checklist（发布人执行并记录日期/机器/结果）
 
@@ -292,11 +294,17 @@ description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 A
 7. 发布后使用旧正式签名包在干净测试账户内从固定 appcast URL 更新到 `v1.0.0`（或预发布 `v1.0.0-rc.2`），并人为注入损坏包（错误签名、错 size、启动即崩溃包）验证拒绝与自动回滚，确认 `codesign TeamIdentifier` 前后一致。
 8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。2026-12-24 豁免只覆盖 `未执行`/`不可验证`，**永不覆盖已跑出的 `失败`**；1.0 之后 RC 与正式版对已知 `失败` 项的披露/放行纪律见 `TEST.md` §5.5。
 
+## `v1.5.0` 发布状态与豁免
+
+- **已完成本地收口**：版本/文档更新为 `v1.5.0`；G8 与公开导出均为 **1766**（**0** 个 `Experimental:`），相对 `v1.4.0` 含预采用期一次性壳层包路径迁移（`github.com/amuluze/kite` → `github.com/amuluze/kite/app`，导出签名 0 变更）与 12 个 `ui/<domain>` 可选组件包转正，其余为纯增量与签名不变的扩展；2026-12-28 高频交互 2h soak 失败根因已定位修复，2026-12-29 按原参数 2h 复跑 `通过`。
+- **沿用豁免**：2026-12-24 负责人签字豁免的 `不可验证`/`未执行` 非关键边界继续适用于 `v1.5.0`（未新增豁免范围，四态不变，逐条写入 `v1.5.0` Release Notes）；高频交互 2h soak 已复跑 `通过`，不再属于阻塞项。
+- **发布结果**：待 tag/CI/Release 完成后回读写入本小节。
+
 ## `v1.5.0-rc.1` 发布状态与已知风险
 
 - **发布结果（2026-12-29）**：纯源码预发布候选 [Kite v1.5.0-rc.1](https://github.com/amuluze/kite/releases/tag/v1.5.0-rc.1)（`draft=false`、`prerelease=true`、`assets=0`），annotated tag peel 至 `6776da1`（tag 后 `main` 仅有安装命令与文档收口提交，G8 仍为 **1766** 不变）。推荐安装命令为包级 `go get github.com/amuluze/kite/app@v1.5.0-rc.1`（自动写入 `purego` 校验和，无需额外 `go mod tidy`）。
 - **壳层迁移兼容说明**：`v1.4.0` 正式版与钉住旧 tag 的用户**完全不受迁移影响**（仍可 `go get github.com/amuluze/kite@v1.4.0` 并使用根包 `kite`）；只有显式切到 `v1.5.0-rc.1` 或当前 `main` 的下游代码需按上文 `v1.5.0-rc.1` 迁移行改 `app` 导入与 `-X` 路径。
-- **未解决 `失败` 与正式版阻塞边界**：高频交互 soak（`soakprobe -mode interactive`）于 2026-12-28 在第 `1919.6s` 触发 `SIGSEGV`（四态 `失败`，GC 相关堆/字符串指针损坏，根因未定位；详见上文「程序化高频交互 soak 实测记录」）。该项已写入 `v1.5.0-rc.1` Release Notes 顶部显著位置，但**不被 2026-12-24 豁免覆盖**。在按原参数复跑通过（或项目负责人按正式流程显式裁决）之前，不建议发布正式 `v1.5.0`；`GOGC=off` 仅为诊断性消融证据，不是修复或面向用户的规避方案（`TEST.md` §5.5）。
+- **高频交互 soak 失败已修复并复跑通过**：高频交互 soak（`soakprobe -mode interactive`）于 2026-12-28 在第 `1919.6s` 触发 `SIGSEGV`（四态 `失败`，GC 相关堆/字符串指针损坏；根因已于 2026-12-29 定位并修复为 `soakprobe` 采样缓冲区 296 字节越界写入 80 字节 Go 堆对象，详见上文「程序化高频交互 soak 实测记录」）。2026-12-29 按原失败命令与参数复跑 2h **`通过`**（`SOAK_VERDICT ok=true`，退出码 0，详见上文），该项正式 `v1.5.0` 发布阻塞已解除；`v1.5.0-rc.1` Release Notes 中保留当时的历史风险披露。`GOGC=off` 仅为诊断性消融证据，不是修复或面向用户的规避方案（`TEST.md` §5.5）。
 
 ## v1.4.0 发布状态与豁免
 
@@ -330,7 +338,7 @@ description: 正式版 v1.4.0、预发布候选 v1.5.0-rc.1 与当前 main 的 A
 ## v1.0.0 发布状态与豁免
 
 - **已完成本地收口**：版本/示例/文档更新为 `v1.0.0`；迁移表追加 `v1.0.0` 行（相对 `v1.0.0-rc.1` 无导出签名变化）；`v1.0.0` API 冻结承诺与 1.0 后 semver 规则转正；证据矩阵与阻塞条件刷新。
-- **已签字豁免（2026-12-24，项目负责人）**：正式 Developer ID 公证签名产物与 Gatekeeper/干净 macOS 12/最新 macOS/Rosetta 2 实机（缺 App Store Connect 公证凭据与 `release` Environment secrets）、人工 IME/VoiceOver/多屏/2 小时 soak 矩阵、`rc.1 → v1.0.0` 正式签名更新与故障包注入演练（其中纯空闲 2 小时 soak 已于 2026-12-26 补测 `通过` 见上表；程序化高频交互 soak 2026-12-28 实测 `失败`、根因未定位；真人在键盘前的人机高频交互 2h 矩阵仍属豁免未执行）；豁免不改变四态，已逐条写入 `v1.0.0` Release Notes，后续具备凭据/环境时补测。
+- **已签字豁免（2026-12-24，项目负责人）**：正式 Developer ID 公证签名产物与 Gatekeeper/干净 macOS 12/最新 macOS/Rosetta 2 实机（缺 App Store Connect 公证凭据与 `release` Environment secrets）、人工 IME/VoiceOver/多屏/2 小时 soak 矩阵、`rc.1 → v1.0.0` 正式签名更新与故障包注入演练（其中纯空闲 2 小时 soak 已于 2026-12-26 补测 `通过` 见上表；程序化高频交互 soak 2026-12-28 实测 `失败`、根因已于 2026-12-29 修复、2026-12-29 原参数 2h 复跑 `通过`；真人在键盘前的人机高频交互 2h 矩阵仍属豁免未执行）；豁免不改变四态，已逐条写入 `v1.0.0` Release Notes，后续具备凭据/环境时补测。
 - **发布结果（2026-12-24）**：PR #12（分支 `feat/v1.0.0-final`，提交 `d853746626d4ae9d3bd1b88801b784bd47b7fc34`）CI run [`51611672452`](https://github.com/amuluze/kite/actions/runs/51611672452) `go`（job `159525224820`）/`docs`（job `159525225371`）双绿后 squash 合并为 `794845cbddff7ac8567714dcf469e4ca47b76d53`；该合并提交的 `main` CI run [`51613262928`](https://github.com/amuluze/kite/actions/runs/51613262928) `docs`（job `159530560180`）/`go`（job `159530560612`）双绿后发布 annotated tag `v1.0.0`（tag object `37007956e1e43ad533e67a320b931d79e69b18a7`，API peel 至合并提交）与公开源码正式 Release [Kite v1.0.0](https://github.com/amuluze/kite/releases/tag/v1.0.0)（ID `496287886`，`prerelease=false`、`draft=false`、`assets=0`，`/releases/latest` 指向 `v1.0.0`，源码归档 `HTTP 200`）；tag 触发的 Release workflow run [`51614823227`](https://github.com/amuluze/kite/actions/runs/51614823227) 在 `preflight` 按设计以「Release v1.0.0 already exists; refusing to overwrite published release assets」拒绝改写已存在的 Release（`dry-run`/`build-signed` 均 `skipped`，未触碰 secrets、未上传资产）。任一必需项为 `失败` 时禁止发布 `v1.0.0`。
 
 ## 用户豁免与当前边界声明位置

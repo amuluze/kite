@@ -106,7 +106,7 @@ ui.Column().Fill().Gap(8).Pad(12).Children(func() {
 | Overscan | `func (n *Node) Overscan(count int) *Node` | 设置上下额外预挂载行数（默认 3，负数夹到 0；仅 List 生效）。 |
 | Selection | `func (n *Node) Selection(sig *Signal[int]) *Node` | 绑定 List 选中索引（单选为选中项索引，`-1` 为无选中；多选下为活动光标索引）；`nil` 恢复内部信号。 |
 | MultiSelect | `func (n *Node) MultiSelect(on ...bool) *Node` | 开启或关闭多选（无参默认 true；仅 List 生效）。 |
-| CopyText | `func (n *Node) CopyText(fn any) *Node` | 设置行复制文本格式（传 `func(T) string`；`nil` 恢复默认——字符串 List 用元素本身，非字符串 List 默认不提供行复制）。已纳入 G8 稳定基线（`main` G8 921，`v1.4.0` tag 尚无该方法）。 |
+| CopyText | `func (n *Node) CopyText(fn any) *Node` | 设置行复制文本格式（传 `func(T) string`；`nil` 恢复默认——字符串 List 用元素本身，非字符串 List 默认不提供行复制）。已随 `v1.5.0` 纳入 G8 稳定基线（G8 1766，`v1.4.0` tag 尚无该方法）。 |
 | SelectedIndices | `func (n *Node) SelectedIndices() []int` | 返回当前选中项索引的升序拷贝（不含越界索引；单选下长度为 0 或 1）。 |
 | EnsureVisible | `func (n *Node) EnsureVisible(index int) *Node` | 最小滚动使第 `index` 行进入视口（已可见则不改变偏移），不改选中；仅 List 生效。 |
 | ScrollToIndex | `func (n *Node) ScrollToIndex(index int) *Node` | 滚动使第 `index` 行位于视口顶部（夹取到滚动范围，关闭贴底），不改选中；仅 List 生效。 |

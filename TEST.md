@@ -31,7 +31,7 @@ Kite 按证据成本从低到高分为以下层级。原则：先用最低成本
 | 契约 / 门禁测试 | 文档结构与组件章节契约、目录/计划/Task Spec 布局、可选组件清单、站内链接与锚点、公开 API 签名/字段与 G8 冻结、CLI 参数与代码块编译 | `website/scripts/*.test.mjs` 隔离自测 + `check-docs.mjs` / `check-code-blocks.mjs` / `check-links.mjs` / `check-sitemap.mjs` 对真实仓库执行 |
 | 原生主线程与后端测试 | AppKit 回调、purego 桥接、CoreText 度量/绘制、菜单校验、无障碍桥接、窗口生命周期 | `internal/macos` 与 `app` 包 darwin 测试（部分使用子进程主 OS 线程冒烟，如 `TestMain` 模式） |
 | 文档站构建与浏览器检查 | Starlight 构建、类型、Pagefind 索引、站内路由、亮暗主题与响应式布局 | `cd website && npm run doc:check` + 真实浏览器打开预览 |
-| 性能与长时 soak 探针 | 冷启动/空闲/过渡指标采样、纯空闲或程序化高频交互长时稳定性与 footprint/CPU 曲线 | `go run ./internal/tools/perfprobe`（`-runs`，默认 8 次子进程）与 `go run ./internal/tools/soakprobe`（`-mode idle` 或 `-mode interactive`；darwin 实现、其它平台桩，**不进 `go test ./...` 也不进 CI**） |
+| 性能与长时 soak 探针 | 冷启动/空闲/过渡指标采样、纯空闲或程序化高频交互长时稳定性与 footprint/CPU 曲线 | `go run ./internal/tools/perfprobe`（`-runs`，默认 8 次子进程）与 `go run ./internal/tools/soakprobe`（`-mode idle` 或 `-mode interactive`；darwin 实现、其它平台桩，探针运行**不进 `go test ./...` 也不进 CI**；仅其 `proc_pid_rusage` 采样缓冲区尺寸有单元回归测试 `TestSampleProcDoesNotOverflowStruct`） |
 | 实机人工冒烟 | 真实输入法候选窗、VoiceOver/辅助功能权限、文件拖入、打包后 `.app` 签名运行 | `CGO_ENABLED=0 go run ./examples/...` 或构建产物在 macOS 上实机操作并记录环境与结果 |
 
 ### 0.3 Kite 工具链与命令
@@ -167,18 +167,18 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-int
 
 ### 5.5 长时 soak 探针与「已记录失败」管理
 
-`internal/tools/soakprobe` 是独立于 `go test` 与 CI 的手工长时压力验收工具（darwin 原生窗口，其它平台为桩）。它用父进程管理内部 `-child` 子进程并带父进程死亡自退出看门狗，子进程异常退出且未产出报告时父进程以非零码退出并输出 `soak failed: soak child failed ... wall=<秒>s`；不要把内部 `-child` 参数当作用户调用方式。`internal/tools/perfprobe` 同样为 darwin 手工测量工具（默认 `-runs 8` 个独立子进程），不进 `go test` 或 CI。
+`internal/tools/soakprobe` 是独立于 `go test` 与 CI 的手工长时压力验收工具（darwin 原生窗口，其它平台为桩）。它用父进程管理内部 `-child` 子进程并带父进程死亡自退出看门狗，子进程异常退出且未产出报告时父进程以非零码退出并输出 `soak failed: soak child failed ... wall=<秒>s`；不要把内部 `-child` 参数当作用户调用方式。包内仅有 `proc_pid_rusage` 采样缓冲区尺寸的轻量回归测试，探针本体不由 `go test` 或 CI 运行。`internal/tools/perfprobe` 同样为 darwin 手工测量工具（默认 `-runs 8` 个独立子进程），不进 `go test` 或 CI。
 
 常用命令（工作目录均为仓库根目录，macOS 图形会话下执行）：
 
 - 纯空闲模式（`-mode` 默认即 `idle`）：`caffeinate -dimsu go run ./internal/tools/soakprobe -mode idle -duration 2h -warmup 30s -settle 5s -sample 30s -out <临时输出目录>`（输出 `SOAK_REPORT_JSON=...`、`soak-samples.csv` 与周期心跳行）。
 - 程序化高频交互模式：`caffeinate -dimsu go run ./internal/tools/soakprobe -mode interactive -duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25 -seed 20261228 -out <临时输出目录>`（`-rate` 默认 25 动作/秒，`-seed` 固定随机序列以便复现对比）。
 
-当前已知状态（2026-12-29 复核，完整数据见 `website/src/content/docs/docs/stability.md`「程序化高频交互 soak 实测记录」与 `README.md` 当前边界）：`-mode idle` 2h 于 2026-12-26 `通过`；`-mode interactive` 2h 于 2026-12-28 在 `wall=1919.6s` `失败`（`SIGSEGV`，GC 相关堆/字符串指针损坏，在 `lruCache.getOrAdd` 删除键哈希时解引用被改写指针，根因未定位；关 GC 即 `GOGC=off` 的对照组 12 实例存活）——该记录**仍然有效**，在本文件与对外文档中必须按下列规则处理：
+当前已知状态（2026-12-29 复跑，完整数据见 `website/src/content/docs/docs/stability.md`「程序化高频交互 soak 实测记录」与 `README.md` 当前边界）：`-mode idle` 2h 于 2026-12-26 `通过`；`-mode interactive` 2h 于 2026-12-28 在 `wall=1919.6s` `失败`（`SIGSEGV`，GC 相关堆/字符串指针损坏，在 `lruCache.getOrAdd` 删除键哈希时解引用被改写指针）。**2026-12-29 根因已定位并修复**：`internal/tools/soakprobe` 的 `rusageInfoV4` 只镜像了 80 字节，而 `proc_pid_rusage` 按 `RUSAGE_INFO_V4` 写入完整 296 字节 `struct rusage_info_v4`，越界覆盖相邻 Go 堆对象（`GOGC=off` 下不触发 GC 扫描，故此前只表现为与 GC 强相关）；修复为完整 296 字节镜像并新增回归测试 `TestSampleProcDoesNotOverflowStruct`（修复前在偏移 80 抓到越界，修复后通过）。短窗加压回归（`GOGC=20`、`-rate 150`、`-sample 1s` 4 并发实例）：修复前 4 实例中 1 个在 `67.5s` 以 `runtime.(*mspan).typePointersOfUnchecked` `SIGSEGV` 崩溃；修复后 3 个实例各跑满 `180s` 无崩溃（另 1 个被外部 `timeout 220s` 回收，无崩溃输出）。**2026-12-29 按原失败命令（`-duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25 -seed 20261228`）复跑 `通过`**：`SOAK_VERDICT ok=true wall=7299.5s idle_elapsed=7200.0s samples_idle=240 fp_growth_median=2.39MB fp_min/max=90.7/115.7MB cpu_median/p95/max=9003.2/9280.6/9595.6ms/w paints_median/max=860.0/910 diag_stable=true final_ping=true reasons=[]`（退出码 0；详细指标：达成动作率 `25.00 动作/秒`（`179998` 动作、`293485` 次绘制）、步延迟 p95 最大 `19.13 ms`、冷却后 `ActiveTransitions=0`、3s 静置原生 `OnPaint=1`）。该历史 `失败` 已按规则 3 以原命令复跑关闭，本项现为 `通过`；在本文件与对外文档中仍必须按下列规则处理：
 
-1. **CI/单测通过不等于 soak 通过**：`CGO_ENABLED=0 go test ./...`、`-race` 或 CI `go`/`docs`/`go-arm64` 全绿只覆盖其执行的测试范围，不得用来推翻或稀释已记录的 soak `失败`；反向亦然，soak `失败` 不影响 `go test` 门禁本身的判定。写摘要时必须分别写明「CI 必需门禁 `通过`」与「高频交互 soak 专项 `失败`（未解决）」两个独立范围。
-2. **豁免只覆盖 `未执行`/`不可验证`，永不覆盖 `失败`**：2026-12-24 项目负责人签字豁免仅适用于缺凭据/未实机的人工项；已实际跑出 `失败` 的验收项不得以「沿用豁免」改写状态，也不得从摘要中删去。摘要里若写「无失败」，必须明确限定为「CI 必需门禁无失败」并紧邻披露未解决的 soak `失败`。
-3. **诊断性消融（如 `GOGC=off`）不是修复或用户规避方案**：`GOGC=off` 下不崩只能作为「与 GC 相关的堆/指针损坏」的定位证据；严禁把设置 `GOGC=off` 写成产品修复、用户建议配置或文档推荐规避手段（关闭 GC 会导致内存无界增长）。只有不改运行参数跑原失败命令并在原判据下达到 `通过`，才可把该项标为修复后 `通过`。
+1. **CI/单测通过不等于 soak 通过**：`CGO_ENABLED=0 go test ./...`、`-race` 或 CI `go`/`docs`/`go-arm64` 全绿只覆盖其执行的测试范围，不得用来推翻或稀释已记录的 soak `失败`；反向亦然，soak `失败` 不影响 `go test` 门禁本身的判定。写摘要时必须分别写明「CI 必需门禁 `通过`」与「高频交互 soak 专项 `通过`（2026-12-29 原参数 2h 复跑；2026-12-28 曾 `失败`、根因已修复）」两个独立范围。
+2. **豁免只覆盖 `未执行`/`不可验证`，永不覆盖 `失败`**：2026-12-24 项目负责人签字豁免仅适用于缺凭据/未实机的人工项；已实际跑出 `失败` 的验收项不得以「沿用豁免」改写状态，也不得从摘要中删去。摘要里若写「无失败」，必须明确限定为「CI 必需门禁无失败」并紧邻披露该历史 soak `失败` 与 2026-12-29 修复后 `通过` 记录（当前无未解决 soak `失败`）。
+3. **诊断性消融（如 `GOGC=off`）不是修复或用户规避方案**：`GOGC=off` 下不崩只能作为「与 GC 相关」的定位线索（本次根因已证实为 `soakprobe` 采样缓冲区越界写堆，关闭 GC 仅避免扫描损坏对象，内存仍会被越界写入）；严禁把设置 `GOGC=off` 写成产品修复、用户建议配置或文档推荐规避手段（关闭 GC 会导致内存无界增长）。只有不改运行参数跑原失败命令并在原判据下达到 `通过`，才可把该项标为修复后 `通过`（2026-12-29 已按原命令复跑通过）。
 4. **发布分级披露**：预发布候选（`*-rc.N` 等 `prerelease=true` Release）在显著位置完整披露未解决 `失败` 项、且满足 release preflight 的 tag CI/README/祖先规则时，可以作为验证用途发布（如 `v1.5.0-rc.1`），但不占用 `/releases/latest`；正式 major/minor 发布不得把已知 `失败` 混入「全部通过」表述，`v1.0.0` 一类正式里程碑严格执行「任一必需项 `失败` 禁止发布」，后续正式 minor 是否放行任何非必需 `失败` 须由项目所有者显式裁决并写入该版本 `stability.md` 小节与 Release Notes。
 
 ## 6. 失败、跳过与不稳定测试

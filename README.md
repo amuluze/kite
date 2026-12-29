@@ -2,15 +2,15 @@
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽（展翅、深叉尾、带钩喙的飞鸟标识，不是纸鸢）：采用「视图只运行一次 + 信号驱动绑定」的编程模型与链式组件样式/主题 token，通过 purego 直接调用 AppKit，用 CoreGraphics 与 CoreText 完成 CPU 绘制，交付单个原生可执行文件——无 WebView、无前端构建链、无运行时样式表解析。
 
-当前版本：`v1.5.0-rc.1`（预发布候选；最新正式版为 `v1.4.0`）。运行要求：macOS 12+、Go 1.25+。许可证：[Apache License 2.0](LICENSE)（Copyright 2026 amuluze）。
+当前版本：`v1.5.0`（minor：全部公开导出 **1766** 个符号 100% 纳入 G8 冻结基线、**0** 个 `Experimental:`；12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 均已转正；桌面壳层包一次性由 module 根 `package kite` 迁至 `github.com/amuluze/kite/app`（`package app`），导出签名零变更、仅包路径变化；2026-12-28 高频交互 2h soak 失败根因已定位修复，2026-12-29 按原参数 2h 复跑 `通过`；未验证/不可验证非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。运行要求：macOS 12+、Go 1.25+。许可证：[Apache License 2.0](LICENSE)（Copyright 2026 amuluze）。
 
 | 发布通道 | 版本与状态 | 获取命令 | 说明 |
 | --- | --- | --- | --- |
-| 正式版（推荐生产钉版） | `v1.4.0`（`/releases/latest` 指向它） | `go get github.com/amuluze/kite@v1.4.0` | 壳层包在 module 根 `import "github.com/amuluze/kite"`（`package kite`），核心 UI 为 `github.com/amuluze/kite/ui`；G8 稳定面 **901** 个符号 |
-| 预发布候选（当前 `main` 布局） | `v1.5.0-rc.1`（`prerelease`，不占 `latest`） | `go get github.com/amuluze/kite/app@v1.5.0-rc.1` | 壳层包迁至 `github.com/amuluze/kite/app`（`package app`），`ui`/`update`/`ui/<domain>` 导入不变；G8 与公开导出均为 **1766**、**0** 个 `Experimental:`（含 12 个可选组件包与核心 `Sheet`/`Drawer`） |
+| 正式版（推荐生产钉版） | `v1.5.0`（`/releases/latest` 指向它） | `go get github.com/amuluze/kite/app@v1.5.0` | 壳层包 `github.com/amuluze/kite/app`（`package app`），`ui`/`update`/`ui/<domain>` 导入不变；G8 与公开导出均为 **1766**、**0** 个 `Experimental:`（含 12 个可选组件包与核心 `Sheet`/`Drawer`） |
+| 上一正式版（旧根包布局） | `v1.4.0` | `go get github.com/amuluze/kite@v1.4.0` | 壳层包在 module 根 `import "github.com/amuluze/kite"`（`package kite`），核心 UI 为 `github.com/amuluze/kite/ui`；G8 稳定面 **901** 个符号 |
 
-- **壳层路径迁移（仅 `v1.5.0-rc.1` 及之后 `main`）**：原根包 `github.com/amuluze/kite`（`package kite`）一次性迁入 `github.com/amuluze/kite/app`（`package app`），导出签名不变；从旧根包迁移时把 import 改为 `github.com/amuluze/kite/app`、前缀 `kite.` 改为 `app.`（或写别名 `kite "github.com/amuluze/kite/app"` 免改调用处），`-ldflags -X` 路径改为 `github.com/amuluze/kite/app.Version`。包级 `go get .../app@v1.5.0-rc.1` 会同时写入 `purego` 校验和到 `go.sum`，无需额外 `go mod tidy`。完整映射见 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)。
-- **已知风险（采用前必读）**：高频交互 soak 专项仍有一条未解决的 `失败` 记录（不受 `go test`/CI 全绿或 2026-12-24 豁免覆盖），因此现阶段只发布 `prerelease` 候选而不直接发布正式 `v1.5.0`，详见下方 [当前边界与已知风险](#当前边界与已知风险)。
+- **壳层路径迁移（自 `v1.5.0` 起，`v1.5.0-rc.1` 候选已提前包含）**：原根包 `github.com/amuluze/kite`（`package kite`）一次性迁入 `github.com/amuluze/kite/app`（`package app`），导出签名不变；从旧根包迁移时把 import 改为 `github.com/amuluze/kite/app`、前缀 `kite.` 改为 `app.`（或写别名 `kite "github.com/amuluze/kite/app"` 免改调用处），`-ldflags -X` 路径改为 `github.com/amuluze/kite/app.Version`。包级 `go get github.com/amuluze/kite/app@v1.5.0` 会同时写入 `purego` 校验和到 `go.sum`，无需额外 `go mod tidy`。完整映射见 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)。
+- **已关闭的高频交互 soak 缺陷**：原 2026-12-28 高频交互 soak `失败` 的根因已定位并修复（`internal/tools/soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界写堆），新增回归测试 `TestSampleProcDoesNotOverflowStruct`，2026-12-29 按原参数 2h 复跑 `通过`（`SOAK_VERDICT ok=true`，退出码 0）；正式 `v1.5.0` 已包含该修复，详见下方 [当前边界与已知风险](#当前边界与已知风险)。
 
 ## 第一个窗口
 
@@ -292,8 +292,8 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 ### 长时 soak 与四态边界（诚实记录）
 
 - **纯空闲 soak `通过`**：`-mode idle` 2 小时于 2026-12-26 实跑 `7200.008s`、240 个窗口样本，footprint 首尾 10 分钟中位增长仅 `+0.094 MB`、CPU 中位 `25.9 ms/30s`、空闲绘制与活动过渡全程 `0`。
-- **高频交互 soak `失败`（已知未解决缺陷，不受豁免覆盖）**：`soakprobe -mode interactive`（生产 `NSApp.run` 主循环 + 目标 25 动作/秒混合输入）于 2026-12-28 在 `wall=1919.6s`（约 32 分钟）子进程崩溃退出码 2（`SIGSEGV`，栈位于 `internal/macos` `lruCache.getOrAdd` 哈希时解引用被改写的字符串指针），**根因尚未定位**。`GOGC=off` 对照组存活仅是 GC 相关的定位证据，**不是修复或给用户的规避建议**。
-- **CI 绿与豁免的边界**：当前 `main`（`1c8325f`）的 CI run `52498480605` 中 `go`/`docs`/`go-arm64` 全部 `success`，`CGO_ENABLED=0 go test ./...` 也通过，但 `soakprobe` 不在这两条路径内——CI 绿不抵消上述 `失败`，反之该专项 `失败` 也不改变单测门禁结论。2026-12-24 签字豁免仅覆盖上表的 `不可验证`/`未执行` 非关键项（已写入正式版 Release Notes），**绝不豁免 `失败`**。在此 soak 按原参数复跑通过（或项目负责人显式裁决）前，框架只发布 `prerelease` 候选，不建议发正式 `v1.5.0`。规则细节见 `TEST.md` §5.5 与 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)。
+- **高频交互 soak `通过`（2026-12-29 修复后复跑）**：`soakprobe -mode interactive`（生产 `NSApp.run` 主循环 + 目标 25 动作/秒混合输入）2026-12-28 首跑在 `wall=1919.6s` 因 `SIGSEGV` `失败`，根因定位为 `internal/tools/soakprobe` 的 `rusageInfoV4` 只镜像 80 字节、而 `proc_pid_rusage`（`RUSAGE_INFO_V4`）写入完整 296 字节，每次采样越界覆盖相邻 Go 堆对象；已补全 296 字节镜像并新增回归测试 `TestSampleProcDoesNotOverflowStruct`（修复前在偏移 80 抓出越界，修复后通过）。2026-12-29 按原失败命令与参数复跑 2h **`通过`**：`SOAK_VERDICT ok=true wall=7299.5s idle_elapsed=7200.0s samples_idle=240`，footprint 首尾 10 分钟中位 `93.25 → 95.64 MB`（增长 `+2.39 MB`，判据 ≤64 MB），工作 CPU 中位 `9003.2 ms/30s`（判据 ≤10500 ms），达成动作率 `25.00 动作/秒`（`179998` 动作、`293485` 次绘制），步延迟 p95 首/末/最大 `17.82/17.76/19.13 ms`（判据 ≤50 ms 且末段不劣化），冷却后 `ActiveTransitions=0`、3s 静置原生 `OnPaint=1`（判据 ≤2）、`Diagnostics` 稳定、最终 ping 正常绘制、`reasons=[]`。`GOGC=off` 仍**不是修复或给用户的规避建议**。
+- **CI 绿与豁免的边界**：当前 `main`（`1c8325f`）的 CI run `52498480605` 中 `go`/`docs`/`go-arm64` 全部 `success`，`CGO_ENABLED=0 go test ./...` 也通过，但 `soakprobe` 探针运行不在这两条路径内（`go test` 只跑其采样缓冲区尺寸回归测试）——CI 绿不能替代 soak 判据，反之 soak 结果也不改变单测门禁结论。2026-12-24 签字豁免仅覆盖上表的 `不可验证`/`未执行` 非关键项（已写入正式版 Release Notes），**绝不豁免 `失败`**。2026-12-29 原参数 2h soak 复跑通过后，该项正式 `v1.5.0` 发布阻塞已解除；`v1.5.0` 按发布流程发布。规则细节见 `TEST.md` §5.5 与 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)。
 
 ## 测试与文档站
 

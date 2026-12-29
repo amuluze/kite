@@ -23,18 +23,47 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-// rusageInfoV4 mirrors macOS <sys/resource.h> rusage_info_v4 leading fields
-// (size 144 bytes total; layout verified against ps RSS and proc_pid_rusage rc).
+// rusageInfoV4 mirrors macOS <sys/resource.h> struct rusage_info_v4 exactly
+// (296 bytes: 16-byte UUID plus 35 uint64 fields). proc_pid_rusage writes the
+// complete struct for the requested flavor, so a partial mirror would overwrite
+// adjacent Go stack memory.
 type rusageInfoV4 struct {
-	UUID          [16]byte
-	UserTime      uint64
-	SystemTime    uint64
-	PkgIdleWkups  uint64
-	IntrWkups     uint64
-	Pageins       uint64
-	WiredSize     uint64
-	ResidentSize  uint64
-	PhysFootprint uint64
+	UUID                      [16]byte
+	UserTime                  uint64
+	SystemTime                uint64
+	PkgIdleWkups              uint64
+	IntrWkups                 uint64
+	Pageins                   uint64
+	WiredSize                 uint64
+	ResidentSize              uint64
+	PhysFootprint             uint64
+	ProcStartAbstime          uint64
+	ProcExitAbstime           uint64
+	ChildUserTime             uint64
+	ChildSystemTime           uint64
+	ChildPkgIdleWkups         uint64
+	ChildInterruptWkups       uint64
+	ChildPageins              uint64
+	ChildElapsedAbstime       uint64
+	DiskioBytesRead           uint64
+	DiskioBytesWritten        uint64
+	CPUTimeQosDefault         uint64
+	CPUTimeQosMaintenance     uint64
+	CPUTimeQosBackground      uint64
+	CPUTimeQosUtility         uint64
+	CPUTimeQosLegacy          uint64
+	CPUTimeQosUserInitiated   uint64
+	CPUTimeQosUserInteractive uint64
+	BilledSystemTime          uint64
+	ServicedSystemTime        uint64
+	LogicalWrites             uint64
+	LifetimeMaxPhysFootprint  uint64
+	Instructions              uint64
+	Cycles                    uint64
+	BilledEnergy              uint64
+	ServicedEnergy            uint64
+	IntervalMaxPhysFootprint  uint64
+	RunnableTime              uint64
 }
 
 type machTimebaseInfo struct {

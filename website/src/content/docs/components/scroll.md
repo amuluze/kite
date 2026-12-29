@@ -71,7 +71,7 @@ ui.HorizontalScroll().Key("cards").Width(360).Height(120).Gap(12).Children(func(
 
 ### 平滑程序化滚动
 
-既有 `ScrollTo` / `ScrollToX` 保持**立即设置偏移**语义不变（适合精确复位、同步对齐或测试断言）。平滑跳转使用 `ScrollToSmooth`（垂直 `Scroll`）与 `ScrollToXSmooth`（横向 `Scroll` 或横向 `Tabs`；`TextArea` 与非横向 `Scroll` 忽略），二者在 `v1.4.0` 之后的 `main` 经 `gallery` 示例消费验证后已纳入 G8 稳定基线（`main` G8 921，未打新 tag；`v1.4.0` tag 不含这两个方法）：
+既有 `ScrollTo` / `ScrollToX` 保持**立即设置偏移**语义不变（适合精确复位、同步对齐或测试断言）。平滑跳转使用 `ScrollToSmooth`（垂直 `Scroll`）与 `ScrollToXSmooth`（横向 `Scroll` 或横向 `Tabs`；`TextArea` 与非横向 `Scroll` 忽略），二者在 `v1.4.0` 之后经 `gallery` 示例消费验证后已随 `v1.5.0` 纳入 G8 稳定基线（G8 1766；`v1.4.0` tag 不含这两个方法）：
 
 ```go
 list := ui.Scroll().FillHeight()

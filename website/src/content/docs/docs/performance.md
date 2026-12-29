@@ -155,11 +155,11 @@ rm -rf "$d"
 | 120 Hz vsync 锁相过渡帧率（`CVDisplayLink` 等） | `未执行` | 本批未引入 vsync 泵，实测记录的是现有 16ms timer 路径 |
 | 真实打包 `.app` 双击 Gatekeeper 冷启动到首屏 | `未执行` | 未做带启动计时的用户双击实测；上表为进程内直接调用建窗测量 |
 | 2 小时纯空闲 soak 的累计 CPU 与内存曲线（`soakprobe -mode idle`） | `通过`（2026-12-26） | 实跑 `7200.008s`、240 个 30s 窗口，footprint 首尾中位增长 `+0.094 MB`、CPU 中位 `25.9 ms/30s`、空闲绘制与活动过渡全程 `0`（该结果晚于本页早期短时基线批次，完整证据见 [稳定性承诺与迁移](/docs/stability/)） |
-| 2 小时程序化高频交互 soak（`soakprobe -mode interactive`） | `失败`（2026-12-28，已知未解决缺陷） | 第 `1919.6s` 因 GC 相关字符串/堆指针损坏触发 `SIGSEGV`（根因未定位）；不被 `go test`/CI 全绿覆盖，且不受 2026-12-24 `未执行`/`不可验证` 豁免覆盖（纪律见 `TEST.md` §5.5） |
+| 2 小时程序化高频交互 soak（`soakprobe -mode interactive`） | `通过`（2026-12-29 根因修复后原参数 2h 复跑；2026-12-28 首跑曾 `失败`） | 2026-12-28 首跑在第 `1919.6s` 因 `soakprobe` 采样缓冲区（`proc_pid_rusage` `RUSAGE_INFO_V4` 写入 296 字节到 80 字节 Go 堆对象）越界覆盖相邻堆对象触发 `SIGSEGV`；已补全结构体并加回归测试 `TestSampleProcDoesNotOverflowStruct`。2026-12-29 按原参数复跑 2h `通过`：`SOAK_VERDICT ok=true wall=7299.5s idle_elapsed=7200.0s samples_idle=240 fp_growth_median=2.39MB cpu_median=9003.2ms/w step_p95_max=19.13ms reasons=[]`（退出码 0）。探针运行仍不在 `go test`/CI 路径内（纪律见 `TEST.md` §5.5） |
 
 ## 长时 soak 与压测复跑（`soakprobe`）
 
-`internal/tools/soakprobe` 是独立的手工压力测量工具（darwin 原生窗口 + 父进程看门狗，其它平台为桩），**不由 `go test ./...` 或 CI 执行**。运行命令与参数细节见 `TEST.md` §5.5，常用两条：
+`internal/tools/soakprobe` 是独立的手工压力测量工具（darwin 原生窗口 + 父进程看门狗，其它平台为桩），**探针运行不由 `go test ./...` 或 CI 执行**（`go test` 仅运行其 `proc_pid_rusage` 采样缓冲区尺寸回归测试 `TestSampleProcDoesNotOverflowStruct`）。运行命令与参数细节见 `TEST.md` §5.5，常用两条：
 
 - 纯空闲：仓库根目录执行 `caffeinate -dimsu go run ./internal/tools/soakprobe -mode idle -duration 2h -warmup 30s -settle 5s -sample 30s -out /tmp/kite-soak-idle`
 - 程序化高频交互：仓库根目录执行 `caffeinate -dimsu go run ./internal/tools/soakprobe -mode interactive -duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25 -seed 20261228 -out /tmp/kite-soak-interactive`

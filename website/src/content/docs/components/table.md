@@ -3,7 +3,7 @@ title: Table 表格
 description: 基于虚拟 List 的多列表格：按权重分列、可排序表头、固定行高与按 key 选中。
 ---
 
-`Table` 用固定高度的表头与内嵌虚拟 `List` 组合成多列表格，适合几十到数万行的数据浏览。它按 `Weight` 比例分配列宽，按行 key 跟踪选中项，排序通过不修改调用方数据的方式完成。`Table`、`TableColumn`、`TableSort` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）；`TableMulti`（多选变体）与行复制格式自定义 `.CopyText(...)` 在 `v1.4.0` 之后的 `main` 引入并经 RepoLens 多选复制 dogfooding 后也已纳入 G8 稳定基线（`main` G8 921，未打新 tag；`v1.4.0` tag 中不含这两个符号）。
+`Table` 用固定高度的表头与内嵌虚拟 `List` 组合成多列表格，适合几十到数万行的数据浏览。它按 `Weight` 比例分配列宽，按行 key 跟踪选中项，排序通过不修改调用方数据的方式完成。`Table`、`TableColumn`、`TableSort` 已纳入 G8 稳定 API 基线（随 `v1.3.0` 正式生效）；`TableMulti`（多选变体）与行复制格式自定义 `.CopyText(...)` 在 `v1.4.0` 之后引入并经 RepoLens 多选复制 dogfooding 后已随 `v1.5.0` 纳入 G8 稳定基线（G8 1766；`v1.4.0` tag 中不含这两个符号）。
 
 [页面 API 源码（ui/table.go）](https://github.com/amuluze/kite/blob/main/ui/table.go)
 
@@ -96,7 +96,7 @@ ui.TableMulti(branchCols, branches, func(r BranchRow) string { return r.Name }, 
 | --- | --- | --- |
 | TableColumn | `type TableColumn[T any] struct { Title string; Weight float64; Value func(T) string; Less func(a, b T) bool; Sortable bool; Resizable bool; MinWidth float64 }` | 列描述：标题、相对宽度权重、取值函数、自定义升序比较器、表头可排序标志与列宽拖拽（`Resizable`/`MinWidth`）配置。 |
 | Table | `func Table[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[K]) *Node` | 创建按权重分列、可排序与 key 单选的虚拟表格。 |
-| TableMulti | `func TableMulti[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[[]K]) *Node` | 创建多选虚拟表格（`selected` 为 `[]K` 绑定信号，可传 nil；已纳入 G8 稳定基线，`main` G8 921）。 |
+| TableMulti | `func TableMulti[T any, K comparable, V ListValue[T]](columns []TableColumn[T], items V, key func(T) K, selected *Signal[[]K]) *Node` | 创建多选虚拟表格（`selected` 为 `[]K` 绑定信号，可传 nil；已随 `v1.5.0` 纳入 G8 稳定基线，G8 1766）。 |
 
 ### 方法
 
