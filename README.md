@@ -1,4 +1,15 @@
-# Kite
+<p align="center">
+  <img src="website/src/assets/logo.svg" alt="Kite" height="76" />
+</p>
+
+<h1 align="center">Kite</h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache 2.0 License" />
+  <img src="https://img.shields.io/badge/platform-macOS%2012%2B-informational" alt="macOS 12+" />
+  <img src="https://img.shields.io/badge/Go-1.25%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.25+" />
+  <img src="https://img.shields.io/badge/cgo-disabled-success" alt="CGO disabled" />
+</p>
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽（展翅、深叉尾、带钩喙的飞鸟标识，不是纸鸢）：采用「视图只运行一次 + 信号驱动绑定」的编程模型与链式组件样式/主题 token，通过 purego 直接调用 AppKit，用 CoreGraphics 与 CoreText 完成 CPU 绘制，交付单个原生可执行文件——无 WebView、无前端构建链、无运行时样式表解析。
 
@@ -11,6 +22,8 @@
 
 - **壳层路径迁移（自 `v1.5.0` 起，`v1.5.0-rc.1` 候选已提前包含）**：原根包 `github.com/amuluze/kite`（`package kite`）一次性迁入 `github.com/amuluze/kite/app`（`package app`），导出签名不变；从旧根包迁移时把 import 改为 `github.com/amuluze/kite/app`、前缀 `kite.` 改为 `app.`（或写别名 `kite "github.com/amuluze/kite/app"` 免改调用处），`-ldflags -X` 路径改为 `github.com/amuluze/kite/app.Version`。包级 `go get github.com/amuluze/kite/app@v1.5.0` 会同时写入 `purego` 校验和到 `go.sum`，无需额外 `go mod tidy`。完整映射见 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)。
 - **已关闭的高频交互 soak 缺陷**：原 2026-12-28 高频交互 soak `失败` 的根因已定位并修复（`internal/tools/soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界写堆），新增回归测试 `TestSampleProcDoesNotOverflowStruct`，2026-12-29 按原参数 2h 复跑 `通过`（`SOAK_VERDICT ok=true`，退出码 0）；正式 `v1.5.0` 已包含该修复，详见下方 [当前边界与已知风险](#当前边界与已知风险)。
+
+**导航**：[第一个窗口](#第一个窗口) · [快速开始](#快速开始) · [设计取向](#设计取向) · [核心能力](#核心能力) · [API 速览](#api-速览) · [打包与分发](#打包与分发) · [架构](#架构) · [当前边界与已知风险](#当前边界与已知风险) · [测试与文档站](#测试与文档站) · [目录](#目录) · [仓库治理](#仓库治理) · [许可证](#许可证)
 
 ## 第一个窗口
 
@@ -45,20 +58,22 @@ func main() {
 
 ## 快速开始
 
-在仓库检出目录中构建、测试并运行示例（作为外部依赖引入时的 `go get` 命令见上方版本表）：
+**环境要求**：macOS 12+、Go 1.25+；不需要 Node、Rust、Xcode 命令行工具或 cgo。
 
-```bash
-CGO_ENABLED=0 go build ./...
-CGO_ENABLED=0 go test ./...
-CGO_ENABLED=0 go run ./examples/counter            # 入门计数器/表单示例（只用核心 ui）
-CGO_ENABLED=0 go run ./examples/gallery            # 综合组件库 + optional 可选组件演示页
-CGO_ENABLED=0 go run ./apps/repolens -repo .       # 非示例真实 Git 工作台（详见 real-app 指南）
-```
+在仓库检出目录中构建、测试并运行示例（作为外部依赖引入时使用上方的 `go get` 命令）：
+
+| 命令 | 用途 |
+| --- | --- |
+| `CGO_ENABLED=0 go build ./...` | 构建全部包与示例 |
+| `CGO_ENABLED=0 go test ./...` | 运行全部测试 |
+| `CGO_ENABLED=0 go run ./examples/counter` | 入门计数器/表单示例（只用核心 `ui`） |
+| `CGO_ENABLED=0 go run ./examples/gallery` | 综合组件库 + `optional` 可选组件演示页 |
+| `CGO_ENABLED=0 go run ./apps/repolens -repo .` | 非示例真实 Git 工作台（详见 [real-app 指南](website/src/content/docs/docs/real-app.md)） |
+| `CGO_ENABLED=0 go build -o /tmp/kite-counter ./examples/counter` | 构建单文件产物并核对是否无 cgo |
 
 确认产物确实不含 cgo：
 
 ```bash
-CGO_ENABLED=0 go build -o /tmp/kite-counter ./examples/counter
 go version -m /tmp/kite-counter | grep CGO_ENABLED
 ```
 
@@ -368,4 +383,15 @@ npm run preview       # http://localhost:4321
 
 目录门禁 `checkRepoLayout` 按 git 候选跟踪集（`git ls-files --cached --others --exclude-standard`）核对上树路径与 `AGENTS.md` 关键目录；被 `.gitignore` 忽略的本地活动文件（如 `.plans/<task>.md`、`.specs/tasks/<task>.md`、`.omp/skills/`）不进入受管目录地图（详见 `DOCUMENT.md` §2.2/§3.10）。
 
-仓库的辅助开发与规范入口：`AGENTS.md`（协作约束与目录职责）、`DESIGN.md`（设计意图）、`DOCUMENT.md`（文档规范）与 `TEST.md`（测试与四态证据规范）。文档站源码位于 `website/src/content/docs/`（含 [真实应用检验指南](website/src/content/docs/docs/real-app.md)、[无窗口测试指南](website/src/content/docs/docs/testing.md) 与 [稳定性承诺](website/src/content/docs/docs/stability.md)）。
+## 仓库治理
+
+- [协作约定（AGENTS.md）](AGENTS.md) — 开发命令、目录地图与关键约束
+- [设计意图（DESIGN.md）](DESIGN.md) — 受众、视觉语言、文案语气与禁用套路
+- [文档规范（DOCUMENT.md）](DOCUMENT.md) — 事实归属、写作引用与同步矩阵
+- [测试规范（TEST.md）](TEST.md) — 分层测试、断言隔离与四态证据
+- [文档站维护（website/README.md）](website/README.md) — 站点命令、内容维护、容器部署与验证记录
+- [用户文档](website/src/content/docs/)：[快速开始指南](website/src/content/docs/docs/getting-started.md)、[真实应用检验指南](website/src/content/docs/docs/real-app.md)、[无窗口测试指南](website/src/content/docs/docs/testing.md)、[稳定性承诺与迁移](website/src/content/docs/docs/stability.md)、[API 参考](website/src/content/docs/api.mdx)
+
+## 许可证
+
+[Apache License 2.0](LICENSE) © 2026 amuluze
