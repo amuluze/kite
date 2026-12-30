@@ -208,6 +208,10 @@ func runRootMainThreadSmoke() error {
 		dw.Hide()
 		dw.Show()
 		pumpDisplayWindow(0.05)
+		// NewWindow applies system accessibilityDisplayShouldReduceMotion; CI runner
+		// images may enable Reduce Motion, which intentionally skips transitions.
+		// Force reduce-motion off on this test engine so a 250ms transition runs.
+		dw.eng.SetReduceMotion(false)
 		attached := dw.native.HasDisplayClock()
 		tBg.Set(ui.RGB(0, 200, 0))
 		startedWanted, _ := pumpDisplayWindow(0.08)
@@ -215,7 +219,7 @@ func runRootMainThreadSmoke() error {
 		stoppedDemand := !dw.native.DisplayClockWanted() && !dw.native.IsDisplayClockRunning()
 		diagStart, diagEnd := "", ""
 		if !startedWanted {
-			diagStart = dw.native.DisplayClockDebugState()
+			diagStart = fmt.Sprintf("reduceMotion=%v %s", dw.eng.ReduceMotion(), dw.native.DisplayClockDebugState())
 		}
 		if !stoppedDemand {
 			diagEnd = dw.native.DisplayClockDebugState()
