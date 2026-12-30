@@ -35,7 +35,8 @@ func TestCLIParsingAndHelp(t *testing.T) {
 		!strings.Contains(errOut.String(), "-entitlements") ||
 		!strings.Contains(errOut.String(), "-hardened-runtime") ||
 		!strings.Contains(errOut.String(), "-info-plist") ||
-		!strings.Contains(errOut.String(), "-ldflags") {
+		!strings.Contains(errOut.String(), "-ldflags") ||
+		!strings.Contains(errOut.String(), "-tags") {
 		t.Fatalf("build -h should list all packaging flags: code=%d err=%q", code, errOut.String())
 	}
 	// Preflight validation errors happen inside Build and exit with 1.

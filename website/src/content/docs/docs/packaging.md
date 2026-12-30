@@ -52,6 +52,7 @@ kite build -universal \
 | `-o` | `""` | 输出 `.app` 路径（省略末尾 `.app` 时自动补上；相对路径相对 `-dir`）；`""` 时默认 `<可执行名>.app`（位于 `-dir` 下）。 |
 | `-sign` | `""` | `codesign` identity；`""` 表示不签名 bundle（arm64 链接器仍可能产生 Mach-O ad-hoc 标记），`-` 表示 ad-hoc 签名。 |
 | `-timestamp` | `auto` | 三态布尔，规则同 `-hardened-runtime`。`auto` 表示仅 `-sign` 非空且非 `-`（非 ad-hoc 身份）时加 `--timestamp`，未签名或 ad-hoc `-` 不加。 |
+| `-tags` | `""` | 原样透传给 `go build` 的构建标签（`-tags=<值>`，多个标签用英文逗号分隔，例如 `-tags desktop`）；未传时不附加该参数。 |
 | `-universal` | `false` | 分别以 `GOARCH=arm64` 与 `GOARCH=amd64`、`CGO_ENABLED=0` 编译，用 `lipo -create` 合并并对 `<binary> -verify_arch arm64` / `x86_64` 逐个校验后再签名。 |
 | `-version` | `""` | `CFBundleShortVersionString`；`""` 时默认 `0.1.0`（仅接受 1–3 段整数点分；tag 含预发布后缀时请去掉后缀传入，例如 `0.8.0`）。 |
 

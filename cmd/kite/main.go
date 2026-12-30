@@ -29,6 +29,7 @@ build:
   Builds a pure-Go macOS .app bundle (CGO_ENABLED=0) and optionally signs it.
   With no package argument, package defaults to ".". Relative -o, -icon,
   -entitlements and -info-plist paths are resolved against -dir.
+  -tags passes extra Go build tags to go build (e.g. -tags desktop).
 
 dmg:
   Creates a compressed DMG (HFS+ by default) containing the given .app bundles
@@ -106,6 +107,7 @@ func newBuildFlagSet(stderr io.Writer, opts *bundle.Options) *flag.FlagSet {
 	fs.BoolVar(&opts.LSUIElement, "lsui-element", false, "write LSUIElement=true for menu-bar/agent apps")
 	fs.StringVar(&opts.DocumentTypes, "document-types", "", "CFBundleDocumentTypes inline JSON array or path to a JSON array file")
 	fs.StringVar(&opts.LDFlags, "ldflags", "", "extra linker flags passed to go build -ldflags (supports -X github.com/amuluze/kite/app.Version=...)")
+	fs.StringVar(&opts.Tags, "tags", "", "extra Go build tags passed to go build -tags=<tags> (e.g. desktop or desktop,sqlite)")
 	return fs
 }
 

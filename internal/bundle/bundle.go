@@ -47,6 +47,8 @@ type Options struct {
 	DocumentTypes string
 	// LDFlags is passed verbatim to go build via -ldflags=<LDFlags>.
 	LDFlags string
+	// Tags is passed verbatim to go build via -tags=<Tags> (comma-separated build tags).
+	Tags string
 }
 
 // Result reports the produced bundle and main executable paths.
@@ -77,6 +79,7 @@ type config struct {
 	lsUIElement     bool
 	documentTypes   []any
 	ldFlags         string
+	tags            string
 }
 
 func normalizeOptions(opts Options) (config, error) {
@@ -243,7 +246,7 @@ func normalizeOptions(opts Options) (config, error) {
 		minMacOS: minMacOS, iconPath: iconPath, signIdentity: signIdentity,
 		universal: opts.Universal, entitlements: entitlements,
 		hardenedRuntime: hardened, timestamp: timestamp, customPlist: customPlist,
-		lsUIElement: opts.LSUIElement, documentTypes: documentTypes, ldFlags: opts.LDFlags,
+		lsUIElement: opts.LSUIElement, documentTypes: documentTypes, ldFlags: opts.LDFlags, tags: strings.TrimSpace(opts.Tags),
 	}, nil
 }
 
@@ -282,10 +285,13 @@ func codesignSignArgs(bundlePath, identity string, hardened, timestamp bool, ent
 	return append(args, "--sign", identity, bundlePath)
 }
 
-func goBuildArgs(ldFlags, outPath, pkg string) []string {
+func goBuildArgs(ldFlags, tags, outPath, pkg string) []string {
 	args := []string{"build"}
 	if strings.TrimSpace(ldFlags) != "" {
 		args = append(args, "-ldflags="+ldFlags)
+	}
+	if strings.TrimSpace(tags) != "" {
+		args = append(args, "-tags="+tags)
 	}
 	return append(args, "-o", outPath, pkg)
 }
@@ -553,7 +559,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 		thinPaths := make([]string, 0, 2)
 		for _, goarch := range []string{"arm64", "amd64"} {
 			thin := filepath.Join(stageRoot, "thin-"+goarch)
-			goBuild := exec.CommandContext(ctx, "go", goBuildArgs(c.ldFlags, thin, c.pkg)...)
+			goBuild := exec.CommandContext(ctx, "go", goBuildArgs(c.ldFlags, c.tags, thin, c.pkg)...)
 			goBuild.Dir = c.dir
 			goBuild.Env = buildArchEnv(os.Environ(), goarch)
 			if out, err := goBuild.CombinedOutput(); err != nil {
@@ -572,7 +578,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 			}
 		}
 	} else {
-		goBuild := exec.CommandContext(ctx, "go", goBuildArgs(c.ldFlags, execPath, c.pkg)...)
+		goBuild := exec.CommandContext(ctx, "go", goBuildArgs(c.ldFlags, c.tags, execPath, c.pkg)...)
 		goBuild.Dir = c.dir
 		goBuild.Env = buildEnv(os.Environ())
 		if out, err := goBuild.CombinedOutput(); err != nil {
