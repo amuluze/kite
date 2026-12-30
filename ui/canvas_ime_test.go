@@ -133,3 +133,19 @@ func TestCustomIMESurfaceReceivesCompositionAndRoutesEnter(t *testing.T) {
 		t.Fatal("FocusedIMEText must be false when non-surface node focused")
 	}
 }
+
+func TestReadClipboardTextForCustomPasteHandlers(t *testing.T) {
+	eng := NewEngine(func() {}, 100, 100)
+	if eng.ReadClipboardText() != "" {
+		t.Fatal("nil clipboard must return empty")
+	}
+	eng.SetClipboard(&memClipboardForTest{s: "paste me"})
+	if got := eng.ReadClipboardText(); got != "paste me" {
+		t.Fatalf("ReadClipboardText = %q", got)
+	}
+}
+
+type memClipboardForTest struct{ s string }
+
+func (m *memClipboardForTest) ReadText() string   { return m.s }
+func (m *memClipboardForTest) WriteText(s string) { m.s = s }

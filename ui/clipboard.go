@@ -30,6 +30,18 @@ func (e *Engine) WriteClipboardText(text string) bool {
 	return true
 }
 
+// Experimental: ReadClipboardText reads plain text from the engine's clipboard
+// (NSPasteboard in native windows, or the clipboard installed via SetClipboard).
+// It returns "" when no clipboard backend is attached. Safe on a nil Engine.
+// Intended for explicit paste actions such as terminal Cmd+V handlers that run
+// outside a TextInput/TextArea widget.
+func (e *Engine) ReadClipboardText() string {
+	if e == nil || e.clipboard == nil {
+		return ""
+	}
+	return e.clipboard.ReadText()
+}
+
 // focusedNonTextTextSel returns the focused selectable static Text/Wrap or
 // RichText node (and its normalized non-empty rune selection bounds) when that
 // text widget itself owns a non-empty text selection.
