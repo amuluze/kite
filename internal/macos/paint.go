@@ -31,29 +31,47 @@ func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 		return
 	}
 	load()
+	paintOps(ctx, viewW, viewH, scene, nil, ui.Rect{}, false)
+}
+
+// paintOps draws scene.Ops (optionally filtered by damage via balanced span
+// tables) into ctx with deduplicated graphics-state setters and strict LIFO
+// checks. It returns the number of non-skipped ops executed.
+func paintOps(ctx uintptr, viewW, viewH float64, scene ui.Scene, spans *sceneSpanTable, damage ui.Rect, useDamage bool) int {
+	drawn := 0
 	withPool(func() {
-		cgSaveGState(ctx)
-		defer cgRestoreGState(ctx)
+		ps := &paintState{}
+		ps.save(ctx)
+		defer ps.restore(ctx)
 		cgSetLineCap(ctx, 1) // round default line cap for OpLine (OpPath scopes its own caps/joins)
+		ps.v.lineCap, ps.v.lineCapValid = 1, true
 
 		var stackBuf [32]uint8
 		stack := stackBuf[:0]
 		mismatched := false
 
 		popEntry := func(kind uint8) {
-			switch kind {
-			case stackKindLayer:
-				cgEndTransparencyLayer(ctx)
-				cgRestoreGState(ctx)
-			default:
-				cgRestoreGState(ctx)
+			if kind == stackKindLayer {
+				ps.layerPop(ctx)
+			} else {
+				ps.restore(ctx)
 			}
 		}
 
-		for _, op := range scene.Ops {
+		for i := 0; i < len(scene.Ops); i++ {
+			op := scene.Ops[i]
+			if useDamage && spans != nil && spans.skipOK[i] {
+				if !paintRectsIntersect(spans.bounds[i], damage) {
+					if e := spans.end[i]; e > i {
+						i = e // skip whole balanced push..pop block
+					}
+					continue
+				}
+			}
+			drawn++
 			switch op.Kind {
 			case ui.OpRect:
-				cgSetRGBFillColor(ctx, op.Color.R, op.Color.G, op.Color.B, op.Color.A)
+				ps.setFill(ctx, op.Color)
 				r := toCGRect(op.Rect, viewH)
 				if op.Radius > 0 && op.Rect.W > 0 && op.Rect.H > 0 {
 					rad := math.Min(op.Radius, math.Min(op.Rect.W, op.Rect.H)/2)
@@ -70,8 +88,8 @@ func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 				if op.Width <= 0 || op.Color.A <= 0 {
 					continue
 				}
-				cgSetRGBStrokeColor(ctx, op.Color.R, op.Color.G, op.Color.B, op.Color.A)
-				cgSetLineWidth(ctx, op.Width)
+				ps.setStroke(ctx, op.Color)
+				ps.setLineWidth(ctx, op.Width)
 				r := toCGRect(op.Rect, viewH)
 				rad := math.Max(0, math.Min(op.Radius, math.Min(op.Rect.W, op.Rect.H)/2))
 				path := cgPathCreateRounded(r, rad, rad, nil)
@@ -84,8 +102,8 @@ func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 				if op.Width <= 0 || op.Color.A <= 0 {
 					continue
 				}
-				cgSetRGBStrokeColor(ctx, op.Color.R, op.Color.G, op.Color.B, op.Color.A)
-				cgSetLineWidth(ctx, op.Width)
+				ps.setStroke(ctx, op.Color)
+				ps.setLineWidth(ctx, op.Width)
 				cgMoveToPoint(ctx, op.X, viewH-op.Y)
 				cgAddLineToPoint(ctx, op.X2, viewH-op.Y2)
 				cgStrokePath(ctx)
@@ -99,9 +117,9 @@ func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 				}
 				// Foreground color is applied at draw time, never cached in CTLine.
 				// kCGTextFill = 0 fills glyphs with the context fill color.
-				cgSetTextDrawingMode(ctx, 0)
-				cgSetCharacterSpacing(ctx, op.LetterSpacing)
-				cgSetRGBFillColor(ctx, op.Color.R, op.Color.G, op.Color.B, op.Color.A)
+				ps.setTextMode(ctx, 0)
+				ps.setCharSpacing(ctx, op.LetterSpacing)
+				ps.setFill(ctx, op.Color)
 				cgSetTextPosition(ctx, op.X, viewH-op.Y)
 				ctLineDraw(line, ctx)
 			case ui.OpClip:
@@ -114,15 +132,15 @@ func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 					continue
 				}
 				stack = stack[:len(stack)-1]
-				cgRestoreGState(ctx)
+				ps.restore(ctx)
 			case ui.OpPath:
-				drawPathOp(ctx, viewH, op, scene)
+				drawPathOp(ps, ctx, viewH, op, scene)
 			case ui.OpImage:
 				drawImageOp(ctx, viewH, op, scene)
 			case ui.OpShadow:
-				drawShadowOp(ctx, viewH, op, scene)
+				drawShadowOp(ps, ctx, viewH, op, scene)
 			case ui.OpLinearGradient:
-				drawLinearGradientOp(ctx, viewH, op, scene)
+				drawLinearGradientOp(ps, ctx, viewH, op, scene)
 			case ui.OpPushLayer:
 				alpha := op.Value
 				if math.IsNaN(alpha) || alpha < 0 {
@@ -175,6 +193,7 @@ func PaintScene(ctx uintptr, viewW, viewH float64, scene ui.Scene) {
 			panic(fmt.Sprintf("kite/macos: PaintScene unbalanced state stack (mismatched pop: %v, unclosed pushes: %d)", mismatched, len(stack)))
 		}
 	})
+	return drawn
 }
 
 func toCGRect(r ui.Rect, viewH float64) NSRect {

@@ -19,8 +19,6 @@ var (
 	cgConcatCTM                   func(ctx uintptr, t ui.AffineTransform)
 	cgSetAlpha                    func(ctx uintptr, alpha float64)
 	cgBeginTransparencyLayer      func(ctx uintptr, auxiliaryInfo uintptr)
-	cgEndTransparencyLayer        func(ctx uintptr)
-	cgClip                        func(ctx uintptr)
 	cgSetInterpolationQuality     func(ctx uintptr, quality int32)
 	cgSetCharacterSpacing         func(ctx uintptr, spacing float64)
 	cgSetShadowWithColor          func(ctx uintptr, offset CGSize, blur float64, colorRef uintptr)
@@ -53,8 +51,6 @@ func loadPrimitiveCGFuncs() {
 	purego.RegisterLibFunc(&cgConcatCTM, libCG, "CGContextConcatCTM")
 	purego.RegisterLibFunc(&cgSetAlpha, libCG, "CGContextSetAlpha")
 	purego.RegisterLibFunc(&cgBeginTransparencyLayer, libCG, "CGContextBeginTransparencyLayer")
-	purego.RegisterLibFunc(&cgEndTransparencyLayer, libCG, "CGContextEndTransparencyLayer")
-	purego.RegisterLibFunc(&cgClip, libCG, "CGContextClip")
 	purego.RegisterLibFunc(&cgSetInterpolationQuality, libCG, "CGContextSetInterpolationQuality")
 	purego.RegisterLibFunc(&cgSetCharacterSpacing, libCG, "CGContextSetCharacterSpacing")
 	purego.RegisterLibFunc(&cgSetShadowWithColor, libCG, "CGContextSetShadowWithColor")
@@ -197,7 +193,7 @@ func buildCGPath(p ui.Path, viewH float64) uintptr {
 	return path
 }
 
-func drawPathOp(ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
+func drawPathOp(ps *paintState, ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
 	if op.Ref < 0 || op.Ref >= len(scene.Paths) || op.Ref >= len(scene.PathStyles) {
 		return
 	}
@@ -212,17 +208,17 @@ func drawPathOp(ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
 	if cgPath == 0 {
 		return
 	}
-	cgSaveGState(ctx)
-	defer cgRestoreGState(ctx)
+	ps.save(ctx)
+	defer ps.restore(ctx)
 
 	if fillOn {
-		cgSetRGBFillColor(ctx, st.FillColor.R, st.FillColor.G, st.FillColor.B, st.FillColor.A)
+		ps.setFill(ctx, st.FillColor)
 	}
 	if strokeOn {
-		cgSetRGBStrokeColor(ctx, st.StrokeColor.R, st.StrokeColor.G, st.StrokeColor.B, st.StrokeColor.A)
-		cgSetLineWidth(ctx, st.StrokeWidth)
-		cgSetLineCap(ctx, int32(min(2, int(st.LineCap))))
-		cgSetLineJoin(ctx, int32(min(2, int(st.LineJoin))))
+		ps.setStroke(ctx, st.StrokeColor)
+		ps.setLineWidth(ctx, st.StrokeWidth)
+		ps.setLineCap(ctx, int32(min(2, int(st.LineCap))))
+		ps.setLineJoin(ctx, int32(min(2, int(st.LineJoin))))
 	}
 
 	if strokeOn && len(st.Dash) > 0 {
@@ -458,7 +454,7 @@ func drawImageOp(ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
 	cgContextDrawImage(ctx, toCGRect(drawRect, viewH), imgRef)
 }
 
-func drawShadowOp(ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
+func drawShadowOp(ps *paintState, ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
 	if op.Ref < 0 || op.Ref >= len(scene.Shadows) {
 		return
 	}
@@ -466,19 +462,14 @@ func drawShadowOp(ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
 	if sh.Color.A <= 0 || op.Rect.W <= 0 || op.Rect.H <= 0 {
 		return
 	}
-	// Build CGColorRef from sRGB components and release it after the context retains it.
-	comps := []float64{sh.Color.R, sh.Color.G, sh.Color.B, sh.Color.A}
-	var pinner runtime.Pinner
-	pinner.Pin(&comps[0])
-	colorRef := cgColorCreate(cgColorSpace, uintptr(unsafe.Pointer(&comps[0])))
-	pinner.Unpin()
+	// Borrow process-LRU CGColorRef; the cache owns and releases it on eviction.
+	colorRef := cachedColorRef(sh.Color)
 	if colorRef == 0 {
 		return
 	}
-	defer cfRelease(colorRef)
 
-	cgSaveGState(ctx)
-	defer cgRestoreGState(ctx)
+	ps.save(ctx)
+	defer ps.restore(ctx)
 
 	// Shadow offset is specified in bottom-left CG space: positive UI OffsetY
 	// (downward on screen) becomes negative Y in bottom-left space.
@@ -490,7 +481,7 @@ func drawShadowOp(ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
 	// draws the shadow only; caller's shape fill covers the silhouette).
 	src := op.Rect.Inset(-sh.Spread)
 	rad := math.Max(0, math.Min(op.Radius+sh.Spread, math.Min(src.W, src.H)/2))
-	cgSetRGBFillColor(ctx, 0, 0, 0, 1)
+	ps.setFill(ctx, ui.Color{A: 1})
 	cgRect := toCGRect(src, viewH)
 	if rad > 0 {
 		p := cgPathCreateRounded(cgRect, rad, rad, nil)
@@ -504,7 +495,7 @@ func drawShadowOp(ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
 	cgFillRect(ctx, cgRect)
 }
 
-func drawLinearGradientOp(ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
+func drawLinearGradientOp(ps *paintState, ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) {
 	if op.Ref < 0 || op.Ref >= len(scene.Gradients) {
 		return
 	}
@@ -512,32 +503,14 @@ func drawLinearGradientOp(ctx uintptr, viewH float64, op ui.Op, scene ui.Scene) 
 	if op.Rect.W <= 0 || op.Rect.H <= 0 {
 		return
 	}
-	stops := g.EffectiveStops()
-	if len(stops) == 0 {
-		return
-	}
-	// RGBA components (4 per stop) and stop locations (1 per stop).
-	comps := make([]float64, len(stops)*4)
-	locs := make([]float64, len(stops))
-	for i, s := range stops {
-		comps[i*4] = s.Color.R
-		comps[i*4+1] = s.Color.G
-		comps[i*4+2] = s.Color.B
-		comps[i*4+3] = s.Color.A
-		locs[i] = s.Position
-	}
-	var pinner runtime.Pinner
-	pinner.Pin(&comps[0])
-	pinner.Pin(&locs[0])
-	grad := cgGradientCreateWithColors(cgColorSpace, uintptr(unsafe.Pointer(&comps[0])), uintptr(unsafe.Pointer(&locs[0])), uintptr(len(stops)))
-	pinner.Unpin()
+	// Borrow process-LRU CGGradientRef (built from EffectiveStops on miss only).
+	grad := cachedGradientRef(g)
 	if grad == 0 {
 		return
 	}
-	defer cfRelease(grad)
 
-	cgSaveGState(ctx)
-	defer cgRestoreGState(ctx)
+	ps.save(ctx)
+	defer ps.restore(ctx)
 
 	// Always clip to Op.Rect (rounded when Op.Radius > 0): gradient draws-before/
 	// after options extend fills infinitely perpendicular to the gradient axis

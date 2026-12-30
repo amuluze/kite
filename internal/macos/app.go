@@ -552,6 +552,7 @@ type Window struct {
 	invalidatePending atomic.Bool
 	mouseEvMu         sync.Mutex
 	lastMouseDownEv   id // retained NSEvent of last left mouseDown for StartFileDrag
+	painter           *RetainedPainter
 }
 
 func (w *Window) show() {
@@ -745,6 +746,10 @@ func (w *Window) Close() {
 func (w *Window) forget() {
 	if w == nil {
 		return
+	}
+	if w.painter != nil {
+		w.painter.Close()
+		w.painter = nil
 	}
 	w.releaseMouseEvent()
 	ClearColorPanelCallback(w)

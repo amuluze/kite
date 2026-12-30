@@ -115,7 +115,11 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	cb := macos.Callbacks{
 		OnPaint: func(ctx uintptr, width, height, scale float64) {
 			scene := eng.Scene(width, height, scale)
-			macos.PaintScene(ctx, width, height, scene)
+			if native != nil {
+				native.PaintScene(ctx, width, height, scale, scene)
+			} else {
+				macos.PaintScene(ctx, width, height, scene)
+			}
 		},
 		OnWake:        func() { eng.DrainPosted() },
 		OnScroll:      func(x, y, dx, dy float64) { eng.HandleScrollDelta(x, y, dx, dy) },

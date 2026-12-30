@@ -58,6 +58,10 @@ var (
 	msgSendAddr, msgSendStretAddr                 uintptr
 	poolPushFn, poolPopFn                         uintptr
 	mainNPFn                                      uintptr
+	cgSaveGStateAddr, cgRestoreGStateAddr         uintptr
+	cgStrokePathAddr, cgFillPathAddr, cgClipAddr  uintptr
+	cgAddPathAddr, cgEndTransparencyLayerAddr     uintptr
+	cgPathReleaseAddr, cfReleaseAddr              uintptr
 	loadOnce                                      sync.Once
 
 	selMu    sync.RWMutex
@@ -99,20 +103,28 @@ var (
 	cgClipToRect        func(ctx uintptr, r NSRect)
 	cgMoveToPoint       func(ctx uintptr, x, y float64)
 	cgAddLineToPoint    func(ctx uintptr, x, y float64)
-	cgStrokePath        func(ctx uintptr)
-	cgFillPath          func(ctx uintptr)
-	cgAddPath           func(ctx uintptr, path uintptr)
 	cgPathCreateRounded func(rect NSRect, cornerW, cornerH float64, transform unsafe.Pointer) uintptr
-	cgPathRelease       func(path uintptr)
-	cgSaveGState        func(ctx uintptr)
-	cgRestoreGState     func(ctx uintptr)
 	cgSetTextPosition   func(ctx uintptr, x, y float64)
 	ctLineCreate        func(attrStr uintptr) uintptr
 	ctLineBounds        func(line uintptr, ascent, descent, leading *float64) float64
 	ctLineDraw          func(line uintptr, ctx uintptr)
-	cfRelease           func(ref uintptr)
 	nsFontAttrName      id
 )
+
+// Pure pointer/integer-argument CoreGraphics and CoreFoundation entry points
+// bound via purego.SyscallN instead of reflect.MakeFunc (2x faster in microbench
+// and half the per-call heap allocations). Functions carrying float64 or
+// NSRect/NSPoint arguments must stay on typed RegisterLibFunc because SyscallN
+// cannot pass mixed integer and float ABI registers.
+func cgSaveGState(ctx uintptr)           { purego.SyscallN(cgSaveGStateAddr, ctx) }
+func cgRestoreGState(ctx uintptr)        { purego.SyscallN(cgRestoreGStateAddr, ctx) }
+func cgStrokePath(ctx uintptr)           { purego.SyscallN(cgStrokePathAddr, ctx) }
+func cgFillPath(ctx uintptr)             { purego.SyscallN(cgFillPathAddr, ctx) }
+func cgClip(ctx uintptr)                 { purego.SyscallN(cgClipAddr, ctx) }
+func cgAddPath(ctx uintptr, p uintptr)   { purego.SyscallN(cgAddPathAddr, ctx, p) }
+func cgEndTransparencyLayer(ctx uintptr) { purego.SyscallN(cgEndTransparencyLayerAddr, ctx) }
+func cgPathRelease(path uintptr)         { purego.SyscallN(cgPathReleaseAddr, path) }
+func cfRelease(ref uintptr)              { purego.SyscallN(cfReleaseAddr, ref) }
 
 const nsUTF8StringEncoding = 4
 
@@ -164,6 +176,15 @@ func load() {
 		poolPushFn = mustSym(purego.RTLD_DEFAULT, "objc_autoreleasePoolPush")
 		poolPopFn = mustSym(purego.RTLD_DEFAULT, "objc_autoreleasePoolPop")
 		mainNPFn = mustSym(purego.RTLD_DEFAULT, "pthread_main_np")
+		cgSaveGStateAddr = mustSym(libCG, "CGContextSaveGState")
+		cgRestoreGStateAddr = mustSym(libCG, "CGContextRestoreGState")
+		cgStrokePathAddr = mustSym(libCG, "CGContextStrokePath")
+		cgFillPathAddr = mustSym(libCG, "CGContextFillPath")
+		cgClipAddr = mustSym(libCG, "CGContextClip")
+		cgAddPathAddr = mustSym(libCG, "CGContextAddPath")
+		cgEndTransparencyLayerAddr = mustSym(libCG, "CGContextEndTransparencyLayer")
+		cgPathReleaseAddr = mustSym(libCG, "CGPathRelease")
+		cfReleaseAddr = mustSym(libCF, "CFRelease")
 
 		purego.RegisterFunc(&msgSendFloat, msgSendAddr)
 		purego.RegisterFunc(&msgInitRect, msgSendAddr)
@@ -197,19 +218,12 @@ func load() {
 		purego.RegisterLibFunc(&cgClipToRect, libCG, "CGContextClipToRect")
 		purego.RegisterLibFunc(&cgMoveToPoint, libCG, "CGContextMoveToPoint")
 		purego.RegisterLibFunc(&cgAddLineToPoint, libCG, "CGContextAddLineToPoint")
-		purego.RegisterLibFunc(&cgStrokePath, libCG, "CGContextStrokePath")
-		purego.RegisterLibFunc(&cgFillPath, libCG, "CGContextFillPath")
-		purego.RegisterLibFunc(&cgAddPath, libCG, "CGContextAddPath")
 		purego.RegisterLibFunc(&cgPathCreateRounded, libCG, "CGPathCreateWithRoundedRect")
-		purego.RegisterLibFunc(&cgPathRelease, libCG, "CGPathRelease")
-		purego.RegisterLibFunc(&cgSaveGState, libCG, "CGContextSaveGState")
-		purego.RegisterLibFunc(&cgRestoreGState, libCG, "CGContextRestoreGState")
 		purego.RegisterLibFunc(&cgSetTextPosition, libCG, "CGContextSetTextPosition")
 
 		purego.RegisterLibFunc(&ctLineCreate, libCT, "CTLineCreateWithAttributedString")
 		purego.RegisterLibFunc(&ctLineBounds, libCT, "CTLineGetTypographicBounds")
 		purego.RegisterLibFunc(&ctLineDraw, libCT, "CTLineDraw")
-		purego.RegisterLibFunc(&cfRelease, libCF, "CFRelease")
 
 		nsFontAttrName = frameworkConst(libAppKit, "NSFontAttributeName")
 		// Owned for the process lifetime: this attribute name is not a temporary.

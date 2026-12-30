@@ -97,6 +97,8 @@ func runMainThreadUnitCheck(selector string) error {
 		return checkWindowShouldClose(a)
 	case "lifecycle-conformance":
 		return checkLifecycleConformance(a)
+	case "retained-window-paint":
+		return checkRetainedWindowPaint(a)
 	case "alert-config":
 		return checkAlertConfiguration()
 	case "ax-system-client-ipc-host":

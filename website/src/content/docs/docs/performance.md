@@ -165,3 +165,58 @@ rm -rf "$d"
 - 程序化高频交互：仓库根目录执行 `caffeinate -dimsu go run ./internal/tools/soakprobe -mode interactive -duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25 -seed 20261228 -out /tmp/kite-soak-interactive`
 
 `-seed` 默认 `20261228` 可固定交互随机序列用于对照回归；`GOGC=off` 下的存活结果只能作为定位 GC 相关指针损坏的诊断证据，**不能当作修复判据或用户配置建议**。每次重跑请把日期、命令与环境写入验证记录；只有原参数完整跑满且满足判据才可把 `失败` 更新为 `通过`。
+
+## 渲染管线优化：当前已落地（P1/P2）与后续路线（P3/P4）
+
+### 瓶颈定位依据（2026-12-30 pprof 实测）
+
+改造前全量 `PaintScene`（2000 节点）实测 **4.23 ms/op、696.8 KB/op、28,517 allocs/op**（`CTLine` 已命中的 `CoreTextPaintCached` 仍 125 µs / 796 allocs）。`pprof` `alloc_objects` 95.5% 来自 `PaintScene` 绘制闭包：根因不是 CoreGraphics 几何绘制慢，而是 Kite 的 CoreGraphics 绑定经 `purego.RegisterLibFunc` 走 `reflect.MakeFunc`，每次调用把 `float64` 参数装箱到堆并触发 `runtime.cgocall` 切栈。同时每个圆角矩形/描边每帧 `CGPathCreateWithRoundedRect`+释放、每个阴影每帧 `CGColorCreate`+释放并在 CPU 上重算模糊、每个渐变每帧分配 `EffectiveStops()` 副本并创建/释放 `CGGradient`，且任何单点变化都整窗重放全部 Op。
+
+purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（参数会被同时写进通用与浮点寄存器导致错位），因此**浮点 CG 函数不能改 `SyscallN`**；优化只能在合法 ABI 前提下减少纯整数 FFI 开销、减少每帧 setter/原生对象调用次数与缩小局部重绘范围。
+
+### 本轮已落地改动（纯 Go、`CGO_ENABLED=0`、公开 G8 零变更）
+
+1. **纯整数 CG FFI 直连（`internal/macos/objc.go`）**：`SaveGState`/`RestoreGState`/`StrokePath`/`FillPath`/`Clip`/`AddPath`/`EndTransparencyLayer`/`PathRelease`/`CFRelease` 改为 `purego.SyscallN` 地址直连。FFI 微基准中 Save/Restore 对由 `RegisterLibFunc` 的 438 ns / 4 allocs 降到 `SyscallN` 的 209 ns / 2 allocs。
+2. **绘制状态去重（`internal/macos/paint_state.go`）**：`paintState` 镜像 fill/stroke/lineWidth/charSpacing/textMode/lineCap/lineJoin，值不变时跳过对应 native setter；其内部栈与 CG `SaveGState`/`RestoreGState` 及 transparency layer 的 push/pop 严格同步恢复，保证去重状态与真实 GState 一致。Path/Shadow/Gradient 绘制统一走该入口。
+3. **原生句柄有界 LRU（`internal/macos/paint_cache.go`）**：复用 `lruCache`，新增 `CGColorRef`（容量 256）与 `CGGradientRef`（容量 256）缓存，淘汰与 `reset` 通过 `cfRelease` 释放；渐变 key 直接对原始 `Stops` 算 FNV-1a，缓存命中时不调用 `EffectiveStops()`、不分配分量切片。
+4. **自适应 Retained 局部损伤重绘（`paint_retain.go`、`scene_span.go`、`paint.go`）**：
+   - 公开 `macos.PaintScene` 与 `ui.Scene`/`Op`/`OpKind` 完全不变（G8 仍为 1766）。窗口原生绘制在 `internal/macos.Window.PaintScene` 内接线（`app` 的 `OnPaint` 调用），窗口关闭 `forget()` 幂等释放后备 `CGContext`。
+   - 当场景 Op 数达到阈值（**80**，依据实测收益拐点）时启用每窗自持的持久 `CGBitmapContext` 后备位图：逐帧与上一帧 `Ops`（`==` 结构比较）及非 Op 表快照比较求差；仅在叶级 Op 变化且差集损伤面积 ≤ 窗口 55% 时，计算平衡跨度表跳过与损伤不相交的完整块/叶子（pop 永不单独跳过，`PushTransform` 内局部坐标保守不全跳），损伤范围**按物理像素向外取整对齐**后在后备位图上局部 `ClearRect`+重绘，最后以一次 `CGBitmapContextCreateImage` + `CGContextDrawImage` 贴到窗口 context。
+   - Op 数 `<80` 的小场景、首帧/resize/scale 变化、`OpPush*`/`OpUnclip` 等非叶子 Op 变化、非 Op 表内容变化或大面积损伤时，自动走全量后备重绘或直接全量 `PaintScene` 直绘（小场景直绘省去整窗 blit 开销），**保证像素与全量重绘严格一致**。
+
+### 优化前后实测（同机 Apple M1 Pro，Go 1.25.12，`CGO_ENABLED=0`，`-benchtime=0.5s`–`1s`）
+
+| 基准 | 优化前（2026-12-30 上午基线） | 优化后（2026-12-30 同机实测） | 变化 |
+| --- | --- | --- | --- |
+| `PaintSceneTreeScale` nodes=100 | 257.5 µs / 35,218 B / 1,442 allocs | **192.4 µs / 21.6 KB / 847 allocs** | 耗时 −25.3%，allocs −41.3% |
+| `PaintSceneTreeScale` nodes=500 | 1.167 ms / 174.5 KB / 7,142 allocs | **0.883 ms / 105.6 KB / 4,147 allocs** | 耗时 −24.4%，allocs −41.9% |
+| `PaintSceneTreeScale` nodes=2000 | 4.226 ms / 696.8 KB / 28,517 allocs | **2.98 ms / 420.7 KB / 16,522 allocs** | **耗时 −29.4%，allocs −42.1%** |
+| `PaintSceneRich` | 11.48 ms / 534.5 KB / 23,327 allocs | **10.23 ms / 424.3 KB / 18,727 allocs** | 耗时 −10.8%，allocs −19.7%（其中 CPU 阴影模糊仍占大头，由 P4 SDF 阴影根治） |
+| `CoreTextPaintCached` | 125.2 µs / 19.4 KB / 796 allocs | **87.3 µs / 7.6 KB / 315 allocs** | **耗时 −30.3%，allocs −60.4%** |
+| 单字段文本变化：60 行表单（362 Ops）全量直绘 vs Retained 局部重绘 | 全量 `PaintScene`：2.45 ms / 101.6 KB / 4,106 allocs | `RetainedPainter` 局部重绘：**0.666 ms / 27.0 KB / 488 allocs** | **耗时 −72.8%（约 3.6× 提速），allocs −88.1%** |
+| 单字段文本变化：6 行小表单（38 Ops） | 全量直绘 ~0.424 ms | Retained 机制本身 ~0.446 ms（因此生产 `Window` 对 `<80` Ops 自适应选直绘） | 避免小场景因整窗 blit 倒贴开销 |
+
+像素与行为证据：`TestRetainedPainterMatchesFullRedrawAndSkips`（Retina 2x 下 60 步随机文本/CJK/emoji/颜色/`Show` 增删/背景变更，断言与全量重绘**0 像素差异**，并断言单控件变化重放 < 总 Op 一半、重复帧重放 0 Ops）、`TestRetainedPainterScalesAlphaAndTransform`（1.0/1.25/2.0 三种 scale 及透明组/变换等价）、`TestRetainedPainterGroupOpacityDiff`、`TestRetainedPainterOnNativeWindow`（主线程真实 `NSWindow` 验证局部重绘生效与 `Close` 幂等释放），以及既有全部原生像素 golden 和全量 `go test`、`-race` 通过。另做过破坏性变异验证（反转损伤相交条件），测试如期报错。
+
+### 后续路线 P3：显示时钟对齐动画（`CVDisplayLink` / `CADisplayLink`，未实施）
+
+- **目标**：替代当前 `Transition`/`ScrollToSmooth` 约 16ms timer，使动画在 120Hz ProMotion 屏幕上按 vsync 节奏驱动，消除 timer 抖动，同时严格维持空闲 0 唤醒。
+- **方案要点**：在 `internal/macos` 按窗口管理可暂停的 `CVDisplayLink`（macOS 12 兼容）或 macOS 14+ view display link（跨屏移动自动跟随目标屏刷新率）。仅当引擎有活跃过渡/平滑滚动（`Engine` 内部只读查询或回调通知）时启动，动画归零立即停止。
+- **线程契约（关键不变量）**：`CVDisplayLink` 回调运行在非主线程，回调内**绝不直接调用 `ui` 状态或写 `Signal`**，只做原子节拍计数 + 向主窗口队列投递一次合并的唤醒（沿用现有 `invalidatePending` CAS 合并模式）；`Transition`/`Scroll` 插值状态仍只在主线程推进，`Reduce Motion` 开启立即跳终值并停表。
+- **验收判据**：ProMotion 实机测量帧间隔 p95/p99 对齐显示器周期；空闲 `painted == 0` 与唤醒合并测试通过；隐藏/最小化窗口暂停 display link；`Reduce Motion` 与 `Close()` 后无残留回调或 use-after-free。
+
+### 后续路线 P4：纯 purego Metal GPU 后端（未实施）
+
+- **定位与边界**：作为 `ui.Scene` 的**第二个消费者**（如 `internal/macos/MetalRenderer`），与 CoreGraphics 后端并存，通过纯增量公开方法 opt-in（失败自动回退 CG）；不改 `Scene`/`Op` 布局与 `OpKind` 数值。继续用 purego 调 Metal.framework/QuartzCore.framework/Objective-C runtime，禁止 `.m`/cgo，禁止依赖 `xcrun metal` 预编译 `metallib`（MSL 源码字符串内嵌在 Go 文件中，运行时 `MTLDevice newLibraryWithSource` 编译一次并按 device 缓存）。
+- **解决 purego 反射 FFI 的根本路径**：Metal 场景绘制不再逐图元调 FFI，而是用统一内存共享缓冲（`MTLResourceStorageModeShared`）让 Go 从 `MTLBuffer.contents()` 拿到 `unsafe.Slice` **纯 Go 直写实例数组**（数千矩形 = 一次内存 `copy`，0 次 FFI），每帧只做几十次整数指针参数的 Metal 调用（`setRenderPipelineState`、`setVertexBuffer`、`drawIndexedPrimitives`、`setScissorRect`、`commit`，全部走纯整数 `SyscallN`）。
+- **缓冲在飞保护**：3 槽环形 `MTLBuffer` + 计数信号量（`dispatch_semaphore_create(3)`）保护 GPU 仍在读的槽不被 CPU 覆写（吸取 Viva `isInFlight` 换缓冲思路，但预分配 3 槽不反复建缓冲；信号等待需有上限或检查窗口关闭状态防挂死主线程）。
+- **图元映射与文字方案**：
+  - `OpRect`/`OpStrokeRect`：SDF 圆角矩形实例 shader（实例含 pos/size/radius/borderWidth/fill/stroke 颜色），合并为单批次实例绘制；
+  - `OpLinearGradient`：实例化双色渐变或 stop 小 uniform 缓冲；
+  - `OpShadow`：SDF 解析圆角阴影 fragment shader，消灭 CPU 阴影模糊（直接根治 `PaintSceneRich` 的 10ms 级 CPU 耗时）；
+  - `OpClip`/`OpUnclip`：直角用硬件 `setScissorRect`（无层数上限），圆角用 fragment shader SDF clip uniform 栈（上限 16，**超限时自动 flush 批次再开新批**，不做全局硬截断）；
+  - `OpText`/`OpTextMono`：保留 CoreText 塑形与现有 `CTLine` 缓存，仅在 miss 时按物理像素把文本光栅化进离屏位图并上传 GPU 纹理缓存——**单色文本存 alpha 掩码用实例色着色（换色零重光栅化），彩色 emoji 存 BGRA 原色纹理**；不换 `go-text`、不退化字体 hinting/kerning/emoji（这是相对 FluidUI 文字像素偏差问题的明确取舍）；
+  - `OpPushLayer` 组透明度：池化离屏 `MTLTexture` 渲染目标 + alpha 合成 quad，窗口静止后执行 `Trim` 释放中间大纹理（借鉴 FluidUI）；
+  - `OpImage`：纹理 LRU（复用图像缓存策略）+ UV quad；`OpPath`：首批用 CPU 路径光栅化进纹理缓存保证像素等价，后续迭代 earcut 三角化 mesh 缓存。
+- **实时缩放与呈现**：边缘拖拽时在 `setFrameSize:` 当前 `CATransaction` 内完成提交/present，避免系统拉伸上一帧；接入 P3 显示时钟；窗口隐藏时停止提交。
+- **验收判据**：`go test` 像素对比允许 SDF 与 CG 边缘抗锯齿小比例容差但文字锐度单独设阈值；大场景（2000+ 节点）整窗 CPU 提交耗时目标 `<1ms`（目标值，须实测后才可标 `通过`）；2000 节点高频变化下 `-race` 无竞争、资源 retain/release 配平（扩展现有 `resource_smoke_test.go`）；空闲 0 提交；无 cgo `otool -L` 检查；并跑通修复后的 `soakprobe -mode interactive` 长时回归。

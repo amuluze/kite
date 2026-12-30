@@ -85,7 +85,7 @@ go version -m /tmp/kite-counter | grep CGO_ENABLED
 | 编程模型 | 视图函数只运行一次，属性绑定信号，只重算读取变化源的绑定 | `ui.Signal` / `ui.Memo` / `ui.Effect` / `Bind`、`Text`/`Background` 等属性自动跟随信号、`Show` 动态分支 |
 | 原生桌面壳层 | 纯 Go 直连 macOS AppKit，不引入 cgo 与 WebView | 壳层包 `app` 与后端 `internal/macos` 用 purego + Objective-C runtime；`CGO_ENABLED=0` 可构建 |
 | 组件与样式 | 组件构造函数 + 链式样式 + 统一主题 token | `ui.Theme` 明暗颜色 token 成对，`ui.Theme.Metrics` 与 `app.ThemeMode` 支持运行时切换；链式 `.Pad()`/`.Gap()` 与可复用 `ui.Style(...)` 并存 |
-| 绘制路径 | CoreGraphics + CoreText CPU 绘制（系统合成器上屏），无自定义 GPU 管线 | 唯一直接 Go 依赖是 `github.com/ebitengine/purego`；文字度量与布局共用 CoreText |
+| 绘制路径 | CoreGraphics + CoreText CPU 绘制（系统合成器上屏），自适应局部损伤重绘，无自定义 GPU 管线 | 唯一直接 Go 依赖是 `github.com/ebitengine/purego`；文字度量与布局共用 CoreText；中大规模场景微小变更按损伤局部重绘 |
 | 测试与验证 | 无窗口驱动真实布局/场景/事件，配合原生主线程冒烟与手工压力探针 | `ui.NewTester` 无窗口测试、`app`/`internal/macos` 原生测试、`internal/tools/perfprobe` 与 `soakprobe` 探针 |
 
 ## 核心能力
