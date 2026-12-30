@@ -323,3 +323,62 @@ exit 0
 		t.Fatalf("expected -ldflags in both universal builds and CGO_ENABLED=0 twice (ld=%d cgo=%d); args=%q", count, cgoZero, lines)
 	}
 }
+
+func TestTagsPassedToGoBuild(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Build runs external tools only on darwin")
+	}
+	dir := t.TempDir()
+	t.Setenv("GOWORK", "off")
+	fakeBin := t.TempDir()
+	trace := filepath.Join(fakeBin, "go.args")
+	goScript := `#!/bin/sh
+for a in "$@"; do printf '%s\n' "$a" >> "$KITE_GO_TRACE"; done
+out=""
+prev=""
+for a in "$@"; do if [ "$prev" = "-o" ]; then out="$a"; fi; prev="$a"; done
+if [ -n "$out" ]; then printf '#!/bin/sh\n' > "$out"; chmod 755 "$out"; fi
+exit 0
+`
+	lipoScript := `#!/bin/sh
+out=""
+prev=""
+for a in "$@"; do if [ "$prev" = "-output" ]; then out="$a"; fi; prev="$a"; done
+if [ -n "$out" ]; then printf 'merged\n' > "$out"; fi
+exit 0
+`
+	if err := os.WriteFile(filepath.Join(fakeBin, "go"), []byte(goScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fakeBin, "lipo"), []byte(lipoScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KITE_GO_TRACE", trace)
+	t.Setenv("PATH", fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, universal := range []bool{false, true} {
+		if err := os.Remove(trace); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		if _, err := Build(t.Context(), Options{Dir: dir, Package: ".", Output: "Tagged.app", Tags: "desktop,fixturetag", Universal: universal}); err != nil {
+			t.Fatalf("Build (universal=%v) with fake go failed: %v", universal, err)
+		}
+		data, err := os.ReadFile(trace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+		count := 0
+		for _, l := range lines {
+			if l == "-tags=desktop,fixturetag" {
+				count++
+			}
+		}
+		want := 1
+		if universal {
+			want = 2
+		}
+		if count != want {
+			t.Fatalf("universal=%v: expected -tags in %d go build invocations, got %d (args=%q)", universal, want, count, lines)
+		}
+	}
+}
