@@ -353,15 +353,49 @@ jobs:
             echo "Uploaded first-time verified assets to existing source-only Release $TAG"
             exit 0
           fi
+          KIND_LABEL="正式版"
+          case "$TAG" in
+            *-*) KIND_LABEL="预发布候选（RC，不占用 latest 正式通道）" ;;
+          esac
           NOTES="$RUNNER_TEMP/kite-release-notes-$GITHUB_RUN_ID.md"
           cat > "$NOTES" <<EOF
-          ${APP_NAME} $TAG — signed, notarized universal2 macOS application release.
+          ${APP_NAME} $TAG 签名公证发行版：提供 Developer ID 签名、notarytool 公证、stapler staple 与 spctl 评估通过的 universal2（arm64 + x86_64）macOS 应用包与更新清单。
 
-          - Artifacts: DMG (recommended), ZIP (.app), SHA256SUMS checksums, sbom.txt (go version -m dependency list) and Ed25519-signed appcast.json (pure-Go update manifest for ${APP_SLUG} in this repository).
-          - Fixed HTTPS appcast URL for this application's stable releases: https://github.com/${REPO}/releases/latest/download/appcast.json (prerelease candidates pin explicit version URLs).
-          - Compatibility and migration notes: see the release tag's README.md and release notes on main.
+          **${KIND_LABEL}** · 签名公证 universal2 二进制分发 · macOS 12+ · 仓库 https://github.com/${REPO}
 
-          Source-only library users (if publishing a Go module): go get github.com/${REPO}@$TAG
+          ## 安装与升级
+
+          - 推荐下载下方 **Assets** 中的 **${APP_SLUG}-${VERSION}-universal2.dmg** 挂载并拖入 /Applications；自动更新或纯包分发可下载 **${APP_SLUG}-${VERSION}-universal2.zip**。
+          - 完整打包与安装参数说明见本 tag 文档：https://github.com/${REPO}/blob/${TAG}/website/src/content/docs/docs/packaging.md
+
+          ## 主要变化
+
+          - 提供通过 hardened runtime 签名、云端公证与票据 staple 的 universal2（arm64 + x86_64）应用 DMG 与 ZIP 包。
+          - 同步发布 SHA256SUMS 哈希清单、sbom.txt（go version -m 依赖快照）与纯 Go update 包使用的 Ed25519 签名 appcast.json。
+          - 版本功能与变更摘要见本 tag 的 README 与发布说明：https://github.com/${REPO}/tree/${TAG}
+
+          <details>
+          <summary>展开产物、appcast 与校验明细</summary>
+
+          - DMG：hardened runtime 签名、公证并 staple 的安装镜像，固定包含 /Applications 安装链接。
+          - ZIP 与 appcast.json：Ed25519 签名 JSON 更新清单；正式版固定 HTTPS appcast 地址为 https://github.com/${REPO}/releases/latest/download/appcast.json（预发布候选请钉住具体版本 URL）。
+          - SHA256SUMS 与 sbom.txt：用于下载产物哈希核对与第三方模块依赖审计（纯 Go 无 cgo 运行链）。
+
+          </details>
+
+          ## API 与兼容性
+
+          - 公开 API 兼容性与迁移规则见本 tag 的稳定性承诺文档：https://github.com/${REPO}/blob/${TAG}/website/src/content/docs/docs/stability.md
+          - 下游应用源码通过 Go module 引用时按该应用自身 README 的导入路径与 go get 命令升级。
+
+          ## 边界与验证
+
+          - 已通过 release.yml preflight（严格 SemVer、祖先提交、必需 CI 最新成功与防覆盖）、签名、notarytool 公证、stapler 票据与 spctl 校验。
+          - 未执行 / 不可验证项按四态如实记录在发布仓库 README 与稳定性页；仅消费源码 Go module 的库用户无需下载上述二进制 DMG。
+
+          ---
+
+          [查看 $TAG 源码与完整提交](https://github.com/${REPO}/tree/${TAG}) · 产物见下方 **Assets** · [Apache License 2.0](https://github.com/${REPO}/blob/${TAG}/LICENSE)
           EOF
           PRE_FLAG=""
           case "$TAG" in

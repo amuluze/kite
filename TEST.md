@@ -82,7 +82,16 @@ Kite 的 CI 定义在 `.github/workflows/ci.yml`（必需 `go` 用 `macos-15-int
 - `go-arm64` job（非阻断）：`macos-latest`、`continue-on-error: true`、`timeout-minutes: 20`；`uname -s`/`uname -m` 校验 Darwin/arm64 后执行 `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go test ./... -count=1` 与 `CGO_ENABLED=0 go test -race ./ui/... ./update ./apps/repolens/internal/appui`（不纳入分支保护必需检查）。
 - `docs` job：checkout、`setup-go`（供 `go doc` 对账使用）、`setup-node`（Node 22）、`setup-bun`（1.4.2）后，在 `website/` 执行 `bun install --frozen-lockfile`（锁定 `bun.lock`，与 Dockerfile 一致）与 `bun run doc:check`。
 - `main` 分支保护要求通过 PR 且 `go`、`docs` 两个必需 status check 成功（strict 要求分支最新；0 审批人数；`enforce_admins=false` 保留管理员紧急绕过——管理员直推会绕过 PR/检查并在 GitHub 输出 bypass 记录，但不豁免打 tag 前的远端 CI 门禁）。`ci.yml` 配置 `concurrency: group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: true`：同一分支连续快速推送会取消前一次 run 中尚未完成的 job（常见于非阻断 `go-arm64` 排队/运行阶段被取消），使该次 run 整体显示 `cancelled` 或 `failure` 而其 `go`/`docs` job 实际已为 `success`（如 2026-12-29 `1f93aa7` 与 `6776da1` 的 run）。判断某提交的 CI 是否达标必须查该 commit SHA 上名为 `go`/`docs` 的最新 check-runs（与 `release.yml` preflight 同一口径），不能只看历史 run 的整体颜色。
-- `release.yml` preflight 对**所有**推送的 `v*` tag（含 `v1.5.0-rc.1` 这类 RC 预发布 tag）强制校验：严格 SemVer、tag 提交在 `origin/main` 祖先链上、`README.md` 含 ``当前版本：`tag` ``（默认 `README_VERSION_CHECK=1`）、该提交 SHA 上 `go` 与 `docs` check-runs 最新状态均为 `completed/success`，以及同名 Release 若存在则资产数为 0。因此预发布候选同样不得绕开「tag 提交必需 CI 先绿」；框架仓 `KITE_SIGNED_RELEASE` 未设置时只跑 preflight + 无证书 `dry-run`，GitHub Release 需另行以 `gh release create`（RC 加 `--prerelease`）创建。
+- `release.yml` preflight 对**所有**推送的 `v*` tag（含 `v1.5.0-rc.1` 这类 RC 预发布 tag）强制校验：严格 SemVer、tag 提交在 `origin/main` 祖先链上、`README.md` 含 ``当前版本：`tag` ``（默认 `README_VERSION_CHECK=1`）、该提交 SHA 上 `go` 与 `docs` check-runs 最新状态均为 `completed/success`，以及同名 Release 若存在则资产数为 0。因此预发布候选同样不得绕开「tag 提交必需 CI 先绿」；框架仓 `KITE_SIGNED_RELEASE` 未设置时只跑 preflight + 无证书 `dry-run`，该 Release workflow 通过后 GitHub Release 需另行以 `gh release create` 创建，正文统一使用 `internal/tools/releasenotes` 生成的四段模板并通过其 `check` 门禁：
+
+  - **模板单一来源**：固定 4 个二级标题且严格按 `## 安装与升级`（`go get` 代码块 + 升级/迁移要点）、`## 主要变化`（1–8 条精炼 bullet，详细技术清单收进 `<details>`）、`## API 与兼容性`（G8/Experimental/签名兼容）、`## 边界与验证`（四态与沿用豁免摘要）排列；正文不重复 `# ` 一级标题、可见区不写死 `` `/releases/latest` 指向某版本 `` 的易过期字样、不留 `待填写`/`TODO` 占位。
+  - **四态与豁免完整性**：详细 CI run/job、基准/soak 表格与豁免原文放进对应栏目下的 `<details><summary>…</summary>`（`<summary>` 后与 `</details>` 前必须留空行）。已签署豁免与发布当时的历史四态快照必须逐字保留（可折入 `<details>` 或在摘要加注后续补测结论），绝不删改篡改；`v1.0.0` 签字豁免条目按规范保留在可见区。
+  - **固定创建步骤**（先确认目标 tag 的 `preflight` 与 `dry-run` 均 `success`）：
+    1. 生成草稿：`CGO_ENABLED=0 go run ./internal/tools/releasenotes render -tag <tag> -prev <上一正式tag> -out /tmp/<tag>-notes.md`（RC 自动识别预发布标签；预发布绝不传 `--latest`）。
+    2. 填实模板内所有 `待填写` 提示并核对 G8/四态事实。
+    3. 发布前门禁：`CGO_ENABLED=0 go run ./internal/tools/releasenotes check -tag <tag> -file /tmp/<tag>-notes.md` 退出码必须为 0（退出非 0 禁止 `gh release create`）。
+    4. 创建 Release：`gh release create <tag> --title "Kite <tag>" --notes-file /tmp/<tag>-notes.md`（RC 加 `--prerelease`，正式版不加；不给 RC 传 `--latest`），正式版创建后用 GitHub API 复核 `/releases/latest` 指向新正式版且 `draft=false`、`prerelease=false`。
+  - **既有 Release 整理规范**：用 `gh release edit <tag> --notes-file …` 只做正文或标题美化（不碰 tag 提交、`target_commitish`、`--latest` 与资产）；整理前先本地备份全部原始正文与 API 元数据，任何删减只针对重复模板话术，实质事实与豁免原文必须原样保留或完整移入折叠区。
 
 新增 / 删除 CI job、测试脚本或门禁步骤时，必须同步 `.github/workflows/ci.yml`、`website/package.json`、`AGENTS.md`（开发命令）与 `DOCUMENT.md` §8（门禁映射）。平台或权限限制导致 CI 无法覆盖的检查（如真实公证证书、完整 VoiceOver），必须在文档中标明需本地/实机验收。
 

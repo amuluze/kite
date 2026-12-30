@@ -641,6 +641,19 @@ exit 0
 			if tag == "v0.8.0" && strings.Contains(lastLine, "--prerelease") {
 				t.Fatalf("stable tag must not pass --prerelease: %s", lastLine)
 			}
+			notesRaw, err := os.ReadFile(filepath.Join(workDir, "kite-release-notes-77.md"))
+			if err != nil {
+				t.Fatalf("generated NOTES file missing: %v", err)
+			}
+			notesStr := string(notesRaw)
+			prevIdx := -1
+			for _, h := range []string{"## 安装与升级", "## 主要变化", "## API 与兼容性", "## 边界与验证"} {
+				idx := strings.Index(notesStr, h)
+				if idx <= prevIdx {
+					t.Fatalf("generated NOTES missing or out-of-order heading %q:\n%s", h, notesStr)
+				}
+				prevIdx = idx
+			}
 		})
 	}
 

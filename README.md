@@ -347,7 +347,7 @@ npm run preview       # http://localhost:4321
 │   ├── macos/            purego AppKit/CoreGraphics/CoreText 后端与 Metal 渲染器
 │   ├── bundle/           .app、universal2、签名硬化、DMG、公证与原子替换实现
 │   ├── iconc/            构建期 SVG 子集到 ui.Path 的编译库
-│   └── tools/            内部工具：updatetool、apidump、docblockwrap、gen_grapheme、perfprobe、soakprobe
+│   └── tools/            内部工具：updatetool、apidump、docblockwrap、gen_grapheme、perfprobe、soakprobe、releasenotes
 ├── cmd/kite/             纯 Go CLI：kite build / dmg / notarize / icon
 ├── examples/
 │   ├── counter/          入门参考应用（只用核心 ui）
