@@ -350,6 +350,15 @@ func (p *RetainedPainter) resetHistory() {
 	p.prevOps = nil
 }
 
+// RetainedPartialFrames returns cumulative partial-damage repaints completed by
+// this window's retained painter (0 until the painter activates).
+func (w *Window) RetainedPartialFrames() int {
+	if w == nil || w.painter == nil {
+		return 0
+	}
+	return w.painter.partialFrames
+}
+
 func (w *Window) PaintScene(ctx uintptr, viewW, viewH, scale float64, scene ui.Scene) {
 	if w == nil || w.closed.Load() || ctx == 0 {
 		PaintScene(ctx, viewW, viewH, scene)

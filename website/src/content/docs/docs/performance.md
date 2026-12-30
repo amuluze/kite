@@ -163,6 +163,7 @@ rm -rf "$d"
 
 - 纯空闲：仓库根目录执行 `caffeinate -dimsu go run ./internal/tools/soakprobe -mode idle -duration 2h -warmup 30s -settle 5s -sample 30s -out /tmp/kite-soak-idle`
 - 程序化高频交互：仓库根目录执行 `caffeinate -dimsu go run ./internal/tools/soakprobe -mode interactive -duration 2h -warmup 60s -settle 15s -cooldown 20s -sample 30s -rate 25 -seed 20261228 -out /tmp/kite-soak-interactive`
+- 含 Metal 与显示时钟/Retained 综合路径的高频交互（仅 `-mode interactive` 支持 `-metal`）：在上一命令加 `-metal`（接入 `EnableDisplayClock` 与 `TryPaintSceneMetal`/`win.PaintScene` Retained 路径并按周期开关 Metal，额外校验 Retained/Metal/vsync 帧计数与空闲窗口显示时钟 0 回调）
 
 `-seed` 默认 `20261228` 可固定交互随机序列用于对照回归；`GOGC=off` 下的存活结果只能作为定位 GC 相关指针损坏的诊断证据，**不能当作修复判据或用户配置建议**。每次重跑请把日期、命令与环境写入验证记录；只有原参数完整跑满且满足判据才可把 `失败` 更新为 `通过`。
 
@@ -274,4 +275,5 @@ purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（�
 
 - `通过`：全部新增 `TestMetal*`（几何像素容差、文字清晰度/重心/墨量、8 色换色 0 重光栅化、emoji BGRA 彩色像素、图像/渐变/裁剪/变换、组透明度单次混色与 `Trim` 复用、路径 1.0000 匹配、非法场景零提交回退）与 `TestMetalWindowLifecycleNative`（真实主线程 `NSWindow` + `CAMetalLayer`：`drawRect` 实际经 Metal present 出帧、隐藏窗口 0 Metal 提交、非法场景回退、禁用/重启、**空闲 200 ms 0 次新增 commit**、关窗资源与窗口注册表无残留）通过；`app` 包 `TestRootMainThreadSmoke` 新增 `APP_METAL_SMOKE_OK`（真实 `app.Window.SetMetalRenderer` 开关与关闭）与跨平台 `TestSetMetalRendererNilWindowSafe` 通过。3 处破坏性变异（强制组透明度 alpha=1、绕过文字缓存命中、去掉未闭合栈拒绝）均被对应测试抓出并恢复。Metal 导出复杂场景 PNG 已直接目视检查（渐变卡片、CJK/英文文字锐利完整、描边图标、组透明与旋转矩形布局正确；检查中亦解码 PNG 原始像素核验了颜色通道）。
 - `通过`（无 cgo 核验）：`CGO_ENABLED=0` 全量 `go build`/`go vet`/`go test`、18 包 `-race`（含全部 Metal 原生测试与窗口测试）、darwin/arm64 与 linux/windows 交叉构建与交叉 `go vet ./app` 通过；示例二进制 `go version -m` 显示 `CGO_ENABLED=0`，`otool -L` 仅有 `/usr/lib/libSystem.B.dylib` 与 `/usr/lib/libresolv.9.dylib`（Metal/QuartzCore 为运行时 `Dlopen`，无新增链接依赖）。
-- `未执行`：开启 Metal 后的 2 小时 `soakprobe` 高频交互长时 soak（`soakprobe` 工具默认走原窗口路径，本轮未接入 Metal opt-in 长测）；窗口边缘拖拽实时缩放的**人工手感与无拉伸目视计时**（代码每帧同步 `drawableSize` 异步 present，未做人工拖拽秒表验收）；非 Apple Silicon（如 Intel 独显物理机）人工观感对比（CI `macos-15-intel` 会自动运行 Metal 测试门禁）。
+- `通过`（开启 Metal 的 2 小时交互 soak，2026-12-30 补跑）：`soakprobe -mode interactive -metal`（为探针接入生产 `EnableDisplayClock` 显示时钟与 `TryPaintSceneMetal`/`win.PaintScene` 路径，并按周期切换 Metal 开关与 CG RetainedPainter）在接入 P1–P4 的代码上实跑 **`wall=7301.1s idle_elapsed=7200.0s samples_idle=240`**，`ok=true`（`fail_reasons` 空）；Metal 原生呈现帧 **258,949**、CG Retained 原生帧 **127,361**、Retained 局部重绘 **42,707** 帧，显示时钟 vsync 回调 **241,698** 次；footprint 首尾 10 分钟中位增长 **`+7.06 MB`**（限 ≤64MB），步骤 p95 最大窗口 **18.04 ms**（首窗 15.81 → 末窗 13.82 ms），动作吞吐 **179,942** 次（24.99/s），冷却后有源过渡 0、3s 空闲原生绘制 0 次、CVDisplayLink 回调增量 **0** 且已停表（完整数据见 [稳定性承诺与迁移](/docs/stability/)「接入 P1–P4 并开启 Metal 的 2h 交互 soak」）。该结果晚于 `v1.5.1` tag 发布，tag 当时 Release Notes 写的是 `未执行`。
+- `未执行`：P1–P4 后的纯 `-mode idle` 2 小时空闲 soak（2026-12-26 的纯空闲 `通过` 早于 P1–P4）；窗口边缘拖拽实时缩放的**人工手感与无拉伸目视计时**（代码每帧同步 `drawableSize` 异步 present，未做人工拖拽秒表验收）；非 Apple Silicon（如 Intel 独显物理机）人工观感对比（CI `macos-15-intel` 会自动运行 Metal 测试门禁）。

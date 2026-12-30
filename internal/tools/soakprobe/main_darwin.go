@@ -388,9 +388,19 @@ type runSummary struct {
 	PostCooldownTrans      int              `json:"post_cooldown_active_transitions"`
 	PostCooldownNativeDraw int              `json:"post_cooldown_native_paints_in_3s"`
 	ActionCounts           map[string]int64 `json:"action_counts,omitempty"`
+
+	MetalNativeFrames                int64  `json:"metal_native_frames,omitempty"`
+	CGNativeFrames                   int64  `json:"cg_native_frames,omitempty"`
+	MetalFallbackFrames              int64  `json:"metal_fallback_frames,omitempty"`
+	MetalToggleCount                 int64  `json:"metal_toggle_count,omitempty"`
+	MetalToggleFailures              int64  `json:"metal_toggle_failures,omitempty"`
+	RetainedPartialFrames            int    `json:"retained_partial_frames,omitempty"`
+	DisplayClockRawTicks             uint64 `json:"display_clock_raw_ticks,omitempty"`
+	QuietDisplayClockTicks           uint64 `json:"quiet_display_clock_ticks,omitempty"`
+	DisplayClockRunningAfterCooldown bool   `json:"display_clock_running_after_cooldown"`
 }
 
-func runParent(warmup, settle, duration, cooldown, sampleEvery time.Duration, outDir, mode string, rate float64, seed int64) error {
+func runParent(warmup, settle, duration, cooldown, sampleEvery time.Duration, outDir, mode string, rate float64, seed int64, metalSoak bool) error {
 	if outDir == "" {
 		return fmt.Errorf("-out directory required")
 	}
@@ -409,7 +419,7 @@ func runParent(warmup, settle, duration, cooldown, sampleEvery time.Duration, ou
 		"-duration="+duration.String(), "-warmup="+warmup.String(),
 		"-settle="+settle.String(), "-sample="+sampleEvery.String(),
 		"-mode="+mode, "-cooldown="+cooldown.String(),
-		"-rate="+fmt.Sprintf("%.2f", rate), "-seed="+fmt.Sprintf("%d", seed))
+		"-rate="+fmt.Sprintf("%.2f", rate), "-seed="+fmt.Sprintf("%d", seed), "-metal="+fmt.Sprintf("%t", metalSoak))
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -496,6 +506,17 @@ loop:
 		IdleElapsedSec:     rep.IdleElapsedSec,
 		MaxIdleTransitions: rep.MaxIdleTrans,
 		FinalPingPainted:   rep.End.FinalPingPainted,
+	}
+	if im := rep.Interactive; im != nil {
+		s.MetalNativeFrames = im.MetalNativeFrames
+		s.CGNativeFrames = im.CGNativeFrames
+		s.MetalFallbackFrames = im.MetalFallbackFrames
+		s.MetalToggleCount = im.MetalToggleCount
+		s.MetalToggleFailures = im.MetalToggleFailures
+		s.RetainedPartialFrames = im.RetainedPartialFrames
+		s.DisplayClockRawTicks = im.DisplayClockRawTicks
+		s.QuietDisplayClockTicks = im.QuietDisplayClockTicks
+		s.DisplayClockRunningAfterCooldown = im.DisplayClockRunningAfterCooldown
 	}
 	if mode == "interactive" && rep.Interactive != nil {
 		im := rep.Interactive
@@ -642,6 +663,20 @@ loop:
 		}
 		addFail(!s.DiagStable, "Diagnostics owners/computations/cleanups/nodes did not return to baseline after cooldown")
 		addFail(!s.FinalPingPainted, "final post-cooldown paint ping did not produce a native OnPaint")
+		if metalSoak {
+			s.Limits["min_metal_native_frames"] = 1
+			s.Limits["min_cg_retained_native_frames"] = 1
+			s.Limits["min_retained_partial_frames"] = 1
+			s.Limits["max_quiet_display_clock_ticks"] = 0
+			addFail(s.MetalNativeFrames == 0, "Metal opt-in produced 0 native Metal-presented frames")
+			addFail(s.CGNativeFrames == 0, "Metal soak cycle produced 0 native CG RetainedPainter frames")
+			addFail(s.RetainedPartialFrames == 0, "P2 RetainedPainter completed 0 partial-damage repaints on native window")
+			addFail(s.DisplayClockRawTicks == 0, "P3 CVDisplayLink delivered 0 vsync callbacks during soak")
+			addFail(s.MetalToggleCount < 2, fmt.Sprintf("Metal toggles too few: %d, want >=2", s.MetalToggleCount))
+			addFail(s.MetalToggleFailures != 0, fmt.Sprintf("Metal enable failed %d times", s.MetalToggleFailures))
+			addFail(s.QuietDisplayClockTicks != 0, fmt.Sprintf("CVDisplayLink fired %d ticks during 3s post-cooldown quiet window (idle pump leak?)", s.QuietDisplayClockTicks))
+			addFail(s.DisplayClockRunningAfterCooldown, "CVDisplayLink still running after cooldown quiet window")
+		}
 	} else {
 		s.Limits = map[string]float64{
 			"max_fp_growth_median_mb":   32.0,
@@ -719,6 +754,7 @@ func main() {
 	mode := flag.String("mode", "idle", "workload mode: idle | interactive")
 	rate := flag.Float64("rate", 25, "target mixed actions per second (interactive mode)")
 	seed := flag.Int64("seed", 20261228, "deterministic PRNG seed (interactive mode)")
+	metalSoak := flag.Bool("metal", false, "stress P1-P4 integrated pipeline (vsync display clock + Retained + periodic Metal on/off)")
 	flag.Parse()
 
 	lockMainThread()
@@ -736,7 +772,7 @@ func main() {
 		initRusageFuncs()
 		var err error
 		if *mode == "interactive" {
-			err = runInteractiveHost(*warmup, *settle, *duration, *cooldown, *sample, *rate, *seed)
+			err = runInteractiveHost(*warmup, *settle, *duration, *cooldown, *sample, *rate, *seed, *metalSoak)
 		} else {
 			err = runHost(*warmup, *settle, *duration, *sample)
 		}
@@ -750,7 +786,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, "invalid -mode (want idle or interactive):", *mode)
 		os.Exit(2)
 	}
-	if err := runParent(*warmup, *settle, *duration, *cooldown, *sample, *outDir, *mode, *rate, *seed); err != nil {
+	if *metalSoak && *mode != "interactive" {
+		fmt.Fprintln(os.Stderr, "-metal is supported with -mode interactive")
+		os.Exit(2)
+	}
+	if err := runParent(*warmup, *settle, *duration, *cooldown, *sample, *outDir, *mode, *rate, *seed, *metalSoak); err != nil {
 		fmt.Fprintln(os.Stderr, "soak failed:", err)
 		os.Exit(1)
 	}

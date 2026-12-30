@@ -30,6 +30,16 @@ type interactiveMeta struct {
 	PostCooldownNativeDraw int              `json:"post_cooldown_native_paints_in_3s"`
 	PostCooldownFootprint  float64          `json:"post_cooldown_footprint_mb"`
 	ActionCounts           map[string]int64 `json:"action_counts"`
+
+	MetalNativeFrames                int64  `json:"metal_native_frames,omitempty"`
+	CGNativeFrames                   int64  `json:"cg_native_frames,omitempty"`
+	MetalFallbackFrames              int64  `json:"metal_fallback_frames,omitempty"`
+	MetalToggleCount                 int64  `json:"metal_toggle_count,omitempty"`
+	MetalToggleFailures              int64  `json:"metal_toggle_failures,omitempty"`
+	RetainedPartialFrames            int    `json:"retained_partial_frames,omitempty"`
+	DisplayClockRawTicks             uint64 `json:"display_clock_raw_ticks,omitempty"`
+	QuietDisplayClockTicks           uint64 `json:"quiet_display_clock_ticks,omitempty"`
+	DisplayClockRunningAfterCooldown bool   `json:"display_clock_running_after_cooldown"`
 }
 
 // bitmapTarget owns a CGBitmapContext with a CoreGraphics-allocated backing
@@ -126,6 +136,13 @@ func buildInteractiveView(st *interactiveState, refs map[string]*ui.Node) func()
 		root := ui.Column().Width(940).Height(660).Gap(8).Key("soak-root")
 		root.Children(func() {
 			ui.Tabs([]string{"data", "form", "scroll", "tree"}, st.tab).Key("soak-tabs").Width(940).Height(34)
+			ui.Column().Width(220).Height(6).Radius(3).
+				Background(func() ui.Color {
+					if st.pulse.Get()%2 == 0 {
+						return ui.Hex("#007AFF")
+					}
+					return ui.Hex("#34C759")
+				}).Transition(150*time.Millisecond, ui.TransitionBackground)
 
 			ui.Show(func() bool { return st.tab.Get() == "data" }, func() {
 				ui.Column().Width(940).Height(590).Gap(8).Children(func() {
@@ -216,11 +233,16 @@ func (r *stepStats) reset()                 { r.durs = r.durs[:0] }
 func (r *stepStats) record(d time.Duration) { r.durs = append(r.durs, float64(d.Nanoseconds())/1e6) }
 func (r *stepStats) p95() float64           { return percentile(r.durs, 0.95) }
 
+// metalCycleWantsOn returns desired Metal state on a 30s cycle (20s on, 10s off).
+func metalCycleWantsOn(elapsed time.Duration) bool {
+	return elapsed%(30*time.Second) < 20*time.Second
+}
+
 // runInteractiveHost runs on the main OS thread and enters production NSApp.run
 // via app.Run(). All workload actions, sampling and diagnostics run on the main
 // thread as Engine.Post tasks drained from native runloop wakeups (never from
 // Go stack slices interleaved with NSRunLoop runUntilDate: slices).
-func runInteractiveHost(warmup, settle, workDur, cooldown, sampleEvery time.Duration, rateHz float64, seed int64) error {
+func runInteractiveHost(warmup, settle, workDur, cooldown, sampleEvery time.Duration, rateHz float64, seed int64, metalSoak bool) error {
 	app, err := macos.NewApp()
 	if err != nil {
 		return err
@@ -248,14 +270,25 @@ func runInteractiveHost(warmup, settle, workDur, cooldown, sampleEvery time.Dura
 
 	var nativePaints, nativeWakes atomic.Int64
 	var paintPasses atomic.Int64
-	win, err := app.NewWindow(macos.WindowOptions{
+	var win *macos.Window
+	var metalNativeFrames, cgNativeFrames, metalFallbackFrames, metalToggleCount, metalToggleFailures atomic.Int64
+	var useMetal atomic.Bool
+	win, err = app.NewWindow(macos.WindowOptions{
 		Title: "Kite Interactive Soak Host", Width: 960, Height: 680,
 		HasPosition: true, InitialX: 40, InitialY: 40,
 	}, macos.Callbacks{
 		OnPaint: func(ctx uintptr, w, h, scale float64) {
 			nativePaints.Add(1)
 			sc := eng.Scene(w, h, scale)
-			macos.PaintScene(ctx, w, h, sc)
+			if useMetal.Load() {
+				if win.TryPaintSceneMetal(w, h, scale, sc) {
+					metalNativeFrames.Add(1)
+					return
+				}
+				metalFallbackFrames.Add(1)
+			}
+			win.PaintScene(ctx, w, h, scale, sc)
+			cgNativeFrames.Add(1)
 		},
 		OnWake: func() {
 			nativeWakes.Add(1)
@@ -267,6 +300,16 @@ func runInteractiveHost(warmup, settle, workDur, cooldown, sampleEvery time.Dura
 	}
 	eng.SetInvalidator(win.Invalidate)
 	win.Show()
+	if metalSoak {
+		// P3 production wiring (mirrors app.NewWindow) + initial P4 opt-in.
+		win.EnableDisplayClock(eng)
+		if win.SetMetalRendererEnabled(true) {
+			useMetal.Store(true)
+			metalToggleCount.Add(1)
+		} else {
+			metalToggleFailures.Add(1)
+		}
+	}
 
 	paintNow := func() { // main thread only
 		paintPasses.Add(1)
@@ -538,6 +581,45 @@ func runInteractiveHost(warmup, settle, workDur, cooldown, sampleEvery time.Dura
 		<-done
 	}
 
+	stopToggle := make(chan struct{})
+	toggleDone := make(chan struct{})
+	if metalSoak {
+		go func() {
+			defer close(toggleDone)
+			tk := time.NewTicker(2 * time.Second)
+			defer tk.Stop()
+			start := time.Now()
+			for {
+				select {
+				case <-stopToggle:
+					return
+				case <-tk.C:
+					// 30s cycle: 20s Metal on, 10s CG RetainedPainter on.
+					wantMetal := metalCycleWantsOn(time.Since(start))
+					if wantMetal == useMetal.Load() {
+						continue
+					}
+					runOnMain(func() {
+						if wantMetal {
+							if win.SetMetalRendererEnabled(true) {
+								useMetal.Store(true)
+								metalToggleCount.Add(1)
+							} else {
+								metalToggleFailures.Add(1)
+							}
+						} else {
+							win.SetMetalRendererEnabled(false)
+							useMetal.Store(false)
+							metalToggleCount.Add(1)
+						}
+					})
+				}
+			}
+		}()
+	} else {
+		close(toggleDone)
+	}
+
 	interval := time.Duration(float64(time.Second) / rateHz)
 	if interval < time.Millisecond {
 		interval = time.Millisecond
@@ -647,9 +729,34 @@ func runInteractiveHost(warmup, settle, workDur, cooldown, sampleEvery time.Dura
 			transAfterCooldown = diagEnd.ActiveTransitions
 		})
 
+		// Stop Metal toggling and leave window in Metal-enabled state for cooldown checks.
+		close(stopToggle)
+		<-toggleDone
+		var retainedPartial int
+		var dcTicks, quietDCBefore, quietDCAfter uint64
+		var dcRunningAfter bool
+		runOnMain(func() {
+			if metalSoak && !useMetal.Load() {
+				if win.SetMetalRendererEnabled(true) {
+					useMetal.Store(true)
+					metalToggleCount.Add(1)
+				} else {
+					metalToggleFailures.Add(1)
+				}
+			}
+		})
+		time.Sleep(1500 * time.Millisecond) // allow any forced re-enable state to settle before quiet window
+
 		npBeforeQuiet := nativePaints.Load()
+		quietDCBefore = win.DisplayClockRawTicks()
 		time.Sleep(3 * time.Second)
+		quietDCAfter = win.DisplayClockRawTicks()
 		quietNativePaints := int(nativePaints.Load() - npBeforeQuiet)
+		runOnMain(func() {
+			retainedPartial = win.RetainedPartialFrames()
+			dcRunningAfter = win.DisplayClockIsRunning()
+		})
+		dcTicks = quietDCAfter
 
 		npBeforePing := nativePaints.Load()
 		runOnMain(func() {
@@ -672,6 +779,16 @@ func runInteractiveHost(warmup, settle, workDur, cooldown, sampleEvery time.Dura
 				PostCooldownNativeDraw: quietNativePaints,
 				PostCooldownFootprint:  ps.footprintMB,
 				ActionCounts:           actionCounts,
+
+				MetalNativeFrames:                metalNativeFrames.Load(),
+				CGNativeFrames:                   cgNativeFrames.Load(),
+				MetalFallbackFrames:              metalFallbackFrames.Load(),
+				MetalToggleCount:                 metalToggleCount.Load(),
+				MetalToggleFailures:              metalToggleFailures.Load(),
+				RetainedPartialFrames:            retainedPartial,
+				DisplayClockRawTicks:             dcTicks,
+				QuietDisplayClockTicks:           quietDCAfter - quietDCBefore,
+				DisplayClockRunningAfterCooldown: dcRunningAfter,
 			}
 			var workRows []sampleRow
 			for _, r := range rows {

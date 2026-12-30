@@ -344,6 +344,17 @@ func (w *Window) displayClockRawTicks() uint64 {
 	return w.frameClock.rawTicks.Load()
 }
 
+// DisplayClockRawTicks returns cumulative native CVDisplayLink callbacks observed.
+// Used by internal soakprobe to prove vsync delivery and zero idle ticks.
+func (w *Window) DisplayClockRawTicks() uint64 {
+	return w.displayClockRawTicks()
+}
+
+// DisplayClockIsRunning reports whether CVDisplayLink is currently started.
+func (w *Window) DisplayClockIsRunning() bool {
+	return w != nil && w.frameClock != nil && w.frameClock.running
+}
+
 // DisplayClockDebugState returns a compact diagnostic snapshot for test failure
 // messages and troubleshooting on headless/virtual CI displays.
 func (w *Window) DisplayClockDebugState() string {
