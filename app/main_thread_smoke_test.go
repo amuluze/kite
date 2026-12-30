@@ -213,10 +213,10 @@ func runRootMainThreadSmoke() error {
 		dw.Close()
 		pump(0.03)
 		if !started {
-			return errors.New("NewWindow display clock did not start on active transition")
+			return errors.New("NewWindow display clock did not start on active transition: " + dw.native.DisplayClockDebugState())
 		}
 		if !stoppedAfterSettle {
-			return errors.New("NewWindow display clock still running after transition settled")
+			return errors.New("NewWindow display clock still running after transition settled: " + dw.native.DisplayClockDebugState())
 		}
 		fmt.Printf("APP_DISPLAY_CLOCK_OK autoStart=ok autoStop=ok\n")
 	}

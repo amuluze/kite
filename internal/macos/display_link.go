@@ -308,6 +308,24 @@ func (w *Window) displayClockRawTicks() uint64 {
 	return w.frameClock.rawTicks.Load()
 }
 
+// DisplayClockDebugState returns a compact diagnostic snapshot for test failure
+// messages and troubleshooting on headless/virtual CI displays.
+func (w *Window) DisplayClockDebugState() string {
+	if w == nil {
+		return "<nil window>"
+	}
+	var vis, mini bool
+	if w.ns != 0 {
+		vis = sendBool(w.ns, "isVisible")
+		mini = sendBool(w.ns, "isMiniaturized")
+	}
+	if w.frameClock == nil {
+		return fmt.Sprintf("frameClock=nil wanted=%v vis=%v mini=%v closed=%v ns=%x", w.frameClockWanted, vis, mini, w.closed.Load(), uintptr(w.ns))
+	}
+	return fmt.Sprintf("wanted=%v running=%v ref=%d initErr=%v displayID=%d rawTicks=%d vis=%v mini=%v closed=%v ns=%x",
+		w.frameClockWanted, w.frameClock.running, w.frameClock.ref, w.frameClock.initErr, w.frameClock.displayID, w.frameClock.rawTicks.Load(), vis, mini, w.closed.Load(), uintptr(w.ns))
+}
+
 func (w *Window) closeDisplayClock() {
 	if w == nil {
 		return

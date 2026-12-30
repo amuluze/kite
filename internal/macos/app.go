@@ -225,6 +225,11 @@ func registerNativeClasses() {
 						w.updateDisplayClockScreen()
 					}
 				}),
+				method("windowDidChangeOcclusionState:", func(self id, _ objc.SEL, notification id) {
+					if w := lookupWindowByNotification(notification); w != nil {
+						w.syncDisplayClockRun()
+					}
+				}),
 				// Moving to a display with another scale changes what a point
 				// covers; redraw so the content is not left at the old density.
 				method("windowDidChangeBackingProperties:", func(self id, _ objc.SEL, notification id) {
@@ -606,6 +611,9 @@ func (w *Window) Invalidate() {
 func requestViewRedraw(w *Window) {
 	if w == nil || w.state == nil || w.view == 0 {
 		return
+	}
+	if w.frameClockWanted && w.frameClock != nil {
+		w.syncDisplayClockRun()
 	}
 	if w.ns == 0 || !sendBool(w.ns, "isVisible") || sendBool(w.ns, "isMiniaturized") {
 		w.state.needsPaintOnShow = true
