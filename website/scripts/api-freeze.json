@@ -431,6 +431,10 @@
       "signature": "func SetFullscreen(full bool)"
     },
     {
+      "key": "github.com/amuluze/kite/app|method|*Window.SetMetalRenderer",
+      "signature": "func SetMetalRenderer(enabled bool)bool"
+    },
+    {
       "key": "github.com/amuluze/kite/app|method|*Window.SetMinSize",
       "signature": "func SetMinSize(width,height int)"
     },

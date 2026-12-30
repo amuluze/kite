@@ -143,7 +143,7 @@ func checkCVDisplayLinkNative() error {
 
 	b.start()
 	if !b.running || b.ref == 0 {
-		return fmt.Errorf("box failed to start: ref=%d running=%v", b.ref, b.running)
+		return fmt.Errorf("box failed to start: ref=%d running=%v initErr=%v", b.ref, b.running, b.initErr)
 	}
 	pumpDrained(0.35)
 	rawRunning := b.rawTicks.Load()

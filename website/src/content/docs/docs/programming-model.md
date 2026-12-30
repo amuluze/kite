@@ -478,6 +478,7 @@ ui.Button("导入图片…").OnClick(func() {
 - 显隐与焦点：`Show()`（`orderFront:` 提到前面但不激活应用）、`Hide()`（`orderOut:` 隐藏窗口，**不关闭窗口、不触发 `OnShouldClose`**）、`Focus()`（`makeKeyAndOrderFront:` 并聚焦内容视图）。
 - `TerminateAfterLastWindowClosed`（`Config` 中 `*bool`，nil 默认 true 保持兼容）与 `App.SetTerminateAfterLastWindowClosed` 控制最后一个窗口关闭后是否终止进程。`Config.OnLastWindowClosed` 在最后一个窗口关闭时主线程回调。Dock 图标点击 reopen（`applicationShouldHandleReopen:hasVisibleWindows:`）时：若设置了 `Config.OnReopen` 则调用它（由应用显式决定重建还是显示主窗口），否则默认重显已有隐藏窗口并走标准 AppKit 恢复流程。
 - 自动窗口 Tab：`DisableAutomaticWindowTabbing`（`*bool`，nil 默认 true 保持 Kite 既有禁用自动 Tab 的行为）控制 `NSWindow.setAllowsAutomaticWindowTabbing`。
+- **可选 Metal GPU 渲染器（opt-in，当前 `main`）**：`SetMetalRenderer(enabled bool) bool` 在窗口主线程开启/关闭纯 purego `Metal` 渲染器（默认关闭，保持 CoreGraphics 绘制；非 macOS 平台恒返回 `false`）。返回 `true` 表示 Metal 已启用；开启失败返回 `false` 并保持原 CoreGraphics 绘制，个别含旋转/斜切状态下的 `OpClip`、非有限变换或异常状态栈的场景帧也会自动回退到 CoreGraphics 绘制而不产生半帧错误。开启期间鼠标/键盘事件与无障碍树仍由原窗口内容视图处理；与 `CVDisplayLink` 显示时钟协同工作。详见[性能指南 · P4](/docs/performance/)。该符号尚未随 `v1.5.0` 等旧 tag 发布。
 - **Frame 持久化**：`SaveWindowFrame(path)` 仅用标准库 `encoding/json` 把窗口外框（Cocoa 左下屏幕点坐标，字段 `x`/`y`/`width`/`height`）写到调用方指定的确切路径（权限 `0600`）。框架**绝不自动创建目录、绝不写入 `~/Library` 等用户配置目录**，路径选择由应用负责。`RestoreWindowFrame(path)` 读取该 JSON：若保存的 frame 与当前任何 `NSScreen.visibleFrame` 都无交集（如外接显示器已拔出），自动回退居中到主可见屏并按屏幕尺寸与最小尺寸夹取；部分越界的窗口会被平移回可见框内。空路径、文件不存在（`errors.Is(err, os.ErrNotExist)` 可判）或非法 JSON 返回错误。
 
 ## 非阻塞 Sheet 与自定义表单弹窗

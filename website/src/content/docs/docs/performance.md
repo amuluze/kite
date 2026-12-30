@@ -166,7 +166,7 @@ rm -rf "$d"
 
 `-seed` 默认 `20261228` 可固定交互随机序列用于对照回归；`GOGC=off` 下的存活结果只能作为定位 GC 相关指针损坏的诊断证据，**不能当作修复判据或用户配置建议**。每次重跑请把日期、命令与环境写入验证记录；只有原参数完整跑满且满足判据才可把 `失败` 更新为 `通过`。
 
-## 渲染管线优化：当前已落地（P1/P2/P3）与后续路线（P4）
+## 渲染管线优化：当前已落地（P1/P2/P3 默认生效；P4 Metal 为当前 main opt-in）
 
 ### 瓶颈定位依据（2026-12-30 pprof 实测）
 
@@ -230,18 +230,48 @@ purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（�
 - `通过`（全量门禁）：`CGO_ENABLED=0` 全量 `go build`/`go vet`/`go test`、CI 范围加 `./app` 与 `./internal/macos` 的 `-race`、darwin/arm64 与 linux/windows 交叉构建及交叉 `go vet ./app`、`npm run doc:check` 全部通过，G8 反向覆盖与冻结基线均为 1768。
 - `未执行`：外接 **60Hz 显示器**上的动画间隔实测（本机仅内置 120Hz ProMotion 屏接入）；**两台异刷新率物理显示器之间实际拖动窗口**的多屏切换实测（跨屏代码路径 `rebindDisplay` 已实现，本机仅单屏环境未接入第二台物理屏验证）。
 
-### 后续路线 P4：纯 purego Metal GPU 后端（未实施）
+### P4 已落地：纯 purego Metal GPU 渲染后端（opt-in，当前 `main`，未随新 tag 发布）
 
-- **定位与边界**：作为 `ui.Scene` 的**第二个消费者**（如 `internal/macos/MetalRenderer`），与 CoreGraphics 后端并存，通过纯增量公开方法 opt-in（失败自动回退 CG）；不改 `Scene`/`Op` 布局与 `OpKind` 数值。继续用 purego 调 Metal.framework/QuartzCore.framework/Objective-C runtime，禁止 `.m`/cgo，禁止依赖 `xcrun metal` 预编译 `metallib`（MSL 源码字符串内嵌在 Go 文件中，运行时 `MTLDevice newLibraryWithSource` 编译一次并按 device 缓存）。
-- **解决 purego 反射 FFI 的根本路径**：Metal 场景绘制不再逐图元调 FFI，而是用统一内存共享缓冲（`MTLResourceStorageModeShared`）让 Go 从 `MTLBuffer.contents()` 拿到 `unsafe.Slice` **纯 Go 直写实例数组**（数千矩形 = 一次内存 `copy`，0 次 FFI），每帧只做几十次整数指针参数的 Metal 调用（`setRenderPipelineState`、`setVertexBuffer`、`drawIndexedPrimitives`、`setScissorRect`、`commit`，全部走纯整数 `SyscallN`）。
-- **缓冲在飞保护**：3 槽环形 `MTLBuffer` + 计数信号量（`dispatch_semaphore_create(3)`）保护 GPU 仍在读的槽不被 CPU 覆写（吸取 Viva `isInFlight` 换缓冲思路，但预分配 3 槽不反复建缓冲；信号等待需有上限或检查窗口关闭状态防挂死主线程）。
-- **图元映射与文字方案**：
-  - `OpRect`/`OpStrokeRect`：SDF 圆角矩形实例 shader（实例含 pos/size/radius/borderWidth/fill/stroke 颜色），合并为单批次实例绘制；
-  - `OpLinearGradient`：实例化双色渐变或 stop 小 uniform 缓冲；
-  - `OpShadow`：SDF 解析圆角阴影 fragment shader，消灭 CPU 阴影模糊（直接根治 `PaintSceneRich` 的 10ms 级 CPU 耗时）；
-  - `OpClip`/`OpUnclip`：直角用硬件 `setScissorRect`（无层数上限），圆角用 fragment shader SDF clip uniform 栈（上限 16，**超限时自动 flush 批次再开新批**，不做全局硬截断）；
-  - `OpText`/`OpTextMono`：保留 CoreText 塑形与现有 `CTLine` 缓存，仅在 miss 时按物理像素把文本光栅化进离屏位图并上传 GPU 纹理缓存——**单色文本存 alpha 掩码用实例色着色（换色零重光栅化），彩色 emoji 存 BGRA 原色纹理**；不换 `go-text`、不退化字体 hinting/kerning/emoji（这是相对 FluidUI 文字像素偏差问题的明确取舍）；
-  - `OpPushLayer` 组透明度：池化离屏 `MTLTexture` 渲染目标 + alpha 合成 quad，窗口静止后执行 `Trim` 释放中间大纹理（借鉴 FluidUI）；
-  - `OpImage`：纹理 LRU（复用图像缓存策略）+ UV quad；`OpPath`：首批用 CPU 路径光栅化进纹理缓存保证像素等价，后续迭代 earcut 三角化 mesh 缓存。
-- **实时缩放与呈现**：边缘拖拽时在 `setFrameSize:` 当前 `CATransaction` 内完成提交/present，避免系统拉伸上一帧；接入 P3 显示时钟；窗口隐藏时停止提交。
-- **验收判据**：`go test` 像素对比允许 SDF 与 CG 边缘抗锯齿小比例容差但文字锐度单独设阈值；大场景（2000+ 节点）整窗 CPU 提交耗时目标 `<1ms`（目标值，须实测后才可标 `通过`）；2000 节点高频变化下 `-race` 无竞争、资源 retain/release 配平（扩展现有 `resource_smoke_test.go`）；空闲 0 提交；无 cgo `otool -L` 检查；并跑通修复后的 `soakprobe -mode interactive` 长时回归。
+2026-12-30 已实施。`MetalRenderer`（`internal/macos/metal*.go`）作为 `ui.Scene` 的第二消费者与 CoreGraphics 并存：**默认不启用**，通过纯增量公开方法开启：
+
+- `(*app.Window).SetMetalRenderer(enabled bool) bool`（darwin 调原生窗口 `SetMetalRendererEnabled`，非 darwin 返回 `false`；在窗口主线程调用）。传 `true` 成功返回 `true` 并开启；再次传 `true` 幂等；传 `false` 释放 Metal 资源并回到 CoreGraphics。
+- 开启失败（无 Metal device、MSL 编译失败、资源分配失败）返回 `false` 且不改变原 CG 绘制。开启后**单帧回退**：只要某帧场景需要 CG（见下表回退条件），`TryPaintSceneMetal` 返回 `false` 且不提交不 present，窗口隐藏 Metal 子层并立即由原 `drawRect` CoreGraphics 路径绘制该帧，无半帧残留。
+- 公开 `Scene`/`Op`/`OpKind` 布局、`macos.PaintScene` 签名完全未动；G8 纯增量 **1768 → 1769**（快照比对新增恰 1 项 `app.Window.SetMetalRenderer`、删除 0、既有签名变更 0，`api.mdx` 已重生成）。
+
+**纯 purego ABI 与内存/FFI 架构**：
+
+- 通过 `purego.Dlopen` 加载 `Metal.framework` 与 `QuartzCore.framework`，`MTLCreateSystemDefaultDevice` 取设备；MSL 源码内嵌 Go 字符串，运行时用 `MTLDevice newLibraryWithSource:options:error:` 编译一次，设备、库、3 条渲染管线（SDF 实色/线、解析 SDF 阴影、纹理通用）与线性/最近邻采样器**全进程单套缓存**（与既有 `CTLine` 缓存同策略，不在关窗时销毁全局库）。纯整数/指针 ObjC 选择子走既有 `send`（`SyscallN`），带结构体参数的方法（`replaceRegion`、`getBytes`、`setScissorRect`、`setClearColor`、`setVertexBytes`、`setDrawableSize`）一次性 `purego.RegisterFunc` 预绑定，图元级循环内 **0 次反射 FFI**。Metal 库为运行时加载，`otool -L` 链接依赖未增加，二进制仍为 `CGO_ENABLED=0`。
+- **共享内存实例直写与 3 槽在飞保护**：28 个 `float32` 标量组成的 `gpuInstance`（112 字节，避免 Go 数组与 MSL `float4` 对齐差异，有 `unsafe.Sizeof == 112` 断言）。预分配 3 个 `MTLResourceStorageModeShared` 实例 `MTLBuffer`（初始容量 8192 实例，超出时先等齐在飞命令再倍增重建 3 槽）。每帧 CPU 组装实例切片后经 `MTLBuffer.contents()` 一次 `copy` 写入当前槽；槽位复用前检查该槽上一帧 `MTLCommandBuffer` 的 `status`（已完成 `4` 则零阻塞，未完成才对该最旧命令 `waitUntilCompleted`），引用在槽间 retain/release 配平，确保 GPU 在读槽不被覆写。
+- **真正实例化合批**：无顶点/索引缓冲，用 `vertex_id % 6` 生成 quad 四角、按 `instance_id` 加每批 `instBase` 读取实例（标准 `drawPrimitives:vertexStart:0 vertexCount:6 instanceCount:N`）；同管线、同纹理、同裁剪相邻实例合并为一次 draw（实测 5 个矩形/描边/线实例合并为 **1 次 draw call**）。目标纹理坐标与 UI 同为左上原点，无 Y 翻转。
+
+**图元支持矩阵与回退条件**：
+
+| 场景 Op | GPU 路径 | 与 CG 对齐/边界说明 |
+| --- | --- | --- |
+| `OpRect` / `OpStrokeRect` / `OpLine` | SDF 圆角填充与中心描边（`fwidth` AA 支持旋转缩放）、屏幕空间圆头胶囊线 SDF | scale 1/2 像素容差（±6）匹配 98.1%/98.5%，均值通道差约 1.0；旋转矩形匹配 98.9%、均值差 0.164 |
+| `OpText` / `OpTextMono` | 保留 CoreText `CTLine` 塑形；miss 时画黑字白底提取暗到亮精确覆盖率生成 **`R8Unorm` 掩码**按实例色着色；彩色字形（emoji）存 **`BGRA8Unorm` 原色纹理** | 像素行锁定基线 + 墨盒裁切，尺度 1/2 文字像素匹配 **99.05%/99.42%**（平均通道差 **0.063/0.066**）；连续换 8 色重光栅化次数为 **0**；emoji 实测走 BGRA 并输出原生彩色像素 |
+| `OpLinearGradient` | `EffectiveStops` 预乘色烘 256×1 LUT 纹理 LRU，沿 `Start→End` 轴向参数采样（`clamp` 边缘延伸） | 圆角裁切在 shader 内完成，scale 1/2 组合测试匹配约 98% |
+| `OpImage` | `PremultipliedRGBA` 上传 BGRA 纹理 LRU，按 `Fit` 目标框绘制 + 硬件 scissor 裁 `Op.Rect` + 圆角 SDF 裁切 | 支持 `FitContain/Cover/...` 与 `SmoothLinear/Nearest` |
+| `OpPath` | 按路线首批方案：`Path.Bounds()` 外扩描边余量后用既有 `drawPathOp` 光栅化进纹理 LRU，UV quad 映射 | 与 CG `drawPathOp` 像素完全一致（测试圆图标匹配 **1.0000**，均值差 0.002）；earcut 三角化留作后续优化 |
+| `OpClip` / `OpUnclip` | 硬件 `setScissorRect` 交集栈（物理像素非负边界） | **当前变换含旋转/斜切时遇到 `OpClip` 整帧回退 CG**，避免 AABB 外扩误露内容 |
+| `OpPushTransform` / `OpPopTransform` | CPU 仿射栈左乘组合，实例传局部坐标与仿射系数，shader 保持局部坐标做 SDF | 支持平移/缩放/旋转/斜切组合 |
+| `OpPushLayer` / `OpPopLayer` | 池化离屏 `MTLTexture` 渲染目标（最多池化 32 张）先在透明清屏目标绘制子组，再以 `Value` alpha 预乘合成回父目标 | 蓝底上组内两个重叠不透明红块在 `0.5` 组透明度下重叠处实测 BGR=`(128,0,128)` 单次混色，无双重混色；`Trim()` 释放池内全部纹理后仍可正常渲染 |
+| `OpShadow` | 解析 SDF 圆角阴影 fragment shader 代替 CPU 高斯模糊，内圈黑色剪影与 CG `drawShadowOp` 对齐 | 外圈模糊衰减为 SDF 近似曲线，**与 CG 高斯核外圈分布并非逐像素等价**（性能换近似，像素门禁对阴影区域单独验证存在性与性能） |
+
+其他回退条件：LIFO 不配对（`Clip/Transform/Layer` 交叉或多余 pop、未闭合 push）、`Ref` 越界、非有限（NaN/Inf）仿射、未来新增未识别 `OpKind`、Metal 资源不可用。所有 LIFO/`Ref`/未闭合栈检查均在触碰 GPU 前完成（拒绝时不产生任何 GPU commit）。所有纹理 CPU 上传统一按 256 字节行跨度对齐填充，杜绝非对齐行读取错位。
+
+**窗口呈现与生命周期**：开启后在 `KiteView` 上挂载承载 `CAMetalLayer` 的 `KiteMetalLayerView` 子视图（`hitTest:` 恒返回 `nil`、`acceptsFirstResponder` 返回 `false`，鼠标、滚动与键盘焦点/无障碍树完全留在原 `KiteView`）。每帧同步 `drawableSize` 为当前物理像素尺寸后取 `nextDrawable` 异步渲染并 `presentDrawable:` + `commit`（窗口路径不 `waitUntilCompleted`、不回读位图）；仅当窗口可见且未最小化时提交，窗口隐藏/最小化时不提交 Metal 帧。`Window.forget()` 最先关闭显示时钟与 Metal（释放环形缓冲、管线引用、纹理缓存、FBO 池并移除释放子视图与 layer），与 P3 显示时钟共存（显示时钟驱动过渡/平滑滚动，Metal 负责这些帧的绘制）。
+
+**同机实测（Apple M1 Pro，Go 1.25.12，`CGO_ENABLED=0`，2026-12-30）**：
+
+| 基准 / 场景 | Metal 实测 | CoreGraphics 参考 | 说明 |
+| --- | --- | --- | --- |
+| 4401 Ops 大场景（scale=2，1520×1320 物理像素）**纯 CPU 实例命令构建**（`BenchmarkMetalLargeSceneCPUSubmit`） | **0.462 ms/op（462 µs）** | — | **满足 P4 `<1 ms` CPU 提交目标**（缓存命中、实例直写组装） |
+| 同一 4401 Ops 场景**整帧 GPU 完成 + 8MB 位图 `getBytes` 回读**（`BenchmarkMetalLargeSceneCompare/MetalGPUEndToEnd`） | **25.98 ms/op** | `CGPaintScene`（仅 CPU 绘制，无回读）**32.30 ms/op** | Metal 此基准额外含全屏回读与逐帧 `waitUntilCompleted` 串行等待；窗口 `presentDrawable` 路径不含这两项 |
+| 200 个 `OpShadow` 阴影场景（800×600，scale 1，`BenchmarkMetalShadowRichScene`） | **1.05 ms/op** | **14.08 ms/op** | **约 13.4× 提速（耗时 −92.5%）**，SDF 阴影 shader 消除 CPU 模糊瓶颈 |
+
+**验收证据（四态）**：
+
+- `通过`：全部新增 `TestMetal*`（几何像素容差、文字清晰度/重心/墨量、8 色换色 0 重光栅化、emoji BGRA 彩色像素、图像/渐变/裁剪/变换、组透明度单次混色与 `Trim` 复用、路径 1.0000 匹配、非法场景零提交回退）与 `TestMetalWindowLifecycleNative`（真实主线程 `NSWindow` + `CAMetalLayer`：`drawRect` 实际经 Metal present 出帧、隐藏窗口 0 Metal 提交、非法场景回退、禁用/重启、**空闲 200 ms 0 次新增 commit**、关窗资源与窗口注册表无残留）通过；`app` 包 `TestRootMainThreadSmoke` 新增 `APP_METAL_SMOKE_OK`（真实 `app.Window.SetMetalRenderer` 开关与关闭）与跨平台 `TestSetMetalRendererNilWindowSafe` 通过。3 处破坏性变异（强制组透明度 alpha=1、绕过文字缓存命中、去掉未闭合栈拒绝）均被对应测试抓出并恢复。Metal 导出复杂场景 PNG 已直接目视检查（渐变卡片、CJK/英文文字锐利完整、描边图标、组透明与旋转矩形布局正确；检查中亦解码 PNG 原始像素核验了颜色通道）。
+- `通过`（无 cgo 核验）：`CGO_ENABLED=0` 全量 `go build`/`go vet`/`go test`、18 包 `-race`（含全部 Metal 原生测试与窗口测试）、darwin/arm64 与 linux/windows 交叉构建与交叉 `go vet ./app` 通过；示例二进制 `go version -m` 显示 `CGO_ENABLED=0`，`otool -L` 仅有 `/usr/lib/libSystem.B.dylib` 与 `/usr/lib/libresolv.9.dylib`（Metal/QuartzCore 为运行时 `Dlopen`，无新增链接依赖）。
+- `未执行`：开启 Metal 后的 2 小时 `soakprobe` 高频交互长时 soak（`soakprobe` 工具默认走原窗口路径，本轮未接入 Metal opt-in 长测）；窗口边缘拖拽实时缩放的**人工手感与无拉伸目视计时**（代码每帧同步 `drawableSize` 异步 present，未做人工拖拽秒表验收）；非 Apple Silicon（如 Intel 独显物理机）人工观感对比（CI `macos-15-intel` 会自动运行 Metal 测试门禁）。

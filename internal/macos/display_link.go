@@ -43,12 +43,14 @@ var (
 	cvStopAddr             uintptr
 	cvReleaseAddr          uintptr
 	cvCreateForDisplayAddr uintptr
+	cgMainDisplayIDAddr    uintptr
 
 	cvNextToken atomic.Uint64 // 1-based monotonic tokens, never passed as pointers
 	cvBoxes     sync.Map      // map[uintptr]*cvDisplayLinkBox
 )
 
 func loadCVDisplayLink() error {
+	load()
 	cvOnce.Do(func() {
 		h, err := purego.Dlopen("/System/Library/Frameworks/CoreVideo.framework/CoreVideo", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
 		if err != nil {
@@ -81,6 +83,13 @@ func loadCVDisplayLink() error {
 		}
 		if cvCreateForDisplayAddr, ok = sym("CVDisplayLinkCreateWithCGDisplay"); !ok {
 			return
+		}
+		if cgMainAddr, err := purego.Dlsym(libCG, "CGMainDisplayID"); err == nil && cgMainAddr != 0 {
+			cgMainDisplayIDAddr = cgMainAddr
+		} else if h, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_LAZY|purego.RTLD_GLOBAL); err == nil {
+			if cgMainAddr, err := purego.Dlsym(h, "CGMainDisplayID"); err == nil {
+				cgMainDisplayIDAddr = cgMainAddr
+			}
 		}
 		pPeriod, ok := sym("CVDisplayLinkGetActualOutputVideoRefreshPeriod")
 		if !ok {
@@ -151,13 +160,27 @@ func (b *cvDisplayLinkBox) start() {
 	}
 	if b.ref == 0 {
 		var ref uintptr
-		if b.displayID != 0 {
-			purego.SyscallN(cvCreateForDisplayAddr, uintptr(b.displayID), uintptr(unsafe.Pointer(&ref)))
-		} else {
-			_ = cvCreateActiveFn(&ref)
+		var ret uintptr
+		dispID := b.displayID
+		if dispID == 0 && cgMainDisplayIDAddr != 0 {
+			if idVal, _, _ := purego.SyscallN(cgMainDisplayIDAddr); idVal != 0 {
+				dispID = uint32(idVal)
+			}
+		}
+		// Prefer explicit CGDirectDisplayID creation (CreateWithActiveCGDisplays
+		// can return kCVReturnInvalidArgument on newer macOS). Retry transient
+		// WindowServer contention a bounded 3 times, then legacy active fallback.
+		for attempt := 0; attempt < 3 && ref == 0; attempt++ {
+			ref = 0
+			if dispID != 0 {
+				ret, _, _ = purego.SyscallN(cvCreateForDisplayAddr, uintptr(dispID), uintptr(unsafe.Pointer(&ref)))
+			}
+			if ref == 0 {
+				ret = uintptr(cvCreateActiveFn(&ref))
+			}
 		}
 		if ref == 0 {
-			b.initErr = fmt.Errorf("CVDisplayLink create failed (displayID=%d)", b.displayID)
+			b.initErr = fmt.Errorf("CVDisplayLink create failed (displayID=%d, CVReturn=%d)", b.displayID, ret)
 			return
 		}
 		purego.SyscallN(cvSetCallbackAddr, ref, cvCallbackCFunc, b.token)

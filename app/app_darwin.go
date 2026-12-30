@@ -116,6 +116,9 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 		OnPaint: func(ctx uintptr, width, height, scale float64) {
 			scene := eng.Scene(width, height, scale)
 			if native != nil {
+				if native.TryPaintSceneMetal(width, height, scale, scene) {
+					return
+				}
 				native.PaintScene(ctx, width, height, scale, scene)
 			} else {
 				macos.PaintScene(ctx, width, height, scene)

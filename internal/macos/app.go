@@ -575,6 +575,10 @@ type Window struct {
 	painter           *RetainedPainter
 	frameClock        *cvDisplayLinkBox
 	frameClockWanted  bool
+	metalRenderer     *MetalRenderer
+	metalView         id
+	metalLayer        id
+	metalEnabled      bool
 }
 
 func (w *Window) show() {
@@ -774,6 +778,7 @@ func (w *Window) forget() {
 		return
 	}
 	w.closeDisplayClock()
+	w.shutdownMetal()
 	if w.painter != nil {
 		w.painter.Close()
 		w.painter = nil

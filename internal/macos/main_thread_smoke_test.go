@@ -105,6 +105,8 @@ func runMainThreadUnitCheck(selector string) error {
 		return checkWindowDisplayClockLifecycle(a)
 	case "display-clock-cadence-compare":
 		return checkDisplayClockCadenceCompare(a)
+	case "metal-window-lifecycle":
+		return checkMetalWindowLifecycleNative(a)
 	case "alert-config":
 		return checkAlertConfiguration()
 	case "ax-system-client-ipc-host":

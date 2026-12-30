@@ -237,6 +237,32 @@ func runRootMainThreadSmoke() error {
 		}
 		fmt.Printf("APP_DISPLAY_CLOCK_OK autoWiring=ok demandStart=ok demandStop=ok\n")
 	}
+	// Opt-in pure purego Metal renderer smoke on a real app.Window.
+	{
+		mw, err := a.NewWindow(Config{Title: "MetalOptInSmoke", Width: 320, Height: 220, TerminateAfterLastWindowClosed: &tac}, func() {
+			ui.Column().Fill().Pad(12).Gap(10).Children(func() {
+				ui.Text("Metal GPU").FontSize(20)
+				ui.Column().Width(140).Height(60).Background(ui.Hex("#007AFF")).Radius(12)
+			})
+		})
+		if err != nil {
+			return fmt.Errorf("metal opt-in NewWindow: %w", err)
+		}
+		if !mw.SetMetalRenderer(true) || !mw.native.IsMetalRendererEnabled() {
+			mw.Close()
+			return errors.New("SetMetalRenderer(true) returned false on real app window")
+		}
+		mw.Show()
+		pump(0.2)
+		commits := mw.native.MetalFrameCommits()
+		if !mw.SetMetalRenderer(false) || mw.native.IsMetalRendererEnabled() {
+			mw.Close()
+			return errors.New("SetMetalRenderer(false) failed to disable Metal")
+		}
+		mw.Close()
+		pump(0.05)
+		fmt.Printf("APP_METAL_SMOKE_OK enabled=true commits=%d disabledClean=true\n", commits)
+	}
 	if w.IsFullscreen() {
 		return errors.New("unexpected initial IsFullscreen=true")
 	}
