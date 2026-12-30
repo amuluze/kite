@@ -7,23 +7,23 @@
       "description": "G8 稳定面可选组件包：Label、Card、Badge、Tag、Kbd、Item、AspectRatio、LabeledDivider、Marker、Typography、ExpandableText、ColorSwatch、ButtonGroup、Descriptions、Statistic、MetricCard、IconHover。",
       "stable": true,
       "components": [
-        { "slug": "label", "constructors": ["Label"], "source": "ui/display/badge.go" },
-        { "slug": "card", "constructors": ["Card"], "source": "ui/display/card.go" },
-        { "slug": "badge", "constructors": ["Badge"], "source": "ui/display/badge.go" },
-        { "slug": "tag", "constructors": ["Tag"], "source": "ui/display/textparts.go" },
-        { "slug": "kbd", "constructors": ["Kbd"], "source": "ui/display/textparts.go" },
-        { "slug": "item", "constructors": ["Item"], "source": "ui/display/item.go" },
-        { "slug": "aspect-ratio", "constructors": ["AspectRatio"], "source": "ui/display/aspectdivider.go" },
-        { "slug": "labeled-divider", "constructors": ["LabeledDivider"], "source": "ui/display/aspectdivider.go" },
-        { "slug": "marker", "constructors": ["Marker"], "source": "ui/display/textparts.go" },
-        { "slug": "typography", "constructors": ["Typography"], "source": "ui/display/textparts.go" },
-        { "slug": "expandable-text", "constructors": ["ExpandableText"], "source": "ui/display/expandable.go" },
-        { "slug": "color-swatch", "constructors": ["ColorSwatch"], "source": "ui/display/colorswatch.go" },
-        { "slug": "button-group", "constructors": ["ButtonGroup"], "source": "ui/display/buttongroup.go" },
-        { "slug": "descriptions", "constructors": ["Descriptions"], "source": "ui/display/descriptions.go" },
-        { "slug": "statistic", "constructors": ["Statistic"], "source": "ui/display/statistic.go" },
-        { "slug": "metric-card", "constructors": ["MetricCard"], "source": "ui/display/card.go" },
-        { "slug": "icon-hover", "constructors": ["IconHover"], "source": "ui/display/iconhover.go" }
+        { "slug": "label", "zh": "标签", "constructors": ["Label"], "source": "ui/display/badge.go" },
+        { "slug": "card", "zh": "卡片", "constructors": ["Card"], "source": "ui/display/card.go" },
+        { "slug": "badge", "zh": "徽章", "constructors": ["Badge"], "source": "ui/display/badge.go" },
+        { "slug": "tag", "zh": "标签", "constructors": ["Tag"], "source": "ui/display/textparts.go" },
+        { "slug": "kbd", "zh": "键帽", "constructors": ["Kbd"], "source": "ui/display/textparts.go" },
+        { "slug": "item", "zh": "列表项", "constructors": ["Item"], "source": "ui/display/item.go" },
+        { "slug": "aspect-ratio", "zh": "宽高比", "constructors": ["AspectRatio"], "source": "ui/display/aspectdivider.go" },
+        { "slug": "labeled-divider", "zh": "带文字分隔线", "constructors": ["LabeledDivider"], "source": "ui/display/aspectdivider.go" },
+        { "slug": "marker", "zh": "标记", "constructors": ["Marker"], "source": "ui/display/textparts.go" },
+        { "slug": "typography", "zh": "排版", "constructors": ["Typography"], "source": "ui/display/textparts.go" },
+        { "slug": "expandable-text", "zh": "可展开文本", "constructors": ["ExpandableText"], "source": "ui/display/expandable.go" },
+        { "slug": "color-swatch", "zh": "颜色色块", "constructors": ["ColorSwatch"], "source": "ui/display/colorswatch.go" },
+        { "slug": "button-group", "zh": "按钮组", "constructors": ["ButtonGroup"], "source": "ui/display/buttongroup.go" },
+        { "slug": "descriptions", "zh": "描述列表", "constructors": ["Descriptions"], "source": "ui/display/descriptions.go" },
+        { "slug": "statistic", "zh": "统计数值", "constructors": ["Statistic"], "source": "ui/display/statistic.go" },
+        { "slug": "metric-card", "zh": "指标卡", "constructors": ["MetricCard"], "source": "ui/display/card.go" },
+        { "slug": "icon-hover", "zh": "图标悬停", "constructors": ["IconHover"], "source": "ui/display/iconhover.go" }
       ]
     },
     {
@@ -33,13 +33,13 @@
       "description": "G8 稳定面可选组件包：Alert、Empty、Result、Skeleton、Spinner、ProgressRing、Indicator，主题语义色与可访问状态。",
       "stable": true,
       "components": [
-        { "slug": "alert", "constructors": ["Alert"], "source": "ui/feedback/alert.go" },
-        { "slug": "empty", "constructors": ["Empty"], "source": "ui/feedback/empty.go" },
-        { "slug": "result", "constructors": ["Result"], "source": "ui/feedback/result.go" },
-        { "slug": "skeleton", "constructors": ["Skeleton"], "source": "ui/feedback/skeleton.go" },
-        { "slug": "spinner", "constructors": ["Spinner"], "source": "ui/feedback/spinner.go" },
-        { "slug": "progress-ring", "constructors": ["ProgressRing"], "source": "ui/feedback/progress_ring.go" },
-        { "slug": "indicator", "constructors": ["Indicator"], "source": "ui/feedback/indicator.go" }
+        { "slug": "alert", "zh": "警告", "constructors": ["Alert"], "source": "ui/feedback/alert.go" },
+        { "slug": "empty", "zh": "空状态", "constructors": ["Empty"], "source": "ui/feedback/empty.go" },
+        { "slug": "result", "zh": "结果页", "constructors": ["Result"], "source": "ui/feedback/result.go" },
+        { "slug": "skeleton", "zh": "骨架屏", "constructors": ["Skeleton"], "source": "ui/feedback/skeleton.go" },
+        { "slug": "spinner", "zh": "加载中", "constructors": ["Spinner"], "source": "ui/feedback/spinner.go" },
+        { "slug": "progress-ring", "zh": "环形进度", "constructors": ["ProgressRing"], "source": "ui/feedback/progress_ring.go" },
+        { "slug": "indicator", "zh": "角标", "constructors": ["Indicator"], "source": "ui/feedback/indicator.go" }
       ]
     },
     {
@@ -49,11 +49,11 @@
       "description": "G8 稳定面可选组件包：AlertDialog、DropdownMenu、Popconfirm、HoverCard、Tour，基于核心 Dialog/Popover 契约。",
       "stable": true,
       "components": [
-        { "slug": "alert-dialog", "constructors": ["AlertDialog"], "source": "ui/overlay/alert_dialog.go" },
-        { "slug": "dropdown-menu", "constructors": ["DropdownMenu"], "source": "ui/overlay/dropdown_menu.go" },
-        { "slug": "popconfirm", "constructors": ["Popconfirm"], "source": "ui/overlay/popconfirm.go" },
-        { "slug": "hover-card", "constructors": ["HoverCard"], "source": "ui/overlay/hover_card.go" },
-        { "slug": "tour", "constructors": ["Tour"], "source": "ui/overlay/tour.go" }
+        { "slug": "alert-dialog", "zh": "警告对话框", "constructors": ["AlertDialog"], "source": "ui/overlay/alert_dialog.go" },
+        { "slug": "dropdown-menu", "zh": "下拉菜单", "constructors": ["DropdownMenu"], "source": "ui/overlay/dropdown_menu.go" },
+        { "slug": "popconfirm", "zh": "气泡确认框", "constructors": ["Popconfirm"], "source": "ui/overlay/popconfirm.go" },
+        { "slug": "hover-card", "zh": "悬停卡片", "constructors": ["HoverCard"], "source": "ui/overlay/hover_card.go" },
+        { "slug": "tour", "zh": "引导", "constructors": ["Tour"], "source": "ui/overlay/tour.go" }
       ]
     },
     {
@@ -63,25 +63,25 @@
       "description": "G8 稳定面可选组件包：Form、InputNumber、InputOTP、InputTag、Rate、ToggleGroup、SegmentedControl、SplitButton、SingleSelect、MultiSelect、Autocomplete、Mentions、Transfer、Upload、Questionnaire 等。",
       "stable": true,
       "components": [
-        { "slug": "form", "constructors": ["Form"], "source": "ui/inputs/form.go" },
-        { "slug": "input-group", "constructors": ["InputGroup"], "source": "ui/inputs/input_group.go" },
-        { "slug": "input-number", "constructors": ["InputNumber"], "source": "ui/inputs/input_number.go" },
-        { "slug": "input-otp", "constructors": ["InputOTP"], "source": "ui/inputs/input_otp.go" },
-        { "slug": "input-tag", "constructors": ["InputTag"], "source": "ui/inputs/input_tag.go" },
-        { "slug": "autocomplete", "constructors": ["Autocomplete"], "source": "ui/inputs/suggestions.go" },
-        { "slug": "mentions", "constructors": ["Mentions"], "source": "ui/inputs/suggestions.go" },
-        { "slug": "multi-select", "constructors": ["MultiSelect"], "source": "ui/inputs/select_components.go" },
-        { "slug": "select-groups", "constructors": ["SelectGroups"], "source": "ui/inputs/select_components.go" },
-        { "slug": "single-select", "constructors": ["SingleSelect"], "source": "ui/inputs/select_components.go" },
-        { "slug": "rate", "constructors": ["Rate"], "source": "ui/inputs/rate.go" },
-        { "slug": "toggle", "constructors": ["Toggle"], "source": "ui/inputs/toggle.go" },
-        { "slug": "toggle-group", "constructors": ["ToggleGroup", "ToggleGroupMulti"], "source": "ui/inputs/toggle_group.go" },
-        { "slug": "segmented-control", "constructors": ["SegmentedControl"], "source": "ui/inputs/segmented_control.go" },
-        { "slug": "split-button", "constructors": ["SplitButton"], "source": "ui/inputs/split_button.go" },
-        { "slug": "slider-marks", "constructors": ["SliderMarks"], "source": "ui/inputs/slider_marks.go" },
-        { "slug": "transfer", "constructors": ["Transfer"], "source": "ui/inputs/collection.go" },
-        { "slug": "upload", "constructors": ["Upload"], "source": "ui/inputs/collection.go" },
-        { "slug": "questionnaire", "constructors": ["Questionnaire"], "source": "ui/inputs/collection.go" }
+        { "slug": "form", "zh": "表单", "constructors": ["Form"], "source": "ui/inputs/form.go" },
+        { "slug": "input-group", "zh": "输入框组", "constructors": ["InputGroup"], "source": "ui/inputs/input_group.go" },
+        { "slug": "input-number", "zh": "数字输入框", "constructors": ["InputNumber"], "source": "ui/inputs/input_number.go" },
+        { "slug": "input-otp", "zh": "验证码输入", "constructors": ["InputOTP"], "source": "ui/inputs/input_otp.go" },
+        { "slug": "input-tag", "zh": "标签输入", "constructors": ["InputTag"], "source": "ui/inputs/input_tag.go" },
+        { "slug": "autocomplete", "zh": "自动补全", "constructors": ["Autocomplete"], "source": "ui/inputs/suggestions.go" },
+        { "slug": "mentions", "zh": "提及", "constructors": ["Mentions"], "source": "ui/inputs/suggestions.go" },
+        { "slug": "multi-select", "zh": "多选", "constructors": ["MultiSelect"], "source": "ui/inputs/select_components.go" },
+        { "slug": "select-groups", "zh": "分组选择", "constructors": ["SelectGroups"], "source": "ui/inputs/select_components.go" },
+        { "slug": "single-select", "zh": "单选", "constructors": ["SingleSelect"], "source": "ui/inputs/select_components.go" },
+        { "slug": "rate", "zh": "评分", "constructors": ["Rate"], "source": "ui/inputs/rate.go" },
+        { "slug": "toggle", "zh": "切换按钮", "constructors": ["Toggle"], "source": "ui/inputs/toggle.go" },
+        { "slug": "toggle-group", "zh": "切换按钮组", "constructors": ["ToggleGroup", "ToggleGroupMulti"], "source": "ui/inputs/toggle_group.go" },
+        { "slug": "segmented-control", "zh": "分段控制器", "constructors": ["SegmentedControl"], "source": "ui/inputs/segmented_control.go" },
+        { "slug": "split-button", "zh": "分离按钮", "constructors": ["SplitButton"], "source": "ui/inputs/split_button.go" },
+        { "slug": "slider-marks", "zh": "滑块刻度", "constructors": ["SliderMarks"], "source": "ui/inputs/slider_marks.go" },
+        { "slug": "transfer", "zh": "穿梭框", "constructors": ["Transfer"], "source": "ui/inputs/collection.go" },
+        { "slug": "upload", "zh": "文件上传", "constructors": ["Upload"], "source": "ui/inputs/collection.go" },
+        { "slug": "questionnaire", "zh": "问卷", "constructors": ["Questionnaire"], "source": "ui/inputs/collection.go" }
       ]
     },
     {
@@ -91,20 +91,20 @@
       "description": "G8 稳定面可选组件包：Accordion、Collapsible、Anchor、Breadcrumb、Pagination、Steps、Timeline、Sidebar、NavigationMenu、Menubar、EditableTabs、Dock、TreeNavigation。",
       "stable": true,
       "components": [
-        { "slug": "accordion", "constructors": ["Accordion"], "source": "ui/navigation/accordion.go" },
-        { "slug": "collapsible", "constructors": ["Collapsible"], "source": "ui/navigation/collapsible.go" },
-        { "slug": "anchor", "constructors": ["Anchor"], "source": "ui/navigation/anchor.go" },
-        { "slug": "breadcrumb", "constructors": ["Breadcrumb"], "source": "ui/navigation/breadcrumb.go" },
-        { "slug": "pagination", "constructors": ["Pagination"], "source": "ui/navigation/pagination.go" },
-        { "slug": "steps", "constructors": ["Steps"], "source": "ui/navigation/steps.go" },
-        { "slug": "timeline", "constructors": ["Timeline"], "source": "ui/navigation/timeline.go" },
-        { "slug": "dock", "constructors": ["Dock"], "source": "ui/navigation/sidebar_dock.go" },
-        { "slug": "sidebar", "constructors": ["Sidebar"], "source": "ui/navigation/sidebar_dock.go" },
-        { "slug": "navigation-menu", "constructors": ["NavigationMenu"], "source": "ui/navigation/menus.go" },
-        { "slug": "menubar", "constructors": ["Menubar"], "source": "ui/navigation/menus.go" },
-        { "slug": "tree-navigation", "constructors": ["TreeNavigation"], "source": "ui/navigation/tree_navigation.go" },
-        { "slug": "overflow-list", "constructors": ["OverflowList"], "source": "ui/navigation/overflow_list.go" },
-        { "slug": "editable-tabs", "constructors": ["EditableTabs"], "source": "ui/navigation/editable_tabs.go" }
+        { "slug": "accordion", "zh": "手风琴", "constructors": ["Accordion"], "source": "ui/navigation/accordion.go" },
+        { "slug": "collapsible", "zh": "折叠面板", "constructors": ["Collapsible"], "source": "ui/navigation/collapsible.go" },
+        { "slug": "anchor", "zh": "锚点", "constructors": ["Anchor"], "source": "ui/navigation/anchor.go" },
+        { "slug": "breadcrumb", "zh": "面包屑", "constructors": ["Breadcrumb"], "source": "ui/navigation/breadcrumb.go" },
+        { "slug": "pagination", "zh": "分页", "constructors": ["Pagination"], "source": "ui/navigation/pagination.go" },
+        { "slug": "steps", "zh": "步骤条", "constructors": ["Steps"], "source": "ui/navigation/steps.go" },
+        { "slug": "timeline", "zh": "时间轴", "constructors": ["Timeline"], "source": "ui/navigation/timeline.go" },
+        { "slug": "dock", "zh": "面板停靠", "constructors": ["Dock"], "source": "ui/navigation/sidebar_dock.go" },
+        { "slug": "sidebar", "zh": "侧边栏", "constructors": ["Sidebar"], "source": "ui/navigation/sidebar_dock.go" },
+        { "slug": "navigation-menu", "zh": "导航菜单", "constructors": ["NavigationMenu"], "source": "ui/navigation/menus.go" },
+        { "slug": "menubar", "zh": "菜单栏", "constructors": ["Menubar"], "source": "ui/navigation/menus.go" },
+        { "slug": "tree-navigation", "zh": "树形导航", "constructors": ["TreeNavigation"], "source": "ui/navigation/tree_navigation.go" },
+        { "slug": "overflow-list", "zh": "折叠列表", "constructors": ["OverflowList"], "source": "ui/navigation/overflow_list.go" },
+        { "slug": "editable-tabs", "zh": "可编辑标签页", "constructors": ["EditableTabs"], "source": "ui/navigation/editable_tabs.go" }
       ]
     },
     {
@@ -114,15 +114,21 @@
       "description": "G8 稳定面可选组件包：Avatar、AvatarEditor、Attachment、Carousel、ImagePreview、Bubble、Message、MessageScroller、Comment。",
       "stable": true,
       "components": [
-        { "slug": "avatar", "constructors": ["Avatar"], "source": "ui/media/avatar.go" },
-        { "slug": "avatar-editor", "constructors": ["AvatarEditor"], "source": "ui/media/avatar_editor.go" },
-        { "slug": "attachment", "constructors": ["Attachment"], "source": "ui/media/attachment.go" },
-        { "slug": "carousel", "constructors": ["Carousel"], "source": "ui/media/carousel.go" },
-        { "slug": "image-preview", "constructors": ["ImagePreview"], "source": "ui/media/image_preview.go" },
-        { "slug": "bubble", "constructors": ["Bubble"], "source": "ui/media/bubble.go" },
-        { "slug": "message", "constructors": ["Message"], "source": "ui/media/message.go" },
-        { "slug": "message-scroller", "constructors": ["MessageScroller"], "source": "ui/media/message_scroller.go" },
-        { "slug": "comment", "constructors": ["Comment"], "source": "ui/media/comment.go" }
+        { "slug": "avatar", "zh": "头像", "constructors": ["Avatar"], "source": "ui/media/avatar.go" },
+        { "slug": "avatar-editor", "zh": "头像编辑器", "constructors": ["AvatarEditor"], "source": "ui/media/avatar_editor.go" },
+        { "slug": "attachment", "zh": "附件", "constructors": ["Attachment"], "source": "ui/media/attachment.go" },
+        {
+          "slug": "carousel",
+          "zh": "走马灯",
+          "constructors": ["Carousel"],
+          "source": "ui/media/carousel.go",
+          "example": "import (\n\t\"github.com/amuluze/kite/ui\"\n\t\"github.com/amuluze/kite/ui/media\"\n)\n\npage := ui.NewSignal(0)\nselected := ui.NewSignal(1)\n\nui.Column().Gap(12).Children(func() {\n\tmedia.Carousel(media.CarouselOptions{\n\t\tItems: []media.CarouselItem{\n\t\t\t{Label: \"视图只运行一次\"},\n\t\t\t{Label: \"纯 Go · 无 cgo\"},\n\t\t\t{Label: \"CoreGraphics 原生绘制\"},\n\t\t},\n\t\tIndex: page,\n\t\tOnChange: func(index int) {\n\t\t\tselected.Set(index + 1)\n\t\t},\n\t})\n\tui.Textf(\"当前页：%d / 3\", selected)\n})"
+        },
+        { "slug": "image-preview", "zh": "图片预览", "constructors": ["ImagePreview"], "source": "ui/media/image_preview.go" },
+        { "slug": "bubble", "zh": "气泡", "constructors": ["Bubble"], "source": "ui/media/bubble.go" },
+        { "slug": "message", "zh": "消息", "constructors": ["Message"], "source": "ui/media/message.go" },
+        { "slug": "message-scroller", "zh": "消息滚动", "constructors": ["MessageScroller"], "source": "ui/media/message_scroller.go" },
+        { "slug": "comment", "zh": "评论", "constructors": ["Comment"], "source": "ui/media/comment.go" }
       ]
     },
     {
@@ -132,9 +138,9 @@
       "description": "G8 稳定面可选组件包：ColumnResize 列宽拖拽、ReorderList 与 ReorderGrid 重排。",
       "stable": true,
       "components": [
-        { "slug": "column-resize", "constructors": ["ColumnResize"], "source": "ui/data/column_resize.go" },
-        { "slug": "reorder-list", "constructors": ["ReorderList"], "source": "ui/data/reorder_list.go" },
-        { "slug": "reorder-grid", "constructors": ["ReorderGrid"], "source": "ui/data/reorder_grid.go" }
+        { "slug": "column-resize", "zh": "列宽调整", "constructors": ["ColumnResize"], "source": "ui/data/column_resize.go" },
+        { "slug": "reorder-list", "zh": "排序列表", "constructors": ["ReorderList"], "source": "ui/data/reorder_list.go" },
+        { "slug": "reorder-grid", "zh": "排序网格", "constructors": ["ReorderGrid"], "source": "ui/data/reorder_grid.go" }
       ]
     },
     {
@@ -144,9 +150,9 @@
       "description": "G8 稳定面可选组件包：Calendar 月历、DatePicker 日期选择与 TimePicker 时间输入。",
       "stable": true,
       "components": [
-        { "slug": "calendar", "constructors": ["Calendar", "CalendarString"], "source": "ui/calendar/calendar.go" },
-        { "slug": "date-picker", "constructors": ["DatePicker"], "source": "ui/calendar/date_picker.go" },
-        { "slug": "time-picker", "constructors": ["TimePicker"], "source": "ui/calendar/time_picker.go" }
+        { "slug": "calendar", "zh": "日历", "constructors": ["Calendar", "CalendarString"], "source": "ui/calendar/calendar.go" },
+        { "slug": "date-picker", "zh": "日期选择器", "constructors": ["DatePicker"], "source": "ui/calendar/date_picker.go" },
+        { "slug": "time-picker", "zh": "时间选择器", "constructors": ["TimePicker"], "source": "ui/calendar/time_picker.go" }
       ]
     },
     {
@@ -156,11 +162,11 @@
       "description": "G8 稳定面可选组件包：Chart、ChartArea、ChartBar、ChartDownsample、Graph，基于公开 Canvas/Path。",
       "stable": true,
       "components": [
-        { "slug": "chart", "constructors": ["Chart"], "source": "ui/chart/chart.go" },
-        { "slug": "chart-area", "constructors": ["ChartArea"], "source": "ui/chart/chart.go" },
-        { "slug": "chart-bar", "constructors": ["ChartBar"], "source": "ui/chart/chart.go" },
-        { "slug": "chart-downsample", "constructors": ["ChartDownsample"], "source": "ui/chart/downsample.go" },
-        { "slug": "graph", "constructors": ["Graph"], "source": "ui/chart/graph.go" }
+        { "slug": "chart", "zh": "图表", "constructors": ["Chart"], "source": "ui/chart/chart.go" },
+        { "slug": "chart-area", "zh": "面积图", "constructors": ["ChartArea"], "source": "ui/chart/chart.go" },
+        { "slug": "chart-bar", "zh": "柱状图", "constructors": ["ChartBar"], "source": "ui/chart/chart.go" },
+        { "slug": "chart-downsample", "zh": "图表降采样", "constructors": ["ChartDownsample"], "source": "ui/chart/downsample.go" },
+        { "slug": "graph", "zh": "关系图谱", "constructors": ["Graph"], "source": "ui/chart/graph.go" }
       ]
     },
     {
@@ -170,7 +176,7 @@
       "description": "G8 稳定面可选组件包：Command 过滤命令面板与键盘导航。",
       "stable": true,
       "components": [
-        { "slug": "command", "constructors": ["Command"], "source": "ui/command/command.go" }
+        { "slug": "command", "zh": "命令面板", "constructors": ["Command"], "source": "ui/command/command.go" }
       ]
     },
     {
@@ -180,7 +186,7 @@
       "description": "G8 稳定面可选组件包：纯 Go 轻量 Markdown 渲染与链接策略。",
       "stable": true,
       "components": [
-        { "slug": "markdown", "constructors": ["Markdown"], "source": "ui/markdown/markdown.go" }
+        { "slug": "markdown", "zh": "文本", "constructors": ["Markdown"], "source": "ui/markdown/markdown.go" }
       ]
     },
     {
@@ -190,9 +196,9 @@
       "description": "G8 稳定面可选组件包：CodeDiff、CodeMerge、CodeEditor 与 ComputeDiff/MergeText。",
       "stable": true,
       "components": [
-        { "slug": "code-diff", "constructors": ["CodeDiff", "ComputeDiff"], "source": "ui/code/diff.go" },
-        { "slug": "code-editor", "constructors": ["CodeEditor"], "source": "ui/code/editor.go" },
-        { "slug": "code-merge", "constructors": ["CodeMerge", "MergeText"], "source": "ui/code/merge.go" }
+        { "slug": "code-diff", "zh": "代码差异", "constructors": ["CodeDiff", "ComputeDiff"], "source": "ui/code/diff.go" },
+        { "slug": "code-editor", "zh": "代码编辑器", "constructors": ["CodeEditor"], "source": "ui/code/editor.go" },
+        { "slug": "code-merge", "zh": "三方合并", "constructors": ["CodeMerge", "MergeText"], "source": "ui/code/merge.go" }
       ]
     }
   ]

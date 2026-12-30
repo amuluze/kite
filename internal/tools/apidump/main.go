@@ -45,6 +45,8 @@ type FieldInfo struct {
 	TypeName  string `json:"type_name"`
 	FieldName string `json:"field_name"`
 	Decl      string `json:"decl"` // e.g. "Width int"
+	Doc       string `json:"doc,omitempty"`
+	Order     int    `json:"order"` // 1-based declaration order within TypeName
 }
 
 type PackageInventory struct {
@@ -93,6 +95,19 @@ func docSummary(doc *ast.CommentGroup) (string, bool) {
 	}
 	joined := strings.Join(para, " ")
 	return joined, strings.HasPrefix(firstLine, "Experimental:")
+}
+
+// commentText flattens a doc group and an optional trailing line comment into
+// one single-line summary for generated Markdown field tables.
+func commentText(doc, line *ast.CommentGroup) string {
+	var parts []string
+	if doc != nil {
+		parts = append(parts, doc.Text())
+	}
+	if line != nil {
+		parts = append(parts, line.Text())
+	}
+	return strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
 }
 
 func receiverBaseType(recv ast.Expr) string {
@@ -175,22 +190,26 @@ func collectPackage(importPath string) (PackageInventory, error) {
 						ti.Kind = "struct"
 						// Build exported-only struct literal body via printer.
 						var fieldLines []string
+						fieldOrder := 0
 						for _, fld := range under.Fields.List {
 							typeStr := exprString(fset, fld.Type)
+							doc := commentText(fld.Doc, fld.Comment)
 							if len(fld.Names) == 0 {
 								fname := embeddedFieldName(fld.Type)
 								if fname != "" && ast.IsExported(fname) {
+									fieldOrder++
 									fieldLines = append(fieldLines, typeStr)
-									inv.Fields = append(inv.Fields, FieldInfo{TypeName: ti.Name, FieldName: fname, Decl: typeStr})
+									inv.Fields = append(inv.Fields, FieldInfo{TypeName: ti.Name, FieldName: fname, Decl: typeStr, Doc: doc, Order: fieldOrder})
 								}
 								continue
 							}
 							var expNames []string
 							for _, nm := range fld.Names {
 								if nm.IsExported() {
+									fieldOrder++
 									expNames = append(expNames, nm.Name)
 									inv.Fields = append(inv.Fields, FieldInfo{
-										TypeName: ti.Name, FieldName: nm.Name, Decl: nm.Name + " " + typeStr,
+										TypeName: ti.Name, FieldName: nm.Name, Decl: nm.Name + " " + typeStr, Doc: doc, Order: fieldOrder,
 									})
 								}
 							}

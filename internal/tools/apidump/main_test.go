@@ -51,3 +51,39 @@ func TestDocSummaryExperimentalRequiresFirstLine(t *testing.T) {
 		})
 	}
 }
+
+func TestCommentTextFlattensFieldDocs(t *testing.T) {
+	cases := []struct {
+		name      string
+		doc, line *ast.CommentGroup
+		want      string
+	}{
+		{
+			name: "block doc",
+			doc:  commentGroup("// Items are the finite pages.", "// An empty list renders no page content."),
+			want: "Items are the finite pages. An empty list renders no page content.",
+		},
+		{
+			name: "trailing comment",
+			line: commentGroup("// optional width"),
+			want: "optional width",
+		},
+		{
+			name: "doc and trailing comment",
+			doc:  commentGroup("// Width sets the width."),
+			line: commentGroup("// in points"),
+			want: "Width sets the width. in points",
+		},
+		{
+			name: "empty",
+			want: "",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := commentText(tc.doc, tc.line); got != tc.want {
+				t.Fatalf("commentText() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

@@ -665,7 +665,7 @@ function makeOptionalManifestFixture() {
       description: '展示组件包',
       stable: true,
       components: [
-        { slug: 'label', constructors: ['Label'], source: 'ui/display/badge.go' },
+        { slug: 'label', zh: '标签', constructors: ['Label'], source: 'ui/display/badge.go' },
       ],
     },
   ];
@@ -700,6 +700,15 @@ test('optional component manifest gate validates pages, sidebar, cards, API and 
     assert.deepEqual(result.errors, []);
     assert.equal(result.stats.optionalPackages, 1);
     assert.equal(result.stats.optionalComponents, 1);
+
+    const manifestPath = path.join(fx.website, 'scripts/optional-components.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    delete manifest.packages[0].components[0].zh;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    const missingZh = checkOptionalComponentManifest({ repoRoot: fx.root, websiteDir: fx.website });
+    assert.ok(missingZh.errors.some((e) => e.includes('缺少 slug/zh/constructors/source')));
+    manifest.packages[0].components[0].zh = '标签';
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 
     fs.writeFileSync(
       path.join(fx.website, 'src/content/docs/components/label.md'),

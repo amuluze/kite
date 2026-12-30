@@ -42,7 +42,7 @@ bun run preview
 
 `doc:check` 的执行顺序（任一步失败即非零退出）：
 
-1. `node --test scripts/*.test.mjs`：门禁反例自测，使用临时目录夹具与合成 `go doc` 文本，不修改真实仓库文件。
+1. `node --test scripts/*.test.mjs`：门禁反例自测与可选组件生成器测试（合成 inventory 断言标题、构造示例、字段/类型/方法 API 表），使用临时目录夹具与合成 `go doc` 文本，不修改真实仓库文件。
 2. `node scripts/check-docs.mjs`：源级结构、目录/计划/Task Spec 布局、可选组件清单、`go doc` 签名、G5/G8、CLI 参数与本地链接对账（详见下文「内容维护」与「自动门禁」）。
 3. `node scripts/check-code-blocks.mjs`：提取全站非 `no-compile` 的 Go 代码块，经 `internal/tools/docblockwrap` 包装后在临时 module 实编译。
 4. `astro check`：MDX / TypeScript 类型检查（TypeScript 6）。
@@ -89,10 +89,10 @@ website/
 │   ├── check-code-blocks.mjs  G6 文档 Go 代码块经 internal/tools/docblockwrap 实编译与 no-compile 清单核对
 │   ├── check-links.mjs        构建产物 href/src 与 #fragment 锚点扫描
 │   ├── check-sitemap.mjs      sitemap.xml 与 robots.txt 产物校验
-│   ├── *.test.mjs             上述门禁的 node:test 临时夹具正反例自测（doc:check 第 1 步全量执行）
+│   ├── *.test.mjs             上述门禁与可选组件生成器的 node:test 自测（doc:check 第 1 步全量执行）
 │   ├── api-freeze.json        G8 非 Experimental 公开符号冻结基线
-│   ├── optional-components.json 可选组件包/条目清单（包 overview、title、stable、组件 slug/constructors/source）
-│   ├── generate-optional-component-pages.mjs 生成可选组件条目页、sidebar 可选区间与 components.mdx 可选分组
+│   ├── optional-components.json 可选组件包/条目清单（包 overview、title、stable、组件 slug/zh/constructors/source）
+│   ├── generate-optional-component-pages.mjs 生成可选组件条目页（构造示例 + 构造器/字段/类型/方法 API 表）、sidebar 可选区间与 components.mdx 可选分组
 │   └── generate-api-reference.mjs 生成 api.mdx 的完整导出参考与实验区区间
 ├── public/
 │   ├── favicon.svg            白底圆角方块 + 蓝色 Squircle Cut 标记（站点 icon）
@@ -145,7 +145,7 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 
 - **核心手写组件页**：简介 + 源码链接、`## 示例`（`###` 小标题 + `go` 代码块）、行为/键盘/布局小节、`## API`（`名称 | 签名 | 说明`，行内 `` `func ...` ``/`` `type X struct { ... }` ``）、`## 相关组件`。
 - **可选组件包概览页**（手写维护）：每个可选域一篇，`optional-components.json` 的 `pkg.overview` 指定 slug；其中 `calendar`、`chart`、`command`、`markdown` 四个域因组件条目占用了同名 slug（如 `components/calendar.md` 是 `Calendar` 组件条目页），包概览文件命名为 `package-calendar.md` 等 `package-*.md`。正文含可编译的 `## 示例` 组合代码、`## 使用边界`、`## API` 索引表（首列 `组件`）与 `## 相关组件`。
-- **可选包组件条目页**（生成文件）：由生成器产出紧凑参考页（`## 示例` 为导入与构造器引用并链接包概览组合示例、`## API` 首列 `符号` 且签名取自 `apidump`、`## 相关组件` 链接包概览与同包条目），不要手改这些 `.md` 文件；要改签名表说明或示例引用请改清单/生成器后重跑。
+- **可选包组件条目页**（生成文件）：由生成器产出参考页，结构对齐 Viva 组件页的信息层次——frontmatter 标题为 `<构造器> <中文名>`（中文名取自清单 `zh`），正文顶部为 `页面 API 源码` GitHub 链接；`## 示例` 默认给每个构造器给出可编译的最小构造代码块（信号参数自动合成变量、选项取零值，多构造器页每个构造器一个 `###` 小节）并链接包概览组合示例，清单项的 `example` 可覆盖为手写可编译使用示例（如 `carousel`）；`## API` 先列构造器签名表，再按构造器签名/字段引用递归列出包内类型：struct 输出 `### \`类型\`` + GoDoc 摘要 + `字段 | 类型 | 说明` 表（字段级 GoDoc 与声明顺序取自 `apidump`），非 struct 输出类型声明表，类型方法输出 `方法 | 签名 | 说明` 表；`## 相关组件` 链接包概览与同包条目。不要手改这些 `.md` 文件；要改说明、示例引用或 API 表内容请改清单、`apidump` 字段采集或生成器后重跑。
 
 组件目录 `components.mdx` 使用 Starlight 默认的 `CardGrid` / `LinkCard` 展示，其中的 `/components/<slug>/` 卡片集合必须与 `components/` 下文件集合完全一致。
 
@@ -159,8 +159,8 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 
 新增或修改**可选组件包条目**时：
 
-1. 修改 `scripts/optional-components.json`（包 `name`/`overview`/`title`/`description`/`stable`，组件 `slug`/`constructors`/`source`）。若增删 `overview` 或改 `stable`，先手写/更新对应概览页并使其与 `pkg.stable` 一致（生成器不会创建或覆盖概览页，但会检查它存在）。
-2. 在 `website/` 运行 `node scripts/generate-optional-component-pages.mjs`：脚本从 `apidump` 取构造器签名重写组件条目页，重写 `astro.config.mjs` 中 `// optional-components-start` 至 `// optional-components-end` 的 sidebar 区间，以及 `components.mdx` 中 `## 可选组件包 · Optional Packages` 到文末 API 提示之间的分组区间（含由 `optionalCatalogSummary` 统一生成的稳定性汇总句）。
+1. 修改 `scripts/optional-components.json`（包 `name`/`overview`/`title`/`description`/`stable`，组件 `slug`/`zh`/`constructors`/`source`；`zh` 为必填中文名，用于页面标题、目录卡片与相关组件链接文字；可选 `example` 为该条目的手写 Go 使用示例，留空时回退生成的最小构造示例）。若增删 `overview` 或改 `stable`，先手写/更新对应概览页并使其与 `pkg.stable` 一致（生成器不会创建或覆盖概览页，但会检查它存在）。
+2. 在 `website/` 运行 `node scripts/generate-optional-component-pages.mjs`：脚本从 `apidump` 取构造器签名、字段级 GoDoc/声明顺序、包内类型与方法重写组件条目页（含可编译最小构造示例与完整 API 表），重写 `astro.config.mjs` 中 `// optional-components-start` 至 `// optional-components-end` 的 sidebar 区间，以及 `components.mdx` 中 `## 可选组件包 · Optional Packages` 到文末 API 提示之间的分组区间（含由 `optionalCatalogSummary` 统一生成的稳定性汇总句与 `<构造器> <中文名>` 卡片标题）。
 3. 如包概览 `## API` 索引或示例需随新组件调整，手动同步概览页（`checkOptionalComponentManifest` 与 `checkStructure` 会核对卡片、sidebar、源码、构造器存在性、三个必需小节及汇总说明是否与清单 `stable` 一致）。
 4. 运行 `bun run doc:check` 做完整门禁（含新增生成页代码块实编译与全站链接/锚点扫描）。
 
@@ -180,7 +180,7 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 
 ### 自动门禁与其他文档的关系
 
-- **G1 结构（`check-docs.mjs`）**：sidebar ↔ 文件双向覆盖、`docs.mdx` 指南卡片、`components.mdx` 组件卡片双向一致、frontmatter/一级标题以及组件页（含可选包概览与生成条目页）`## 示例`/`## API`/`## 相关组件` 三个必需小节契约、GitHub `blob/tree` 链接本地路径存在、本地 Markdown 相对链接（含根 `README.md`、`AGENTS.md`、`DESIGN.md`、`DOCUMENT.md`、`TEST.md` 和本文件）目标存在；`checkOptionalComponentManifest` 另核对 `optional-components.json` 的包概览/条目页/卡片/sidebar/构造器源码与链接，并要求 `components.mdx` 可选分组的汇总说明与清单 `stable` 状态一致（由生成器同步）。
+- **G1 结构（`check-docs.mjs`）**：sidebar ↔ 文件双向覆盖、`docs.mdx` 指南卡片、`components.mdx` 组件卡片双向一致、frontmatter/一级标题以及组件页（含可选包概览与生成条目页）`## 示例`/`## API`/`## 相关组件` 三个必需小节契约、GitHub `blob/tree` 链接本地路径存在、本地 Markdown 相对链接（含根 `README.md`、`AGENTS.md`、`DESIGN.md`、`DOCUMENT.md`、`TEST.md` 和本文件）目标存在；`checkOptionalComponentManifest` 另核对 `optional-components.json` 的包概览/条目页/卡片/sidebar/组件 `zh` 中文名/构造器源码与链接，并要求 `components.mdx` 可选分组的汇总说明与清单 `stable` 状态一致（由生成器同步）。
 - **G1 目录与计划布局（`check-docs.mjs` 的 `checkRepoLayout`）**：`AGENTS.md` `## 关键目录` 表第一列须为以 `/` 结尾的目录路径（文件或非目录路径直接判失败），列出的目录必须在 git 候选跟踪集（`git ls-files --cached --others --exclude-standard`）中存在并覆盖该集合里的全部顶层目录（含 `.github`、`.plans`、`.specs` 等受跟踪隐藏目录；排除 `node_modules` 与本地 gitignored 目录）；`README.md` `## 目录` 树中每个文件/目录路径（含按缩进解析的嵌套子项）必须在同一候选集中存在且顶层目录覆盖同一候选跟踪集（这样 `.omp/skills/`、本地 `.plans/*.md` 与 `.specs/tasks/*.md` 草稿即使在开发机存在也不会造成本地与 CI 判定分歧）；非 git 目录下的合成自测夹具回退到文件系统判断并保留非隐藏顶层目录规则。`.plans/` 顶层只能存放 `planned`/`in_progress` 状态的 Plan（必须有 `> 状态:`），`.plans/archive/` 必须为 `done` 或 `dropped`；`.specs/tasks/` 仅检查候选跟踪文件的活动状态（本地被 gitignore 忽略的草稿不检查），`.specs/tasks/archive/` 候选跟踪文件必须为 `done` 或 `dropped`。正反例自测在 `scripts/check-docs.test.mjs`。
 - **G2 签名对账（`check-docs.mjs`）**：`api.mdx` 与组件页中的行内 `func` / `type X struct` 签名对照 `GO_PACKAGES` 全部 15 个公开包的 `go doc`（`app`、`ui`、`update` 与 12 个 `ui/<domain>`）。
 - **G3 CLI 参数对账（`check-docs.mjs`）**：运行 `CGO_ENABLED=0 go run ./cmd/kite __flags-json`（与 CLI 解析共享同一 FlagSet 定义）导出 `build`/`dmg`/`notarize` 参数名与默认值，与 `packaging.md` 的 `### kite build 参数`、`### kite dmg 参数`、`### kite notarize 参数` 三张 Markdown 表逐项双向核对：漏参数、多余参数、重复行、默认值单元格不一致（空字符串写 `` `""` ``）或空说明列都会判失败；`check-docs.test.mjs` 有正反例自测。

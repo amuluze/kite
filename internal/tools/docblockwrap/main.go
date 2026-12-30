@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"go/ast"
@@ -89,8 +90,7 @@ func splitLeadingImports(code string) (imports string, rest string) {
 	return strings.Join(impLines, "\n"), strings.Join(restLines, "\n")
 }
 
-func wrapBlock(b BlockInput) (*ast.File, error) {
-	fset := token.NewFileSet()
+func wrapBlock(fset *token.FileSet, b BlockInput) (*ast.File, error) {
 	code := strings.ReplaceAll(b.Code, "\r\n", "\n")
 	impText, bodyText := splitLeadingImports(code)
 	prefix := "package main\n"
@@ -289,6 +289,21 @@ func wrapBlock(b BlockInput) (*ast.File, error) {
 	return f, nil
 }
 
+// formatBlock wraps a snippet and formats it with the same FileSet used to parse
+// it, so comment positions and line breaks stay attached to their original nodes.
+func formatBlock(b BlockInput) ([]byte, error) {
+	fset := token.NewFileSet()
+	f, err := wrapBlock(fset, b)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := format.Node(&buf, fset, f); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
 func hasAnyNonImportDecl(f *ast.File) bool {
 	for _, d := range f.Decls {
 		if gd, ok := d.(*ast.GenDecl); ok && gd.Tok == token.IMPORT {
@@ -325,7 +340,6 @@ func main() {
 		os.Exit(2)
 	}
 	out := make([]BlockOutput, 0, len(in))
-	fset := token.NewFileSet()
 	for _, b := range in {
 		id := sanitizeID(b.ID)
 		dir := filepath.Join(outDir, id)
@@ -333,20 +347,13 @@ func main() {
 			out = append(out, BlockOutput{ID: b.ID, File: b.File, Line: b.Line, Error: err.Error()})
 			continue
 		}
-		file, err := wrapBlock(b)
+		src, err := formatBlock(b)
 		if err != nil {
 			out = append(out, BlockOutput{ID: b.ID, File: b.File, Line: b.Line, Error: err.Error()})
 			continue
 		}
 		fpath := filepath.Join(dir, "main.go")
-		outFile, err := os.OpenFile(fpath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
-		if err != nil {
-			out = append(out, BlockOutput{ID: b.ID, File: b.File, Line: b.Line, Error: err.Error()})
-			continue
-		}
-		err = format.Node(outFile, fset, file)
-		outFile.Close()
-		if err != nil {
+		if err := os.WriteFile(fpath, src, 0o644); err != nil {
 			out = append(out, BlockOutput{ID: b.ID, File: b.File, Line: b.Line, Error: err.Error()})
 			continue
 		}

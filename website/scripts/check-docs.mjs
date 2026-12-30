@@ -260,8 +260,12 @@ export function checkOptionalComponentManifest({ repoRoot, websiteDir }) {
       errors.push(`optional-components.json: 包概览页 ${overviewSlug} 缺少 components.mdx 卡片`);
     }
     for (const comp of pkg.components) {
-      if (!comp || typeof comp.slug !== 'string' || !comp.slug || !Array.isArray(comp.constructors) || comp.constructors.length === 0 || typeof comp.source !== 'string' || !comp.source) {
-        errors.push(`optional-components.json: 包 ${pkg.name} 存在缺少 slug/constructors/source 的组件`);
+      if (!comp || typeof comp.slug !== 'string' || !comp.slug || typeof comp.zh !== 'string' || !comp.zh.trim() || !Array.isArray(comp.constructors) || comp.constructors.length === 0 || typeof comp.source !== 'string' || !comp.source) {
+        errors.push(`optional-components.json: 包 ${pkg.name} 存在缺少 slug/zh/constructors/source 的组件`);
+        continue;
+      }
+      if (comp.example !== undefined && (typeof comp.example !== 'string' || !comp.example.trim())) {
+        errors.push(`optional-components.json: 组件 ${comp.slug} 的 example 必须为非空 Go 代码字符串`);
         continue;
       }
       stats.optionalComponents++;
