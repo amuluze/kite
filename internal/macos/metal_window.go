@@ -149,7 +149,7 @@ func (w *Window) TryPaintSceneMetal(viewW, viewH, scale float64, scene ui.Scene)
 		if tex == 0 {
 			return
 		}
-		st, err := mr.renderToTexture(viewW, viewH, scale, tex, scene, drawable, false)
+		st, err := mr.renderToTexture(viewW, viewH, scale, tex, scene, drawable, false, nil)
 		if err != nil || st.Commits == 0 {
 			if w.metalView != 0 {
 				send(w.metalView, "setHidden:", 1)

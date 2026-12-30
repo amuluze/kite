@@ -65,7 +65,7 @@ var (
 
 	mtlFnSetClearColor  func(attachment, sel uintptr, c mtlClearColor)
 	mtlFnReplaceRegion  func(tex, sel uintptr, region mtlRegion, level uintptr, bytes unsafe.Pointer, bpr uintptr)
-	mtlFnGetBytes       func(tex, sel uintptr, dst unsafe.Pointer, bpr uintptr, region mtlRegion, level uintptr)
+	mtlFnBlitCopyTexBuf func(enc, sel, srcTex uintptr, srcSlice, srcLevel uintptr, origin mtlOrigin, size mtlSize, dstBuf uintptr, dstOffset, dstBPR, dstBPI uintptr)
 	mtlFnSetScissorRect func(enc, sel uintptr, rect mtlScissorRect)
 	mtlFnSetBytes       func(enc, sel uintptr, bytes unsafe.Pointer, length uintptr, index uintptr)
 	mtlFnSetDrawableSz  func(layer, sel uintptr, sz mtlDrawableSize)
@@ -73,6 +73,7 @@ var (
 )
 
 type mtlDrawableSize struct{ W, H float64 }
+type mtlOrigin struct{ X, Y, Z uint64 }
 
 func loadMetalFunctions() error {
 	load()
@@ -90,7 +91,7 @@ func loadMetalFunctions() error {
 		mtlCreateDevAddr = p
 		purego.RegisterFunc(&mtlFnSetClearColor, msgSendAddr)
 		purego.RegisterFunc(&mtlFnReplaceRegion, msgSendAddr)
-		purego.RegisterFunc(&mtlFnGetBytes, msgSendAddr)
+		purego.RegisterFunc(&mtlFnBlitCopyTexBuf, msgSendAddr)
 		purego.RegisterFunc(&mtlFnSetScissorRect, msgSendAddr)
 		purego.RegisterFunc(&mtlFnSetBytes, msgSendAddr)
 		purego.RegisterFunc(&mtlFnSetDrawableSz, msgSendAddr)
@@ -295,11 +296,13 @@ type MetalRenderer struct {
 	slotCmds [3]id // retained command buffers for in-flight ring protection
 	slotNext int
 
-	instBuf    []gpuInstance
-	batches    []metalBatch
-	tasks      []metalTask
-	offTarget  id
-	offW, offH int
+	instBuf     []gpuInstance
+	batches     []metalBatch
+	tasks       []metalTask
+	offTarget   id
+	offW, offH  int
+	readbackBuf id
+	readbackCap int
 
 	textTex      *metalTextCache
 	pathTexCache *lruCache[metalPathKey]
@@ -361,6 +364,9 @@ func (r *MetalRenderer) close() {
 	r.queue = 0
 	releaseMetalObj(r.offTarget)
 	r.offTarget = 0
+	releaseMetalObj(r.readbackBuf)
+	r.readbackBuf = 0
+	r.readbackCap = 0
 	if r.textTex != nil {
 		r.textTex.reset()
 	}
@@ -456,25 +462,17 @@ func (r *MetalRenderer) renderOffscreen(viewW, viewH, scale float64, scene ui.Sc
 			return MetalFrameStats{}, errors.New("metal: offscreen target texture allocation failed")
 		}
 	}
-	st, err := r.renderToTexture(viewW, viewH, scale, r.offTarget, scene, 0, true)
+	st, err := r.renderToTexture(viewW, viewH, scale, r.offTarget, scene, 0, true, dstBGRA[:wPx*hPx*4])
 	if err != nil {
 		return st, err
 	}
 	if st.Commits == 0 {
-		// Nothing was drawn; zero target so repeated reads into dirty buffers stay clean.
 		clear(dstBGRA[:wPx*hPx*4])
-		return st, nil
 	}
-	pinner := &runtime.Pinner{}
-	pinner.Pin(&dstBGRA[0])
-	mtlFnGetBytes(uintptr(r.offTarget), uintptr(sel("getBytes:bytesPerRow:fromRegion:mipmapLevel:")),
-		unsafe.Pointer(&dstBGRA[0]), uintptr(wPx*4),
-		mtlRegion{Origin: mtlPoint{0, 0, 0}, Size: mtlSize{uint64(wPx), uint64(hPx), 1}}, 0)
-	pinner.Unpin()
 	return st, nil
 }
 
-func (r *MetalRenderer) renderToTexture(viewW, viewH, scale float64, targetTex id, scene ui.Scene, present id, wait bool) (MetalFrameStats, error) {
+func (r *MetalRenderer) renderToTexture(viewW, viewH, scale float64, targetTex id, scene ui.Scene, present id, wait bool, readbackDst []byte) (MetalFrameStats, error) {
 	var st MetalFrameStats
 	if r == nil || r.closed || targetTex == 0 || viewW <= 0 || viewH <= 0 || scale <= 0 {
 		return st, errors.New("metal: invalid renderToTexture arguments")
@@ -595,6 +593,29 @@ func (r *MetalRenderer) renderToTexture(viewW, viewH, scale float64, targetTex i
 			send(enc, "endEncoding")
 			st.Passes++
 		}
+		if len(readbackDst) > 0 {
+			wPx := int(math.Ceil(viewW * scale))
+			hPx := int(math.Ceil(viewH * scale))
+			bpr := wPx * 4
+			need := bpr * hPx
+			if r.readbackBuf == 0 || r.readbackCap < need {
+				releaseMetalObj(r.readbackBuf)
+				r.readbackCap = (need + 65535) &^ 65535
+				r.readbackBuf = send(r.dev, "newBufferWithLength:options:", uintptr(r.readbackCap), mtlStorageModeShared)
+			}
+			if r.readbackBuf != 0 {
+				// Canonical GPU->CPU readback via blit into a Shared MTLBuffer (works
+				// on Intel/discrete/virtual GPUs where getBytes on Managed RT is 0).
+				blit := send(cmdBuf, "blitCommandEncoder")
+				if blit != 0 {
+					mtlFnBlitCopyTexBuf(uintptr(blit),
+						uintptr(sel("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:")),
+						uintptr(targetTex), 0, 0, mtlOrigin{0, 0, 0}, mtlSize{uint64(wPx), uint64(hPx), 1},
+						uintptr(r.readbackBuf), 0, uintptr(bpr), uintptr(bpr*hPx))
+					send(blit, "endEncoding")
+				}
+			}
+		}
 	})
 	if cmdBuf == 0 {
 		return st, errors.New("metal: commandBuffer creation failed")
@@ -609,8 +630,20 @@ func (r *MetalRenderer) renderToTexture(viewW, viewH, scale float64, targetTex i
 	if uint64(st.DrawCalls) > r.peakDrawCalls {
 		r.peakDrawCalls = uint64(st.DrawCalls)
 	}
-	if wait {
+	if wait || len(readbackDst) > 0 {
 		send(cmdBuf, "waitUntilCompleted")
+	}
+	if len(readbackDst) > 0 {
+		wPx := int(math.Ceil(viewW * scale))
+		bpr := wPx * 4
+		need := bpr * int(math.Ceil(viewH*scale))
+		if r.readbackBuf != 0 {
+			ptr := mtlFnObjPtr(r.readbackBuf, uintptr(sel("contents")))
+			if ptr != nil {
+				src := unsafe.Slice((*byte)(ptr), need)
+				copy(readbackDst[:need], src)
+			}
+		}
 	}
 	return st, nil
 }

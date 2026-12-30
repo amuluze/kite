@@ -240,7 +240,7 @@ purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（�
 
 **纯 purego ABI 与内存/FFI 架构**：
 
-- 通过 `purego.Dlopen` 加载 `Metal.framework` 与 `QuartzCore.framework`，`MTLCreateSystemDefaultDevice` 取设备；MSL 源码内嵌 Go 字符串，运行时用 `MTLDevice newLibraryWithSource:options:error:` 编译一次，设备、库、3 条渲染管线（SDF 实色/线、解析 SDF 阴影、纹理通用）与线性/最近邻采样器**全进程单套缓存**（与既有 `CTLine` 缓存同策略，不在关窗时销毁全局库）。纯整数/指针 ObjC 选择子走既有 `send`（`SyscallN`），带结构体参数的方法（`replaceRegion`、`getBytes`、`setScissorRect`、`setClearColor`、`setVertexBytes`、`setDrawableSize`）一次性 `purego.RegisterFunc` 预绑定，图元级循环内 **0 次反射 FFI**。Metal 库为运行时加载，`otool -L` 链接依赖未增加，二进制仍为 `CGO_ENABLED=0`。
+- 通过 `purego.Dlopen` 加载 `Metal.framework` 与 `QuartzCore.framework`，`MTLCreateSystemDefaultDevice` 取设备；MSL 源码内嵌 Go 字符串，运行时用 `MTLDevice newLibraryWithSource:options:error:` 编译一次，设备、库、3 条渲染管线（SDF 实色/线、解析 SDF 阴影、纹理通用）与线性/最近邻采样器**全进程单套缓存**（与既有 `CTLine` 缓存同策略，不在关窗时销毁全局库）。纯整数/指针 ObjC 选择子走既有 `send`（`SyscallN`），带结构体参数的方法（`replaceRegion`、blit 拷贝、`setScissorRect`、`setClearColor`、`setVertexBytes`、`setDrawableSize`）一次性 `purego.RegisterFunc` 预绑定，图元级循环内 **0 次反射 FFI**。Metal 库为运行时加载，`otool -L` 链接依赖未增加，二进制仍为 `CGO_ENABLED=0`。
 - **共享内存实例直写与 3 槽在飞保护**：28 个 `float32` 标量组成的 `gpuInstance`（112 字节，避免 Go 数组与 MSL `float4` 对齐差异，有 `unsafe.Sizeof == 112` 断言）。预分配 3 个 `MTLResourceStorageModeShared` 实例 `MTLBuffer`（初始容量 8192 实例，超出时先等齐在飞命令再倍增重建 3 槽）。每帧 CPU 组装实例切片后经 `MTLBuffer.contents()` 一次 `copy` 写入当前槽；槽位复用前检查该槽上一帧 `MTLCommandBuffer` 的 `status`（已完成 `4` 则零阻塞，未完成才对该最旧命令 `waitUntilCompleted`），引用在槽间 retain/release 配平，确保 GPU 在读槽不被覆写。
 - **真正实例化合批**：无顶点/索引缓冲，用 `vertex_id % 6` 生成 quad 四角、按 `instance_id` 加每批 `instBase` 读取实例（标准 `drawPrimitives:vertexStart:0 vertexCount:6 instanceCount:N`）；同管线、同纹理、同裁剪相邻实例合并为一次 draw（实测 5 个矩形/描边/线实例合并为 **1 次 draw call**）。目标纹理坐标与 UI 同为左上原点，无 Y 翻转。
 
@@ -267,7 +267,7 @@ purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（�
 | 基准 / 场景 | Metal 实测 | CoreGraphics 参考 | 说明 |
 | --- | --- | --- | --- |
 | 4401 Ops 大场景（scale=2，1520×1320 物理像素）**纯 CPU 实例命令构建**（`BenchmarkMetalLargeSceneCPUSubmit`） | **0.462 ms/op（462 µs）** | — | **满足 P4 `<1 ms` CPU 提交目标**（缓存命中、实例直写组装） |
-| 同一 4401 Ops 场景**整帧 GPU 完成 + 8MB 位图 `getBytes` 回读**（`BenchmarkMetalLargeSceneCompare/MetalGPUEndToEnd`） | **25.98 ms/op** | `CGPaintScene`（仅 CPU 绘制，无回读）**32.30 ms/op** | Metal 此基准额外含全屏回读与逐帧 `waitUntilCompleted` 串行等待；窗口 `presentDrawable` 路径不含这两项 |
+| 同一 4401 Ops 场景**整帧 GPU 完成 + 8MB 位图 blit 回读**（`BenchmarkMetalLargeSceneCompare/MetalGPUEndToEnd`） | **25.98 ms/op** | `CGPaintScene`（仅 CPU 绘制，无回读）**32.30 ms/op** | Metal 此基准额外含全屏回读与逐帧 `waitUntilCompleted` 串行等待；窗口 `presentDrawable` 路径不含这两项 |
 | 200 个 `OpShadow` 阴影场景（800×600，scale 1，`BenchmarkMetalShadowRichScene`） | **1.05 ms/op** | **14.08 ms/op** | **约 13.4× 提速（耗时 −92.5%）**，SDF 阴影 shader 消除 CPU 模糊瓶颈 |
 
 **验收证据（四态）**：
