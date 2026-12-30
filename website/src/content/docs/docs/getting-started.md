@@ -19,7 +19,7 @@ Go module 路径为 `github.com/amuluze/kite`；自正式版 `v1.5.0` 起的桌�
 ```sh
 mkdir hello && cd hello
 go mod init example.com/hello
-go get github.com/amuluze/kite/app@v1.5.1   # 包级 go get：同时写入 purego 校验和，导入 github.com/amuluze/kite/app
+go get github.com/amuluze/kite/app@v1.5.2   # 包级 go get：同时写入 purego 校验和，导入 github.com/amuluze/kite/app
 # 若需钉住更早的旧根包布局版本 v1.4.0：go get github.com/amuluze/kite@v1.4.0
 ```
 

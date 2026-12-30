@@ -1,13 +1,13 @@
 ---
 title: 稳定性承诺与迁移
-description: 正式版 v1.5.1 与当前 main 的 API 冻结状态、迁移一览、semver 规则与全量实机证据矩阵。
+description: 正式版 v1.5.2 与当前 main 的 API 冻结状态、迁移一览、semver 规则与全量实机证据矩阵。
 ---
 
 ## 1.0 API 冻结承诺
 
-自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：在正式 1.x 系列中，承诺稳定面的**导出签名**不做破坏性修改（除非出现安全或数据损坏缺陷且无法通过内部修复解决），新增能力以纯增量或先标 `Experimental:` 的方式引入。正式版演进链为 `v1.0.0`（G8 809 前的稳定面起点，冻结门禁自 `v1.1.0` 起上线）→ `v1.1.0`（`ui.Grid`，G8 **809**）→ `v1.2.0`（G8 **817**）→ `v1.3.0`（G8 **866**）→ `v1.4.0`（G8 **901**）→ `v1.5.0`（G8 **1766**，壳层包迁入 `app`）→ `v1.5.1`（G8 **1769**，渲染/显示时钟性能优化与 opt-in Metal 纯增量 +3 方法）。各正式版逐项变化见下文「从 v0.1 到 v1.5.1 迁移一览」及「v1.x 版本内容」各节，本节不再堆叠历次中间基线流水账。
+自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：在正式 1.x 系列中，承诺稳定面的**导出签名**不做破坏性修改（除非出现安全或数据损坏缺陷且无法通过内部修复解决），新增能力以纯增量或先标 `Experimental:` 的方式引入。正式版演进链为 `v1.0.0`（G8 809 前的稳定面起点，冻结门禁自 `v1.1.0` 起上线）→ `v1.1.0`（`ui.Grid`，G8 **809**）→ `v1.2.0`（G8 **817**）→ `v1.3.0`（G8 **866**）→ `v1.4.0`（G8 **901**）→ `v1.5.0`（G8 **1766**，壳层包迁入 `app`）→ `v1.5.1`（G8 **1769**，渲染/显示时钟性能优化与 opt-in Metal 纯增量 +3 方法）→ `v1.5.2`（G8 **1769** 不变，文档与验证收口）。各正式版逐项变化见下文「从 v0.1 到 v1.5.2 迁移一览」及「v1.x 版本内容」各节，本节不再堆叠历次中间基线流水账。
 
-当前最新正式版为 **`v1.5.1`**（2026-12-30 发布的性能与渲染管线优化版：默认启用 P1/P2 绘制快路径与自适应损伤局部重绘、P3 `CVDisplayLink` 动画显示时钟，默认关闭 opt-in 提供 P4 纯 purego Metal 后端；G8 与公开导出均为 **1769**、**0** 个 `Experimental:`，相对 `v1.5.0` 纯增量新增 3 个方法、0 删除 0 既有签名变更，导入路径不变）；上一正式版为 **`v1.5.0`**（2026-12-29 发布，含预发布候选 `v1.5.0-rc.1` 的全部内容，G8 与公开导出均为 **1766**、`0` 个 `Experimental:`，含相对 `v1.4.0` 的壳层包迁入 `app`）。历史 `v1.4.0`（G8 **901**，壳层包在 module 根 `github.com/amuluze/kite`）到 `v1.5.0` 的路径迁移说明如下。与 `v1.4.0` 相比，`v1.5.0` 包含**壳层包导入路径的一次性迁移**：`github.com/amuluze/kite`（`package kite`）→ `github.com/amuluze/kite/app`（`package app`），所有导出类型/函数/方法/字段签名逐字不变（仅包路径变化）。该路径迁移经 Domain Spec `UI001` 登记的预采用期一次性例外批准，迁移完成后 `app` 等新公开包路径重新进入长期冻结，不构成正式 minor 可随意移动公开包路径的通用先例；详见下文「v1.4.0 之后的演进与 v1.5.0 发布」与「`v1.5.0` 发布状态与豁免」。
+当前最新正式版为 **`v1.5.2`**（2026-12-30 发布的文档与验证收口版：相对 `v1.5.1` 公开 API 与框架运行代码完全一致，G8 保持 **1769**、**0** 个 `Experimental:`，仅含内部探针 `soakprobe -metal` 工具增强、只读探针计数访问器与 README 精简/2h soak 验证记录）；上一正式版为 **`v1.5.1`**（2026-12-30 发布的性能与渲染管线优化版：默认启用 P1/P2 绘制快路径与自适应损伤局部重绘、P3 `CVDisplayLink` 动画显示时钟，默认关闭 opt-in 提供 P4 纯 purego Metal 后端；G8 与公开导出均为 **1769**、**0** 个 `Experimental:`，相对 `v1.5.0` 纯增量新增 3 个方法、0 删除 0 既有签名变更，导入路径不变）；更早正式版 **`v1.5.0`**（2026-12-29 发布，含预发布候选 `v1.5.0-rc.1` 的全部内容，G8 与公开导出均为 **1766**、`0` 个 `Experimental:`，含相对 `v1.4.0` 的壳层包迁入 `app`）。历史 `v1.4.0`（G8 **901**，壳层包在 module 根 `github.com/amuluze/kite`）到 `v1.5.0` 的路径迁移说明如下。与 `v1.4.0` 相比，`v1.5.0` 包含**壳层包导入路径的一次性迁移**：`github.com/amuluze/kite`（`package kite`）→ `github.com/amuluze/kite/app`（`package app`），所有导出类型/函数/方法/字段签名逐字不变（仅包路径变化）。该路径迁移经 Domain Spec `UI001` 登记的预采用期一次性例外批准，迁移完成后 `app` 等新公开包路径重新进入长期冻结，不构成正式 minor 可随意移动公开包路径的通用先例；详见下文「v1.4.0 之后的演进与 v1.5.0 发布」与「`v1.5.0` 发布状态与豁免」。
 
 承诺稳定的 API 面（GoDoc 首行标有 `Experimental:` 的符号、`internal/` 内部包除外）：
 
@@ -32,9 +32,9 @@ description: 正式版 v1.5.1 与当前 main 的 API 冻结状态、迁移一览
 - **弃用（Deprecation）**：任何计划移除或替换的稳定导出符号，必须至少提前**一个 minor 版本**在 GoDoc 首行段落以标准 `Deprecated: ...` 标记写明弃用原因与替代 API，并同步 `api.mdx` 与迁移指南给出可编译的替代路径示例；移除或改签名只能发生在下一个 major 版本（如 `v2.0.0`）。
 - **不纳入承诺的范围**：`internal/` 下所有包、`Experimental:` 标注符号、非文档承诺的私有协议细节（如 updater helper 的 `job.json` 文件字段布局——它只在单次 helper 调用内传递，不是跨版本持久格式）。
 
-## 从 v0.1 到 v1.5.1 迁移一览
+## 从 v0.1 到 v1.5.2 迁移一览
 
-如果你在 v0.1–v1.4.0 等早期版本上构建应用，升级到目标正式版（当前最新正式版为 `v1.5.1`）请对照下表对应行逐项检查；自 `v1.5.0` 起还需按 `v1.5.0` 行完成壳层包 `app` 导入路径迁移（预发布候选 `v1.5.0-rc.1` 已提前包含同一迁移；完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
+如果你在 v0.1–v1.4.0 等早期版本上构建应用，升级到目标正式版（当前最新正式版为 `v1.5.2`）请对照下表对应行逐项检查；自 `v1.5.0` 起还需按 `v1.5.0` 行完成壳层包 `app` 导入路径迁移（预发布候选 `v1.5.0-rc.1` 已提前包含同一迁移；完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
 
 | 版本 | 主要行为与破坏性变化 | 迁移做法 |
 | --- | --- | --- |
@@ -55,6 +55,7 @@ description: 正式版 v1.5.1 与当前 main 的 API 冻结状态、迁移一览
 | v1.4.0 | minor：`DateInput`/`DateInputOptions`、`.Monospace()`/`MonospaceMeasurer`（`OpTextMono` 值保持 `14` 不变）与 `update.UpdatePromptView`/`UpdatePrompt`（含 `UpdatePromptOptions`/`UpdatePromptLabels`）从 `Experimental:` 转正，G8 冻结基线由 866 增为 **901**（35 个新增项含 27 个 struct 字段，既有 866 项 0 删除/0 签名变更）；常规 UI 组件与更新提示组件全部脱离实验区 | 无需迁移：`go get github.com/amuluze/kite@v1.4.0` 升级即可，签名、默认值与行为均不变并纳入 1.x semver 保护；`MonospaceMeasurer` 为可选扩展接口，既有 `TextMeasurer` 实现无需补方法；自写 Scene 消费/后端若尚未处理 `OpTextMono` 应识别该稳定枚举值（macOS 内置后端已支持） |
 | v1.5.0 | minor（自预发布候选 `v1.5.0-rc.1` 转正）：自 `v1.4.0` 以来的全部增量转正纳入 G8 稳定面，G8 与公开导出均为 **1766**、**0** 个 `Experimental:`（含 12 个 `ui/<domain>` 可选包、核心 `Sheet`/`Drawer`、`Typeahead` 等）；桌面壳层包一次性迁至 `github.com/amuluze/kite/app`（`package app`），module 根零 Go 文件；2026-12-28 高频交互 2h soak 失败根因已修复并在 2026-12-29 原参数 2h 复跑 `通过` | 相对 `v1.4.0` 有壳层包导入路径迁移：先执行包级 `go get github.com/amuluze/kite/app@v1.5.0`（无需 `go mod tidy` 即可带全 `purego` 校验和直接构建），再把壳层 import 改为 `github.com/amuluze/kite/app`、前缀 `kite.` 改为 `app.`（或写 import 别名 `kite "github.com/amuluze/kite/app"`），`-X` 注入路径改为 `github.com/amuluze/kite/app.Version`；钉住 `v1.4.0` 的旧根包用户不受迁移影响 |
 | v1.5.1 | 性能与渲染管线优化正式版（2026-12-30 发布）：默认启用 P1/P2 绘制快路径与自适应损伤局部重绘、P3 `CVDisplayLink` 显示时钟动画泵（动画归零/隐藏/最小化停表，虚拟时钟与 Reduce Motion 行为不变）；默认关闭 opt-in 提供 P4 纯 purego Metal 后端；G8 与公开导出由 **1766** 纯增量增至 **1769**（新增 `ui.Engine.SetExternalFrameClockHandler`、`ui.Engine.TickExternalFrame`、`app.Window.SetMetalRenderer` 3 个非 `Experimental:` 方法，**0** 删除、**0** 既有签名变更、`Op`/`OpKind` 零改动，包路径不变） | 从 `v1.5.0` 升级**无需改任何代码**，直接 `go get github.com/amuluze/kite/app@v1.5.1`（无需 `go mod tidy`）即可；既有 1766 项签名零变更，3 个新增方法不调用则完全无感知（除默认的绘制提速与 vsync 动画平滑度提升）。若从 `v1.4.0` 或更早版本升级，仍需先完成 `v1.5.0` 行的 `app` 包路径迁移 |
+| v1.5.2 | 文档与验证收口 patch（2026-12-30 发布）：相对 `v1.5.1` **公开 API、G8 基线（1769）与框架运行时行为完全不变**（0 新增、0 删除、0 签名修改、0 个 `Experimental:`）；变更仅在内部压力工具 `soakprobe` 新增 `-metal` 模式（`internal/macos` 附带 3 个只读探针计数方法）以及 README 精简与发布后验证记录回写 | 从 `v1.5.1`（或 `v1.5.0`）升级**无需任何代码改动**：执行 `go get github.com/amuluze/kite/app@v1.5.2` 即可；如从 `v1.4.0` 或更早版本升级，仍需按 `v1.5.0` 行完成 `app` 包路径迁移 |
 
 ## v1.5.1 版本内容（2026-12-30 性能与渲染管线正式版）
 
@@ -334,6 +335,12 @@ description: 正式版 v1.5.1 与当前 main 的 API 冻结状态、迁移一览
 6. 运行 2 小时连续压力脚本（反复开关窗口 500 次 + `Show`/`Each` 切换 + `Async` 取消循环），记录活动监视器/`footprint` 首尾内存数值与 `Engine.Diagnostics`/`app.NativeResourceStats` 基线对比。
 7. 发布后使用旧正式签名包在干净测试账户内从固定 appcast URL 更新到 `v1.0.0`（或预发布 `v1.0.0-rc.2`），并人为注入损坏包（错误签名、错 size、启动即崩溃包）验证拒绝与自动回滚，确认 `codesign TeamIdentifier` 前后一致。
 8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。2026-12-24 豁免只覆盖 `未执行`/`不可验证`，**永不覆盖已跑出的 `失败`**；1.0 之后 RC 与正式版对已知 `失败` 项的披露/放行纪律见 `TEST.md` §5.5。
+
+## `v1.5.2` 发布状态与豁免
+
+- **发布准备（本 tag 提交时刻状态）**：`README.md` 当前版本与推荐安装命令已更新为 ``当前版本：`v1.5.2` `` 与 `go get github.com/amuluze/kite/app@v1.5.2`；G8 与公开导出保持 **1769**（相对 `v1.5.1` **0 新增、0 删除、0 签名变更**、`Experimental:` 为 0），符合纯 Patch 的文档/内部实现调整与验证收口口径。
+- **测试与豁免边界**：本地发布前门禁（`CGO_ENABLED=0 go build/vet/test ./...`、18 包 `-race`、三平台交叉构建与交叉 `go vet ./app`、完整 `npm run doc:check`）均 `通过`。P1–P4+Metal 的 2h 交互 soak（`-metal`）已于 `v1.5.1` 发布后补跑 `通过` 并随本版文档收口；P1–P4 后的纯 `-mode idle` 2h soak 仍为 **`未执行`**，外接 60Hz 显示器/双物理屏实测、Metal 拖拽缩放手感、真人 VoiceOver 听读为 `未执行`，Apple 公证/干净机 Gatekeeper 为 `不可验证`，签名公证二进制发布为 `未执行`（框架仓 `KITE_SIGNED_RELEASE` 未设置，Release 为纯源码正式 Release）。当前未解决 `失败` 为 **0**。
+- **远端 main CI、tag Release workflow 与下游 `go get` 实测**：在本 tag 提交写入时尚未发生（四态记为 `未执行`），实际执行完成后在 `main` 后续文档收口提交中填入精确 run ID / job ID / Release ID 并更新为实测四态。
 
 ## `v1.5.1` 发布状态与豁免
 
