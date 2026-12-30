@@ -301,6 +301,19 @@ func (w *Window) IsDisplayClockRunning() bool {
 	return w != nil && w.frameClock != nil && w.frameClock.running
 }
 
+// HasDisplayClock reports whether a CVDisplayLink controller is attached to this
+// window. Call on the main thread.
+func (w *Window) HasDisplayClock() bool {
+	return w != nil && w.frameClock != nil
+}
+
+// DisplayClockWanted reports whether the attached engine currently demands active
+// animation frames. This demand is independent of window visibility: a hidden
+// window records demand true but keeps CVDisplayLink paused until shown.
+func (w *Window) DisplayClockWanted() bool {
+	return w != nil && w.frameClock != nil && w.frameClockWanted
+}
+
 func (w *Window) displayClockRawTicks() uint64 {
 	if w == nil || w.frameClock == nil {
 		return 0

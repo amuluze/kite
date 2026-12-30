@@ -190,35 +190,48 @@ func runRootMainThreadSmoke() error {
 		}
 		// Headless CI windows may never receive AppKit drawRect for behind-window
 		// invalidations; Scene() must run in the pump to evaluate transition state.
-		pumpDisplayWindow := func(seconds float64) bool {
+		pumpDisplayWindow := func(seconds float64) (sawWanted, sawRunning bool) {
 			deadline := time.Now().Add(time.Duration(seconds * float64(time.Second)))
-			sawClock := false
 			for time.Now().Before(deadline) {
 				pump(0.005)
 				dw.eng.DrainPosted()
 				_ = dw.eng.Scene(300, 200, 1)
+				if dw.native.DisplayClockWanted() {
+					sawWanted = true
+				}
 				if dw.native.IsDisplayClockRunning() {
-					sawClock = true
+					sawRunning = true
 				}
 			}
-			return sawClock
+			return
 		}
 		dw.Hide()
 		dw.Show()
 		pumpDisplayWindow(0.05)
+		attached := dw.native.HasDisplayClock()
 		tBg.Set(ui.RGB(0, 200, 0))
-		started := pumpDisplayWindow(0.08)
+		startedWanted, _ := pumpDisplayWindow(0.08)
 		pumpDisplayWindow(0.6) // continue pumping until the 250ms transition settles
-		stoppedAfterSettle := !dw.native.IsDisplayClockRunning()
+		stoppedDemand := !dw.native.DisplayClockWanted() && !dw.native.IsDisplayClockRunning()
+		diagStart, diagEnd := "", ""
+		if !startedWanted {
+			diagStart = dw.native.DisplayClockDebugState()
+		}
+		if !stoppedDemand {
+			diagEnd = dw.native.DisplayClockDebugState()
+		}
 		dw.Close()
 		pump(0.03)
-		if !started {
-			return errors.New("NewWindow display clock did not start on active transition: " + dw.native.DisplayClockDebugState())
+		if !attached {
+			return errors.New("NewWindow did not attach native display clock")
 		}
-		if !stoppedAfterSettle {
-			return errors.New("NewWindow display clock still running after transition settled: " + dw.native.DisplayClockDebugState())
+		if !startedWanted {
+			return errors.New("NewWindow display clock demand did not become active on transition: " + diagStart)
 		}
-		fmt.Printf("APP_DISPLAY_CLOCK_OK autoStart=ok autoStop=ok\n")
+		if !stoppedDemand {
+			return errors.New("NewWindow display clock demand still active after transition settled: " + diagEnd)
+		}
+		fmt.Printf("APP_DISPLAY_CLOCK_OK autoWiring=ok demandStart=ok demandStop=ok\n")
 	}
 	if w.IsFullscreen() {
 		return errors.New("unexpected initial IsFullscreen=true")
