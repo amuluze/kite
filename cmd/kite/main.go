@@ -23,6 +23,7 @@ Usage:
   kite dmg [flags] <App.app> [more App.app ...]
   kite notarize [flags] <App.app|file.dmg>
   kite icon [flags] <file.svg ...>
+  kite vet <package> [more packages...]
 
 build:
   Builds a pure-Go macOS .app bundle (CGO_ENABLED=0) and optionally signs it.
@@ -44,6 +45,12 @@ icon:
   single .go file (no runtime XML parsing, no new dependencies, no cgo). Pure
   stroke-only shapes (fill="none") and <line> are rejected; convert strokes to
   outlines first. Colors are chosen by ui.Icon(path, size).Foreground(...).
+
+vet:
+  Checks non-test Go files for Kite reactive misuse: process-level ui.Post,
+  unchecked Engine.Post / Context.Post results, background Signal.Set/Update,
+  Signal writes inside Draw/DrawOver, and *ui.Node / *ui.Engine crossing
+  goroutines.
 
 Examples:
   kite build -o dist/Counter.app -name Counter -id com.example.counter -sign - ./examples/counter
@@ -188,6 +195,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runNotarize(ctx, args[1:], stdout, stderr)
 	case "icon":
 		return runIcon(args[1:], stdout, stderr)
+	case "vet":
+		return runVet(ctx, args[1:], stdout, stderr)
 	case "__flags-json":
 		return writeFlagSpecsJSON(stdout)
 	default:

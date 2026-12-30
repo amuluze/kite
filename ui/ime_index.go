@@ -13,6 +13,10 @@ func (e *Engine) FocusedIMEText() (string, bool) {
 	if e == nil {
 		return "", false
 	}
+	if s, _, found := e.focusedIMESurface(); found {
+		comp, _ := composedSurfaceText(s.IMESurfaceState())
+		return comp, true
+	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) || n.effectiveDisabled() {
 		return "", false

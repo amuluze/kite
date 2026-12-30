@@ -30,6 +30,7 @@ type PointerEvent struct {
 type nodeInteraction struct {
 	focusableSet bool
 	focusable    bool
+	imeSurface   IMESurface
 	focusSig     *Signal[bool]
 	hoverSig     *Signal[bool]
 	pressSig     *Signal[bool]
