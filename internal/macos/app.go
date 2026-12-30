@@ -210,6 +210,21 @@ func registerNativeClasses() {
 						w.Invalidate()
 					}
 				}),
+				method("windowDidMiniaturize:", func(self id, _ objc.SEL, notification id) {
+					if w := lookupWindowByNotification(notification); w != nil {
+						w.syncDisplayClockRun()
+					}
+				}),
+				method("windowDidDeminiaturize:", func(self id, _ objc.SEL, notification id) {
+					if w := lookupWindowByNotification(notification); w != nil {
+						w.syncDisplayClockRun()
+					}
+				}),
+				method("windowDidChangeScreen:", func(self id, _ objc.SEL, notification id) {
+					if w := lookupWindowByNotification(notification); w != nil {
+						w.updateDisplayClockScreen()
+					}
+				}),
 				// Moving to a display with another scale changes what a point
 				// covers; redraw so the content is not left at the old density.
 				method("windowDidChangeBackingProperties:", func(self id, _ objc.SEL, notification id) {
@@ -553,6 +568,8 @@ type Window struct {
 	mouseEvMu         sync.Mutex
 	lastMouseDownEv   id // retained NSEvent of last left mouseDown for StartFileDrag
 	painter           *RetainedPainter
+	frameClock        *cvDisplayLinkBox
+	frameClockWanted  bool
 }
 
 func (w *Window) show() {
@@ -561,6 +578,7 @@ func (w *Window) show() {
 	}
 	send(w.ns, "makeKeyAndOrderFront:", 0)
 	send(w.ns, "makeFirstResponder:", uintptr(w.view))
+	w.syncDisplayClockRun()
 }
 
 // Invalidate asks AppKit to redraw the view on the main thread.
@@ -747,6 +765,7 @@ func (w *Window) forget() {
 	if w == nil {
 		return
 	}
+	w.closeDisplayClock()
 	if w.painter != nil {
 		w.painter.Close()
 		w.painter = nil

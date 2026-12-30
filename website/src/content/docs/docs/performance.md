@@ -166,7 +166,7 @@ rm -rf "$d"
 
 `-seed` 默认 `20261228` 可固定交互随机序列用于对照回归；`GOGC=off` 下的存活结果只能作为定位 GC 相关指针损坏的诊断证据，**不能当作修复判据或用户配置建议**。每次重跑请把日期、命令与环境写入验证记录；只有原参数完整跑满且满足判据才可把 `失败` 更新为 `通过`。
 
-## 渲染管线优化：当前已落地（P1/P2）与后续路线（P3/P4）
+## 渲染管线优化：当前已落地（P1/P2/P3）与后续路线（P4）
 
 ### 瓶颈定位依据（2026-12-30 pprof 实测）
 
@@ -180,7 +180,7 @@ purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（�
 2. **绘制状态去重（`internal/macos/paint_state.go`）**：`paintState` 镜像 fill/stroke/lineWidth/charSpacing/textMode/lineCap/lineJoin，值不变时跳过对应 native setter；其内部栈与 CG `SaveGState`/`RestoreGState` 及 transparency layer 的 push/pop 严格同步恢复，保证去重状态与真实 GState 一致。Path/Shadow/Gradient 绘制统一走该入口。
 3. **原生句柄有界 LRU（`internal/macos/paint_cache.go`）**：复用 `lruCache`，新增 `CGColorRef`（容量 256）与 `CGGradientRef`（容量 256）缓存，淘汰与 `reset` 通过 `cfRelease` 释放；渐变 key 直接对原始 `Stops` 算 FNV-1a，缓存命中时不调用 `EffectiveStops()`、不分配分量切片。
 4. **自适应 Retained 局部损伤重绘（`paint_retain.go`、`scene_span.go`、`paint.go`）**：
-   - 公开 `macos.PaintScene` 与 `ui.Scene`/`Op`/`OpKind` 完全不变（G8 仍为 1766）。窗口原生绘制在 `internal/macos.Window.PaintScene` 内接线（`app` 的 `OnPaint` 调用），窗口关闭 `forget()` 幂等释放后备 `CGContext`。
+   - 公开 `macos.PaintScene` 与 `ui.Scene`/`Op`/`OpKind` 完全不变（P1/P2 阶段 G8 保持 1766；后续 P3 为 `ui.Engine` 纯增量新增 2 个外部帧时钟方法后，当前 `main` G8 为 **1768**，`v1.5.0` tag 仍为 1766）。窗口原生绘制在 `internal/macos.Window.PaintScene` 内接线（`app` 的 `OnPaint` 调用），窗口关闭 `forget()` 幂等释放后备 `CGContext`。
    - 当场景 Op 数达到阈值（**80**，依据实测收益拐点）时启用每窗自持的持久 `CGBitmapContext` 后备位图：逐帧与上一帧 `Ops`（`==` 结构比较）及非 Op 表快照比较求差；仅在叶级 Op 变化且差集损伤面积 ≤ 窗口 55% 时，计算平衡跨度表跳过与损伤不相交的完整块/叶子（pop 永不单独跳过，`PushTransform` 内局部坐标保守不全跳），损伤范围**按物理像素向外取整对齐**后在后备位图上局部 `ClearRect`+重绘，最后以一次 `CGBitmapContextCreateImage` + `CGContextDrawImage` 贴到窗口 context。
    - Op 数 `<80` 的小场景、首帧/resize/scale 变化、`OpPush*`/`OpUnclip` 等非叶子 Op 变化、非 Op 表内容变化或大面积损伤时，自动走全量后备重绘或直接全量 `PaintScene` 直绘（小场景直绘省去整窗 blit 开销），**保证像素与全量重绘严格一致**。
 
@@ -198,12 +198,37 @@ purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（�
 
 像素与行为证据：`TestRetainedPainterMatchesFullRedrawAndSkips`（Retina 2x 下 60 步随机文本/CJK/emoji/颜色/`Show` 增删/背景变更，断言与全量重绘**0 像素差异**，并断言单控件变化重放 < 总 Op 一半、重复帧重放 0 Ops）、`TestRetainedPainterScalesAlphaAndTransform`（1.0/1.25/2.0 三种 scale 及透明组/变换等价）、`TestRetainedPainterGroupOpacityDiff`、`TestRetainedPainterOnNativeWindow`（主线程真实 `NSWindow` 验证局部重绘生效与 `Close` 幂等释放），以及既有全部原生像素 golden 和全量 `go test`、`-race` 通过。另做过破坏性变异验证（反转损伤相交条件），测试如期报错。
 
-### 后续路线 P3：显示时钟对齐动画（`CVDisplayLink` / `CADisplayLink`，未实施）
+### P3 已落地：显示时钟对齐动画（`CVDisplayLink`，当前 `main`，未随新 tag 发布）
 
-- **目标**：替代当前 `Transition`/`ScrollToSmooth` 约 16ms timer，使动画在 120Hz ProMotion 屏幕上按 vsync 节奏驱动，消除 timer 抖动，同时严格维持空闲 0 唤醒。
-- **方案要点**：在 `internal/macos` 按窗口管理可暂停的 `CVDisplayLink`（macOS 12 兼容）或 macOS 14+ view display link（跨屏移动自动跟随目标屏刷新率）。仅当引擎有活跃过渡/平滑滚动（`Engine` 内部只读查询或回调通知）时启动，动画归零立即停止。
-- **线程契约（关键不变量）**：`CVDisplayLink` 回调运行在非主线程，回调内**绝不直接调用 `ui` 状态或写 `Signal`**，只做原子节拍计数 + 向主窗口队列投递一次合并的唤醒（沿用现有 `invalidatePending` CAS 合并模式）；`Transition`/`Scroll` 插值状态仍只在主线程推进，`Reduce Motion` 开启立即跳终值并停表。
-- **验收判据**：ProMotion 实机测量帧间隔 p95/p99 对齐显示器周期；空闲 `painted == 0` 与唤醒合并测试通过；隐藏/最小化窗口暂停 display link；`Reduce Motion` 与 `Close()` 后无残留回调或 use-after-free。
+2026-12-30 已实施。生产 `app` 窗口的 `Transition` 与 `ScrollToSmooth`/`ScrollToXSmooth` 不再各自创建约 16ms 的 `time.AfterFunc` 自续期 timer，改由窗口屏幕 vsync 对齐的原生 `CVDisplayLink`（兼容最低部署目标 macOS 12，无需 macOS 14 才有的 view display link）按系统显示时钟推进，动画归零立即停止，保持空闲 0 唤醒。`v1.5.0` tag 及非 darwin `app` 桩不包含该接线；`NewTester`/`Engine` 虚拟时钟路径完全不变。
+
+**公开纯增量接口（`ui` G8 1766 → 1768，0 删除、0 既有签名变更）**：`ui.Engine` 新增两个方法——`SetExternalFrameClockHandler`（参数为 `func(active bool)` 形式的需求回调，传 `nil` 禁用外部时钟并恢复内部 timer 泵）与 `TickExternalFrame`（在主线程推进一次过渡与平滑滚动并返回是否仍有活跃动画 `active bool`）。`ui` 在虚拟时钟（`e.clock != nil`）下忽略外部时钟模式；需求布尔状态在 `ui` 侧去重，只有活跃/归零翻转时回调一次 handler（并触发重绘）。完整签名与参数约束见 [API 参考](/api/)。
+
+**原生实现与线程契约（`internal/macos/display_link.go`）**：
+
+- **单一进程级 C 回调与整数 token 注册表**：整个进程只在 `sync.Once` 里调用一次 `purego.NewCallback` 创建共享 `CVDisplayLink` 输出回调（规避 `NewCallback` 跳板永不释放、进程上限约 2000 个的泄漏与耗尽风险）；传给 C 的 `context` 是单调递增的非零整数 token，绝不把 Go 指针交给 C 长期持有。回调通过无锁读路径的 `sync.Map` 按 token 查表，查表不持锁执行后续逻辑。
+- **非主线程零 `ui` 调用、原子合并投递**：CoreVideo 实时回调线程只做 `rawTicks` 原子计数、原子 `pending` CAS 去重，然后调用预先构建的无额外分配闭包执行 `Engine.Post`（`Post` 只加锁入队并异步唤醒主线程，绝不内联执行或等待主线程）。主线程唤醒后先清 `pending` 再执行 `TickExternalFrame`，动画帧推进、过渡曲线求值与 `Signal` 写入全部只发生在主线程。
+- **严格按需启停与屏幕跟随**：handler 收到活跃需求且窗口 `isVisible && !isMiniaturized && !closed` 时幂等 `CVDisplayLinkStart`，需求归零立即 `CVDisplayLinkStop`（未启动时不创建 C `CVDisplayLinkRef`，首次启动才创建）。link 用窗口当前 `NSScreenNumber` 对应 `CGDirectDisplayID` 调 `CVDisplayLinkCreateWithCGDisplay` 创建（无屏信息时回退 `CreateWithActiveCGDisplays`），`windowDidChangeScreen:` 通知触发幂等 `rebindDisplay` 释放旧 handle 并按新屏 `CGDirectDisplayID` 重建。`Hide()`/`Show()`、最小化/反最小化通知同步暂停/恢复显示时钟。`Reduce Motion` 开启时过渡直接跳终值，不产生持续显示时钟旋转。`Window.forget()` 最先执行 `closeDisplayClock`（先置原子 `closed`、移出注册表、再 `CVDisplayLinkStop` 与 `CVDisplayLinkRelease` 并释放回调闭包引用），与 `Engine.Close()` 的 handler 清理双保险，杜绝关闭后晚到回调 use-after-free。
+
+**同机 120Hz ProMotion 实测（Apple M1 Pro，内置屏实测刷新周期 8.3333 ms = 120.00 Hz，macOS 27.2，Go 1.25.12，`CGO_ENABLED=0`）**：
+
+| 指标（同一 220 ms `ScrollToSmooth` 曲线，主线程按 `scrollY` 实际变化采样步进） | 原 16 ms `AfterFunc` timer 模式 | P3 显示时钟模式 |
+| --- | --- | --- |
+| 引擎插值步间隔 p50 | 17.070 ms | **8.432 ms**（贴合 8.333 ms 显示周期） |
+| 引擎插值步间隔 p95 | 19.051 ms | **9.140 ms** |
+| 引擎插值步间隔 p99 | 20.064 ms | **9.167 ms** |
+| p99 − p50 抖动幅度 | 2.994 ms | **0.735 ms** |
+| 0.4 s 窗口内引擎步进次数（实际滚动动画段 220 ms） | 14 次步进（约 63 Hz） | **26 次步进（约 118 Hz，约 1.9× 平滑度）** |
+| `CVDisplayLink` 自身输出回调间隔中位数（350 ms 独立测量） | —（timer 不经 display link） | **8.315–8.336 ms**（350 ms 内 42–43 次回调） |
+
+注：AppKit 最终 `drawRect` 合成绘制间隔受系统合并影响（本机实测 timer 窗绘制中位 11.044 ms、显示时钟窗 5.163 ms），上表以**引擎插值推进步间隔**作为显示时钟平滑度的直接指标。
+
+**验收证据与四态边界**：
+
+- `通过`（纯 Go 与 `-race`）：`TestExternalFrameClock*`（假时间下 timer 字段为 nil、handler 需求去重、过渡/平滑滚动推进与终值、禁用外部时钟恢复内部 timer 泵、虚拟时钟忽略、Close 幂等清理）；`TestCVDisplayLinkBoxCoalescingAndClose`（32 goroutine 并发突发仅投递 1 次，drain 后可再次投递，close 后并发 800 次回调 0 投递且注册表无残留，`-race` 通过）。
+- `通过`（主线程真实 `NSWindow` 与 CoreVideo 实跑，子进程执行）：`TestCVDisplayLinkNativeCadence`（原生 link 启停、停止后 200 ms 原生回调计数 0 增长、重启恢复、close 后注册表计数回到基线）、`TestCVDisplayLinkWindowLifecycle`（窗口 `displayID=1` 绑定、平滑滚动与过渡到精确目标值并自动停表、`Hide` 暂停/`Show` 恢复、200 ms 空闲 0 显示时钟回调、Reduce Motion 不旋转时钟、动画进行中 `Close()` 释放 link 且注册表无泄漏）、`TestDisplayClockCadenceComparison`（上表对比数据）、`app` 包 `TestRootMainThreadSmoke` 内新增 `APP_DISPLAY_CLOCK_OK` 断言（真实 `app.NewWindow` 自动接线显示时钟）。破坏性变异 3 处（去掉过渡外部时钟分支、去掉需求去重、去掉原生 `pending` CAS）均被对应测试如期抓出失败后恢复。
+- `通过`（全量门禁）：`CGO_ENABLED=0` 全量 `go build`/`go vet`/`go test`、CI 范围加 `./app` 与 `./internal/macos` 的 `-race`、darwin/arm64 与 linux/windows 交叉构建及交叉 `go vet ./app`、`npm run doc:check` 全部通过，G8 反向覆盖与冻结基线均为 1768。
+- `未执行`：外接 **60Hz 显示器**上的动画间隔实测（本机仅内置 120Hz ProMotion 屏接入）；**两台异刷新率物理显示器之间实际拖动窗口**的多屏切换实测（跨屏代码路径 `rebindDisplay` 已实现，本机仅单屏环境未接入第二台物理屏验证）。
 
 ### 后续路线 P4：纯 purego Metal GPU 后端（未实施）
 

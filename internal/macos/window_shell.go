@@ -252,6 +252,7 @@ func (w *Window) Show() {
 		w.state.needsPaintOnShow = false
 		send(w.view, "setNeedsDisplay:", 1)
 	}
+	w.syncDisplayClockRun()
 }
 
 // Hide hides the window (orderOut, does not close or release it).
@@ -260,6 +261,7 @@ func (w *Window) Hide() {
 		return
 	}
 	send(w.ns, "orderOut:", 0)
+	w.syncDisplayClockRun()
 }
 
 // Focus makes the window key and front and focuses its content view.

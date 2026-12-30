@@ -74,7 +74,7 @@ description: 正式版 v1.5.0 与当前 main 的 API 冻结状态、迁移一览
 
 其余 `main` 增量概览（导出签名零变更）：`app` 包路径迁移完成后，公开包集合为 `app`、`ui`、`update` 与 12 个 `ui/<domain>` 子包（`check-docs.mjs` 的 `GO_PACKAGES`），G8 数值链如下（不含本次仅包路径迁移的键前缀变化）：
 
-- **G8 基线演进链（每次均 0 删除、0 既有签名变更）**：`901`（v1.4.0）→ `916`（Tester 诊断、`WriteClipboardText`、`Canvas.CachedPath`、`update.EncodeManifestJSON`、`FormModalHandle.Engine` 等辅助接口转正）→ `917`（`ScrollbarAutoHide` 转正，同期补齐键盘选中 reveal 与轨道悬停点亮滚动条）→ `921`（`TableMulti`、`CopyText`、`ScrollToSmooth`、`ScrollToXSmooth` dogfooding 后转正，同期为 `List`/`Table`/`Tree` 补 `PageUp`/`PageDown`）→ `922`（`Typeahead` 引入后 dogfooding 转正）→ **1766**（12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 全部转正，+832 可选包项与 +12 Sheet/Drawer 项）。
+- **G8 基线演进链（每次均 0 删除、0 既有签名变更）**：`901`（v1.4.0）→ `916`（Tester 诊断、`WriteClipboardText`、`Canvas.CachedPath`、`update.EncodeManifestJSON`、`FormModalHandle.Engine` 等辅助接口转正）→ `917`（`ScrollbarAutoHide` 转正，同期补齐键盘选中 reveal 与轨道悬停点亮滚动条）→ `921`（`TableMulti`、`CopyText`、`ScrollToSmooth`、`ScrollToXSmooth` dogfooding 后转正，同期为 `List`/`Table`/`Tree` 补 `PageUp`/`PageDown`）→ `922`（`Typeahead` 引入后 dogfooding 转正）→ **1766**（`v1.5.0`：12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 全部转正，+832 可选包项与 +12 Sheet/Drawer 项）→ **1768**（2026-12-30 当前 `main`：P3 显示时钟优化为 `(*Engine).SetExternalFrameClockHandler` 与 `(*Engine).TickExternalFrame` 纯增量 +2，未打新 tag）。
 - **签名不变的既有行为扩展**：`.Selectable()` 扩展至 `RichText` 跨 Span 只读拖选并与链接点击/键盘共存；原生 AX 桥增加 `KiteAXElement` 池化身份稳定、diff 通知、`"focus"` 字符串动作、双向焦点与 `accessibilityHitTest:`，并新增 `Tabs` 的 `AXTab` 子项及 `AXList`/`AXTabGroup` 原生层级（方法签名未变，跨进程 AX IPC 测试抓出的三处桥接缺陷已修复）。
 - **外部实测边界（未随本次文档整理重跑，沿用带日期记录）**：2 小时纯空闲 soak 于 2026-12-26 `通过`；`soakprobe -mode interactive` 高频交互 soak 于 2026-12-28 在第 `1919.6s` 触发 `SIGSEGV`（`lruCache.getOrAdd` 删除缓存键读到被改写指针；**根因已于 2026-12-29 定位并修复**为 `soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界写堆），**2026-12-29 按原失败命令与参数复跑 2h `通过`**（`SOAK_VERDICT ok=true`，详见下文）；真人 VoiceOver 听读为 `未执行`；Apple 云端公证与干净机 Gatekeeper 在当前缺凭据环境为 `不可验证`（详见下方矩阵与 [打包指南](/docs/packaging/)）。
 - **过程证据与归档 Plan**：`.plans/archive/converge-remaining-experimental.md`、`promote-last-experimental-pageupdown.md`、`promote-typeahead-g8.md`、`ax-accessibility-bridge-foundation.md`、`ax-tabs-items-container-hierarchy.md`、`priority-4-soak-and-ax-ipc.md`、`interactive-soak-2h.md` 与 `ui-opt-in-components.md`（均为归档快照，不作为当前约束的唯一来源）。
@@ -127,7 +127,7 @@ description: 正式版 v1.5.0 与当前 main 的 API 冻结状态、迁移一览
 
 ## G8 逐批演进档案（自 `v1.4.0` 的 G8 901 到 1766 的各批次）
 
-`v1.4.0` tag（G8 基线 **901**）之后，`main` 上的各批 `Experimental:` 转正与增量过程记录如下。这些批次此前先作为候选集合发布在预发布候选 `v1.5.0-rc.1`（tag 提交 `6776da1`）中，最终随正式版 `v1.5.0` 发布；当前 `website/scripts/api-freeze.json` 为 **1766**：
+`v1.4.0` tag（G8 基线 **901**）之后，`main` 上的各批 `Experimental:` 转正与增量过程记录如下。这些批次此前先作为候选集合发布在预发布候选 `v1.5.0-rc.1`（tag 提交 `6776da1`）中，最终随正式版 `v1.5.0` 发布；`v1.5.0` tag 的 G8 为 **1766**，当前 `main` 的 `website/scripts/api-freeze.json` 为 **1768**（较 `v1.5.0` 纯增量新增 `ui.Engine` 外部帧时钟 2 个方法）：
 
 - **Experimental → Stable 转正（`main` G8 901 → 916）**（共新增 **15 个冻结项**：1 个类型、3 个 struct 字段、1 个函数、10 个方法；既有 901 项 **0 删除、0 签名变更**，导出签名零修改）：
   - **Tester 诊断族（11 项）**：`Remake`（含 `Kind`/`Initial`/`Nodes` 字段）、`(*Tester).Remakes`、`ViewRuns`、`Untracked`、`OwnedWrites`、`StaticEffects`、`FindAX`、`PressAX`。转正前在 GoDoc 收敛并明确：nil `*Tester` 上 `Remakes`/`Untracked`/`OwnedWrites`/`StaticEffects` 返回 `nil`、`ViewRuns` 返回 `0`、`FindAX` 返回非 nil 空切片、`PressAX` 返回 `false`；诊断字符串为人类可读文本，调用方应断言条数或子串而非解析精确文件行号。这些边界均有 `ui/tester_diag_test.go` 测试覆盖。

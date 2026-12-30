@@ -267,6 +267,7 @@ func (a *App) NewWindow(cfg Config, view func()) (*Window, error) {
 	}
 	rootW = w
 	eng.SetInvalidator(native.Invalidate)
+	native.EnableDisplayClock(eng)
 	eng.SetReduceMotion(macos.ReduceMotionEnabled())
 	if cfg.DefaultMenu != nil {
 		_ = a.SetDefaultMenu(*cfg.DefaultMenu)

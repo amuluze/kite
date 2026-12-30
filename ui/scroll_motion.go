@@ -341,6 +341,9 @@ func (e *Engine) ensureSmoothPump() {
 	sm := e.ensureScrollMotion()
 	if len(sm.nodes) == 0 {
 		e.stopSmoothTimer()
+		if e.externalFrameClock {
+			e.syncFrameClockDemand()
+		}
 		return
 	}
 	if e.clock != nil {
@@ -354,6 +357,10 @@ func (e *Engine) ensureSmoothPump() {
 				e.stepSmoothScrolls(e.now())
 			})
 		}
+		return
+	}
+	if e.externalFrameClock {
+		e.syncFrameClockDemand()
 		return
 	}
 	if sm.timer == nil {
@@ -385,6 +392,7 @@ func (e *Engine) stepSmoothScrolls(now time.Time) {
 	if e == nil || e.scrollMotion == nil {
 		return
 	}
+	defer e.syncFrameClockDemand()
 	sm := e.scrollMotion
 	if e.closed.Load() {
 		sm.nodes = nil

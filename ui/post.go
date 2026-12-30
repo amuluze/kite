@@ -187,6 +187,7 @@ func (e *Engine) Close() {
 		q.wake = nil
 		q.mu.Unlock()
 	}
+	e.closeExternalFrameClock()
 	e.stopTransitionsOnClose()
 	e.stopScrollMotionOnClose()
 	e.clearManualClock()

@@ -99,6 +99,12 @@ func runMainThreadUnitCheck(selector string) error {
 		return checkLifecycleConformance(a)
 	case "retained-window-paint":
 		return checkRetainedWindowPaint(a)
+	case "display-link-native":
+		return checkCVDisplayLinkNative()
+	case "window-display-clock":
+		return checkWindowDisplayClockLifecycle(a)
+	case "display-clock-cadence-compare":
+		return checkDisplayClockCadenceCompare(a)
 	case "alert-config":
 		return checkAlertConfiguration()
 	case "ax-system-client-ipc-host":

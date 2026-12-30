@@ -425,6 +425,7 @@ func (e *Engine) tickTransitions() {
 	if e == nil || e.closed.Load() || e.transCtl == nil {
 		return
 	}
+	defer e.syncFrameClockDemand()
 	tc := e.transCtl
 	now := e.now()
 
@@ -479,6 +480,10 @@ func (e *Engine) ensureTransitionPump() {
 				e.tickTransitions()
 			})
 		}
+		return
+	}
+	if e.externalFrameClock {
+		e.syncFrameClockDemand()
 		return
 	}
 	if tc.timer == nil {

@@ -5511,6 +5511,10 @@
       "signature": "func SetClipboard(c Clipboard)"
     },
     {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.SetExternalFrameClockHandler",
+      "signature": "func SetExternalFrameClockHandler(fn func(active bool))"
+    },
+    {
       "key": "github.com/amuluze/kite/ui|method|*Engine.SetInvalidator",
       "signature": "func SetInvalidator(fn func())"
     },
@@ -5541,6 +5545,10 @@
     {
       "key": "github.com/amuluze/kite/ui|method|*Engine.SetURLOpener",
       "signature": "func SetURLOpener(fn func(string))"
+    },
+    {
+      "key": "github.com/amuluze/kite/ui|method|*Engine.TickExternalFrame",
+      "signature": "func TickExternalFrame()(active bool)"
     },
     {
       "key": "github.com/amuluze/kite/ui|method|*Engine.UnmarkText",

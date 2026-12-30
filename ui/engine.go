@@ -86,6 +86,9 @@ type Engine struct {
 	clock                  *manualClock
 	transCtl               *transitionController
 	scrollMotion           *engineScrollMotion
+	externalFrameClock     bool
+	frameClockHandler      func(active bool)
+	frameClockDemand       bool
 	pointerX, pointerY     float64
 	pointerInside          bool
 	heldMods               Modifiers

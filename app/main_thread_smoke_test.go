@@ -176,6 +176,36 @@ func runRootMainThreadSmoke() error {
 		return fmt.Errorf("SetOpacity(0.65) gave %v", w.native.Opacity())
 	}
 	w.SetOpacity(1)
+	// Display clock (P3): NewWindow must auto-attach native display clock so a
+	// background transition runs on CVDisplayLink and stops on settle.
+	{
+		tBg := ui.NewSignal(ui.RGB(200, 0, 0))
+		dw, err := a.NewWindow(Config{Title: "DisplayClockSmoke", Width: 300, Height: 200, TerminateAfterLastWindowClosed: &tac}, func() {
+			ui.Column().Pad(10).Children(func() {
+				ui.Column().Width(120).Height(50).Background(tBg).Transition(120*time.Millisecond, ui.TransitionBackground)
+			})
+		})
+		if err != nil {
+			return fmt.Errorf("display clock NewWindow: %w", err)
+		}
+		dw.Hide()
+		dw.Show()
+		pump(0.05)
+		tBg.Set(ui.RGB(0, 200, 0))
+		pump(0.05)
+		if !dw.native.IsDisplayClockRunning() {
+			dw.Close()
+			return errors.New("NewWindow display clock did not start on active transition")
+		}
+		pump(0.45)
+		if dw.native.IsDisplayClockRunning() {
+			dw.Close()
+			return errors.New("NewWindow display clock still running after transition settled")
+		}
+		dw.Close()
+		pump(0.03)
+		fmt.Printf("APP_DISPLAY_CLOCK_OK autoStart=ok autoStop=ok\n")
+	}
 	if w.IsFullscreen() {
 		return errors.New("unexpected initial IsFullscreen=true")
 	}
