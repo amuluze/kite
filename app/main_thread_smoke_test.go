@@ -182,28 +182,42 @@ func runRootMainThreadSmoke() error {
 		tBg := ui.NewSignal(ui.RGB(200, 0, 0))
 		dw, err := a.NewWindow(Config{Title: "DisplayClockSmoke", Width: 300, Height: 200, TerminateAfterLastWindowClosed: &tac}, func() {
 			ui.Column().Pad(10).Children(func() {
-				ui.Column().Width(120).Height(50).Background(tBg).Transition(120*time.Millisecond, ui.TransitionBackground)
+				ui.Column().Width(120).Height(50).Background(tBg).Transition(250*time.Millisecond, ui.TransitionBackground)
 			})
 		})
 		if err != nil {
 			return fmt.Errorf("display clock NewWindow: %w", err)
 		}
+		// Headless CI windows may never receive AppKit drawRect for behind-window
+		// invalidations; Scene() must run in the pump to evaluate transition state.
+		pumpDisplayWindow := func(seconds float64) bool {
+			deadline := time.Now().Add(time.Duration(seconds * float64(time.Second)))
+			sawClock := false
+			for time.Now().Before(deadline) {
+				pump(0.005)
+				dw.eng.DrainPosted()
+				_ = dw.eng.Scene(300, 200, 1)
+				if dw.native.IsDisplayClockRunning() {
+					sawClock = true
+				}
+			}
+			return sawClock
+		}
 		dw.Hide()
 		dw.Show()
-		pump(0.05)
+		pumpDisplayWindow(0.05)
 		tBg.Set(ui.RGB(0, 200, 0))
-		pump(0.05)
-		if !dw.native.IsDisplayClockRunning() {
-			dw.Close()
-			return errors.New("NewWindow display clock did not start on active transition")
-		}
-		pump(0.45)
-		if dw.native.IsDisplayClockRunning() {
-			dw.Close()
-			return errors.New("NewWindow display clock still running after transition settled")
-		}
+		started := pumpDisplayWindow(0.08)
+		pumpDisplayWindow(0.6) // continue pumping until the 250ms transition settles
+		stoppedAfterSettle := !dw.native.IsDisplayClockRunning()
 		dw.Close()
 		pump(0.03)
+		if !started {
+			return errors.New("NewWindow display clock did not start on active transition")
+		}
+		if !stoppedAfterSettle {
+			return errors.New("NewWindow display clock still running after transition settled")
+		}
 		fmt.Printf("APP_DISPLAY_CLOCK_OK autoStart=ok autoStop=ok\n")
 	}
 	if w.IsFullscreen() {

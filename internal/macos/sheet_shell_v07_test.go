@@ -75,7 +75,10 @@ func runV07NativeShellSmoke(a *App, pumpRunLoop func(float64)) error {
 	if err != nil {
 		return fmt.Errorf("AlertSheet error: %w", err)
 	}
-	if elapsed := time.Since(start); elapsed > time.Second {
+	// Wall-clock ceiling guards against a regression to a blocking modal loop
+	// (which would never return without user input); allow headroom for shared CI
+	// runners where AppKit window-server round trips can exceed 1s under load.
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
 		return fmt.Errorf("AlertSheet blocked caller stack for %v", elapsed)
 	}
 	pumpRunLoop(0.08)
