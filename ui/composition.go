@@ -73,6 +73,11 @@ func (e *Engine) SetMarkedTextRange(text string, selected, replacement TextRange
 	if e == nil || e.closed.Load() {
 		return
 	}
+	if s, _, ok := e.focusedIMESurface(); ok {
+		s.SetMarkedText(text, selected, replacement)
+		e.invalidateNow()
+		return
+	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
 		return
@@ -176,6 +181,11 @@ func (e *Engine) UnmarkText() {
 	if e == nil || e.closed.Load() {
 		return
 	}
+	if s, _, ok := e.focusedIMESurface(); ok {
+		s.UnmarkText()
+		e.invalidateNow()
+		return
+	}
 	n := e.focused
 	if n == nil || n.marked == "" {
 		return
@@ -192,6 +202,11 @@ func (e *Engine) UnmarkText() {
 // preedit, and writes the new value to the bound signal.
 func (e *Engine) CommitText(text string) {
 	if e == nil || e.closed.Load() {
+		return
+	}
+	if s, _, ok := e.focusedIMESurface(); ok {
+		s.CommitText(text, TextRange{Location: TextRangeNotFound})
+		e.invalidateNow()
 		return
 	}
 	n := e.focused
@@ -239,6 +254,11 @@ func (e *Engine) CommitTextRange(text string, replacement TextRange) {
 	if e == nil || e.closed.Load() {
 		return
 	}
+	if s, _, ok := e.focusedIMESurface(); ok {
+		s.CommitText(text, replacement)
+		e.invalidateNow()
+		return
+	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
 		return
@@ -282,6 +302,12 @@ func (e *Engine) CommitTextRange(text string, replacement TextRange) {
 // grapheme cluster boundaries), plus the current IME preedit. For NSTextInputClient
 // UTF-16 code-unit positions use FocusedIMERanges or UTF16IndexFromRuneIndex.
 func (e *Engine) FocusedTextState() (text string, caret, anchor int, marked string, ok bool) {
+	if s, _, found := e.focusedIMESurface(); found {
+		st := s.IMESurfaceState()
+		runes := []rune(st.Text)
+		a, b := clampRuneRange(len(runes), st.SelStart, st.SelEnd)
+		return st.Text, a, b, st.Marked, true
+	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
 		return "", 0, 0, "", false
@@ -309,6 +335,16 @@ func (e *Engine) FocusedTextState() (text string, caret, anchor int, marked stri
 func (e *Engine) FocusedIMERanges() (marked, selected TextRange, ok bool) {
 	if e == nil {
 		return TextRange{}, TextRange{}, false
+	}
+	if s, _, found := e.focusedIMESurface(); found {
+		st := s.IMESurfaceState()
+		comp, markStart := composedSurfaceText(st)
+		prefixU16 := imeUTF16Len([]rune(comp)[:markStart])
+		if st.Marked != "" {
+			mLen := imeUTF16Len([]rune(st.Marked))
+			return TextRange{Location: prefixU16, Length: mLen}, TextRange{Location: prefixU16 + mLen, Length: 0}, true
+		}
+		return TextRange{Location: TextRangeNotFound}, TextRange{Location: prefixU16, Length: 0}, true
 	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) || n.effectiveDisabled() {
@@ -356,6 +392,14 @@ func (n *Node) composedText() (display string, start, end int) {
 // origin), for placing an IME candidate window. It returns false when no text
 // widget is focused.
 func (e *Engine) FocusedCaretRect() (Rect, bool) {
+	if s, n, found := e.focusedIMESurface(); found {
+		e.ensureLayout()
+		st := s.IMESurfaceState()
+		if !st.HasCaret {
+			return Rect{}, false
+		}
+		return e.mapRectToView(n, st.Caret), true
+	}
 	n := e.focused
 	if n == nil || (n.kind != kindTextInput && n.kind != kindTextArea) {
 		return Rect{}, false

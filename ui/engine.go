@@ -1140,6 +1140,9 @@ func (e *Engine) setFocused(n *Node) {
 		e.focused.linkFocusIdx = -1
 		e.focused.pickerPart = pickerPartNone
 		e.focused.selAnchor = e.focused.caret
+		if s := e.focused.imeHandler(); s != nil {
+			s.UnmarkText()
+		}
 		e.clearMarked(e.focused)
 		if e.focused.kind == kindTextInput {
 			e.focused.scrollX = 0
