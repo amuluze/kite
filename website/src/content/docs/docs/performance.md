@@ -180,7 +180,7 @@ purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（�
 2. **绘制状态去重（`internal/macos/paint_state.go`）**：`paintState` 镜像 fill/stroke/lineWidth/charSpacing/textMode/lineCap/lineJoin，值不变时跳过对应 native setter；其内部栈与 CG `SaveGState`/`RestoreGState` 及 transparency layer 的 push/pop 严格同步恢复，保证去重状态与真实 GState 一致。Path/Shadow/Gradient 绘制统一走该入口。
 3. **原生句柄有界 LRU（`internal/macos/paint_cache.go`）**：复用 `lruCache`，新增 `CGColorRef`（容量 256）与 `CGGradientRef`（容量 256）缓存，淘汰与 `reset` 通过 `cfRelease` 释放；渐变 key 直接对原始 `Stops` 算 FNV-1a，缓存命中时不调用 `EffectiveStops()`、不分配分量切片。
 4. **自适应 Retained 局部损伤重绘（`paint_retain.go`、`scene_span.go`、`paint.go`）**：
-   - 公开 `macos.PaintScene` 与 `ui.Scene`/`Op`/`OpKind` 完全不变（P1/P2 阶段 G8 保持 1766；后续 P3 为 `ui.Engine` 纯增量新增 2 个外部帧时钟方法后，当前 `main` G8 为 **1768**，`v1.5.0` tag 仍为 1766）。窗口原生绘制在 `internal/macos.Window.PaintScene` 内接线（`app` 的 `OnPaint` 调用），窗口关闭 `forget()` 幂等释放后备 `CGContext`。
+   - 公开 `macos.PaintScene` 与 `ui.Scene`/`Op`/`OpKind` 完全不变（P1/P2 阶段 G8 保持 1766；后续 P3 为 `ui.Engine` 纯增量新增 2 个外部帧时钟方法、P4 再增 1 个 opt-in 方法后，`v1.5.1` tag 与 `main` G8 均为 **1769**，`v1.5.0` tag 为 1766）。窗口原生绘制在 `internal/macos.Window.PaintScene` 内接线（`app` 的 `OnPaint` 调用），窗口关闭 `forget()` 幂等释放后备 `CGContext`。
    - 当场景 Op 数达到阈值（**80**，依据实测收益拐点）时启用每窗自持的持久 `CGBitmapContext` 后备位图：逐帧与上一帧 `Ops`（`==` 结构比较）及非 Op 表快照比较求差；仅在叶级 Op 变化且差集损伤面积 ≤ 窗口 55% 时，计算平衡跨度表跳过与损伤不相交的完整块/叶子（pop 永不单独跳过，`PushTransform` 内局部坐标保守不全跳），损伤范围**按物理像素向外取整对齐**后在后备位图上局部 `ClearRect`+重绘，最后以一次 `CGBitmapContextCreateImage` + `CGContextDrawImage` 贴到窗口 context。
    - Op 数 `<80` 的小场景、首帧/resize/scale 变化、`OpPush*`/`OpUnclip` 等非叶子 Op 变化、非 Op 表内容变化或大面积损伤时，自动走全量后备重绘或直接全量 `PaintScene` 直绘（小场景直绘省去整窗 blit 开销），**保证像素与全量重绘严格一致**。
 
@@ -198,7 +198,7 @@ purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（�
 
 像素与行为证据：`TestRetainedPainterMatchesFullRedrawAndSkips`（Retina 2x 下 60 步随机文本/CJK/emoji/颜色/`Show` 增删/背景变更，断言与全量重绘**0 像素差异**，并断言单控件变化重放 < 总 Op 一半、重复帧重放 0 Ops）、`TestRetainedPainterScalesAlphaAndTransform`（1.0/1.25/2.0 三种 scale 及透明组/变换等价）、`TestRetainedPainterGroupOpacityDiff`、`TestRetainedPainterOnNativeWindow`（主线程真实 `NSWindow` 验证局部重绘生效与 `Close` 幂等释放），以及既有全部原生像素 golden 和全量 `go test`、`-race` 通过。另做过破坏性变异验证（反转损伤相交条件），测试如期报错。
 
-### P3 已落地：显示时钟对齐动画（`CVDisplayLink`，当前 `main`，未随新 tag 发布）
+### P3 已落地：显示时钟对齐动画（`CVDisplayLink`，随 `v1.5.1` 正式版发布）
 
 2026-12-30 已实施。生产 `app` 窗口的 `Transition` 与 `ScrollToSmooth`/`ScrollToXSmooth` 不再各自创建约 16ms 的 `time.AfterFunc` 自续期 timer，改由窗口屏幕 vsync 对齐的原生 `CVDisplayLink`（兼容最低部署目标 macOS 12，无需 macOS 14 才有的 view display link）按系统显示时钟推进，动画归零立即停止，保持空闲 0 唤醒。`v1.5.0` tag 及非 darwin `app` 桩不包含该接线；`NewTester`/`Engine` 虚拟时钟路径完全不变。
 
@@ -230,7 +230,7 @@ purego v0.11.1 的整数 `SyscallN` 不支持「整数+浮点混合参数」（�
 - `通过`（全量门禁）：`CGO_ENABLED=0` 全量 `go build`/`go vet`/`go test`、CI 范围加 `./app` 与 `./internal/macos` 的 `-race`、darwin/arm64 与 linux/windows 交叉构建及交叉 `go vet ./app`、`npm run doc:check` 全部通过，G8 反向覆盖与冻结基线均为 1768。
 - `未执行`：外接 **60Hz 显示器**上的动画间隔实测（本机仅内置 120Hz ProMotion 屏接入）；**两台异刷新率物理显示器之间实际拖动窗口**的多屏切换实测（跨屏代码路径 `rebindDisplay` 已实现，本机仅单屏环境未接入第二台物理屏验证）。
 
-### P4 已落地：纯 purego Metal GPU 渲染后端（opt-in，当前 `main`，未随新 tag 发布）
+### P4 已落地：纯 purego Metal GPU 渲染后端（opt-in，随 `v1.5.1` 正式版提供）
 
 2026-12-30 已实施。`MetalRenderer`（`internal/macos/metal*.go`）作为 `ui.Scene` 的第二消费者与 CoreGraphics 并存：**默认不启用**，通过纯增量公开方法开启：
 

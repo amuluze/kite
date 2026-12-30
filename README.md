@@ -14,12 +14,13 @@
 
 纯 Go、**无 cgo** 的 macOS 原生桌面框架。Kite（鸢）取名自翱翔的猛禽；品牌标识采用 Squircle Cut——圆角方形内嵌 45° 圆角负空间槽的抽象符号，不以具象鸟形或纸鸢表现：采用「视图只运行一次 + 信号驱动绑定」的编程模型与链式组件样式/主题 token，通过 purego 直接调用 AppKit，用 CoreGraphics 与 CoreText 完成 CPU 绘制，交付单个原生可执行文件——无 WebView、无前端构建链、无运行时样式表解析。
 
-当前版本：`v1.5.0`（minor：全部公开导出 **1766** 个符号 100% 纳入 G8 冻结基线、**0** 个 `Experimental:`；12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 均已转正；桌面壳层包一次性由 module 根 `package kite` 迁至 `github.com/amuluze/kite/app`（`package app`），导出签名零变更、仅包路径变化；2026-12-28 高频交互 2h soak 失败根因已定位修复，2026-12-29 按原参数 2h 复跑 `通过`；未验证/不可验证非关键边界沿用 2026-12-24 签字豁免并写入 Release Notes）。运行要求：macOS 12+、Go 1.25+。许可证：[Apache License 2.0](LICENSE)（Copyright 2026 amuluze）。
+当前版本：`v1.5.1`（性能与渲染管线优化版：新增 P1/P2 默认生效的 CPU 绘制快路径与自适应损伤局部重绘、P3 默认对齐显示器 vsync 的 `CVDisplayLink` 动画显示时钟（空闲 0 定时器、隐藏/最小化暂停、虚拟时钟不变），以及默认关闭、通过 `(*app.Window).SetMetalRenderer(true)` opt-in 的 P4 纯 purego Metal GPU 渲染后端（不支持或异常场景自动回退 CoreGraphics）；公开导出与 G8 冻结基线由 `v1.5.0` 的 **1766** 纯增量增至 **1769**（新增 3 个非 `Experimental:` 方法，0 删除、0 既有签名变更、**0** 个 `Experimental:`），壳层导入路径保持 `github.com/amuluze/kite/app`（`package app`）不变；高频交互 2h soak 已于 2026-12-29 修复后按原参数复跑 `通过`，本轮 P1–P4 未重跑 2h soak（`未执行`）并已在 Release Notes 与文档中如实披露）。运行要求：macOS 12+、Go 1.25+。许可证：[Apache License 2.0](LICENSE)（Copyright 2026 amuluze）。
 
 | 发布通道 | 版本与状态 | 获取命令 | 说明 |
 | --- | --- | --- | --- |
-| 正式版（推荐生产钉版） | `v1.5.0`（`/releases/latest` 指向它） | `go get github.com/amuluze/kite/app@v1.5.0` | 壳层包 `github.com/amuluze/kite/app`（`package app`），`ui`/`update`/`ui/<domain>` 导入不变；G8 与公开导出均为 **1766**、**0** 个 `Experimental:`（含 12 个可选组件包与核心 `Sheet`/`Drawer`） |
-| 上一正式版（旧根包布局） | `v1.4.0` | `go get github.com/amuluze/kite@v1.4.0` | 壳层包在 module 根 `import "github.com/amuluze/kite"`（`package kite`），核心 UI 为 `github.com/amuluze/kite/ui`；G8 稳定面 **901** 个符号 |
+| 正式版（推荐生产钉版） | `v1.5.1`（`/releases/latest` 指向它） | `go get github.com/amuluze/kite/app@v1.5.1` | 壳层包 `github.com/amuluze/kite/app`（`package app`），`ui`/`update`/`ui/<domain>` 导入不变；G8 与公开导出均为 **1769**（较 `v1.5.0` 纯增量 +3 方法、0 删除 0 签名修改）、**0** 个 `Experimental:` |
+| 上一正式版 | `v1.5.0` | `go get github.com/amuluze/kite/app@v1.5.0` | 壳层包位于 `github.com/amuluze/kite/app`，12 个可选包转正；G8 与公开导出为 **1766**、`0` 个 `Experimental:` |
+| 早期正式版（旧根包布局） | `v1.4.0` | `go get github.com/amuluze/kite@v1.4.0` | 壳层包在 module 根 `import "github.com/amuluze/kite"`（`package kite`），核心 UI 为 `github.com/amuluze/kite/ui`；G8 稳定面 **901** 个符号 |
 
 - **壳层路径迁移（自 `v1.5.0` 起，`v1.5.0-rc.1` 候选已提前包含）**：原根包 `github.com/amuluze/kite`（`package kite`）一次性迁入 `github.com/amuluze/kite/app`（`package app`），导出签名不变；从旧根包迁移时把 import 改为 `github.com/amuluze/kite/app`、前缀 `kite.` 改为 `app.`（或写别名 `kite "github.com/amuluze/kite/app"` 免改调用处），`-ldflags -X` 路径改为 `github.com/amuluze/kite/app.Version`。包级 `go get github.com/amuluze/kite/app@v1.5.0` 会同时写入 `purego` 校验和到 `go.sum`，无需额外 `go mod tidy`。完整映射见 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)。
 - **已关闭的高频交互 soak 缺陷**：原 2026-12-28 高频交互 soak `失败` 的根因已定位并修复（`internal/tools/soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界写堆），新增回归测试 `TestSampleProcDoesNotOverflowStruct`，2026-12-29 按原参数 2h 复跑 `通过`（`SOAK_VERDICT ok=true`，退出码 0）；正式 `v1.5.0` 已包含该修复，详见下方 [当前边界与已知风险](#当前边界与已知风险)。
@@ -85,7 +86,7 @@ go version -m /tmp/kite-counter | grep CGO_ENABLED
 | 编程模型 | 视图函数只运行一次，属性绑定信号，只重算读取变化源的绑定 | `ui.Signal` / `ui.Memo` / `ui.Effect` / `Bind`、`Text`/`Background` 等属性自动跟随信号、`Show` 动态分支 |
 | 原生桌面壳层 | 纯 Go 直连 macOS AppKit，不引入 cgo 与 WebView | 壳层包 `app` 与后端 `internal/macos` 用 purego + Objective-C runtime；`CGO_ENABLED=0` 可构建 |
 | 组件与样式 | 组件构造函数 + 链式样式 + 统一主题 token | `ui.Theme` 明暗颜色 token 成对，`ui.Theme.Metrics` 与 `app.ThemeMode` 支持运行时切换；链式 `.Pad()`/`.Gap()` 与可复用 `ui.Style(...)` 并存 |
-| 绘制路径 | CoreGraphics + CoreText CPU 绘制（系统合成器上屏），自适应局部损伤重绘，无自定义 GPU 管线 | 唯一直接 Go 依赖是 `github.com/ebitengine/purego`；文字度量与布局共用 CoreText；中大规模场景微小变更按损伤局部重绘 |
+| 绘制路径 | 默认 CoreGraphics + CoreText CPU 绘制与自适应局部损伤重绘；动画显示时钟默认对齐 vsync（`CVDisplayLink`）；可选 opt-in 纯 purego Metal GPU 渲染器 | 唯一直接 Go 依赖是 `github.com/ebitengine/purego`；文字度量与布局共用 CoreText；`(*app.Window).SetMetalRenderer(true)` 开启 Metal（内部 `internal/macos` 运行时编译 MSL），异常/不支持场景自动回退 CG |
 | 测试与验证 | 无窗口驱动真实布局/场景/事件，配合原生主线程冒烟与手工压力探针 | `ui.NewTester` 无窗口测试、`app`/`internal/macos` 原生测试、`internal/tools/perfprobe` 与 `soakprobe` 探针 |
 
 ## 核心能力
@@ -297,7 +298,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
 
 | 领域 | 当前状态与边界 |
 | --- | --- |
-| 平台与渲染 | 仅支持桌面 macOS（`darwin && !ios`），其它平台编译为明确报错的桩。CI 必需 `go` 在 `macos-15-intel` 原生执行 x86_64 测试并交叉编译 arm64，非阻断 `go-arm64` 在 `macos-latest` 原生执行 arm64 测试与竞态测试（`CGO_ENABLED=0`）。绘制走 CoreGraphics/CoreText CPU 路径，暂无 Metal 自定义管线或 GPU 特效。 |
+| 平台与渲染 | 仅支持桌面 macOS（`darwin && !ios`），其它平台编译为明确报错的桩。CI 必需 `go` 在 `macos-15-intel` 原生执行 x86_64 测试并交叉编译 arm64，非阻断 `go-arm64` 在 `macos-latest` 原生执行 arm64 测试与竞态测试（`CGO_ENABLED=0`）。默认绘制走 CoreGraphics/CoreText CPU 路径并带自适应损伤局部重绘与 `CVDisplayLink` 显示时钟；另有默认关闭的 opt-in 纯 purego Metal 后端（`SetMetalRenderer(true)`，不支持场景自动回退 CG），阴影外圈采用解析 SDF 近似，接入 Metal 后的 2h soak 与窗口边缘拖拽缩放手感为 `未执行`。 |
 | 文本与选区 | `Text` 单行、`Wrap` 自动换行、`RichText` 多 Span 行内混排并跨片段换行，支持 `MaxLines`/`…` 省略与 `.Selectable()` 跨 Span 拖选复制；跨控件连续选区与行内图片暂不支持。 |
 | 输入法与无障碍 | IME 预编辑/提交、`replacementRange`、局部 marked text 与鼠标字符定位已接入；原生 AX 树桥接（角色、标签、掩码密码值、Press/SetValue/Increment/Decrement、通知与嵌套层级）已通过 selector 级冒烟与跨进程 `AXUIElement`/`AXObserver` IPC 测试（`TestAXSystemClientIPC` `通过`）。**真人开启 VoiceOver 的逐控件听读与第三方/日/韩输入法、Emoji 面板人工矩阵仍为 `未执行`**；自动填充未完整覆盖。 |
 | 滚动与过渡 | 支持垂直/横向滚动、叠加滚动条与默认闲置自动隐藏（`ScrollbarAutoHide`）、键盘 reveal/轨道悬停点亮、`ScrollToSmooth`/`ScrollToXSmooth`（尊重 Reduce Motion）与触控板惯性尾抑制；无自绘橡皮筋回弹或鼠标滚轮物理惯性。`Transition` 仅覆盖背景/前景/边框色与透明度。 |
