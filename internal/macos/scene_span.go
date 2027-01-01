@@ -18,9 +18,16 @@ type textSpanBoundsKey struct {
 	mono   bool
 }
 
+// Cached text bounds are relative to the op's own origin: the same glyph
+// sequence appears at many absolute positions in one window, so absolute
+// coordinates must never be shared across hits.
+type textSpanBounds struct {
+	dx, dy, w, h float64
+}
+
 var textSpanBoundsCache struct {
 	mu sync.Mutex
-	m  map[textSpanBoundsKey]ui.Rect
+	m  map[textSpanBoundsKey]textSpanBounds
 }
 
 // sceneSpanTable precomputes, purely in Go, conservative bounds for balanced
@@ -91,7 +98,7 @@ func leafOpPaintBounds(op ui.Op, scene ui.Scene) (ui.Rect, bool) {
 		cached, ok := textSpanBoundsCache.m[key]
 		textSpanBoundsCache.mu.Unlock()
 		if ok {
-			return cached, true
+			return ui.Rect{X: op.X + cached.dx, Y: op.Y + cached.dy, W: cached.w, H: cached.h}, true
 		}
 		load()
 		line := lineForMode(op.Text, op.FontSize, op.FontWeight, op.Kind == ui.OpTextMono)
@@ -101,20 +108,22 @@ func leafOpPaintBounds(op ui.Op, scene ui.Scene) (ui.Rect, bool) {
 		var asc, desc, lead float64
 		width := ctLineBounds(line, &asc, &desc, &lead)
 		n := float64(utf8.RuneCountInString(op.Text))
-		w := width + math.Abs(op.LetterSpacing)*n + 14
-		y0 := op.Y - asc - 5
-		h := (asc + desc) + 10
-		r := ui.Rect{X: op.X - 6, Y: y0, W: w, H: h}
+		rel := textSpanBounds{
+			dx: -6,
+			dy: -(asc + 5),
+			w:  width + math.Abs(op.LetterSpacing)*n + 14,
+			h:  (asc + desc) + 10,
+		}
 		textSpanBoundsCache.mu.Lock()
 		if textSpanBoundsCache.m == nil {
-			textSpanBoundsCache.m = make(map[textSpanBoundsKey]ui.Rect, 256)
+			textSpanBoundsCache.m = make(map[textSpanBoundsKey]textSpanBounds, 256)
 		}
 		if len(textSpanBoundsCache.m) >= 2048 {
 			clear(textSpanBoundsCache.m)
 		}
-		textSpanBoundsCache.m[key] = r
+		textSpanBoundsCache.m[key] = rel
 		textSpanBoundsCache.mu.Unlock()
-		return r, true
+		return ui.Rect{X: op.X + rel.dx, Y: op.Y + rel.dy, W: rel.w, H: rel.h}, true
 	case ui.OpShadow:
 		if op.Ref >= 0 && op.Ref < len(scene.Shadows) {
 			sh := scene.Shadows[op.Ref]
