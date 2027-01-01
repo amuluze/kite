@@ -1,6 +1,6 @@
 # Kite 文档站
 
-Kite 的中文文档与组件目录，使用 **Astro 6 + Starlight 0.40 默认预设**构建。站点保留 Starlight 默认样式、颜色与布局，不添加 `customCss`、自定义主题或布局覆盖；组件目录与详情页按 Kite 的组件体系组织：按用途分组的侧边栏、组件目录卡片、示例代码、行为说明与 API 表格，并覆盖 12 个可选组件包的包概览与条目页。
+Kite 的中文文档与组件目录，使用 **Astro 6 + Starlight 0.40 默认预设**构建。站点保留 Starlight 默认样式、颜色与布局，不添加 `customCss`、自定义主题或布局覆盖；组件目录与详情页按 Kite 的组件体系组织：按用途分组的侧边栏、组件目录卡片、示例代码、行为说明与 API 表格，并覆盖 13 个可选组件包的包概览与条目页（其中 `terminal` 为 Experimental）。
 
 **导航**：[环境要求](#环境要求) · [命令](#命令) · [容器镜像与部署](#容器镜像与部署) · [目录](#目录) · [内容维护](#内容维护) · [自动门禁与其他文档的关系](#自动门禁与其他文档的关系) · [品牌资产](#品牌资产) · [验证记录](#验证记录)
 
@@ -113,7 +113,7 @@ website/
         ├── docs.mdx           文档总览（LinkCard 覆盖全部指南）
         ├── docs/              主题指南 Markdown：getting-started、programming-model、custom-components、layout、styling、input、testing、packaging、updating、architecture、performance、stability、real-app
         ├── components.mdx     组件目录（按分类与可选包分组的 LinkCard 网格，与 components/ 文件集合双向一致）
-        ├── components/        核心手写组件页、12 个可选包概览页（手写）与清单生成的组件条目页
+        ├── components/        核心手写组件页、13 个可选包概览页（手写）与清单生成的组件条目页
         ├── api.mdx            API 参考（手写分组速查 + 生成器维护的完整导出参考/实验区）
         └── showcase.mdx       Kite Counter 案例
 ```
@@ -167,7 +167,7 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 ### API 与首页
 
 - `api.mdx` 按包与主题分组，使用 Markdown 表格；签名中的 `|` 需转义为 `\|`。「完整导出符号参考」与「实验区」生成区间由 `node scripts/generate-api-reference.mjs` 从 `apidump` 确定性重生成（脚本用 `invoked` 守卫防止测试 import 时误写文件）。
-- **签名写法与自动对账**：表格签名列中的函数/方法写行内 `` `func ...` ``，多个签名用 `·` 分隔（同接收者后续项可写 `Width(v any) *Node` 简写，推荐每项写全 `func (n *Node) ...`）；struct 定义写 `` `type X struct { ... }` ``。`check-docs.mjs` 会提取所有非代码块内的这类行内签名，与 `check-docs.mjs` `GO_PACKAGES` 列出的全部公开包（`app`、`ui`、`update` 与 12 个 `ui/<domain>` 可选包）的 `CGO_ENABLED=0 go doc -all` 输出对比：忽略 receiver 变量名与空白差异，但参数名、参数/返回类型、泛型约束以及 struct 字段名与顺序必须一致，不一致会同时打印文档值和源码值。代码块内的示例代码不做逐字签名匹配，改签名时仍需人工同步检查示例。
+- **签名写法与自动对账**：表格签名列中的函数/方法写行内 `` `func ...` ``，多个签名用 `·` 分隔（同接收者后续项可写 `Width(v any) *Node` 简写，推荐每项写全 `func (n *Node) ...`）；struct 定义写 `` `type X struct { ... }` ``。`check-docs.mjs` 会提取所有非代码块内的这类行内签名，与 `check-docs.mjs` `GO_PACKAGES` 列出的全部公开包（`app`、`ui`、`update` 与 13 个 `ui/<domain>` 可选包）的 `CGO_ENABLED=0 go doc -all` 输出对比：忽略 receiver 变量名与空白差异，但参数名、参数/返回类型、泛型约束以及 struct 字段名与顺序必须一致，不一致会同时打印文档值和源码值。代码块内的示例代码不做逐字签名匹配，改签名时仍需人工同步检查示例。
 - `index.mdx` 使用 Starlight `template: splash` + `hero.actions`，正文使用内置 `Card`、`CardGrid`、`LinkCard`、`Aside`。
 - `docs.mdx` 使用内置 `CardGrid` / `LinkCard` 作为文档总览。
 
@@ -182,12 +182,12 @@ description: 列、行与叠层容器，尺寸、间距与对齐规则。
 
 - **G1 结构（`check-docs.mjs`）**：sidebar ↔ 文件双向覆盖、`docs.mdx` 指南卡片、`components.mdx` 组件卡片双向一致、frontmatter/一级标题以及组件页（含可选包概览与生成条目页）`## 示例`/`## API`/`## 相关组件` 三个必需小节契约、GitHub `blob/tree` 链接本地路径存在、本地 Markdown 相对链接（含根 `README.md`、`AGENTS.md`、`DESIGN.md`、`DOCUMENT.md`、`TEST.md` 和本文件）目标存在；`checkOptionalComponentManifest` 另核对 `optional-components.json` 的包概览/条目页/卡片/sidebar/组件 `zh` 中文名/构造器源码与链接，并要求 `components.mdx` 可选分组的汇总说明与清单 `stable` 状态一致（由生成器同步）。
 - **G1 目录与计划布局（`check-docs.mjs` 的 `checkRepoLayout`）**：`AGENTS.md` `## 关键目录` 表第一列须为以 `/` 结尾的目录路径（文件或非目录路径直接判失败），列出的目录必须在 git 候选跟踪集（`git ls-files --cached --others --exclude-standard`）中存在并覆盖该集合里的全部顶层目录（含 `.github`、`.plans`、`.specs` 等受跟踪隐藏目录；排除 `node_modules` 与本地 gitignored 目录）；`README.md` `## 目录` 树中每个文件/目录路径（含按缩进解析的嵌套子项）必须在同一候选集中存在且顶层目录覆盖同一候选跟踪集（这样 `.omp/skills/`、本地 `.plans/*.md` 与 `.specs/tasks/*.md` 草稿即使在开发机存在也不会造成本地与 CI 判定分歧）；非 git 目录下的合成自测夹具回退到文件系统判断并保留非隐藏顶层目录规则。`.plans/` 顶层只能存放 `planned`/`in_progress` 状态的 Plan（必须有 `> 状态:`），`.plans/archive/` 必须为 `done` 或 `dropped`；`.specs/tasks/` 仅检查候选跟踪文件的活动状态（本地被 gitignore 忽略的草稿不检查），`.specs/tasks/archive/` 候选跟踪文件必须为 `done` 或 `dropped`。正反例自测在 `scripts/check-docs.test.mjs`。
-- **G2 签名对账（`check-docs.mjs`）**：`api.mdx` 与组件页中的行内 `func` / `type X struct` 签名对照 `GO_PACKAGES` 全部 15 个公开包的 `go doc`（`app`、`ui`、`update` 与 12 个 `ui/<domain>`）。
+- **G2 签名对账（`check-docs.mjs`）**：`api.mdx` 与组件页中的行内 `func` / `type X struct` 签名对照 `GO_PACKAGES` 全部 16 个公开包的 `go doc`（`app`、`ui`、`update` 与 13 个 `ui/<domain>`）。
 - **G3 CLI 参数对账（`check-docs.mjs`）**：运行 `CGO_ENABLED=0 go run ./cmd/kite __flags-json`（与 CLI 解析共享同一 FlagSet 定义）导出 `build`/`dmg`/`notarize` 参数名与默认值，与 `packaging.md` 的 `### kite build 参数`、`### kite dmg 参数`、`### kite notarize 参数` 三张 Markdown 表逐项双向核对：漏参数、多余参数、重复行、默认值单元格不一致（空字符串写 `` `""` ``）或空说明列都会判失败；`check-docs.test.mjs` 有正反例自测。
 - **G5 公开符号反向覆盖（`check-docs.mjs`）**：运行 `go run ./internal/tools/apidump`（纯 Go `go/parser`/`go/printer` AST 提取导出函数、方法、类型与导出 struct 字段，并由 `internal/tools/apidump/main_test.go` 与 `go doc -all` 交叉核对一致），要求每个公开导出符号都在 `api.mdx` 或组件页签名表中出现：方法与函数签名按接收者类型精确匹配（同名 `Close` 跨接收者不能互替），struct 类型与全部导出字段通过单行 `type X struct { ... }` 规范字段块精确核对。allowlist（`REVERSE_COVERAGE_ALLOWLIST`）初始为空；启用时必须给非空理由，过期或冗余 allowlist 条目同样判失败。`Experimental:` 符号在 `api.mdx` `## 实验区` 单列并由 `checkExperimentalSection` 检查。`api.mdx` 的「实验区」与「完整导出符号参考」生成区间由 `node scripts/generate-api-reference.mjs` 确定性重生成。
 - **G6 代码块编译门禁（`check-code-blocks.mjs`）**：提取全站所有 ```` ```go ```` 代码块（含 `.mdx`），通过 `go run ./internal/tools/docblockwrap`（AST 剪枝未用 import、包裹片段并补齐 `_ =` 引用）生成临时 module 子包后一次 `go build ./blocks/...` 实编译（`CGO_ENABLED=0`）。标注 ```` ```go no-compile 非空原因 ```` 的片段免检编译，但必须带非空原因并在门禁输出中计数、逐条列出清单；`no-compile` 无原因或代码为空直接失败。反例自测在 `scripts/check-code-blocks.test.mjs`。
 - **G7 sitemap 与 robots 产物校验（`check-sitemap.mjs`）**：`astro build` 后检查 `dist/sitemap.xml`（`urlset` 命名空间、`<loc>` 绝对 http(s) URL 数量 ≥40、包含 `/docs/getting-started/`）与 `dist/robots.txt`（含 `User-agent` 与绝对 `Sitemap:` 地址）。二者由 `src/pages/sitemap.xml.ts` 与 `src/pages/robots.txt.ts` 零新增依赖静态端点生成（不使用自定义布局或样式覆盖）。
-- **G8 公开 API 冻结基线（`check-docs.mjs`）**：复用 `internal/tools/apidump` 的 AST 导出清单，对 `GO_PACKAGES` 列出的全部公开包（`github.com/amuluze/kite/app`、`/ui`、`/update` 与 12 个 `ui/<domain>` 可选包）的非 `Experimental:` 导出函数/方法/类型/struct 字段生成规范化快照并与 `website/scripts/api-freeze.json` 比对：删除、接收者变更、签名/字段变更以及未记录的新增符号都判失败（文档文字与注释变化不影响）；有意新增 minor API 时用 `node scripts/check-docs.mjs --update-api-freeze` 显式更新基线。实验区符号不进入冻结基线，仍由 G5 覆盖。反例自测在 `scripts/check-docs.test.mjs`。
+- **G8 公开 API 冻结基线（`check-docs.mjs`）**：复用 `internal/tools/apidump` 的 AST 导出清单，对 `GO_PACKAGES` 列出的全部公开包（`github.com/amuluze/kite/app`、`/ui`、`/update` 与 13 个 `ui/<domain>` 可选包）的非 `Experimental:` 导出函数/方法/类型/struct 字段生成规范化快照并与 `website/scripts/api-freeze.json` 比对：删除、接收者变更、签名/字段变更以及未记录的新增符号都判失败（文档文字与注释变化不影响）；有意新增 minor API 时用 `node scripts/check-docs.mjs --update-api-freeze` 显式更新基线。实验区符号不进入冻结基线，仍由 G5 覆盖。反例自测在 `scripts/check-docs.test.mjs`。
 - **G1 产物链接（`check-links.mjs`）**：构建后 HTML 的 `href`/`src` 文件与 `#` 锚点 `id`。
 - **G4 构建/类型/自测**：门禁反例自测、`astro check`、`astro build`（CI `docs` job 在 `ubuntu-latest` 执行），以及根目录 Go `build`/`vet`/`test`（CI `go` job 在 `macos-15-intel` 原生执行并交叉构建 arm64）。
 - 非 `no-compile` 的 Go 代码块由 `check-code-blocks.mjs` 在临时 module 实编译；门禁仍不证明代码块业务逻辑正确、视觉无误或散文摘要无漂移，示例逻辑、散文边界与页面展示仍需人工/浏览器核对。门禁不校验外部链接的远端 HTTP 可达性。`sitemap.xml` 与 `robots.txt` 由 `src/pages/` 下的自定义静态端点生成（Starlight 内置 `@astrojs/sitemap` 在 `site` 设置时另产 `sitemap-index.xml`/`sitemap-0.xml`，未设置时跳过并打印非阻断警告）；构建时通过环境变量 `KITE_SITE_URL` 设置正式域名（未设置时回退 `http://localhost:4321`），`base` 保持 `'/'`（容器 nginx 在根路径服务、站内 `LinkCard` 使用 `/docs/...` 绝对路径）；若未来改为子路径部署，需同步调整 `base`、nginx 与站内绝对链接并重新验证。

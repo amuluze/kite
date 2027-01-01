@@ -27,7 +27,7 @@ Kite 由一个平台无关核心 UI 层（`ui`）、桌面应用/窗口壳层包
   │    └─ engine.go    命中测试、焦点、输入、场景构建
   │
   ├─ 按需公开包（显式 import 后才参与构建，不进核心-only 闭包）
-  │    ├─ ui/<domain>  12 个组件域包（display/feedback/overlay/inputs/navigation/media/data/calendar/chart/command/markdown/code）
+  │    ├─ ui/<domain>  13 个组件域包（display/feedback/overlay/inputs/navigation/media/data/calendar/chart/command/markdown/code/terminal；terminal 为 Experimental）
   │    └─ update       Ed25519 appcast、验签下载、helper 原子切换回滚与 UpdatePromptView/UpdatePrompt
   │
   └─ internal/macos（darwin && !ios）
@@ -49,9 +49,9 @@ Kite 由一个平台无关核心 UI 层（`ui`）、桌面应用/窗口壳层包
 ### 仓库包与目录职责边界
 
 仓库目录按“公开 API 稳定性”与“运行时/构建期职责”分层：
-- **可选组件包（`ui/<domain>/`）**：`display`/`feedback`/`overlay`/`inputs`/`navigation`/`media`/`data`/`calendar`/`chart`/`command`/`markdown`/`code` 12 个按需引入的公开包，覆盖 90 个补齐组件；只依赖公开 `ui` 与标准库、无平台后端依赖，不进入核心-only 应用的依赖闭包；12 个可选包均已转正纳入 G8，文档见组件目录「可选组件包」分组。
+- **可选组件包（`ui/<domain>/`）**：`display`/`feedback`/`overlay`/`inputs`/`navigation`/`media`/`data`/`calendar`/`chart`/`command`/`markdown`/`code`/`terminal` 13 个按需引入的公开包；只依赖公开 `ui` 与标准库、无平台后端依赖，不进入核心-only 应用的依赖闭包；前 12 个可选包均已转正纳入 G8，`terminal`（[字符网格视图](/components/terminal/)）的全部导出符号标 `Experimental:`、待 gallery 与真实应用验证后再稳定化；文档见组件目录「可选组件包」分组。
 
-- **公开包（非 `Experimental:` 符号全部进入 G8 稳定承诺）**：即 `check-docs.mjs` 中 `GO_PACKAGES` 覆盖的公开包集合——`github.com/amuluze/kite/app`（`app` 包：窗口/菜单/通知/状态栏/原生 `Alert` 与文件面板/原生 sheet/`FormModal` 壳层）、`/ui`（平台无关 UI 引擎、核心组件、`Sheet`/`Drawer`、响应式、场景、`Scene`/`TextMeasurer` 契约、`Tester`）、`/update`（显式 opt-in 自动更新，不进入 `ui` 依赖闭包）以及上一项的 12 个 `/ui/<domain>` 可选组件包。module 根路径 `github.com/amuluze/kite` 不再对应 Go 包。上述公开包路径在 2026-12-29 一次性预采用期布局迁移后重新冻结，受 G8 与 UI001 保护（迁移映射与例外记录见 [稳定性承诺与迁移](/docs/stability/) 与 `.specs/domain/component-extension.md`）。
+- **公开包（非 `Experimental:` 符号全部进入 G8 稳定承诺）**：即 `check-docs.mjs` 中 `GO_PACKAGES` 覆盖的公开包集合——`github.com/amuluze/kite/app`（`app` 包：窗口/菜单/通知/状态栏/原生 `Alert` 与文件面板/原生 sheet/`FormModal` 壳层）、`/ui`（平台无关 UI 引擎、核心组件、`Sheet`/`Drawer`、响应式、场景、`Scene`/`TextMeasurer` 契约、`Tester`）、`/update`（显式 opt-in 自动更新，不进入 `ui` 依赖闭包）以及上一项的 13 个 `/ui/<domain>` 可选组件包（`terminal` 仅以 `Experimental:` 符号出现）。module 根路径 `github.com/amuluze/kite` 不再对应 Go 包。上述公开包路径在 2026-12-29 一次性预采用期布局迁移后重新冻结，受 G8 与 UI001 保护（迁移映射与例外记录见 [稳定性承诺与迁移](/docs/stability/) 与 `.specs/domain/component-extension.md`）。
 - **`internal/` 顶层只放库包（非 `package main`）**：`internal/macos`（macOS 原生运行时后端）、`internal/bundle`（`.app`/`universal2`/codesign/DMG/公证/`replaceBundleAtomically` 严格原子替换库）与 `internal/iconc`（构建期 SVG → `ui.Path` 编译库，供 `kite icon` 调用）。`internal/updatetool` 已迁入 `internal/tools/updatetool`，不再混在库包顶层。
 - **内部 `package main` 辅助工具统一收在 `internal/tools/`**：`updatetool`（更新 appcast 签名工具，被 `release.yml` 构建执行）、`apidump`（G5/G8 公开导出 AST 清单）、`docblockwrap`（文档 Go 片段编译包装，`knownImports` 中 `app` 映射到 `github.com/amuluze/kite/app`）、`gen_grapheme`（Unicode 字素表生成器）、`perfprobe`（原生冷启动/空闲/过渡测量）与 `soakprobe`（idle/interactive soak 采样与判据）。这些工具不链接进用户应用运行时；对外产品 CLI 只有 `cmd/kite`（`kite build`/`dmg`/`notarize`/`icon`）。
 - **测试夹具随消费者内聚**：`update` 进程级 helper E2E 的测试二进制放在 `update/internal/testapp/`（仅 `update` 测试构建；Go `internal` 可见性规则阻止外部包误 import）；`apps/repolens` 内部子包同理放在 `apps/repolens/internal/` 下，并由 `TestImportBoundary` AST 门禁禁止该应用 import 任何 `kite/internal/...`。

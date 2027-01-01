@@ -16,7 +16,7 @@
 纯 Go、**无 cgo** 的 macOS 原生桌面 UI 框架。通过 `purego` 直接调用 AppKit，用 CoreGraphics / CoreText 绘制，交付单个原生可执行文件——没有 WebView、Node 前端链或运行时样式表解析。
 
 - **编程模型**：视图函数只运行一次，属性绑定 `Signal`/`Memo`，状态变化只重算相关绑定。
-- **组件与样式**：链式组件 API、统一 `Theme` 颜色与尺寸 token，内置组件加 12 个可选组件子包。
+- **组件与样式**：链式组件 API、统一 `Theme` 颜色与尺寸 token，内置组件加 13 个可选组件子包（其中 `terminal` 为 `Experimental:`）。
 - **绘制与动效**：默认 CoreGraphics 自适应损伤局部重绘与 `CVDisplayLink` vsync 动画时钟；可选 opt-in 纯 purego Metal 渲染后端。
 
 当前版本：`v1.5.3` · 壳层包 `github.com/amuluze/kite/app`（`package app`）· G8 稳定基线 **1769**（7 个 `Experimental:`）· 许可证 [Apache 2.0](LICENSE)
@@ -99,7 +99,7 @@ func main() {
 - **布局与控件**：`Column`/`Row`/`Flow`/`Grid`/`Stack`/`Center`/`Scroll` 与 Flex 尺寸/对齐参数；文本、输入、勾选、下拉、单选、开关、滑块、进度、颜色/日期选择；虚拟 `List`/`Table`/`Tree`、`Combobox`、`Splitter`、`Dialog`/`Popover`/`Toast`/`Tooltip`。
 - **样式与绘制**：`StyleWhen` 状态样式（Hover/Press/Focus）、paint-only `Transition`（颜色/透明度，尊重 Reduce Motion）；纯 Go `Path`、图像缓存、阴影、渐变、组透明度与 2D 变换；`.Draw`/`Canvas` 自绘与无外观 `*Base` 组件。
 - **输入与无障碍**：焦点链与快捷键、指针捕获、双击选词与撤销重做；IME 预编辑、`replacementRange` 与 UAX #29 字素光标；`.Selectable()` 跨 Span 复制；原生 AX 角色/动作与 `AXTab`/`AXRow` 层级。
-- **可选组件与更新**：12 个 `ui/<domain>` 可选包（`display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code`）只依赖公开 `ui` 与标准库且全部纳入 G8；`update` 包提供 Ed25519 appcast 验签、HTTPS 下载、切换回滚与 `UpdatePrompt`。
+- **可选组件与更新**：13 个 `ui/<domain>` 可选包（`display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code`、`terminal`）只依赖公开 `ui` 与标准库，其中 12 个已全部纳入 G8，`terminal`（字符网格视图，全部导出符号标 `Experimental:`）待 gallery 与真实应用验证后再稳定化；`update` 包提供 Ed25519 appcast 验签、HTTPS 下载、切换回滚与 `UpdatePrompt`。
 - **测试与诊断**：`NewTester` 无窗口点击/拖拽/输入/按键与 `SetClock`/`Advance` 虚拟时钟；`Remakes`/`ViewRuns` 与 AX 诊断仅在 `Tester` 采集，生产 `Engine` 零开销。
 
 完整组件清单与 API 见 [组件目录](website/src/content/docs/components.mdx)、[文档指南](website/src/content/docs/docs.mdx) 和 [API 参考](website/src/content/docs/api.mdx)。
@@ -284,7 +284,7 @@ go run ./cmd/kite notarize -keychain-profile my-profile dist/Counter.dmg
       └─ 回调与输入：鼠标、键盘、触控、缩放、AX → ui.Engine
 ```
 
-`ui` 不依赖 macOS，只通过 `ui.Scene` 与回调接口与后端交互，因此布局、交互与响应式可直接在 `go test` 中用 `Tester` 验证。自动更新在独立 opt-in 的 `update` 包，扩展组件在 12 个 `ui/<domain>` 子包。
+`ui` 不依赖 macOS，只通过 `ui.Scene` 与回调接口与后端交互，因此布局、交互与响应式可直接在 `go test` 中用 `Tester` 验证。自动更新在独立 opt-in 的 `update` 包，扩展组件在 13 个 `ui/<domain>` 子包（`terminal` 为 `Experimental:`）。
 
 ## 当前边界与已知风险
 
@@ -329,7 +329,7 @@ npm run preview       # http://localhost:4321
 ```text
 .
 ├── app/                  公开桌面壳层包（package app：App/Window/Config/Menu/Dialog/Notify/StatusItem）
-├── ui/                   核心公开跨平台 UI 包，含 12 个可选组件子包
+├── ui/                   核心公开跨平台 UI 包，含 13 个可选组件子包
 │   ├── display/          可选展示/排版组件包
 │   ├── feedback/         可选反馈组件包
 │   ├── overlay/          可选浮层组件包
@@ -341,7 +341,8 @@ npm run preview       # http://localhost:4321
 │   ├── chart/            可选图表包
 │   ├── command/          可选命令面板包
 │   ├── markdown/         可选 Markdown 渲染包
-│   └── code/             可选代码展示/编辑包（无语法高亮）
+│   ├── code/             可选代码展示/编辑包（无语法高亮）
+│   └── terminal/         可选字符网格视图包（Experimental）
 ├── update/               公开自动更新包（Ed25519 appcast、验签下载、切换回滚、UpdatePrompt）
 ├── internal/             私有库包与内部工具（顶层只放库包，CLI 工具在 tools/ 下）
 │   ├── macos/            purego AppKit/CoreGraphics/CoreText 后端与 Metal 渲染器

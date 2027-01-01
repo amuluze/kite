@@ -134,6 +134,7 @@ export default defineConfig({
             'components/package-command',
             'components/package-markdown',
             'components/code',
+            'components/terminal',
             {
               label: '展示与排版（display）',
               items: [
@@ -279,6 +280,12 @@ export default defineConfig({
                 'components/code-diff',
                 'components/code-editor',
                 'components/code-merge',
+              ],
+            },
+            {
+              label: '终端网格（terminal）',
+              items: [
+                'components/terminal-view',
               ],
             },
           ],

@@ -31,6 +31,14 @@ function buildReferenceMarkdown(inventory) {
     out.push(`### 包 \`${p.import_path}\``);
     out.push('');
     const plainTypes = p.types.filter((t) => t.kind !== 'struct' && !t.experimental);
+    const structs = p.types.filter((t) => t.kind === 'struct' && !t.experimental);
+    const funcs = p.funcs.filter((f) => !f.experimental);
+    const methods = p.methods.filter((m) => !m.experimental);
+    if (plainTypes.length + structs.length + funcs.length + methods.length === 0) {
+      out.push('本包当前全部导出符号均在 GoDoc 首行标 `Experimental:`，单列于上方「实验区」，不进入 G8 稳定基线。');
+      out.push('');
+      continue;
+    }
     if (plainTypes.length > 0) {
       out.push('#### 非 struct 类型');
       out.push('');
@@ -42,7 +50,6 @@ function buildReferenceMarkdown(inventory) {
       out.push('');
     }
 
-    const structs = p.types.filter((t) => t.kind === 'struct' && !t.experimental);
     if (structs.length > 0) {
       out.push('#### struct 类型与全部导出字段（精确字段定义）');
       out.push('');
@@ -54,7 +61,6 @@ function buildReferenceMarkdown(inventory) {
       out.push('');
     }
 
-    const funcs = p.funcs.filter((f) => !f.experimental);
     if (funcs.length > 0) {
       out.push('#### 顶层函数');
       out.push('');
@@ -66,7 +72,6 @@ function buildReferenceMarkdown(inventory) {
       out.push('');
     }
 
-    const methods = p.methods.filter((m) => !m.experimental);
     if (methods.length > 0) {
       out.push('#### 方法（按接收者类型分组）');
       out.push('');

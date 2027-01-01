@@ -32,6 +32,7 @@ export const GO_PACKAGES = [
   'github.com/amuluze/kite/ui/command',
   'github.com/amuluze/kite/ui/markdown',
   'github.com/amuluze/kite/ui/code',
+  'github.com/amuluze/kite/ui/terminal',
   'github.com/amuluze/kite/update',
 ];
 export const REVERSE_COVERAGE_ALLOWLIST = {};

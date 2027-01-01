@@ -332,6 +332,38 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | `github.com/amuluze/kite/ui` | `Node.EstimateRowHeight` | `func (n *Node) EstimateRowHeight(h float64) *Node` | Experimental: EstimateRowHeight sets the height used for a MeasuredList's rows before any has been measured. Without it the average of the measured rows is used (falling back to the theme's RowHeight). Non-positive values and other nodes are ignored. |
 | `github.com/amuluze/kite/ui` | `Node.IMESurface` | `func (n *Node) IMESurface(surface IMESurface) *Node` | Experimental: IMESurface attaches a custom IME surface to a focusable node (and enables Focusable on it). Passing nil detaches the surface and restores ordinary non-text focus behavior. |
 | `github.com/amuluze/kite/ui` | `Node.RowGap` | `func (n *Node) RowGap(gap float64) *Node` | Experimental: RowGap sets the vertical gap between the rows of a MeasuredList. Negative values clamp to zero. Other nodes are unchanged. |
+| `github.com/amuluze/kite/ui/terminal` | `Attr` | `type Attr uint16` | Experimental: Attr is a bitset of character-cell attributes reported by a Screen. |
+| `github.com/amuluze/kite/ui/terminal` | `Cell` | `type Cell struct { R rune; FG Color; BG Color; Attr Attr }` | Experimental: Cell is one grid position. R == 0 paints as a blank. |
+| `github.com/amuluze/kite/ui/terminal` | `Color` | `type Color uint32` | Experimental: Color is a cell color. The zero value is the default color, which the view resolves through Palette and the ui.Theme tokens. |
+| `github.com/amuluze/kite/ui/terminal` | `ColorKind` | `type ColorKind uint8` | Experimental: ColorKind distinguishes the three cell color representations. |
+| `github.com/amuluze/kite/ui/terminal` | `Cursor` | `type Cursor struct { X, Y int; Visible bool; Style CursorStyle }` | Experimental: Cursor is the cursor position in grid coordinates. |
+| `github.com/amuluze/kite/ui/terminal` | `CursorStyle` | `type CursorStyle uint8` | Experimental: CursorStyle selects the shape the view draws for the cursor. |
+| `github.com/amuluze/kite/ui/terminal` | `Driver` | `type Driver interface { // WriteKey delivers a key press for the embedder to encode and send. WriteKey(ev KeyEvent) // WriteText delivers an input-method commit as text, not as keystrokes. WriteText(text string) // Paste delivers clipboard text; the embedder applies bracketed paste. Paste(text string) // SetPreedit reports that the input-method preedit changed; "" means cleared. SetPreedit(text string) // Resize reports that the content box now fits cols×rows cells. Resize(cols, rows int) }` | Experimental: Driver is the embedder's side of the terminal. The view never touches a process or PTY; it only reports what the user did and what size fits. Every method runs on the UI thread. |
+| `github.com/amuluze/kite/ui/terminal` | `Key` | `type Key uint16` | Experimental: Key is a normalized, platform-independent key identity. |
+| `github.com/amuluze/kite/ui/terminal` | `KeyDecision` | `type KeyDecision uint8` | Experimental: KeyDecision is what a View does with a key press. |
+| `github.com/amuluze/kite/ui/terminal` | `KeyEvent` | `type KeyEvent struct { Key Key; Mods Modifiers; Repeat bool; Text string; Typed string }` | Experimental: KeyEvent is one key press in terminal vocabulary, independent of the host window toolkit. |
+| `github.com/amuluze/kite/ui/terminal` | `KeyFilter` | `type KeyFilter func(ev KeyEvent) KeyDecision` | Experimental: KeyFilter lets the embedder route chords to the app instead of the driver. When nil, Meta chords bubble except Meta+V, which pastes. |
+| `github.com/amuluze/kite/ui/terminal` | `Metrics` | `type Metrics struct { FontSize float64; CellWidth float64; LineHeight float64 }` | Experimental: Metrics is the glyph cell geometry in logical pixels. Zero fields derive from the theme caption size: cell width 0.6 em and line height 1.6 em. |
+| `github.com/amuluze/kite/ui/terminal` | `Modifiers` | `type Modifiers uint8` | Experimental: Modifiers is a bitset of keyboard modifiers. |
+| `github.com/amuluze/kite/ui/terminal` | `Options` | `type Options struct { Screen Screen; Driver Driver; Palette Palette; Metrics Metrics; MinCols, MinRows int; KeyFilter KeyFilter }` | Experimental: Options configures a View. |
+| `github.com/amuluze/kite/ui/terminal` | `Palette` | `type Palette struct { ANSI [16]ui.Color; Foreground ui.Color; Background ui.Color; Cursor ui.Color }` | Experimental: Palette is the content color space of the grid: the colors the program inside the terminal chose. Chrome colors (cursor, preedit, default background) fall back to ui.Theme tokens when left zero. |
+| `github.com/amuluze/kite/ui/terminal` | `Screen` | `type Screen interface { // Size returns the grid dimensions in cells. Size() (cols, rows int) // Cell returns the cell at row and col; the zero Cell paints as a blank. Cell(row, col int) Cell // Cursor returns the cursor position in grid coordinates. Cursor() Cursor // Ended reports that no further input or output is possible. The view keeps // showing the last frame, hides the cursor and stops forwarding input; // Meta chords and Escape still bubble to the embedder. Ended() bool }` | Experimental: Screen is a read-only view of a character grid that a View paints. The view calls a Screen only on the UI thread, while painting or answering accessibility queries, so implementations need no locking of their own. |
+| `github.com/amuluze/kite/ui/terminal` | `View` | `type View struct { }` | Experimental: View is a focusable, input-method-aware character-grid node. Create it inside the parent's Children closure and style the node returned by Node like any other node. |
+| `github.com/amuluze/kite/ui/terminal` | `New` | `func New(opts ...Options) *View` | Experimental: New builds the grid node inside the current container and returns its state handle. The node carries the key "kite-terminal", the AXTextArea role with the visible text as its value, and takes keyboard focus on pointer press. |
+| `github.com/amuluze/kite/ui/terminal` | `PaletteColor` | `func PaletteColor(index uint8) Color` | Experimental: PaletteColor returns the 256-color palette entry index. |
+| `github.com/amuluze/kite/ui/terminal` | `TrueColor` | `func TrueColor(r, g, b uint8) Color` | Experimental: TrueColor returns an sRGB cell color. |
+| `github.com/amuluze/kite/ui/terminal` | `Color.Index` | `func (c Color) Index() uint8` | Experimental: Index returns the palette index. Only meaningful when Kind reports ColorPalette. |
+| `github.com/amuluze/kite/ui/terminal` | `Color.Kind` | `func (c Color) Kind() ColorKind` | Experimental: Kind reports how c is represented. |
+| `github.com/amuluze/kite/ui/terminal` | `Color.RGB` | `func (c Color) RGB() (r, g, b uint8)` | Experimental: RGB returns the 8-bit components. Only meaningful when Kind reports ColorTrue. |
+| `github.com/amuluze/kite/ui/terminal` | `View.CommitText` | `func (v *View) CommitText(text string, _ ui.TextRange)` | Experimental: CommitText sends committed input-method text to the driver and clears the preedit. |
+| `github.com/amuluze/kite/ui/terminal` | `View.IMESurfaceState` | `func (v *View) IMESurfaceState() ui.IMESurfaceState` | Experimental: IMESurfaceState reports the preedit and the caret at the grid cursor. |
+| `github.com/amuluze/kite/ui/terminal` | `View.Node` | `func (v *View) Node() *ui.Node` | Experimental: Node returns the grid node for styling (background, padding, context menu). |
+| `github.com/amuluze/kite/ui/terminal` | `View.SetDriver` | `func (v *View) SetDriver(d Driver)` | Experimental: SetDriver replaces where input goes. |
+| `github.com/amuluze/kite/ui/terminal` | `View.SetMarkedText` | `func (v *View) SetMarkedText(text string, _, _ ui.TextRange)` | Experimental: SetMarkedText updates the input-method preedit. The range arguments are ignored because a grid has no text selection. |
+| `github.com/amuluze/kite/ui/terminal` | `View.SetMetrics` | `func (v *View) SetMetrics(m Metrics)` | Experimental: SetMetrics replaces the cell geometry and repaints; a grid that no longer fits is requested from the driver on the next paint. |
+| `github.com/amuluze/kite/ui/terminal` | `View.SetPalette` | `func (v *View) SetPalette(p Palette)` | Experimental: SetPalette replaces the content color space and repaints. |
+| `github.com/amuluze/kite/ui/terminal` | `View.SetScreen` | `func (v *View) SetScreen(s Screen)` | Experimental: SetScreen replaces what the grid shows, refreshes the accessibility value and repaints. |
+| `github.com/amuluze/kite/ui/terminal` | `View.UnmarkText` | `func (v *View) UnmarkText()` | Experimental: UnmarkText clears the preedit without committing. |
 {/* END EXPERIMENTAL API */}
 
 ## 完整导出符号参考
@@ -1369,6 +1401,10 @@ Kite 公开 Go API 速查。组件示例见 [组件目录](/components/)；更�
 | 方法 | 精确签名 | 说明 |
 | --- | --- | --- |
 | `MergeResult.Resolve` | `func (r MergeResult) Resolve(choices []MergeChoice) (string, bool)` | Resolve applies one MergeChoice per conflict in order and returns the resolved merged text. It reports false (and an empty string) when the number of choices does not equal len(Conflicts), when any choice is not MergeCurrent, MergeIncoming or MergeBoth, or when the result data is inconsistent. Resolve is valid for conflict-free results with zero choices. |
+
+### 包 `github.com/amuluze/kite/ui/terminal`
+
+本包当前全部导出符号均在 GoDoc 首行标 `Experimental:`，单列于上方「实验区」，不进入 G8 稳定基线。
 
 ### 包 `github.com/amuluze/kite/update`
 
