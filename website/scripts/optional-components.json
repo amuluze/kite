@@ -200,6 +200,22 @@
         { "slug": "code-editor", "zh": "代码编辑器", "constructors": ["CodeEditor"], "source": "ui/code/editor.go" },
         { "slug": "code-merge", "zh": "三方合并", "constructors": ["CodeMerge", "MergeText"], "source": "ui/code/merge.go" }
       ]
+    },
+    {
+      "name": "terminal",
+      "overview": "terminal",
+      "title": "终端网格（terminal）",
+      "description": "Experimental 可选组件包：字符网格视图 New（Screen 只读拉取接口、Driver 输入路由、IME 表面与 resize 协议）；导出符号在稳定化前均标 Experimental。",
+      "stable": false,
+      "components": [
+        {
+          "slug": "terminal-view",
+          "zh": "终端网格视图",
+          "constructors": ["New"],
+          "source": "ui/terminal/view.go",
+          "example": "import (\n\t\"github.com/amuluze/kite/ui\"\n\t\"github.com/amuluze/kite/ui/terminal\"\n)\n\nui.Column().Fill().Children(func() {\n\tgrid := terminal.New(terminal.Options{\n\t\tPalette: terminal.Palette{Foreground: ui.RGB(0, 0, 0), Background: ui.RGB(250, 250, 250)},\n\t\tMetrics: terminal.Metrics{FontSize: 13},\n\t\tMinCols: 80,\n\t\tMinRows: 24,\n\t})\n\tgrid.Node().Pad(8)\n})"
+        }
+      ]
     }
   ]
 }

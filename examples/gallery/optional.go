@@ -14,6 +14,7 @@ import (
 	"github.com/amuluze/kite/ui/media"
 	"github.com/amuluze/kite/ui/navigation"
 	"github.com/amuluze/kite/ui/overlay"
+	"github.com/amuluze/kite/ui/terminal"
 )
 
 func galleryOptionalShowcase() *ui.Node {
@@ -129,6 +130,11 @@ func galleryOptionalShowcase() *ui.Node {
 
 				ui.Text("code").FontSize(13).Bold()
 				code.CodeDiff("alpha\nbeta", "alpha\ngamma", code.DiffOptions{Height: 120})
+
+				ui.Text("terminal").FontSize(13).Bold()
+				display.Badge("Experimental")
+				ui.Text("只读字符网格：宿主实现 Screen，视图负责绘制、IME 与按键路由。").FontSize(11).Foreground(ui.ThemeMuted)
+				terminal.New(terminal.Options{Screen: demoScreen{}}).Node().Height(132).Background(ui.ThemeBackground)
 			})
 		})
 	return nil

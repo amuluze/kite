@@ -222,7 +222,7 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
    - 行为/状态章节：交互组件写键盘与焦点（如 `## 键盘与状态` 或明确的键盘表），布局/文本组件写布局与边界规则（`Sheet`/`Drawer` 等简短页可将行为写入示例说明小节，标题名不强制统一）。
    - `## API` 表格：首列标题用 `名称`，签名列放 `` `func ...` `` 或 `` `type X struct { ... }` ``；同一行多个签名用 `·` 分隔以便 `go doc` 门禁核对。
    - `## 相关组件`：链接到相关组件页。
-2. **可选组件包概览页**（手写维护，12 个可选域各一篇）：`optional-components.json` 的 `overview` 指定 slug；与组件条目 slug 冲突的 4 个域使用 `package-calendar`、`package-chart`、`package-command`、`package-markdown` 文件名（例如 `package-calendar.md` 是 `ui/calendar` 包概览，`calendar.md` 是 `Calendar` 组件条目页）。正文含包定位与源码链接、可编译的 `## 示例` 组合代码块、简短的 `## 使用边界` 说明、索引本包构造器/类型的 `## API` 表（首列可用 `组件`）和指向本包代表组件页的 `## 相关组件`。生成器要求概览页预先存在，不会覆盖它。
+2. **可选组件包概览页**（手写维护，13 个可选域各一篇）：`optional-components.json` 的 `overview` 指定 slug；与组件条目 slug 冲突的 4 个域使用 `package-calendar`、`package-chart`、`package-command`、`package-markdown` 文件名（例如 `package-calendar.md` 是 `ui/calendar` 包概览，`calendar.md` 是 `Calendar` 组件条目页）。正文含包定位与源码链接、可编译的 `## 示例` 组合代码块、简短的 `## 使用边界` 说明、索引本包构造器/类型的 `## API` 表（首列可用 `组件`）和指向本包代表组件页的 `## 相关组件`。生成器要求概览页预先存在，不会覆盖它。
 3. **可选包组件条目页**（生成文件，当前由清单生成紧凑参考页）：由 `node scripts/generate-optional-component-pages.mjs` 从 `optional-components.json` 生成，正文含符号来源与 `stable`/`Experimental:` 说明、源码链接、`## 示例`（导入与构造器引用代码块，并链接到包概览的组合示例）、`## API`（首列 `符号`，签名来自 `apidump`）以及链接回包概览与同包条目的 `## 相关组件`。具体组件的键盘/状态细节不在各生成条目页重复手抄，统一由包概览的「使用边界」与源码测试承载。
 
 指南页 `website/src/content/docs/docs/<slug>.md` 约定：frontmatter 含 `title`/`description`，正文不含一级标题，顺序由 `astro.config.mjs` sidebar 控制，并在 `docs.mdx` 有入口卡片（门禁强制）。指南必须写清适用前提、边界与未实现项，跨组件规则不在多个指南里各写一套。
@@ -235,7 +235,7 @@ Kite 的可选目录 `.specs/domain/`、`.specs/tasks/` 不存在时，技能按
 
 - `api.mdx` 按分组列出公开 API，表格列为 `名称 | 签名 | 说明`；表格内 Markdown `|` 需转义为 `\|`。
 - 函数/方法签名写 `` `func ...` ``，同一行多个签名用 `·` 分隔；struct 定义写 `` `type X struct { ... }` ``。
-- `check-docs.mjs` 对 `GO_PACKAGES` 列出的全部公开包（`app` 包 `github.com/amuluze/kite/app`、`/ui`、`/update` 与 12 个 `ui/<domain>` 可选包）运行 `CGO_ENABLED=0 go doc -all` 核对签名与字段（忽略 receiver 变量名与空白差异，参数名、参数/返回类型、泛型约束、字段顺序须一致；同名类型 struct 集合按精确字段块匹配）。
+- `check-docs.mjs` 对 `GO_PACKAGES` 列出的全部公开包（`app` 包 `github.com/amuluze/kite/app`、`/ui`、`/update` 与 13 个 `ui/<domain>` 可选包）运行 `CGO_ENABLED=0 go doc -all` 核对签名与字段（忽略 receiver 变量名与空白差异，参数名、参数/返回类型、泛型约束、字段顺序须一致；同名类型 struct 集合按精确字段块匹配）。
 - 源码链接优先给文件或符号链接（`https://github.com/amuluze/kite/blob/main/<path>`），避免写易漂移的 `#L` 行号；链接路径必须在当前仓库存在（门禁检查）。
 - 组件签名或行为变更时，必须同步更新 `api.mdx`、对应组件页 `## API` 与相关示例代码块。
 
@@ -386,7 +386,7 @@ Kite 过程产物使用 `.plans/<task-id>.md`（Plan）与 `.specs/tasks/<task-i
 | G1 源级结构检查 | sidebar ↔ 内容页双向覆盖（豁免 `index`/`404`/草稿）、`docs.mdx` 指南卡片覆盖、`components.mdx` 组件卡片双向覆盖、frontmatter `title`/`description`、正文无重复 `#`、组件页（含可选包概览与生成条目页）`## 示例`/`## API`/`## 相关组件` 与 GitHub 源码链接存在、GitHub `blob/tree` 路径在本地存在、本地 Markdown 相对链接目标存在；可选清单校验包概览/条目页/卡片/sidebar/构造器源码/链接一致且 `components.mdx` 可选分组汇总说明与 `pkg.stable` 一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（构建前运行，快速失败） |
 | G1 目录与计划布局检查（`checkRepoLayout`） | `AGENTS.md` `## 关键目录` 表第一列须为以 `/` 结尾的目录路径，路径在 git 候选跟踪集存在并覆盖其中全部顶层目录（含受跟踪的隐藏顶层目录）、`README.md` `## 目录` 树路径（含嵌套）存在且顶层目录覆盖同一候选跟踪集；`.plans/` 顶层只含 `planned`/`in_progress` 且具 `> 状态:`，`.plans/archive/` 只含 `done`/`dropped`；`.specs/tasks/` 候选跟踪活动文件具合法状态且未归档，`.specs/tasks/archive/` 候选跟踪文件只含 `done`/`dropped` | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs` 正反例） | 是（随 `runDocChecks` 执行） |
 | G1 产物链接检查 | 构建产物全部 `.html` 的非外部 `href`/`src` 目标文件存在（含目录 `index.html`、相对路径、URL 解码），以及 `#fragment` 对应 HTML `id` 存在（含同页 `#x` 与跨页 `/x/#y`） | `website/scripts/check-links.mjs`（自测 `check-links.test.mjs`） | 是（`astro build` 后运行） |
-| G2 事实对账（Kite 范围） | `api.mdx` 与组件页中行内 `` `func ...` `` 函数/方法签名（含 `·` 串联的同接收者方法简写）与 `` `type X struct { ... }` `` 字段，对照 `CGO_ENABLED=0 go doc -all`（`GO_PACKAGES` 全部公开包：`app`（`github.com/amuluze/kite/app`）、`ui`、`update` 与 12 个 `ui/<domain>`）逐字规范化比对 | `website/scripts/check-docs.mjs` | 是（缺 `go` 工具链或 `go doc` 失败即非零退出） |
+| G2 事实对账（Kite 范围） | `api.mdx` 与组件页中行内 `` `func ...` `` 函数/方法签名（含 `·` 串联的同接收者方法简写）与 `` `type X struct { ... }` `` 字段，对照 `CGO_ENABLED=0 go doc -all`（`GO_PACKAGES` 全部公开包：`app`（`github.com/amuluze/kite/app`）、`ui`、`update` 与 13 个 `ui/<domain>`）逐字规范化比对 | `website/scripts/check-docs.mjs` | 是（缺 `go` 工具链或 `go doc` 失败即非零退出） |
 | G3 CLI 参数对账 | `kite __flags-json` 导出的参数名与默认值与 `packaging.md` 参数表逐项一致 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是（需本机 Go 构建/运行 `cmd/kite`） |
 | G4 执行验证 | 门禁自测（`node:test` 临时目录夹具）、`astro check` 类型检查、`astro build` 与 Pagefind 索引构建；Go 侧 `build`/`vet`/`test`（`CGO_ENABLED=0`）由 CI `go` job 执行 | `package.json` `doc:check`、`.github/workflows/ci.yml` | `doc:check` 含门禁自测/类型检查/构建；Go 命令在根目录/CI 运行 |
 | G5 公开符号反向覆盖与 `Experimental:` 分区 | AST（`apidump`）与 `go doc` 导出的函数/方法（精确到接收者）/类型/导出字段必须在 `api.mdx` 或组件页出现；`Experimental:` 符号单列在 `api.mdx` 实验区，allowlist 必须显式非空理由 | `website/scripts/check-docs.mjs`（自测 `check-docs.test.mjs`） | 是 |

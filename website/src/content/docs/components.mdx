@@ -99,7 +99,7 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 示例代�
 
 ## 可选组件包 · Optional Packages
 
-以下组件位于按需引入的 `ui/<domain>` 子包，只 import 核心 `ui` 的应用不会链接它们；本清单全部可选组件包（`ui/display`、`ui/feedback`、`ui/overlay`、`ui/inputs`、`ui/navigation`、`ui/media`、`ui/data`、`ui/calendar`、`ui/chart`、`ui/command`、`ui/markdown`、`ui/code`）均已纳入 G8 稳定面，无 `Experimental:` 导出符号。每个组件有独立页面，包概览页汇总该域的组件入口、主题语义 token 约定与可编译示例。
+以下组件位于按需引入的 `ui/<domain>` 子包，只 import 核心 `ui` 的应用不会链接它们；`ui/display`、`ui/feedback`、`ui/overlay`、`ui/inputs`、`ui/navigation`、`ui/media`、`ui/data`、`ui/calendar`、`ui/chart`、`ui/command`、`ui/markdown`、`ui/code` 已纳入 G8 稳定面，`ui/terminal` 的导出符号在稳定化前标 `Experimental:`。每个组件有独立页面，包概览页汇总该域的组件入口、主题语义 token 约定与可编译示例。
 
 ### 展示与排版（display）
 
@@ -270,5 +270,13 @@ Kite 的全部原生组件按用途分组。每个组件页包含 Go 示例代�
   <LinkCard title="CodeDiff 代码差异" href="/components/code-diff/" description={"代码（code）可选组件：CodeDiff / ComputeDiff。"} />
   <LinkCard title="CodeEditor 代码编辑器" href="/components/code-editor/" description={"代码（code）可选组件：CodeEditor。"} />
   <LinkCard title="CodeMerge 三方合并" href="/components/code-merge/" description={"代码（code）可选组件：CodeMerge / MergeText。"} />
+</CardGrid>
+
+### 终端网格（terminal）
+
+<LinkCard title="终端网格（terminal）概览" href="/components/terminal/" description={"Experimental 可选组件包：字符网格视图 New（Screen 只读拉取接口、Driver 输入路由、IME 表面与 resize 协议）；导出符号在稳定化前均标 Experimental。"} />
+
+<CardGrid>
+  <LinkCard title="New 终端网格视图" href="/components/terminal-view/" description={"终端网格（terminal）可选组件：New。"} />
 </CardGrid>
 查看跨组件的节点方法、事件与样式属性，请前往 [API 参考](/api/)。
