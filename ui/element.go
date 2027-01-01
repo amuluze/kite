@@ -42,6 +42,7 @@ type Node struct {
 	styleOwners map[styleProp]uint32
 
 	// Content and bound values.
+	spansRev          uint64 // bumped when SetSpans replaces spans
 	text              string
 	maxLines          int
 	ellipsis          bool

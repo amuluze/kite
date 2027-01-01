@@ -186,6 +186,7 @@ func (n *Node) SetSpans(spans ...Span) *Node {
 		return n
 	}
 	n.spans = append([]Span(nil), spans...)
+	n.spansRev++
 	n.roSelA, n.roSelB = 0, 0
 	if n.engine != nil {
 		if n.engine.roSelDrag == n {
@@ -306,6 +307,24 @@ func stringRichRunes(items []richItem) string {
 func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 	defSize := n.baseFontSize()
 	mono := n.st.Monospace
+	key := richLinesKey{
+		spansRev: n.spansRev,
+		maxW:     maxW,
+		defSize:  defSize,
+		mono:     mono,
+		maxLines: n.maxLines,
+		ellipsis: n.ellipsis,
+		marker:   n.ellipsisMarker(),
+		epoch:    e.measureEpoch,
+	}
+	cache := n.richLinesCache()
+	if cache.valid && cache.key == key {
+		return cache.lines
+	}
+	if lines, ok := e.richAppendLines(n, maxW, defSize, mono); ok {
+		*cache = richLinesCache{valid: true, key: key, lines: lines}
+		return lines
+	}
 	paras := e.richParagraphs(n)
 	lines := make([]richLine, 0, len(paras))
 	for _, para := range paras {
@@ -313,47 +332,70 @@ func (e *Engine) richLines(n *Node, maxW float64) []richLine {
 			lines = append(lines, e.makeRichLine(nil, defSize, WeightRegular, mono))
 			continue
 		}
-		start, width, lastSpace := 0, 0.0, -1
-		for i := 0; i < len(para); {
-			rw := para[i].width
-			if maxW > 0 && width+rw > maxW && i > start {
-				if para[i].r == ' ' {
-					lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:i]), defSize, WeightRegular, mono))
-					start = i + 1
-					width, lastSpace = 0, -1
-					i++
-					continue
-				}
-				if lastSpace >= start {
-					lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:lastSpace]), defSize, WeightRegular, mono))
-					start = lastSpace + 1
-				} else {
-					lines = append(lines, e.makeRichLine(para[start:i], defSize, WeightRegular, mono))
-					start = i
-				}
-				width, lastSpace = 0, -1
-				for j := start; j < i; j++ {
-					width += para[j].width
-					if para[j].r == ' ' {
-						lastSpace = j
-					}
-				}
-				continue
-			}
-			if para[i].r == ' ' {
-				lastSpace = i
-			}
-			width += rw
-			i++
-		}
-		if start < len(para) {
-			rest := trimRightRichSpace(para[start:])
-			if len(rest) > 0 || start == 0 {
-				lines = append(lines, e.makeRichLine(rest, defSize, WeightRegular, mono))
-			}
-		}
+		lines = append(lines, e.wrapRichParagraph(para, defSize, mono, maxW)...)
 	}
 
+	if n.maxLines <= 0 || len(lines) > n.maxLines {
+		if n.maxLines > 0 {
+			lines = e.truncateRichLines(lines, n, defSize, mono, maxW)
+		} else {
+			e.rememberRichAppend(n, maxW, defSize, mono, lines)
+		}
+		*cache = richLinesCache{valid: true, key: key, lines: lines}
+		return lines
+	}
+	e.rememberRichAppend(n, maxW, defSize, mono, lines)
+	*cache = richLinesCache{valid: true, key: key, lines: lines}
+	return lines
+}
+
+// wrapRichParagraph wraps one paragraph of rich items to maxW.
+func (e *Engine) wrapRichParagraph(para []richItem, defSize float64, mono bool, maxW float64) []richLine {
+	lines := make([]richLine, 0, 1)
+	start, width, lastSpace := 0, 0.0, -1
+	for i := 0; i < len(para); {
+		rw := para[i].width
+		if maxW > 0 && width+rw > maxW && i > start {
+			if para[i].r == ' ' {
+				lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:i]), defSize, WeightRegular, mono))
+				start = i + 1
+				width, lastSpace = 0, -1
+				i++
+				continue
+			}
+			if lastSpace >= start {
+				lines = append(lines, e.makeRichLine(trimRightRichSpace(para[start:lastSpace]), defSize, WeightRegular, mono))
+				start = lastSpace + 1
+			} else {
+				lines = append(lines, e.makeRichLine(para[start:i], defSize, WeightRegular, mono))
+				start = i
+			}
+			width, lastSpace = 0, -1
+			for j := start; j < i; j++ {
+				width += para[j].width
+				if para[j].r == ' ' {
+					lastSpace = j
+				}
+			}
+			continue
+		}
+		if para[i].r == ' ' {
+			lastSpace = i
+		}
+		width += rw
+		i++
+	}
+	if start < len(para) {
+		rest := trimRightRichSpace(para[start:])
+		if len(rest) > 0 || start == 0 {
+			lines = append(lines, e.makeRichLine(rest, defSize, WeightRegular, mono))
+		}
+	}
+	return lines
+}
+
+// truncateRichLines applies MaxLines and the optional ellipsis to lines.
+func (e *Engine) truncateRichLines(lines []richLine, n *Node, defSize float64, mono bool, maxW float64) []richLine {
 	if n.maxLines <= 0 || len(lines) <= n.maxLines {
 		return lines
 	}

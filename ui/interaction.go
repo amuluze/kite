@@ -68,8 +68,16 @@ type nodeInteraction struct {
 	taGoalX    float64
 	taGoalXSet bool
 
-	// Virtualized List state (only set on kindScroll created by List).
-	list listBridge
+	// Per-node line layout caches. wrapCache stores the wrapped lines of a Wrap
+	// node; richCache stores RichText lines keyed by spansRev so SetSpans makes
+	// the entry stale.
+	wrapCache *wrapLayoutResult
+	richCache *richLinesCache
+
+	// Virtualized List state (only set on kindScroll created by List or
+	// MeasuredList).
+	list         listBridge
+	measuredList measuredListBridge
 
 	// v0.6 custom drawing, transform, opacity, text metrics and image view state.
 	drawFn, drawOverFn func(*Canvas, Rect)

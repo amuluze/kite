@@ -134,11 +134,14 @@ func TestParseDocumentBlocksAndDegrade(t *testing.T) {
 		t.Fatalf("tilde fence = %+v", tilde)
 	}
 
-	// Unsupported syntax degrades to literal paragraph text.
+	// Thematic breaks parse as dividers rather than literal paragraphs.
 	thematic := parseDocument("---\n***\n- - -")
+	if len(thematic) != 3 {
+		t.Fatalf("thematic break blocks = %+v, want 3", thematic)
+	}
 	for _, b := range thematic {
-		if b.kind != blockParagraph {
-			t.Fatalf("thematic break parsed as %v raw %q, want paragraph text", b.kind, b.raw)
+		if b.kind != blockThematic {
+			t.Fatalf("thematic break parsed as %v raw %q, want blockThematic", b.kind, b.raw)
 		}
 	}
 	seven := parseDocument("####### seven")
@@ -373,8 +376,8 @@ func TestMarkdownRendersBlocksAndInline(t *testing.T) {
 	if op, ok := findTextOp(sc, "text"); !ok || op.FontWeight != ui.WeightBold {
 		t.Fatalf("quote bold op = %+v found=%v, want bold", op, ok)
 	}
-	if !sceneHasColor(sc, ui.OpRect, ui.DefaultTheme.Surface) {
-		t.Fatal("quote container did not use ThemeSurface")
+	if !sceneHasColor(sc, ui.OpRect, ui.DefaultTheme.Field) {
+		t.Fatal("quote container did not use ThemeField")
 	}
 	if !sceneHasColor(sc, ui.OpRect, ui.DefaultTheme.Border) {
 		t.Fatal("quote bar did not use ThemeBorder")
@@ -490,8 +493,8 @@ func TestMarkdownThemeTokensFollowLightAndDark(t *testing.T) {
 	if op, ok := findTextOp(sc, "Title"); !ok || op.Color != light.Text {
 		t.Fatalf("light heading op = %+v found=%v, want ThemeText %+v", op, ok, light.Text)
 	}
-	if !sceneHasColor(sc, ui.OpRect, light.Surface) {
-		t.Fatal("light quote did not use ThemeSurface")
+	if !sceneHasColor(sc, ui.OpRect, light.Field) {
+		t.Fatal("light quote did not use ThemeField")
 	}
 	if !sceneHasColor(sc, ui.OpRect, light.SurfaceAlt) {
 		t.Fatal("light code block did not use ThemeSurfaceAlt")
@@ -509,8 +512,8 @@ func TestMarkdownThemeTokensFollowLightAndDark(t *testing.T) {
 	if op, ok := findTextOp(sc, "Title"); !ok || op.Color != dark.Text {
 		t.Fatalf("dark heading op = %+v found=%v, want ThemeText %+v", op, ok, dark.Text)
 	}
-	if !sceneHasColor(sc, ui.OpRect, dark.Surface) {
-		t.Fatal("dark quote did not use ThemeSurface")
+	if !sceneHasColor(sc, ui.OpRect, dark.Field) {
+		t.Fatal("dark quote did not use ThemeField")
 	}
 	if !sceneHasColor(sc, ui.OpRect, dark.SurfaceAlt) {
 		t.Fatal("dark code block did not use ThemeSurfaceAlt")
@@ -670,7 +673,7 @@ func TestMarkdownEdgeCases(t *testing.T) {
 		"#nospace",
 		"# escaped heading",
 		"| a | b |",
-		"[ ] task",
+		"task",
 		"`unmatched",
 	} {
 		if !anyTextContains(sc, want) {
@@ -726,5 +729,147 @@ func TestMarkdownWrappingAndLargeDocumentStability(t *testing.T) {
 	}
 	if got := tt.StaticEffects(); len(got) != 0 {
 		t.Fatalf("static effects = %v", got)
+	}
+}
+
+func TestParseTableBlocksAndCells(t *testing.T) {
+	src := "Before\n\n| 层 | 包 | 允许依赖 |\n|:---|:---:|---:|\n| 宿主 | `cmd/gax` | `a|b`、`c\\|d` |\n| 内核 | internal | sdk |\n\nAfter"
+	blocks := parseDocument(src)
+	if len(blocks) != 3 {
+		t.Fatalf("blocks = %+v, want paragraph, table, paragraph (len %d)", blocks, len(blocks))
+	}
+	if blocks[0].kind != blockParagraph || blocks[1].kind != blockTable || blocks[2].kind != blockParagraph {
+		t.Fatalf("block kinds = %v %v %v", blocks[0].kind, blocks[1].kind, blocks[2].kind)
+	}
+	header := splitTableRow("| 层 | 包 | 允许依赖 |")
+	if len(header) != 3 || header[0] != "层" || header[2] != "允许依赖" {
+		t.Fatalf("header cells = %#v", header)
+	}
+	delim := splitTableRow("|:---|:---:|---:|")
+	if len(delim) != 3 {
+		t.Fatalf("delimiter cells = %#v", delim)
+	}
+	for i, want := range []tableAlign{tableAlignLeft, tableAlignCenter, tableAlignRight} {
+		got, ok := tableDelimiterAlign(delim[i])
+		if !ok || got != want {
+			t.Fatalf("align %d = %v ok=%v, want %v", i, got, ok, want)
+		}
+	}
+	cells := splitTableRow("| 宿主 | `cmd/gax` | `a|b`、`c\\|d` |")
+	if len(cells) != 3 || cells[0] != "宿主" || cells[1] != "`cmd/gax`" || cells[2] != "`a|b`、`c\\|d`" {
+		t.Fatalf("body cells = %#v", cells)
+	}
+
+	// Tables that are only a header/delimiter still parse as a table; a
+	// paragraph with pipes and a non-delimiter next line stays literal.
+	headerOnly := parseDocument("| a | b |\n|---|---|")
+	if len(headerOnly) != 1 || headerOnly[0].kind != blockTable {
+		t.Fatalf("header-only table = %+v", headerOnly)
+	}
+	notTable := parseDocument("| a | b |\n| c | d |")
+	if len(notTable) != 1 || notTable[0].kind != blockParagraph {
+		t.Fatalf("non-delimiter pipe lines = %+v", notTable)
+	}
+}
+
+func TestMarkdownRendersTableAndThematicBreak(t *testing.T) {
+	src := "| 层 | 包 | 允许依赖 |\n|:---|:---:|---:|\n| 宿主 | `cmd/gax` | `sdk`、`a|b` |\n| 内核 | internal/* | 仅 sdk |\n\n---\n\nAfter table"
+	var doc *ui.Node
+	tt := ui.NewTester(func() {
+		doc = Markdown(src)
+	}, 640, 480)
+	if doc == nil {
+		t.Fatal("Markdown returned nil node")
+	}
+	tt.Scene()
+	texts := tt.Texts()
+	for _, want := range []string{"层", "包", "允许依赖", "宿主", "cmd/gax", "sdk", "a|b", "内核", "internal/*", "仅 sdk", "After table"} {
+		if !tt.HasText(want) {
+			t.Fatalf("table text %q missing; texts=%v", want, texts)
+		}
+	}
+	if anyTextContains(tt.Scene(), "|---") || anyTextContains(tt.Scene(), ":---") {
+		t.Fatalf("table delimiter row leaked as text: %v", texts)
+	}
+	if _, ok := findTextOpKind(tt.Scene(), ui.OpTextMono, "cmd/gax"); !ok {
+		t.Fatalf("inline code in table cell not monospace; texts=%v", texts)
+	}
+	// The thematic break paints a 1px divider rect (border/background ops aside).
+	foundDivider := false
+	for _, op := range tt.Scene().Ops {
+		if op.Kind == ui.OpRect && op.Rect.H <= 1 && op.Rect.W > 500 {
+			foundDivider = true
+			break
+		}
+	}
+	if !foundDivider {
+		t.Fatal("thematic break did not paint a full-width divider")
+	}
+}
+
+func TestParseInlineStrikethroughAndTaskList(t *testing.T) {
+	toks := parseInline("keep ~~struck **bold**~~ and `~~code~~`")
+	struck := false
+	for _, tok := range toks {
+		if tok.text == "struck " || tok.text == "bold" {
+			if !tok.strike {
+				t.Fatalf("token %q not struck: %+v", tok.text, tok)
+			}
+			struck = true
+		}
+	}
+	if !struck {
+		t.Fatalf("strikethrough tokens missing: %+v", toks)
+	}
+	if single := parseInline("a ~ b ~~unclosed"); len(single) == 0 || single[0].strike {
+		t.Fatalf("single ~ or unclosed ~~ unexpectedly struck: %+v", single)
+	}
+	for _, tc := range []struct {
+		item    string
+		checked bool
+		body    string
+		ok      bool
+	}{
+		{"[ ] todo", false, "todo", true},
+		{"[x] done", true, "done", true},
+		{"[X] Done", true, "Done", true},
+		{"[ ]", false, "", true},
+		{"[] nope", false, "", false},
+		{"[y] nope", false, "", false},
+	} {
+		checked, body, ok := splitTaskItem(tc.item)
+		if ok != tc.ok || (ok && (checked != tc.checked || body != tc.body)) {
+			t.Fatalf("splitTaskItem(%q) = %v %q %v, want %v %q %v", tc.item, checked, body, ok, tc.checked, tc.body, tc.ok)
+		}
+	}
+
+	src := "~~old~~ **new**\n\n- [ ] open item\n- [x] closed item"
+	var doc *ui.Node
+	tt := ui.NewTester(func() {
+		doc = Markdown(src)
+	}, 420, 320)
+	if doc == nil {
+		t.Fatal("Markdown returned nil node")
+	}
+	sc := tt.Scene()
+	if !anyTextContains(sc, "old") || !anyTextContains(sc, "open item") || !anyTextContains(sc, "closed item") {
+		t.Fatalf("strike/task text missing: %v", tt.Texts())
+	}
+	if anyTextContains(sc, "[ ]") || anyTextContains(sc, "[x]") {
+		t.Fatalf("task markers leaked as text: %v", tt.Texts())
+	}
+	if countTextOp(sc, "✓") != 1 {
+		t.Fatalf("checked task check mark count = %d, want 1; texts=%v", countTextOp(sc, "✓"), tt.Texts())
+	}
+	// Struck runs paint an OpLine strikethrough.
+	strikeLine := false
+	for _, op := range sc.Ops {
+		if op.Kind == ui.OpLine && op.X2 > op.X && op.Y == op.Y2 {
+			strikeLine = true
+			break
+		}
+	}
+	if !strikeLine {
+		t.Fatal("strikethrough did not emit a strike line")
 	}
 }

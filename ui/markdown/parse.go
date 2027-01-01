@@ -15,6 +15,8 @@ const (
 	blockOrderedList
 	blockQuote
 	blockCode
+	blockTable
+	blockThematic
 )
 
 // blockItem is the reactive-friendly, comparable description of one parsed
@@ -57,17 +59,89 @@ func trimIndentUpTo3(line string) (string, bool) {
 	return line[n:], true
 }
 
+// incrementalDocument keeps the previous normalized source and its parsed
+// blocks so a reactive Markdown source that only grew at the end reparses from
+// the last block instead of from the first line of the whole document.
+type incrementalDocument struct {
+	valid  bool
+	src    string
+	blocks []blockItem
+	starts []int // line index where each block begins
+}
+
+func (d *incrementalDocument) update(raw string) []blockItem {
+	src := normalizeSource(raw)
+	if d.valid && src == d.src {
+		return d.blocks
+	}
+	// Appending can only change the last previous block (e.g. a list that
+	// continues across a blank line or an unclosed code fence); all earlier
+	// blocks are reused unchanged and parsing resumes at the last block's line.
+	if d.valid && len(src) > len(d.src) && strings.HasPrefix(src, d.src) && len(d.blocks) > 0 {
+		lines := strings.Split(src, "\n")
+		last := len(d.blocks) - 1
+		startLine := 0
+		if last < len(d.starts) {
+			startLine = d.starts[last]
+		}
+		if startLine < 0 {
+			startLine = 0
+		}
+		if startLine > len(lines) {
+			startLine = len(lines)
+		}
+		kept := make([]blockItem, last)
+		copy(kept, d.blocks[:last])
+		keptStarts := make([]int, last)
+		if last <= len(d.starts) {
+			copy(keptStarts, d.starts[:last])
+		}
+		var tailStarts []int
+		tail := parseLines(lines[startLine:], last, &tailStarts)
+		for i := range tailStarts {
+			tailStarts[i] += startLine
+		}
+		d.blocks = append(kept, tail...)
+		d.starts = append(keptStarts, tailStarts...)
+		d.src = src
+		d.valid = true
+		return d.blocks
+	}
+	lines := strings.Split(src, "\n")
+	var starts []int
+	blocks := parseLines(lines, 0, &starts)
+	d.src = src
+	d.blocks = blocks
+	d.starts = starts
+	d.valid = true
+	return blocks
+}
+
 func parseDocument(src string) []blockItem {
 	lines := strings.Split(normalizeSource(src), "\n")
+	return parseLines(lines, 0, nil)
+}
+
+func parseLines(lines []string, firstIndex int, starts *[]int) []blockItem {
 	var blocks []blockItem
-	appendBlock := func(b blockItem) {
-		b.index = len(blocks)
+	appendBlock := func(startLine int, b blockItem) {
+		b.index = firstIndex + len(blocks)
 		blocks = append(blocks, b)
+		if starts != nil {
+			*starts = append(*starts, startLine)
+		}
 	}
 
 	for i := 0; i < len(lines); {
 		line := lines[i]
 		if isBlank(line) {
+			i++
+			continue
+		}
+		blockStart := i
+
+		if isThematicBreak(line) {
+			appendBlock(blockStart, blockItem{kind: blockThematic, raw: line})
 			i++
 			continue
 		}
@@ -82,7 +156,7 @@ func parseDocument(src string) []blockItem {
 			if i < len(lines) {
 				i++ // consume closing fence
 			}
-			appendBlock(blockItem{
+			appendBlock(blockStart, blockItem{
 				kind:     blockCode,
 				language: fence.lang,
 				raw:      strings.Join(content, "\n"),
@@ -91,7 +165,7 @@ func parseDocument(src string) []blockItem {
 		}
 
 		if level, text, ok := parseHeading(line); ok {
-			appendBlock(blockItem{kind: blockHeading, level: level, raw: text})
+			appendBlock(blockStart, blockItem{kind: blockHeading, level: level, raw: text})
 			i++
 			continue
 		}
@@ -107,42 +181,53 @@ func parseDocument(src string) []blockItem {
 				qlines = append(qlines, content)
 				i++
 			}
-			appendBlock(blockItem{kind: blockQuote, raw: strings.Join(qlines, "\n")})
+			appendBlock(blockStart, blockItem{kind: blockQuote, raw: strings.Join(qlines, "\n")})
 			continue
 		}
 
-		thematic := isThematicBreak(line)
-		if !thematic {
-			if ok, first := parseListItem(line); ok {
-				items, next := collectUnorderedItems(lines, i, first)
-				i = next
-				appendBlock(blockItem{kind: blockUnorderedList, raw: strings.Join(items, "\n")})
-				continue
+		if ok, first := parseListItem(line); ok {
+			items, next := collectUnorderedItems(lines, i, first)
+			i = next
+			appendBlock(blockStart, blockItem{kind: blockUnorderedList, raw: strings.Join(items, "\n")})
+			continue
+		}
+		if ok, num, first := parseOrderedItem(line); ok {
+			items, next := collectOrderedItems(lines, i, first)
+			i = next
+			appendBlock(blockStart, blockItem{
+				kind:  blockOrderedList,
+				start: num,
+				raw:   strings.Join(items, "\n"),
+			})
+			continue
+		}
+		if isTableStart(lines, i) {
+			tblLines := []string{lines[i], lines[i+1]}
+			j := i + 2
+			for j < len(lines) {
+				if isBlank(lines[j]) || !strings.Contains(lines[j], "|") || startsBlock(lines[j]) {
+					break
+				}
+				tblLines = append(tblLines, lines[j])
+				j++
 			}
-			if ok, num, first := parseOrderedItem(line); ok {
-				items, next := collectOrderedItems(lines, i, first)
-				i = next
-				appendBlock(blockItem{
-					kind:  blockOrderedList,
-					start: num,
-					raw:   strings.Join(items, "\n"),
-				})
-				continue
-			}
+			appendBlock(blockStart, blockItem{kind: blockTable, raw: strings.Join(tblLines, "\n")})
+			i = j
+			continue
 		}
 
 		para := []string{strings.TrimSpace(line)}
 		i++
 		for i < len(lines) {
 			next := lines[i]
-			if isBlank(next) || startsBlock(next) {
+			if isBlank(next) || startsBlock(next) || isTableStart(lines, i) {
 				break
 			}
 			para = append(para, strings.TrimSpace(next))
 			i++
 		}
 		if raw := strings.Join(para, " "); raw != "" {
-			appendBlock(blockItem{kind: blockParagraph, raw: raw})
+			appendBlock(blockStart, blockItem{kind: blockParagraph, raw: raw})
 		}
 	}
 	return blocks
@@ -395,9 +480,125 @@ func isIndentedContinuation(line string) bool {
 	return n >= 2
 }
 
+// isTableStart reports whether lines[i] is a pipe-table header followed by a
+// matching delimiter row (cells of hyphens with optional alignment colons).
+func isTableStart(lines []string, i int) bool {
+	if i < 0 || i+1 >= len(lines) || !strings.Contains(lines[i], "|") {
+		return false
+	}
+	header := splitTableRow(lines[i])
+	if len(header) == 0 {
+		return false
+	}
+	delim := splitTableRow(lines[i+1])
+	if len(delim) != len(header) {
+		return false
+	}
+	for _, c := range delim {
+		if _, ok := tableDelimiterAlign(c); !ok {
+			return false
+		}
+	}
+	return true
+}
+
+type tableAlign uint8
+
+const (
+	tableAlignLeft tableAlign = iota
+	tableAlignCenter
+	tableAlignRight
+)
+
+// tableDelimiterAlign parses one delimiter cell (:---:, ---:, :---, ---).
+func tableDelimiterAlign(cell string) (tableAlign, bool) {
+	s := strings.TrimSpace(cell)
+	if s == "" {
+		return tableAlignLeft, false
+	}
+	left := strings.HasPrefix(s, ":")
+	if left {
+		s = s[1:]
+	}
+	right := strings.HasSuffix(s, ":")
+	if right {
+		s = s[:len(s)-1]
+	}
+	if s == "" {
+		return tableAlignLeft, false
+	}
+	for i := range len(s) {
+		if s[i] != '-' {
+			return tableAlignLeft, false
+		}
+	}
+	switch {
+	case left && right:
+		return tableAlignCenter, true
+	case right:
+		return tableAlignRight, true
+	default:
+		return tableAlignLeft, true
+	}
+}
+
+// splitTableRow splits a pipe-table row into trimmed cells. Pipes inside
+// backtick code spans and backslash-escaped pipes (\|) stay in their cell.
+func splitTableRow(line string) []string {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" {
+		return nil
+	}
+	var cells []string
+	var cur strings.Builder
+	inCode := 0
+	for i := 0; i < len(trimmed); {
+		c := trimmed[i]
+		if c == '\\' && inCode == 0 && i+1 < len(trimmed) && trimmed[i+1] == '|' {
+			cur.WriteByte('\\')
+			cur.WriteByte('|')
+			i += 2
+			continue
+		}
+		if c == '`' {
+			n := 1
+			for i+n < len(trimmed) && trimmed[i+n] == '`' {
+				n++
+			}
+			run := trimmed[i : i+n]
+			if inCode == 0 {
+				inCode = n
+			} else if inCode == n {
+				inCode = 0
+			}
+			cur.WriteString(run)
+			i += n
+			continue
+		}
+		if c == '|' && inCode == 0 {
+			cells = append(cells, strings.TrimSpace(cur.String()))
+			cur.Reset()
+			i++
+			continue
+		}
+		cur.WriteByte(c)
+		i++
+	}
+	cells = append(cells, strings.TrimSpace(cur.String()))
+	if len(cells) > 0 && strings.HasPrefix(trimmed, "|") && cells[0] == "" {
+		cells = cells[1:]
+	}
+	if len(cells) > 0 && strings.HasSuffix(trimmed, "|") && cells[len(cells)-1] == "" {
+		// A trailing escaped pipe remains a cell character because the loop
+		// consumed both bytes into cur; only a real outer pipe leaves an empty cell.
+		cells = cells[:len(cells)-1]
+	}
+	return cells
+}
+
 func startsBlock(line string) bool {
 	if isThematicBreak(line) {
-		return false
+		return true
 	}
 	if _, ok := parseFenceOpen(line); ok {
 		return true

@@ -3,6 +3,7 @@ package ui
 import (
 	"math"
 	"strings"
+	"unicode/utf8"
 )
 
 // TextMeasurer measures a single line of text in points, returning its
@@ -87,76 +88,131 @@ func (e *Engine) wrapText(text string, size float64, weight FontWeight, maxWidth
 }
 
 func (e *Engine) wrapTextMode(text string, size float64, weight FontWeight, maxWidth float64, mono bool) []string {
-	paragraphs := strings.Split(text, "\n")
+	lines, _ := e.wrapTextModeStarts(text, size, weight, maxWidth, mono, false)
+	return lines
+}
+
+// wrapTextModeStarts wraps text like wrapTextMode. When wantStarts is true it
+// also returns the byte offset in text where each wrapped line's first rune
+// starts, so a text that only grew at the end can resume wrapping at its last
+// line instead of wrapping every earlier line again.
+func (e *Engine) wrapTextModeStarts(text string, size float64, weight FontWeight, maxWidth float64, mono bool, wantStarts bool) ([]string, []int) {
 	if maxWidth <= 0 {
-		return paragraphs
+		lines := strings.Split(text, "\n")
+		if !wantStarts {
+			return lines, nil
+		}
+		starts := make([]int, len(lines))
+		off := 0
+		for i, ln := range lines {
+			starts[i] = off
+			off += len(ln) + 1
+		}
+		return lines, starts
 	}
-	lines := make([]string, 0, len(paragraphs))
-	for _, para := range paragraphs {
+	var lines []string
+	var starts []int
+	for paraStart := 0; ; {
+		rel := strings.IndexByte(text[paraStart:], '\n')
+		end := len(text)
+		next := -1
+		if rel >= 0 {
+			end = paraStart + rel
+			next = end + 1
+		}
+		para := text[paraStart:end]
 		runes := []rune(para)
 		if len(runes) == 0 {
 			lines = append(lines, "")
-			continue
-		}
-		// Step by grapheme clusters rather than raw runes so wrapping never
-		// splits combining marks, emoji ZWJ sequences or regional flags.
-		bs := graphemeBoundariesOfRunes(runes)
-		m := len(bs) - 1
-		clW := make([]float64, m)
-		isSpace := make([]bool, m)
-		for k := 0; k < m; k++ {
-			r0, r1 := bs[k], bs[k+1]
-			clW[k] = e.measureTextMode(string(runes[r0:r1]), size, weight, mono).Width
-			isSpace[k] = r0+1 == r1 && runes[r0] == ' '
-		}
-		start := 0 // cluster index
-		width := 0.0
-		lastSpace := -1
-		for i := 0; i < m; {
-			rw := clW[i]
-			if width+rw > maxWidth && i > start {
-				if isSpace[i] {
-					lines = append(lines, strings.TrimRight(string(runes[bs[start]:bs[i]]), " "))
-					start = i + 1
+			if wantStarts {
+				starts = append(starts, paraStart)
+			}
+		} else {
+			var runeOff []int
+			if wantStarts {
+				runeOff = make([]int, len(runes)+1)
+				bi, ri := 0, 0
+				for bi < len(para) {
+					runeOff[ri] = bi
+					_, w := utf8.DecodeRuneInString(para[bi:])
+					bi += w
+					ri++
+				}
+				runeOff[len(runes)] = len(para)
+			}
+			// Step by grapheme clusters rather than raw runes so wrapping never
+			// splits combining marks, emoji ZWJ sequences or regional flags.
+			bs := graphemeBoundariesOfRunes(runes)
+			m := len(bs) - 1
+			clW := make([]float64, m)
+			isSpace := make([]bool, m)
+			for k := range m {
+				r0, r1 := bs[k], bs[k+1]
+				clW[k] = e.measureTextMode(string(runes[r0:r1]), size, weight, mono).Width
+				isSpace[k] = r0+1 == r1 && runes[r0] == ' '
+			}
+			start := 0 // cluster index
+			width := 0.0
+			lastSpace := -1
+			appendLine := func(s string, runeStart int) {
+				lines = append(lines, s)
+				if wantStarts {
+					starts = append(starts, paraStart+runeOff[runeStart])
+				}
+			}
+			for i := 0; i < m; {
+				rw := clW[i]
+				if width+rw > maxWidth && i > start {
+					if isSpace[i] {
+						appendLine(strings.TrimRight(string(runes[bs[start]:bs[i]]), " "), bs[start])
+						start = i + 1
+						width = 0
+						lastSpace = -1
+						i++
+						continue
+					}
+					if lastSpace >= start {
+						appendLine(strings.TrimRight(string(runes[bs[start]:bs[lastSpace]]), " "), bs[start])
+						start = lastSpace + 1
+					} else {
+						appendLine(string(runes[bs[start]:bs[i]]), bs[start])
+						start = i
+					}
 					width = 0
 					lastSpace = -1
-					i++
+					for j := start; j < i; j++ {
+						width += clW[j]
+						if isSpace[j] {
+							lastSpace = j
+						}
+					}
 					continue
 				}
-				if lastSpace >= start {
-					lines = append(lines, strings.TrimRight(string(runes[bs[start]:bs[lastSpace]]), " "))
-					start = lastSpace + 1
-				} else {
-					lines = append(lines, string(runes[bs[start]:bs[i]]))
-					start = i
+				if isSpace[i] {
+					lastSpace = i
 				}
-				width = 0
-				lastSpace = -1
-				for j := start; j < i; j++ {
-					width += clW[j]
-					if isSpace[j] {
-						lastSpace = j
-					}
+				width += rw
+				i++
+			}
+			if start < m {
+				line := strings.TrimRight(string(runes[bs[start]:]), " ")
+				if line != "" || start == 0 {
+					appendLine(line, bs[start])
 				}
-				continue
-			}
-			if isSpace[i] {
-				lastSpace = i
-			}
-			width += rw
-			i++
-		}
-		if start < m {
-			line := strings.TrimRight(string(runes[bs[start]:]), " ")
-			if line != "" || start == 0 {
-				lines = append(lines, line)
 			}
 		}
+		if next < 0 {
+			break
+		}
+		paraStart = next
 	}
 	if len(lines) == 0 {
 		lines = append(lines, "")
+		if wantStarts {
+			starts = append(starts, 0)
+		}
 	}
-	return lines
+	return lines, starts
 }
 
 // wrapLines wraps text to maxWidth and applies maxLines/ellipsis consistently

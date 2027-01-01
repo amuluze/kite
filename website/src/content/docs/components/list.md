@@ -7,6 +7,8 @@ description: "固定行高的虚拟化键控列表：只挂载可视窗口与 ov
 
 `T` 不要求 `comparable`（列表按 `K comparable` 的 `key` 管理行身份）。行身份与位置解耦：同一 key 的行在窗口重叠期间保留同一个行 `*Node` 与行 owner；`row.Index()` 与 `row.Item()` 各自读取内部信号，重排或同 key 数据变化时更新绑定而不重新运行 `row` 构建函数。v0.5 只支持固定行高（`RowHeight`，默认取主题 `Metrics.RowHeight`），用 O(1) 偏移计算给出精确滚动范围；估算/动态行高不在本版承诺范围内。
 
+变高内容实验性提供 `MeasuredList`（见下节）：它同样按 key 挂载可视窗口 + overscan 行，但每行高度由真实布局测量并记住（按 key 缓存），未测量行用已测量行均值估算，滚动锚点按行 key 与行内进度保持；接口与不变量仍在演进，标为 `Experimental:`，不纳入 G8 稳定冻结承诺。
+
 [页面 API 源码（ui/list.go）](https://github.com/amuluze/kite/blob/main/ui/list.go) · [绘制剔除（ui/paint.go）](https://github.com/amuluze/kite/blob/main/ui/paint.go)
 
 ## 示例
@@ -61,6 +63,15 @@ ui.Column().Fill().Gap(8).Pad(12).Children(func() {
 - 窗口边界：`contentH = len(items) * rowH`，`scrollMax = max(0, contentH - 视口高)`（与滚动条共用同一 `scrollY`/`scrollMax`）。窗口起点 `start = max(0, floor(scrollY/rowH) - overscan)`，终点 `end = min(len(items), ceil((scrollY+视口高)/rowH) + overscan)`，挂载行数恒为 `end - start`。
 - 建议在构建 `row` 时用 `ui.Text(func() string { ... row.Item() ... })` 等响应式闭包读取 `row.Item()` 与 `row.Index()`，而不是在构建体顶层直接拼成静态字符串，这样行在重排或位置平移时能原地更新文字。`ListRow.ItemSignal()` 返回该行的 `*Signal[T]`（值变化由安全 `==` 去重，非 comparable 类型每次源刷新触发），不要跨行长期保存并在行销毁后继续使用（行 owner 销毁后旧信号不再由 List 驱动）。
 
+## 实测行高虚拟列表 MeasuredList（Experimental）
+
+`MeasuredList(items, key, row)` 与 `List` 共享 `ListRow[T]`、`ListValue[T]`、`Overscan` 与 `ScrollTo`/`ScrollToBottom`/`ScrollOffset` 语义，但行高不是固定值：每个挂载行按视口宽度测量自然高度，使用 `RowGap` 设置行间距；行高按 key 记住，未测量行用 `EstimateRowHeight` 指定值或已测量行均值估算。因此它适合消息流、Markdown 段落、工具卡等高度差异大的内容，长列表也只测量视口附近的行。
+
+- **窗口与估算**：只挂载相交行加 `Overscan` 行；总内容高度 = 已测量行高 + 未测量行估算 + 行间距。跳转或滚动到未测量区域时，可见行先按估算定位再测量回填；锚点行（视口顶部行的 key 与行内偏移）保持不变，内容上方高度变化或行插入/删除时不会跳动；宽度或字体度量变化会清空行高缓存并按锚点行比例保持阅读位置。
+- **跟随与提交**：`ScrollToBottom()` 或滚轮回到底部会重新启用粘底跟随，新内容或流式文本增高时视口自动跟进；用户向上滚动关闭跟随，此后列表尾部新增内容不移动当前视口。
+- **行内容更新**：`row.Item()` / `row.ItemSignal()` 与 `List` 相同：同 key 更新走信号绑定，不重新运行 `row` 构建函数；若行的静态结构依赖 item 值变化，应把版本折入 key，或把内容改为响应式绑定（例如流式 Markdown 的响应式文本源）。
+- **链式方法**：`EstimateRowHeight(h)` 设置未测量行的初始估计（非正值忽略）；`RowGap(g)` 设置行间距（负值夹 0）；`Overscan(n)` 同样生效（默认 3）。非 `MeasuredList` 节点忽略这些方法。
+
 ## 交互、键盘与焦点（roving focus）
 
 | 操作 / 按键 | 行为 |
@@ -103,7 +114,10 @@ ui.Column().Fill().Gap(8).Pad(12).Children(func() {
 | ListRow.Item | `func (r ListRow[T]) Item() T` | 返回当前行对应的最新 item（内部 `itemSig` 读取：在绑定中调用则随 item 更新而不重建行）。 |
 | ListRow.ItemSignal | `func (r ListRow[T]) ItemSignal() *Signal[T]` | 返回当前行的 item 信号指针，供自定义绑定或手动 `Notify` 使用；行 owner 销毁后不再由 List 更新。 |
 | RowHeight | `func (n *Node) RowHeight(h float64) *Node` | 设置 List 固定行高（pt），默认取主题 `Metrics.RowHeight`；`h <= 0` 或非 List 节点忽略。 |
-| Overscan | `func (n *Node) Overscan(count int) *Node` | 设置上下额外预挂载行数（默认 3，负数夹到 0；仅 List 生效）。 |
+| MeasuredList | `func MeasuredList[T any, K comparable, V ListValue[T]](items V, key func(T) K, row func(ListRow[T])) *Node` | Experimental: 实测行高虚拟化列表，同 key 行保留节点并按行内容测量高度；仅挂载视口相交行与 overscan 行，未测量行按 `EstimateRowHeight` 或已测量均值估算，支持 `ScrollToBottom` 粘底跟随与宽度变化锚点保持。 |
+| EstimateRowHeight | `func (n *Node) EstimateRowHeight(h float64) *Node` | Experimental: 设置 MeasuredList 未测量行的估算高度（`h <= 0` 或非 MeasuredList 忽略）；未设置时使用已测量行均值（无测量时取主题 `Metrics.RowHeight`）。 |
+| RowGap | `func (n *Node) RowGap(gap float64) *Node` | Experimental: 设置 MeasuredList 行间距（负值夹 0）；其他节点忽略。 |
+| Overscan | `func (n *Node) Overscan(count int) *Node` | 设置上下额外预挂载行数（默认 3，负数夹到 0；List 与 MeasuredList 生效）。 |
 | Selection | `func (n *Node) Selection(sig *Signal[int]) *Node` | 绑定 List 选中索引（单选为选中项索引，`-1` 为无选中；多选下为活动光标索引）；`nil` 恢复内部信号。 |
 | MultiSelect | `func (n *Node) MultiSelect(on ...bool) *Node` | 开启或关闭多选（无参默认 true；仅 List 生效）。 |
 | CopyText | `func (n *Node) CopyText(fn any) *Node` | 设置行复制文本格式（传 `func(T) string`；`nil` 恢复默认——字符串 List 用元素本身，非字符串 List 默认不提供行复制）。已随 `v1.5.0` 纳入 G8 稳定基线（G8 1766，`v1.4.0` tag 尚无该方法）。 |

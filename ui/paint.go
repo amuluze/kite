@@ -399,7 +399,7 @@ func (e *Engine) paintWrapVisible(n *Node, s *Scene, clip Rect, hasClip bool) {
 	if n.effectiveDisabled() {
 		color = th.Muted
 	}
-	lines := e.wrapLinesMode(n.text, n.st.FontSize, n.st.FontWeight, cr.W, n.maxLines, n.ellipsis, n.st.Monospace, n.ellipsisMarker())
+	lines := e.wrapNodeLines(n, cr.W)
 	if len(lines) == 0 {
 		return
 	}

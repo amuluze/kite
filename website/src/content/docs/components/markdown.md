@@ -28,7 +28,7 @@ ui.Column().Children(func() {
 
 | 符号 | 签名 | 说明 |
 | --- | --- | --- |
-| `Markdown` | `func Markdown[V ui.StringValue](source V, opts ...Options) *ui.Node` | Markdown renders a lightweight, pure-Go subset of Markdown built only on the public ui package. It supports ATX headings (# through ######), paragraphs, bold and italic emphasis, unordered and ordered lists, block quotes, fenced code blocks, inline code (monospace), and inline links. Unsupported syntax degrades to literal text. source accepts anything implementing ui.StringValue (a static string, func() string, *ui.Signal[string] or *ui.Memo[string]); reactive sources rebuild only the rendered blocks when their text changes. |
+| `Markdown` | `func Markdown[V ui.StringValue](source V, opts ...Options) *ui.Node` | Markdown renders a lightweight, pure-Go subset of Markdown built only on the public ui package. It supports ATX headings (# through ######), paragraphs, bold and italic emphasis, unordered and ordered lists, block quotes, fenced code blocks, GFM pipe tables (with column alignment and inline cells), GFM task lists and strikethrough, thematic break dividers, inline code (monospace), and inline links. Unsupported syntax degrades to literal text. source accepts anything implementing ui.StringValue (a static string, func() string, *ui.Signal[string] or *ui.Memo[string]); reactive sources rebuild only the rendered blocks when their text changes. |
 
 ### `Options`
 

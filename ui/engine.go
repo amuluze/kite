@@ -50,6 +50,12 @@ type Engine struct {
 	width, height float64
 	textMeasure   TextMeasurer
 	textCache     map[textKey]TextMetrics
+	// wrapAppend keeps recent wrap layouts so streaming text that only grew at
+	// the end wraps from its last line instead of wrapping the whole text.
+	wrapAppend    [4]wrapAppendEntry
+	wrapAppendSeq uint64
+	richAppend    [4]richAppendEntry
+	richAppendSeq uint64
 	theme         *Theme
 	themeExplicit bool // set via Engine.SetTheme; global SetTheme skips explicit engines
 	layoutDirty   bool

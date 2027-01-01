@@ -218,7 +218,17 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 		}
 		w, h = e.measureContainer(n, childMaxW, childMaxH) // includes n's own padding
 	case kindScroll:
-		if ls := n.listData(); ls != nil {
+		if ml := n.measuredListData(); ml != nil {
+			// MeasuredList natural inner size follows the estimated content height
+			// (capped at 240 pt when no explicit Height is set) without measuring
+			// any unmounted row.
+			contentH := ml.estimatedHeight()
+			h = math.Min(contentH, 240)
+			w = math.Max(0, 240-n.padX())
+			if maxW > 0 && !math.IsInf(maxW, 0) {
+				w = math.Max(0, math.Min(w, maxW-n.padX()))
+			}
+		} else if ls := n.listData(); ls != nil {
 			// Virtual List natural inner size is bounded by content height (capped
 			// at 240 pt when no explicit Height is set) without measuring 20k rows.
 			contentH := float64(ls.totalItemCount()) * ls.rowHeightValue()
@@ -291,7 +301,7 @@ func (e *Engine) measure(n *Node, maxW, maxH float64) Size {
 			if n.st.Width.Mode == DimFixed {
 				maxWrap = n.st.Width.Value
 			}
-			lines := e.wrapLinesMode(n.text, n.st.FontSize, n.st.FontWeight, maxWrap-n.padX(), n.maxLines, n.ellipsis, n.st.Monospace, n.ellipsisMarker())
+			lines := e.wrapNodeLines(n, maxWrap-n.padX())
 			lineH, _ := e.multiLineHeight(n)
 			for _, line := range lines {
 				if lw := e.measureNodeText(n, line).Width; lw > w {
@@ -841,6 +851,10 @@ func resolveFlexBasis(d Dim, avail float64, natMain float64) float64 {
 
 func (e *Engine) placeChildren(parent *Node, cr Rect) {
 	if parent.kind == kindScroll {
+		if ml := parent.measuredListData(); ml != nil {
+			ml.syncAndPlace(e, cr)
+			return
+		}
 		if ls := parent.listData(); ls != nil {
 			ls.syncAndPlaceList(e, cr)
 			return

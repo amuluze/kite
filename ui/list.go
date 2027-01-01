@@ -802,6 +802,10 @@ func (n *Node) RowHeight(h float64) *Node {
 // Overscan sets how many extra rows beyond the visible window are mounted above
 // and below (default 3; negative values clamp to 0). Only affects List.
 func (n *Node) Overscan(count int) *Node {
+	if ml := n.measuredListData(); ml != nil {
+		ml.setOverscan(count)
+		return n
+	}
 	ls := listConfigOf(n)
 	if ls == nil {
 		return n

@@ -9,6 +9,7 @@ import (
 type inlineStyle struct {
 	bold   bool
 	italic bool
+	strike bool
 	link   bool
 	url    string
 }
@@ -17,6 +18,7 @@ type inlineToken struct {
 	text   string
 	bold   bool
 	italic bool
+	strike bool
 	code   bool
 	link   bool
 	url    string
@@ -36,6 +38,7 @@ func parseInlineRunes(src []rune, st inlineStyle, out *[]inlineToken) {
 				text:   string(lit),
 				bold:   st.bold,
 				italic: st.italic,
+				strike: st.strike,
 				link:   st.link,
 				url:    st.url,
 			})
@@ -56,6 +59,7 @@ func parseInlineRunes(src []rune, st inlineStyle, out *[]inlineToken) {
 					text:   string(src[i+1]),
 					bold:   st.bold,
 					italic: st.italic,
+					strike: st.strike,
 					link:   st.link,
 					url:    st.url,
 				})
@@ -74,7 +78,7 @@ func parseInlineRunes(src []rune, st inlineStyle, out *[]inlineToken) {
 					strings.TrimSpace(code) != "" {
 					code = code[1 : len(code)-1]
 				}
-				emit(inlineToken{text: code, code: true})
+				emit(inlineToken{text: code, code: true, strike: st.strike})
 				i = j + n
 			} else {
 				lit = append(lit, src[i:i+n]...)
@@ -151,6 +155,21 @@ func parseInlineRunes(src []rune, st inlineStyle, out *[]inlineToken) {
 			}
 			lit = append(lit, src[i:i+run]...)
 			i += run
+		case '~':
+			run := runeRun(src, i, '~')
+			nextOK := i+run < len(src) && !unicode.IsSpace(src[i+run])
+			if run >= 2 && nextOK {
+				if j := closingEmphasisRun(src, i+2, '~', 2); j >= 0 {
+					flush()
+					inner := st
+					inner.strike = true
+					parseInlineRunes(src[i+2:j], inner, out)
+					i = j + 2
+					continue
+				}
+			}
+			lit = append(lit, src[i:i+run]...)
+			i += run
 		default:
 			lit = append(lit, r)
 			i++
@@ -165,7 +184,7 @@ func appendInlineToken(out *[]inlineToken, t inlineToken) {
 	}
 	if n := len(*out); n > 0 {
 		p := &(*out)[n-1]
-		if p.bold == t.bold && p.italic == t.italic && p.code == t.code && p.link == t.link && p.url == t.url {
+		if p.bold == t.bold && p.italic == t.italic && p.strike == t.strike && p.code == t.code && p.link == t.link && p.url == t.url {
 			p.text += t.text
 			return
 		}

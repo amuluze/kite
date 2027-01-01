@@ -21,8 +21,10 @@ type Options struct {
 // Markdown renders a lightweight, pure-Go subset of Markdown built
 // only on the public ui package. It supports ATX headings (# through ######),
 // paragraphs, bold and italic emphasis, unordered and ordered lists, block
-// quotes, fenced code blocks, inline code (monospace), and inline links.
-// Unsupported syntax degrades to literal text. source accepts anything
+// quotes, fenced code blocks, GFM pipe tables (with column alignment and
+// inline cells), GFM task lists and strikethrough, thematic break dividers,
+// inline code (monospace), and inline links. Unsupported syntax degrades to
+// literal text. source accepts anything
 // implementing ui.StringValue (a static string, func() string, *ui.Signal[string]
 // or *ui.Memo[string]); reactive sources rebuild only the rendered blocks when
 // their text changes.
@@ -49,8 +51,9 @@ func Markdown[V ui.StringValue](source V, opts ...Options) *ui.Node {
 
 	read := stringReader(source)
 	root.Children(func() {
+		var doc incrementalDocument
 		blocks := ui.NewMemoFunc(func() []blockItem {
-			return parseDocument(read())
+			return doc.update(read())
 		}, slices.Equal)
 		ui.Each(blocks,
 			func(b blockItem) blockItem { return b },
@@ -108,6 +111,10 @@ func renderBlock(b blockItem, opt Options, m ui.ThemeMetrics) *ui.Node {
 		n = renderQuote(b, opt, m)
 	case blockCode:
 		n = renderCodeBlock(b, opt, m)
+	case blockTable:
+		n = renderTable(b, opt, m)
+	case blockThematic:
+		n = ui.Column().FillWidth().Height(1).Background(ui.ThemeBorder)
 	default:
 		n = renderParagraph(b, opt, m)
 	}
@@ -148,20 +155,73 @@ func renderList(b blockItem, opt Options, m ui.ThemeMetrics) *ui.Node {
 				if ordered {
 					marker = strconv.Itoa(b.start+i) + "."
 				}
+				checked, taskBody, isTask := splitTaskItem(item)
+				if isTask {
+					item = taskBody
+				}
 				ui.Row().
 					FillWidth().
 					Align(ui.AlignStart).
 					Gap(bulletGap).
 					Children(func() {
-						ui.Text(marker).
-							Foreground(ui.ThemeMuted).
-							MinWidth(bulletWidth)
+						if isTask {
+							w := ui.Row().Width(bulletWidth).NoShrink().MarginLTRB(0, 2, 0, 0)
+							w.Children(func() {
+								taskCheckbox(checked, m)
+							})
+						} else {
+							ui.Text(marker).
+								Foreground(ui.ThemeMuted).
+								MinWidth(bulletWidth)
+						}
 						base := inlineBase{fontSize: bodySize(m), weight: ui.WeightRegular}
 						n := renderInline(item, base, opt, m)
 						n.Role(ui.AXRoleStaticText).AccessibilityLabel(plainInline(item))
 					})
 			}
 		})
+}
+
+// splitTaskItem recognizes the GFM task-list marker at the start of a list
+// item ("[ ] task", "[x] task", "[X] task") and returns the remaining text.
+func splitTaskItem(item string) (checked bool, body string, ok bool) {
+	s := strings.TrimSpace(item)
+	if len(s) < 3 || s[0] != '[' || s[2] != ']' {
+		return false, "", false
+	}
+	switch s[1] {
+	case ' ':
+		checked = false
+	case 'x', 'X':
+		checked = true
+	default:
+		return false, "", false
+	}
+	if len(s) == 3 {
+		return checked, "", true
+	}
+	if s[3] != ' ' && s[3] != '\t' {
+		return false, "", false
+	}
+	return checked, strings.TrimSpace(s[4:]), true
+}
+
+func taskCheckbox(checked bool, m ui.ThemeMetrics) *ui.Node {
+	box := ui.Column().Width(12).Height(12).Radius(3).NoShrink().
+		Align(ui.AlignCenter).Justify(ui.JustifyCenter)
+	if checked {
+		box.Background(ui.ThemeAccent).Border(1, ui.ThemeAccent)
+		box.Children(func() {
+			fs := captionSize(m) - 3
+			if fs < 8 {
+				fs = 8
+			}
+			ui.Text("✓").FontSize(fs).Bold().Foreground(ui.ThemeOnAccent)
+		})
+	} else {
+		box.Background(ui.ThemeField).Border(1, ui.ThemeBorder)
+	}
+	return box
 }
 
 func renderQuote(b blockItem, opt Options, m ui.ThemeMetrics) *ui.Node {
@@ -171,7 +231,7 @@ func renderQuote(b blockItem, opt Options, m ui.ThemeMetrics) *ui.Node {
 	return ui.Row().
 		FillWidth().
 		Align(ui.AlignStretch).
-		Background(ui.ThemeSurface).
+		Background(ui.ThemeField).
 		Radius(nonNegative(m.RadiusSmall)).
 		Pad(spaceSM).
 		Gap(spaceSM).
@@ -218,6 +278,149 @@ func renderCodeBlock(b blockItem, opt Options, m ui.ThemeMetrics) *ui.Node {
 		})
 }
 
+// tableData is one parsed pipe table. Header and body cells are raw inline
+// markdown; aligns comes from the delimiter row.
+type tableData struct {
+	header []string
+	aligns []tableAlign
+	rows   [][]string
+}
+
+func parseTable(raw string) (tableData, bool) {
+	lines := strings.Split(raw, "\n")
+	if len(lines) < 2 {
+		return tableData{}, false
+	}
+	header := splitTableRow(lines[0])
+	delim := splitTableRow(lines[1])
+	if len(header) == 0 || len(header) != len(delim) {
+		return tableData{}, false
+	}
+	tbl := tableData{header: header, aligns: make([]tableAlign, len(delim))}
+	for i, c := range delim {
+		align, ok := tableDelimiterAlign(c)
+		if !ok {
+			return tableData{}, false
+		}
+		tbl.aligns[i] = align
+	}
+	for _, line := range lines[2:] {
+		if isBlank(line) {
+			continue
+		}
+		cells := splitTableRow(line)
+		if len(cells) == 0 {
+			continue
+		}
+		row := make([]string, len(header))
+		for i := range row {
+			if i < len(cells) {
+				row[i] = cells[i]
+			}
+		}
+		tbl.rows = append(tbl.rows, row)
+	}
+	return tbl, true
+}
+
+func markdownDisplayWidth(s string) int {
+	w := 0
+	for _, r := range s {
+		switch {
+		case r >= 0x1100 && r <= 0x115f, r >= 0x2e80 && r <= 0xa4cf, r >= 0xac00 && r <= 0xd7a3,
+			r >= 0xf900 && r <= 0xfaff, r >= 0xfe30 && r <= 0xfe6f, r >= 0xff00 && r <= 0xff60,
+			r >= 0xffe0 && r <= 0xffe6, r >= 0x1f300 && r <= 0x1faff, r >= 0x20000 && r <= 0x3fffd:
+			w += 2
+		default:
+			w++
+		}
+	}
+	return w
+}
+
+func tableColumnWeights(tbl tableData) []float64 {
+	weights := make([]float64, len(tbl.header))
+	for i, h := range tbl.header {
+		weights[i] = float64(markdownDisplayWidth(h))
+	}
+	for _, row := range tbl.rows {
+		for i, cell := range row {
+			if i >= len(weights) {
+				break
+			}
+			if w := float64(markdownDisplayWidth(cell)); w > weights[i] {
+				weights[i] = w
+			}
+		}
+	}
+	for i := range weights {
+		if weights[i] < 6 {
+			weights[i] = 6
+		}
+		if weights[i] > 36 {
+			weights[i] = 36
+		}
+	}
+	return weights
+}
+
+func renderTable(b blockItem, opt Options, m ui.ThemeMetrics) *ui.Node {
+	tbl, ok := parseTable(b.raw)
+	if !ok {
+		return renderParagraph(b, opt, m)
+	}
+	spaceSM := nonNegative(m.SpaceSM)
+	spaceXS := nonNegative(m.SpaceXS)
+	radius := nonNegative(m.RadiusSmall)
+	weights := tableColumnWeights(tbl)
+	if len(weights) == 0 {
+		return renderParagraph(b, opt, m)
+	}
+	padY := max(spaceXS, 4.0)
+	row := func(cells []string, bold bool) {
+		r := ui.Row().FillWidth().Align(ui.AlignStretch)
+		r.Children(func() {
+			for i, w := range weights {
+				cell := ""
+				if i < len(cells) {
+					cell = cells[i]
+				}
+				base := inlineBase{fontSize: bodySize(m), weight: ui.WeightRegular}
+				if bold {
+					base.weight = ui.WeightSemibold
+				}
+				col := ui.Column().
+					Basis(ui.Px(0)).
+					Grow(w).
+					MinWidth(0).
+					Align(ui.AlignStretch).
+					Style(ui.PaddingLTRB(spaceSM, padY, spaceSM, padY))
+				col.Children(func() {
+					n := renderInline(strings.TrimSpace(cell), base, opt, m)
+					switch tbl.aligns[i] {
+					case tableAlignCenter:
+						n.TextAlign(ui.TextCenter)
+					case tableAlignRight:
+						n.TextAlign(ui.TextEnd)
+					}
+				})
+			}
+		})
+	}
+	root := ui.Column().FillWidth().Align(ui.AlignStretch).
+		Background(ui.ThemeSurfaceAlt).
+		Border(1, ui.ThemeBorder).
+		Radius(radius)
+	root.Children(func() {
+		row(tbl.header, true)
+		for _, r := range tbl.rows {
+			ui.Column().FillWidth().Height(1).Background(ui.ThemeBorder)
+			row(r, false)
+		}
+	})
+	return root
+}
+
 func renderInline(raw string, base inlineBase, opt Options, m ui.ThemeMetrics) *ui.Node {
 	tokens := parseInline(raw)
 	size := base.size(m)
@@ -262,11 +465,11 @@ func renderInline(raw string, base inlineBase, opt Options, m ui.ThemeMetrics) *
 				code := ui.Text(it.text).
 					Monospace().
 					Foreground(ui.ThemeText).
-					Background(ui.ThemeSurfaceAlt).
+					Background(ui.ThemeField).
 					FontSize(size).
 					Radius(radius).
-					PadXY(spaceXS/2, 0)
-				if base.weight == ui.WeightBold {
+					PadXY(spaceXS, 0)
+				if it.bold || base.weight == ui.WeightBold {
 					code.Bold()
 				}
 			default:
@@ -287,7 +490,7 @@ func inlineSpan(t inlineToken, base inlineBase, opt Options) ui.Span {
 	if t.bold {
 		weight = ui.WeightBold
 	}
-	sp := ui.Span{Text: t.text, FontWeight: weight}
+	sp := ui.Span{Text: t.text, FontWeight: weight, Strikethrough: t.strike}
 	if t.link && t.url != "" {
 		if opt.OnLink != nil {
 			url := t.url
@@ -313,6 +516,7 @@ const (
 
 type flowItem struct {
 	kind   flowKind
+	bold   bool
 	italic bool
 	text   string
 	spans  []ui.Span
@@ -331,7 +535,7 @@ func buildFlowItems(tokens []inlineToken, base inlineBase, opt Options) []flowIt
 		if t.code {
 			flush()
 			if t.text != "" {
-				items = append(items, flowItem{kind: flowCode, text: t.text})
+				items = append(items, flowItem{kind: flowCode, bold: t.bold, text: t.text})
 			}
 			continue
 		}
