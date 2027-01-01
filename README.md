@@ -19,7 +19,7 @@
 - **组件与样式**：链式组件 API、统一 `Theme` 颜色与尺寸 token，内置组件加 12 个可选组件子包。
 - **绘制与动效**：默认 CoreGraphics 自适应损伤局部重绘与 `CVDisplayLink` vsync 动画时钟；可选 opt-in 纯 purego Metal 渲染后端。
 
-当前版本：`v1.5.2` · 壳层包 `github.com/amuluze/kite/app`（`package app`）· G8 稳定基线 **1769**（0 个 `Experimental:`）· 许可证 [Apache 2.0](LICENSE)
+当前版本：`v1.5.3` · 壳层包 `github.com/amuluze/kite/app`（`package app`）· G8 稳定基线 **1769**（7 个 `Experimental:`）· 许可证 [Apache 2.0](LICENSE)
 
 ## 快速开始
 
@@ -28,12 +28,12 @@
 作为外部依赖引入时安装当前正式版：
 
 ```sh
-go get github.com/amuluze/kite/app@v1.5.2   # 自动写入 purego 校验和，无需额外 go mod tidy
+go get github.com/amuluze/kite/app@v1.5.3   # 自动写入 purego 校验和，无需额外 go mod tidy
 ```
 
-- **从 `v1.5.1` 或 `v1.5.0` 升级**：直接执行上面的命令即可，无需改代码（`v1.5.2` 相对 `v1.5.1` G8 保持 **1769** 不变、0 导出增删改；相对 `v1.5.0` 的 1766 纯增量 +3 方法、0 删除 0 签名修改）。
-- **从 `v1.4.0` 或更早版本升级**：壳层包自 `v1.5.0` 起由根包 `kite` 迁入 `app`（导入 `github.com/amuluze/kite/app`）；钉住上一正式版可用 `go get github.com/amuluze/kite/app@v1.5.1`；更早版本可用 `go get github.com/amuluze/kite/app@v1.5.0` 或旧根包 `go get github.com/amuluze/kite@v1.4.0`。完整迁移映射见 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)。
-- **`v1.5.2` 变更说明**：文档与验证收口版——相对 `v1.5.1` 公开 API 与框架运行代码完全一致（G8 保持 **1769**），收口 README 精简排版、内部压力探针 `soakprobe -metal` 模式及 P1–P4+Metal 2 小时交互 soak 补测 `通过` 的证据记录。核心绘制优化与 `CVDisplayLink` 显示时钟自 `v1.5.1` 默认开启，`w.SetMetalRenderer(true)` Metal opt-in 可用性不变；长时稳定性与验证边界见 [当前边界与已知风险](#当前边界与已知风险)。
+- **从 `v1.5.2` 或更早版本升级**：直接执行上面的命令即可，无需改代码（`v1.5.3` 相对 `v1.5.2` 稳定面 G8 保持 **1769** 不变、0 稳定导出增删改；新增 7 个 `Experimental:` 符号与 13 个实验结构体字段，均不纳入稳定承诺）。
+- **从 `v1.4.0` 或更早版本升级**：壳层包自 `v1.5.0` 起由根包 `kite` 迁入 `app`（导入 `github.com/amuluze/kite/app`）；钉住上一正式版可用 `go get github.com/amuluze/kite/app@v1.5.2`；更早版本可用 `go get github.com/amuluze/kite/app@v1.5.1` 或旧根包 `go get github.com/amuluze/kite@v1.4.0`。完整迁移映射见 [稳定性承诺与迁移](website/src/content/docs/docs/stability.md)。
+- **`v1.5.3` 变更说明**：patch 功能增量版——稳定面 G8 保持 **1769** 不变，新增 `kite vet` 静态检查子命令（KV101–KV105）与 `kite build -tags` 构建标签透传；新增 7 个 `Experimental:` 底层能力（自定义 IME 表面 `ui.IMESurface`/`Node.IMESurface`、画布文本批次 `Canvas.DrawText`/`DrawMonoLine`+`MonoSpan`、`Engine.ReadClipboardText`）；可选组件文档页补齐双语标题、源码链接、可编译示例与递归 API 表。核心绘制优化、`CVDisplayLink` 显示时钟与 `w.SetMetalRenderer(true)` Metal opt-in 自 `v1.5.1` 起不变；长时稳定性与验证边界见 [当前边界与已知风险](#当前边界与已知风险)。
 
 在仓库检出目录中快速构建与运行示例：
 
@@ -82,7 +82,7 @@ func main() {
 }
 ```
 
-保存为 `main.go` 后执行 `go mod init example.com/hello && go get github.com/amuluze/kite/app@v1.5.2 && CGO_ENABLED=0 go run .` 即可运行。
+保存为 `main.go` 后执行 `go mod init example.com/hello && go get github.com/amuluze/kite/app@v1.5.3 && CGO_ENABLED=0 go run .` 即可运行。
 
 ## 设计取向
 

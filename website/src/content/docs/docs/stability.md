@@ -1,13 +1,13 @@
 ---
 title: 稳定性承诺与迁移
-description: 正式版 v1.5.2 与当前 main 的 API 冻结状态、迁移一览、semver 规则与全量实机证据矩阵。
+description: 正式版 v1.5.3 与当前 main 的 API 冻结状态、迁移一览、semver 规则与全量实机证据矩阵。
 ---
 
 ## 1.0 API 冻结承诺
 
-自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：在正式 1.x 系列中，承诺稳定面的**导出签名**不做破坏性修改（除非出现安全或数据损坏缺陷且无法通过内部修复解决），新增能力以纯增量或先标 `Experimental:` 的方式引入。正式版演进链为 `v1.0.0`（G8 809 前的稳定面起点，冻结门禁自 `v1.1.0` 起上线）→ `v1.1.0`（`ui.Grid`，G8 **809**）→ `v1.2.0`（G8 **817**）→ `v1.3.0`（G8 **866**）→ `v1.4.0`（G8 **901**）→ `v1.5.0`（G8 **1766**，壳层包迁入 `app`）→ `v1.5.1`（G8 **1769**，渲染/显示时钟性能优化与 opt-in Metal 纯增量 +3 方法）→ `v1.5.2`（G8 **1769** 不变，文档与验证收口）。各正式版逐项变化见下文「从 v0.1 到 v1.5.2 迁移一览」及「v1.x 版本内容」各节，本节不再堆叠历次中间基线流水账。
+自 `v1.0.0-rc.1` 起，Kite 进入 API 冻结候选阶段，`v1.0.0` 正式冻结：在正式 1.x 系列中，承诺稳定面的**导出签名**不做破坏性修改（除非出现安全或数据损坏缺陷且无法通过内部修复解决），新增能力以纯增量或先标 `Experimental:` 的方式引入。正式版演进链为 `v1.0.0`（G8 809 前的稳定面起点，冻结门禁自 `v1.1.0` 起上线）→ `v1.1.0`（`ui.Grid`，G8 **809**）→ `v1.2.0`（G8 **817**）→ `v1.3.0`（G8 **866**）→ `v1.4.0`（G8 **901**）→ `v1.5.0`（G8 **1766**，壳层包迁入 `app`）→ `v1.5.1`（G8 **1769**，渲染/显示时钟性能优化与 opt-in Metal 纯增量 +3 方法）→ `v1.5.2`（G8 **1769** 不变，文档与验证收口）→ `v1.5.3`（G8 **1769** 不变，新增 7 个 `Experimental:` 符号与 `kite vet`/`kite build -tags`）。各正式版逐项变化见下文「从 v0.1 到 v1.5.3 迁移一览」及「v1.x 版本内容」各节，本节不再堆叠历次中间基线流水账。
 
-当前最新正式版为 **`v1.5.2`**（2026-12-30 发布的文档与验证收口版：相对 `v1.5.1` 公开 API 与框架运行代码完全一致，G8 保持 **1769**、**0** 个 `Experimental:`，仅含内部探针 `soakprobe -metal` 工具增强、只读探针计数访问器与 README 精简/2h soak 验证记录）；上一正式版为 **`v1.5.1`**（2026-12-30 发布的性能与渲染管线优化版：默认启用 P1/P2 绘制快路径与自适应损伤局部重绘、P3 `CVDisplayLink` 动画显示时钟，默认关闭 opt-in 提供 P4 纯 purego Metal 后端；G8 与公开导出均为 **1769**、**0** 个 `Experimental:`，相对 `v1.5.0` 纯增量新增 3 个方法、0 删除 0 既有签名变更，导入路径不变）；更早正式版 **`v1.5.0`**（2026-12-29 发布，含预发布候选 `v1.5.0-rc.1` 的全部内容，G8 与公开导出均为 **1766**、`0` 个 `Experimental:`，含相对 `v1.4.0` 的壳层包迁入 `app`）。历史 `v1.4.0`（G8 **901**，壳层包在 module 根 `github.com/amuluze/kite`）到 `v1.5.0` 的路径迁移说明如下。与 `v1.4.0` 相比，`v1.5.0` 包含**壳层包导入路径的一次性迁移**：`github.com/amuluze/kite`（`package kite`）→ `github.com/amuluze/kite/app`（`package app`），所有导出类型/函数/方法/字段签名逐字不变（仅包路径变化）。该路径迁移经 Domain Spec `UI001` 登记的预采用期一次性例外批准，迁移完成后 `app` 等新公开包路径重新进入长期冻结，不构成正式 minor 可随意移动公开包路径的通用先例；详见下文「v1.4.0 之后的演进与 v1.5.0 发布」与「`v1.5.0` 发布状态与豁免」。
+当前最新正式版为 **`v1.5.3`**（2027-01-01 发布的 patch 功能增量版：稳定面 G8 与公开导出保持 **1769** 不变（0 稳定导出增删改、`api-freeze.json` 相对 `v1.5.2` 0 字节差异），新增 7 个 `Experimental:` 符号与 13 个实验结构体字段（自定义 IME 表面 `IMESurface`/`IMESurfaceState`/`Node.IMESurface`、画布文本批次 `Canvas.DrawText`/`Canvas.DrawMonoLine`+`MonoSpan`、`Engine.ReadClipboardText`），总公开导出 **1789**；`cmd/kite` 新增 `kite vet` 静态检查子命令（KV101–KV105）与 `kite build -tags` 构建标签透传；可选组件文档页补齐双语标题、源码链接、可编译示例与递归 API 表）；上一正式版为 **`v1.5.2`**（2026-12-30 发布的文档与验证收口版：相对 `v1.5.1` 公开 API 与框架运行代码完全一致，G8 保持 **1769**、**0** 个 `Experimental:`，仅含内部探针 `soakprobe -metal` 工具增强、只读探针计数访问器与 README 精简/2h soak 验证记录）；更早正式版 **`v1.5.1`**（2026-12-30 发布的性能与渲染管线优化版：默认启用 P1/P2 绘制快路径与自适应损伤局部重绘、P3 `CVDisplayLink` 动画显示时钟，默认关闭 opt-in 提供 P4 纯 purego Metal 后端；G8 与公开导出均为 **1769**、**0** 个 `Experimental:`，相对 `v1.5.0` 纯增量新增 3 个方法、0 删除 0 既有签名变更，导入路径不变）；更早正式版 **`v1.5.0`**（2026-12-29 发布，含预发布候选 `v1.5.0-rc.1` 的全部内容，G8 与公开导出均为 **1766**、`0` 个 `Experimental:`，含相对 `v1.4.0` 的壳层包迁入 `app`）。历史 `v1.4.0`（G8 **901**，壳层包在 module 根 `github.com/amuluze/kite`）到 `v1.5.0` 的路径迁移说明如下。与 `v1.4.0` 相比，`v1.5.0` 包含**壳层包导入路径的一次性迁移**：`github.com/amuluze/kite`（`package kite`）→ `github.com/amuluze/kite/app`（`package app`），所有导出类型/函数/方法/字段签名逐字不变（仅包路径变化）。该路径迁移经 Domain Spec `UI001` 登记的预采用期一次性例外批准，迁移完成后 `app` 等新公开包路径重新进入长期冻结，不构成正式 minor 可随意移动公开包路径的通用先例；详见下文「v1.4.0 之后的演进与 v1.5.0 发布」与「`v1.5.0` 发布状态与豁免」。
 
 承诺稳定的 API 面（GoDoc 首行标有 `Experimental:` 的符号、`internal/` 内部包除外）：
 
@@ -19,7 +19,7 @@ description: 正式版 v1.5.2 与当前 main 的 API 冻结状态、迁移一览
 | `ui/<domain>`（12 个可选组件子包） | `display`、`feedback`、`overlay`、`inputs`、`navigation`、`media`、`data`、`calendar`、`chart`、`command`、`markdown`、`code` 的非 `Experimental:` 导出符号；12 包在 `main` 已全部转正纳入 G8（当前无 `Experimental:` 导出），只依赖公开 `ui` 与标准库 |
 | `Scene` 布局 | `Op` 通用字段与载荷表索引布局已在 v0.6 定稿；既有 `Op` 字段顺序/类型不变，新 `OpKind` 只允许在常量末尾追加，严禁重排 `OpRect=0..OpUnclip=5` 与 `OpPath=6..OpPopTransform=13` |
 
-- **实验区与可选组件包**：GoDoc 标有 `Experimental:` 的符号（`main` 当前 0 个，12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 均已转正纳入 G8，基线由 922 纯增量增至 **1766**，0 删除 0 签名变更；实时清单以 [API 参考 · 实验区](/api/#实验区experimental-api) 为准）会自动单列在 [API 参考 · 实验区](/api/#实验区experimental-api)，不纳入稳定承诺，仍可在后续 minor 版本调整；可选组件包按需引入，不影响只使用核心 `ui` 的应用依赖闭包。
+- **实验区与可选组件包**：GoDoc 标有 `Experimental:` 的符号（`main` 当前 7 个：`IMESurface`/`IMESurfaceState`/`Node.IMESurface`、`MonoSpan`/`Canvas.DrawText`/`Canvas.DrawMonoLine` 与 `Engine.ReadClipboardText`，自 `v1.5.3` 起新增且不纳入 G8；12 个 `ui/<domain>` 可选组件包与核心 `Sheet`/`Drawer` 均已转正纳入 G8，基线由 922 纯增量增至 **1766**，0 删除 0 签名变更；实时清单以 [API 参考 · 实验区](/api/#实验区experimental-api) 为准）会自动单列在 [API 参考 · 实验区](/api/#实验区experimental-api)，不纳入稳定承诺，仍可在后续版本调整；可选组件包按需引入，不影响只使用核心 `ui` 的应用依赖闭包。
 - **完整符号表**：所有公开导出函数、精确到接收者类型的方法、类型与 struct 导出字段（不含 `internal/`）都由 `apidump` 清单驱动生成并与 `go doc` 自动对账，见 [完整导出符号参考](/api/#完整导出符号参考)。任何文档漏写公开符号都会使 `doc:check` 反向覆盖门禁失败。
 - **`update` 包状态**：`update` 于 `v1.0.0-rc.1` 引入，是显式 opt-in 独立包。本机已用真实编译多版本 `.app` 完成更新成功、非零退出回滚、崩溃回滚、PID 退出超时保护测试；正式 Developer ID + 公证签名包的 `rc.1 → v1.0.0`（或 `rc.2`）端到端更新演练需在具备 App Store Connect 公证凭据后执行，当前标 `未执行`，不冒充通过。
 
@@ -32,9 +32,9 @@ description: 正式版 v1.5.2 与当前 main 的 API 冻结状态、迁移一览
 - **弃用（Deprecation）**：任何计划移除或替换的稳定导出符号，必须至少提前**一个 minor 版本**在 GoDoc 首行段落以标准 `Deprecated: ...` 标记写明弃用原因与替代 API，并同步 `api.mdx` 与迁移指南给出可编译的替代路径示例；移除或改签名只能发生在下一个 major 版本（如 `v2.0.0`）。
 - **不纳入承诺的范围**：`internal/` 下所有包、`Experimental:` 标注符号、非文档承诺的私有协议细节（如 updater helper 的 `job.json` 文件字段布局——它只在单次 helper 调用内传递，不是跨版本持久格式）。
 
-## 从 v0.1 到 v1.5.2 迁移一览
+## 从 v0.1 到 v1.5.3 迁移一览
 
-如果你在 v0.1–v1.4.0 等早期版本上构建应用，升级到目标正式版（当前最新正式版为 `v1.5.2`）请对照下表对应行逐项检查；自 `v1.5.0` 起还需按 `v1.5.0` 行完成壳层包 `app` 导入路径迁移（预发布候选 `v1.5.0-rc.1` 已提前包含同一迁移；完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
+如果你在 v0.1–v1.4.0 等早期版本上构建应用，升级到目标正式版（当前最新正式版为 `v1.5.3`）请对照下表对应行逐项检查；自 `v1.5.0` 起还需按 `v1.5.0` 行完成壳层包 `app` 导入路径迁移（预发布候选 `v1.5.0-rc.1` 已提前包含同一迁移；完整逐项细节也见各版本 [GitHub Releases](https://github.com/amuluze/kite/releases)）：
 
 | 版本 | 主要行为与破坏性变化 | 迁移做法 |
 | --- | --- | --- |
@@ -56,6 +56,21 @@ description: 正式版 v1.5.2 与当前 main 的 API 冻结状态、迁移一览
 | v1.5.0 | minor（自预发布候选 `v1.5.0-rc.1` 转正）：自 `v1.4.0` 以来的全部增量转正纳入 G8 稳定面，G8 与公开导出均为 **1766**、**0** 个 `Experimental:`（含 12 个 `ui/<domain>` 可选包、核心 `Sheet`/`Drawer`、`Typeahead` 等）；桌面壳层包一次性迁至 `github.com/amuluze/kite/app`（`package app`），module 根零 Go 文件；2026-12-28 高频交互 2h soak 失败根因已修复并在 2026-12-29 原参数 2h 复跑 `通过` | 相对 `v1.4.0` 有壳层包导入路径迁移：先执行包级 `go get github.com/amuluze/kite/app@v1.5.0`（无需 `go mod tidy` 即可带全 `purego` 校验和直接构建），再把壳层 import 改为 `github.com/amuluze/kite/app`、前缀 `kite.` 改为 `app.`（或写 import 别名 `kite "github.com/amuluze/kite/app"`），`-X` 注入路径改为 `github.com/amuluze/kite/app.Version`；钉住 `v1.4.0` 的旧根包用户不受迁移影响 |
 | v1.5.1 | 性能与渲染管线优化正式版（2026-12-30 发布）：默认启用 P1/P2 绘制快路径与自适应损伤局部重绘、P3 `CVDisplayLink` 显示时钟动画泵（动画归零/隐藏/最小化停表，虚拟时钟与 Reduce Motion 行为不变）；默认关闭 opt-in 提供 P4 纯 purego Metal 后端；G8 与公开导出由 **1766** 纯增量增至 **1769**（新增 `ui.Engine.SetExternalFrameClockHandler`、`ui.Engine.TickExternalFrame`、`app.Window.SetMetalRenderer` 3 个非 `Experimental:` 方法，**0** 删除、**0** 既有签名变更、`Op`/`OpKind` 零改动，包路径不变） | 从 `v1.5.0` 升级**无需改任何代码**，直接 `go get github.com/amuluze/kite/app@v1.5.1`（无需 `go mod tidy`）即可；既有 1766 项签名零变更，3 个新增方法不调用则完全无感知（除默认的绘制提速与 vsync 动画平滑度提升）。若从 `v1.4.0` 或更早版本升级，仍需先完成 `v1.5.0` 行的 `app` 包路径迁移 |
 | v1.5.2 | 文档与验证收口 patch（2026-12-30 发布）：相对 `v1.5.1` **公开 API、G8 基线（1769）与框架运行时行为完全不变**（0 新增、0 删除、0 签名修改、0 个 `Experimental:`）；变更仅在内部压力工具 `soakprobe` 新增 `-metal` 模式（`internal/macos` 附带 3 个只读探针计数方法）以及 README 精简与发布后验证记录回写 | 从 `v1.5.1`（或 `v1.5.0`）升级**无需任何代码改动**：执行 `go get github.com/amuluze/kite/app@v1.5.2` 即可；如从 `v1.4.0` 或更早版本升级，仍需按 `v1.5.0` 行完成 `app` 包路径迁移 |
+| v1.5.3 | patch 功能增量（2027-01-01 发布）：稳定面 G8 保持 **1769** 不变（0 稳定导出增删改、`api-freeze.json` 相对 `v1.5.2` 0 字节差异），新增 7 个 `Experimental:` 符号与 13 个实验结构体字段（`ui.IMESurface`/`IMESurfaceState`/`Node.IMESurface` 自定义 IME 表面、`Canvas.DrawText`/`Canvas.DrawMonoLine`+`MonoSpan` 画布文本批次、`Engine.ReadClipboardText`），总公开导出 1789；`cmd/kite` 新增 `kite vet` 静态检查子命令（KV101–KV105）与 `kite build -tags` 构建标签透传；可选组件文档页补齐双语标题/源码链接/可编译示例/递归 API 表；内部新增 `releasenotes` 发布说明模板工具并修正 `docblockwrap` FileSet 格式化 | 从 `v1.5.2`（或更早 `v1.5.x`）升级**无需任何代码改动**：执行 `go get github.com/amuluze/kite/app@v1.5.3` 即可；新增 `Experimental:` 符号不纳入稳定承诺，采用前见 [API 参考 · 实验区](/api/#实验区experimental-api)；如从 `v1.4.0` 或更早版本升级，仍需按 `v1.5.0` 行完成 `app` 包路径迁移 |
+
+## v1.5.3 版本内容（2027-01-01 功能增量与文档正式版）
+
+`v1.5.3` 是继 `v1.5.2`（G8 **1769**）之后的 patch 功能增量正式版：稳定面 G8 与公开导出保持 **1769** 不变（0 稳定导出增删改、`api-freeze.json` 相对 `v1.5.2` 0 字节差异），新增能力全部以 `Experimental:` 标注或位于内部工具/CLI；总公开导出 **1789**，其中 7 个 `Experimental:` 符号与其 13 个结构体字段不纳入稳定承诺。核心增量与兼容契约如下：
+
+- **`kite vet` 反应式静态检查（新增 CLI 子命令）**：`kite vet <package-pattern> [more patterns...]` 经标准库 `go/ast` + `go/types`（`internal/vetcheck`）检查指定包的非测试 Go 文件，零新增运行时依赖；规则 `KV101` 进程级 `ui.Post`、`KV102` 未检查的 `Engine.Post`/`Context.Post` 返回值、`KV103` 后台 goroutine 或 `time.AfterFunc` 中调用 `Signal.Set`/`Update`、`KV104` `Draw`/`DrawOver` 回调中调用 `Signal.Set`/`Update`、`KV105` 跨 goroutine 传递或捕获 `*ui.Node`/`*ui.Engine`。退出码 0（干净）/1（发现问题）/2（用法或加载错误）。
+- **`kite build -tags` 构建标签透传**：`-tags` 参数原样以 `-tags=<值>` 传给 `go build`（普通构建与 `-universal` 双路径均生效，多标签用英文逗号分隔）；未传时不附加该参数，既有打包参数与行为不变。
+- **画布文本批次（`Experimental:`）**：`Canvas.DrawText` 在本地坐标基线点直接发射 `OpText`/`OpTextMono` 单行文本；`Canvas.DrawMonoLine` + `MonoSpan` 单行批量发射等宽文本与可选单元格背景矩形，不构建 `ui.Node` 子节点、不跑布局。
+- **自定义 IME 表面（`Experimental:`）**：`Node.IMESurface` 把 `IMESurface`/`IMESurfaceState` 绑定到任意可聚焦节点（如终端网格），预编辑/选区/候选窗定位与 `Engine.SetMarkedText`/`UnmarkText`/`CommitText`/`FocusedTextState`/`FocusedIMEText`/`FocusedIMERanges`/`FocusedCaretRect` 委托到该表面；macOS 原生 `keyDown` 桥把预编辑键（含预编辑中的 Enter）经 `NSTextInputContext interpretKeyEvents` 路由，使 Enter 通过 `CommitText` 确认候选而不是落入节点 `OnKey`。
+- **`Engine.ReadClipboardText`（`Experimental:`）**：读取引擎剪贴板纯文本（原生 `NSPasteboard` 或 `SetClipboard` 注入实现），无后端或 nil Engine 返回 `""`，供终端类自定义粘贴动作使用。
+- **可选组件文档页增强（文档站）**：87 个可选组件页生成双语标题、页头源码链接、经编译校验的构造器示例（含作者编写的 `Carousel` 用法示例）与递归构造器/字段/类型/方法 API 表；`apidump` 捕获字段级 GoDoc 与声明顺序，`docblockwrap` 修复为使用解析时 `FileSet` 格式化，并补生成器与回归测试。
+- **发布工具链**：新增内部工具 `internal/tools/releasenotes`（`render`/`check`，纯标准库）在 `release.yml` 与 `TEST.md`/`packaging.md` 发布流程中强制统一四段 Release Notes 模板（含四态与豁免原文保留规则）；`api-freeze.json` 不改动。
+
+**四态与边界**：本轮无新增未解决的 `失败`；稳定面与运行时行为向后兼容，`v1.5.3` tag 发布时的远端 CI/Release workflow 与下游 `go get` 实测为 `未执行`（发布完成后在文档收口提交回填）；既有 `未执行`/`不可验证` 豁免边界沿用（见下文「`v1.5.3` 发布状态与豁免」）。
 
 ## v1.5.1 版本内容（2026-12-30 性能与渲染管线正式版）
 
@@ -337,6 +352,12 @@ description: 正式版 v1.5.2 与当前 main 的 API 冻结状态、迁移一览
 6. 运行 2 小时连续压力脚本（反复开关窗口 500 次 + `Show`/`Each` 切换 + `Async` 取消循环），记录活动监视器/`footprint` 首尾内存数值与 `Engine.Diagnostics`/`app.NativeResourceStats` 基线对比。
 7. 发布后使用旧正式签名包在干净测试账户内从固定 appcast URL 更新到 `v1.0.0`（或预发布 `v1.0.0-rc.2`），并人为注入损坏包（错误签名、错 size、启动即崩溃包）验证拒绝与自动回滚，确认 `codesign TeamIdentifier` 前后一致。
 8. 未完成或未通过的非关键边界豁免项已由项目负责人于 2026-12-24 签字确认并逐条写入正式 `v1.0.0` Release Notes；任一必需项状态为 `失败` 时禁止发布 `v1.0.0`。2026-12-24 豁免只覆盖 `未执行`/`不可验证`，**永不覆盖已跑出的 `失败`**；1.0 之后 RC 与正式版对已知 `失败` 项的披露/放行纪律见 `TEST.md` §5.5。
+
+## `v1.5.3` 发布状态与豁免
+
+- **发布准备（本 tag 提交时刻状态）**：`README.md` 当前版本与推荐安装命令已更新为 ``当前版本：`v1.5.3` `` 与 `go get github.com/amuluze/kite/app@v1.5.3`；G8 冻结基线与公开稳定导出保持 **1769**（相对 `v1.5.2` **0 稳定新增、0 删除、0 签名变更**，`api-freeze.json` 0 字节差异），新增 7 个 `Experimental:` 符号及其 13 个结构体字段（不进 G8），总公开导出 **1789**，符合纯 patch 向后兼容口径。
+- **测试与豁免边界**：本地发布前门禁（`gofmt`、`CGO_ENABLED=0 go build/vet/test ./...`、18 包 `-race`、三平台交叉构建与交叉 `go vet ./app`、完整 `npm run doc:check`）均 `通过`。本轮新增的 `kite vet`（KV101–KV105）、`kite build -tags`、`IMESurface`/画布文本/`ReadClipboardText` 由单测与 `-race` 覆盖；本轮未新增长时 soak 或实机人工矩阵，沿用 2026-12-24 签字豁免与既有边界：P1–P4 后的纯 `-mode idle` 2h soak、外接 60Hz 显示器/双物理屏实测、Metal 拖拽缩放手感、真人 VoiceOver 听读为 `未执行`，Apple 公证/干净机 Gatekeeper 为 `不可验证`，签名公证二进制发布为 `未执行`（框架仓 `KITE_SIGNED_RELEASE` 未设置，Release 为纯源码正式 Release）。当前未解决 `失败` 为 **0**。
+- **远端 main CI、tag Release workflow 与下游 `go get` 实测（本 tag 提交写入时尚未发生，四态记 `未执行`；实际跑完后在 `main` 后续文档收口提交回填）**：`未执行`。
 
 ## `v1.5.2` 发布状态与豁免
 

@@ -11,6 +11,7 @@ Kite 内置纯 Go 打包 CLI `cmd/kite`（`internal/bundle` 实现）。它不�
 - `kite dmg`：把已存在的 `.app` 与固定指向 `/Applications` 的符号链接打包成 DMG，执行 `hdiutil verify`，可选签名 DMG，再原子发布 `.dmg`。
 - `kite notarize`：对 `.app`（先用 `ditto` 打 zip）或 `.dmg` 调用 `notarytool` 提交并在有界超时内等待，确认状态为 `Accepted` 后执行 `stapler staple`/`validate` 和 `spctl` Gatekeeper 评估，**绝不嵌套阻塞外层应用代码、绝不接受明文密码参数**。
 - 相关资产工具 `kite icon`（同一 `cmd/kite` 二进制，不打包 `.app`；其参数独立于下方的构建/镜像/公证参数表）：在构建期把 SVG 子集编译成纯 Go `ui.Path` 源码，支持 `-check` 做生成文件一致性 CI 门禁。完整参数与支持边界见 [Icon 组件页](/components/icon/)。
+- 反应式静态检查 `kite vet`（同一 `cmd/kite` 二进制，不打包 `.app`）：对给定包模式的非测试 Go 文件执行 `KV101`–`KV105` 检查，详见下方「`kite vet`：反应式静态检查」。
 
 可以先在本仓库直接 `go run ./cmd/kite ...`，或 `go install github.com/amuluze/kite/cmd/kite` 后在任意应用仓库中运行 `kite`。
 
@@ -148,6 +149,22 @@ Go `flag` 解析器同时接受单横线 `-key` 与双横线 `--key` 两种写�
 4. 执行 `xcrun notarytool wait <id> <凭据> --timeout <时长>`（外层 Go context 额外加 2 分钟进程退出余量），随后查询 `xcrun notarytool info <id> <凭据> --output-format json --no-progress` 以 JSON `status` 为准。
 5. **只有 `status` 为 `Accepted`**（忽略大小写比较）才依次执行 `xcrun stapler staple <target>` → `xcrun stapler validate <target>` → Gatekeeper `spctl`：`.app` 运行 `spctl -a -t exec -vv <App.app>`，`.dmg` 运行 `spctl -a -t open --context context:primary-signature -vv <file.dmg>`。任何一步失败立即短路，后续工具不再执行。
 6. 一旦拿到 submission ID，无论后续成功还是失败都会返回 `SubmissionID`；CLI 在 stderr 输出 `notary submission id: <uuid>`，并在超时时提示使用 `notarytool info`/`wait` **续查同一 submission**，而不是重复上传归档。成功时 stdout 输出 `<submissionID>\tAccepted`。
+
+## `kite vet`：反应式静态检查
+
+```sh
+kite vet ./internal/ui ./apps/repolens
+```
+
+`kite vet <package-pattern> [more patterns...]` 对指定包的非测试 Go 文件做 Kite 反应式代码静态检查（标准库 `go/ast` + `go/types`，不引入新依赖；退出码 `0` 干净 / `1` 发现问题 / `2` 用法或加载错误）：
+
+| 规则 | 检查内容 | 建议做法 |
+| --- | --- | --- |
+| `KV101` | 进程级 `ui.Post(...)` | 使用目标窗口的 `Engine.Post` 或 `Context.Post` 并检查返回值 |
+| `KV102` | 未检查 `Engine.Post` / `Context.Post` 返回值 | 引擎关闭时返回 `false`，应据返回值退出投递泵 |
+| `KV103` | 后台 goroutine 或 `time.AfterFunc` 中调用 `Signal.Set`/`Update` | 通过目标 `Engine.Post` 回到 UI 线程 |
+| `KV104` | `Draw`/`DrawOver` 回调中调用 `Signal.Set`/`Update` | 用 `Peek` 读取并在 `Effect` 或外部事件中更新后 `Repaint` |
+| `KV105` | 跨 goroutine 传递或捕获 `*ui.Node` / `*ui.Engine` | 只传纯 Go 数据与 `Engine.Post` 回调 |
 
 ## 在 CI 中分发：`.github/workflows/release.yml`
 

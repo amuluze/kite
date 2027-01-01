@@ -244,7 +244,7 @@ func TestDatePickerOptionValidationPanics(t *testing.T) {
 func TestDatePickerNilSignalTolerated(t *testing.T) {
 	tt := ui.NewTester(func() {
 		ui.Column().Fill().Pad(ui.DefaultTheme.Metrics.SpaceMD).Children(func() {
-			DatePicker(nil, DatePickerOptions{KeyPrefix: "dp"})
+			DatePicker(nil, DatePickerOptions{KeyPrefix: "dp", InitialMonth: "2026-12"})
 		})
 	}, 700, 620)
 	defer tt.Engine().Close()

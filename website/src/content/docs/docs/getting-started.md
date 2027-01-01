@@ -14,12 +14,12 @@ description: 准备环境，把 Kite 加入 Go 模块，打开第一个窗口。
 
 ## 把 Kite 加入项目
 
-Go module 路径为 `github.com/amuluze/kite`；自正式版 `v1.5.0` 起的桌面应用/窗口壳层包导入路径为 `github.com/amuluze/kite/app`（`package app`），核心 UI 包为 `github.com/amuluze/kite/ui`；旧正式版 `v1.4.0` 的壳层 API 仍在 module 根包 `github.com/amuluze/kite`（可继续钉住使用）。当前版本为 `v1.5.0`（minor，含 12 个已转正 `ui/<domain>` 可选包与壳层包路径迁移，G8 共 1766 个稳定符号，Apache License 2.0），建议按 tag 获取可复现版本：
+Go module 路径为 `github.com/amuluze/kite`；自正式版 `v1.5.0` 起的桌面应用/窗口壳层包导入路径为 `github.com/amuluze/kite/app`（`package app`），核心 UI 包为 `github.com/amuluze/kite/ui`；旧正式版 `v1.4.0` 的壳层 API 仍在 module 根包 `github.com/amuluze/kite`（可继续钉住使用）。当前版本为 `v1.5.3`（patch 功能增量，稳定面 G8 共 1769 个符号、7 个 `Experimental:` 实验符号，Apache License 2.0），建议按 tag 获取可复现版本：
 
 ```sh
 mkdir hello && cd hello
 go mod init example.com/hello
-go get github.com/amuluze/kite/app@v1.5.2   # 包级 go get：同时写入 purego 校验和，导入 github.com/amuluze/kite/app
+go get github.com/amuluze/kite/app@v1.5.3   # 包级 go get：同时写入 purego 校验和，导入 github.com/amuluze/kite/app
 # 若需钉住更早的旧根包布局版本 v1.4.0：go get github.com/amuluze/kite@v1.4.0
 ```
 
