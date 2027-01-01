@@ -40,6 +40,27 @@ func pumpMainRunLoop(seconds float64, each func()) {
 	}
 }
 
+// pumpMainRunLoopUntil pumps the main run loop in slices, calling each after
+// every slice, until pred holds or timeout passes; it reports whether pred
+// held. Prefer it over a fixed pump whenever the awaited state depends on the
+// window server or on wall-clock time: orderOut/orderFront round trips take
+// hundreds of milliseconds on a loaded CI runner.
+func pumpMainRunLoopUntil(timeout time.Duration, each func(), pred func() bool) bool {
+	deadline := time.Now().Add(timeout)
+	for {
+		if pred() {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		pumpMainRunLoopSlice(0.004)
+		if each != nil {
+			each()
+		}
+	}
+}
+
 func runDisplayLinkUnitChildOutput(t *testing.T, selector string) (string, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
@@ -247,28 +268,50 @@ func checkWindowDisplayClockLifecycle(a *App) error {
 	}
 
 	// 2) Transition + hide pauses clock, show resumes, settle stops clock.
+	// Animations are wall-clock bound (Node.Transition clamps at 300ms), so the
+	// hide/show round trips are never asked to outlive one: the animation that
+	// Show must resume is armed while the window is already hidden.
+	each := func() { eng.DrainPosted(); _ = eng.Scene(420, 360, 2) }
 	bg.Set(ui.RGB(0, 0, 255))
-	pumpMainRunLoop(0.02, func() { eng.DrainPosted(); _ = eng.Scene(420, 360, 2) })
-	if !w.IsDisplayClockRunning() {
+	if !pumpMainRunLoopUntil(time.Second, each, w.IsDisplayClockRunning) {
 		return fmt.Errorf("display clock did not start for transition")
 	}
 	w.Hide()
-	pumpMainRunLoop(0.02, func() { eng.DrainPosted(); _ = eng.Scene(420, 360, 2) })
-	if w.IsDisplayClockRunning() {
-		return fmt.Errorf("hidden window must pause display clock")
+	if w.IsDisplayClockRunning() || !w.DisplayClockWanted() {
+		return fmt.Errorf("hidden window must pause display clock and keep demand: running=%v wanted=%v", w.IsDisplayClockRunning(), w.DisplayClockWanted())
 	}
-	w.Show()
-	pumpMainRunLoop(0.02, func() { eng.DrainPosted(); _ = eng.Scene(420, 360, 2) })
-	if !w.IsDisplayClockRunning() {
-		return fmt.Errorf("shown window with active transition must resume display clock")
+	armColors := []ui.Color{ui.RGB(0, 255, 255), ui.RGB(255, 0, 255)}
+	var target ui.Color
+	resumed := false
+	for attempt := 0; attempt < 3 && !resumed; attempt++ {
+		target = armColors[attempt%len(armColors)]
+		bg.Set(target)
+		each() // registers the new target: demand is recorded while still hidden
+		if !w.DisplayClockWanted() {
+			return fmt.Errorf("animation armed while hidden did not demand the display clock")
+		}
+		w.Show()
+		switch {
+		case w.IsDisplayClockRunning():
+			resumed = true
+		case w.DisplayClockWanted():
+			return fmt.Errorf("shown window with active transition must resume display clock")
+		default:
+			// The 300ms animation ended before the resume could be observed
+			// (while still hidden or inside orderFront: on this runner); the
+			// resume path was not exercised, so arm again on the next attempt.
+			w.Hide()
+		}
 	}
-	pumpMainRunLoop(0.45, func() { eng.DrainPosted(); _ = eng.Scene(420, 360, 2) })
-	if w.IsDisplayClockRunning() {
+	if !resumed {
+		return fmt.Errorf("display clock never resumed after Show: armed animation ended before Show returned on 3 attempts")
+	}
+	if !pumpMainRunLoopUntil(3*time.Second, each, func() bool { return !w.IsDisplayClockRunning() }) {
 		return fmt.Errorf("display clock still running after transition settled")
 	}
 	cEnd, ok := sceneColorOfRect(eng.Scene(420, 360, 2), box.Bounds())
-	if !ok || cEnd != ui.RGB(0, 0, 255) {
-		return fmt.Errorf("transition end color = %+v ok=%v, want blue", cEnd, ok)
+	if !ok || cEnd != target {
+		return fmt.Errorf("transition end color = %+v ok=%v, want %+v", cEnd, ok, target)
 	}
 
 	// 3) Idle window: no display link callbacks arrive while idle.
@@ -289,8 +332,7 @@ func checkWindowDisplayClockLifecycle(a *App) error {
 
 	// 5) Close WHILE animation and display clock are actively running.
 	bg.Set(ui.RGB(10, 20, 30))
-	pumpMainRunLoop(0.03, func() { eng.DrainPosted(); _ = eng.Scene(420, 360, 2) })
-	if !w.IsDisplayClockRunning() {
+	if !pumpMainRunLoopUntil(time.Second, each, w.IsDisplayClockRunning) {
 		return fmt.Errorf("expected display clock running before active close")
 	}
 	w.Close()
