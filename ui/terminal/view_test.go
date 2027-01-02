@@ -456,6 +456,83 @@ func TestViewGridRectsPaintOncePerRun(t *testing.T) {
 	}
 }
 
+// TestViewDimBlendsTowardBackgroundAndItalicShearsBatch pins the two attributes
+// the mono batch has no face for: Dim halves the foreground's distance to the
+// cell background (after Inverse swaps the colors), and Italic draws its span
+// stretch inside a shear about the baseline, so italic and regular cells never
+// merge into one span.
+func TestViewDimBlendsTowardBackgroundAndItalicShearsBatch(t *testing.T) {
+	h := newHarness(t, func(o *Options) {
+		o.Palette = Palette{Foreground: ui.RGB(255, 255, 255), Background: ui.RGB(0, 0, 0)}
+	})
+	h.scr.cols, h.scr.rows = 40, 3
+	h.scr.cur = Cursor{Visible: false}
+	h.scr.put(0, 0, "a", Cell{Attr: Dim})
+	h.scr.put(0, 1, "b", Cell{Attr: Dim, FG: TrueColor(255, 0, 0)})
+	h.scr.put(0, 2, "c", Cell{Attr: Dim | Inverse})
+	h.scr.put(1, 0, "ab", Cell{})
+	h.scr.put(1, 2, "cde", Cell{Attr: Italic})
+	h.scr.put(1, 5, "f", Cell{})
+	h.scr.put(1, 6, "g", Cell{Attr: Italic})
+	sc := h.tester.Scene()
+
+	grey, darkRed := ui.Color{R: 0.5, G: 0.5, B: 0.5, A: 1}, ui.Color{R: 0.5, A: 1}
+	colorOf := func(text string) ui.Color {
+		for _, op := range sc.Ops {
+			if op.Kind == ui.OpTextMono && op.Text == text {
+				return op.Color
+			}
+		}
+		t.Fatalf("mono op %q not found", text)
+		return ui.Color{}
+	}
+	if got := colorOf("a"); got != grey {
+		t.Fatalf("dim default foreground = %+v, want halfway to the black background %+v", got, grey)
+	}
+	if got := colorOf("b"); got != darkRed {
+		t.Fatalf("dim true-color foreground = %+v, want halfway from red to black %+v", got, darkRed)
+	}
+	if got := colorOf("c"); got != grey {
+		t.Fatalf("dim inverse foreground = %+v, want halfway from black (swapped) to white %+v", got, grey)
+	}
+
+	// Walk the ops of row 1 in order: regular, sheared italic, regular, sheared italic.
+	baseline := h.v.content.Y + h.v.lineH*0.8 + h.v.lineH
+	var seq []string
+	italicOpen := false
+	for _, op := range sc.Ops {
+		switch op.Kind {
+		case ui.OpPushTransform:
+			tr := sc.Transforms[op.Ref]
+			if tr.A != 1 || tr.B != 0 || tr.D != 1 || tr.Ty != 0 || tr.C != -italicSlant || !near(tr.Tx, italicSlant*baseline) {
+				t.Fatalf("italic transform %+v is not a shear of %g about the row baseline %g", tr, italicSlant, baseline)
+			}
+			if bx, by := tr.Apply(40, baseline); !near(bx, 40) || !near(by, baseline) {
+				t.Fatalf("italic shear moves the baseline point (40, %g) to (%g, %g)", baseline, bx, by)
+			}
+			if tx, _ := tr.Apply(40, baseline-10); !(tx > 40) {
+				t.Fatalf("italic shear leans backwards: a point 10pt above the baseline maps to x=%g", tx)
+			}
+			italicOpen = true
+			seq = append(seq, "(")
+		case ui.OpPopTransform:
+			italicOpen = false
+			seq = append(seq, ")")
+		case ui.OpTextMono:
+			if !near(op.Y, baseline) {
+				continue
+			}
+			if italicOpen != (op.Text == "cde" || op.Text == "g") {
+				t.Fatalf("mono op %q inside transform = %v", op.Text, italicOpen)
+			}
+			seq = append(seq, op.Text)
+		}
+	}
+	if got := strings.Join(seq, " "); got != "ab ( cde ) f ( g )" {
+		t.Fatalf("row 1 op sequence = %q, want regular and italic stretches in separate batches", got)
+	}
+}
+
 func TestViewBarAndUnderlineCursorPaintThinRects(t *testing.T) {
 	for _, tc := range []struct {
 		style CursorStyle

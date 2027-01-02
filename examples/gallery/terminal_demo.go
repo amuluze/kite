@@ -17,7 +17,8 @@ var demoLines = []struct {
 	{"$ kite demo --grid", terminal.Cell{FG: terminal.PaletteColor(10), Attr: terminal.Bold}},
 	{"same-style cells merge; wide 文本 splits runs", terminal.Cell{}},
 	{"STATUS  inverse badge · underline", terminal.Cell{}},
-	{"dim line stays readable", terminal.Cell{FG: terminal.PaletteColor(7)}},
+	{"dim line stays readable", terminal.Cell{Attr: terminal.Dim}},
+	{"italic hint · 斜体提示", terminal.Cell{Attr: terminal.Italic}},
 }
 
 func (demoScreen) Size() (int, int) { return 44, 5 }

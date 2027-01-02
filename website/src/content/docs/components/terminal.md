@@ -74,7 +74,7 @@ ui.Column().Fill().Children(func() {
 - **resize 协议**：绘制时按内容框与单元格几何计算能放下的 `cols×rows`（下限为 `MinCols`/`MinRows`，默认 20×5），与当前 `Screen.Size()` 不一致时向 `Driver.Resize` 发起请求。请求经 `Context.Post` 延迟到窗口队列执行以保持绘制无副作用；同一时刻只允许一个请求在途，且在内容框或屏幕尺寸再次变化前不会重复同一请求——嵌入方收到 `Resize` 后应让下一帧的 `Screen.Size()` 返回新尺寸。`SetMetrics` 改变单元格几何后同样在下次绘制重新请求。
 - **IME 表面**：节点实现 `ui.IMESurface`——caret 矩形取网格光标所在单元格（`Screen.Ended()` 后不再报告 caret）；`SetMarkedText`/`UnmarkText` 更新预编辑文本、重绘并经 `Driver.SetPreedit` 回显给嵌入方；`CommitText` 把提交文本经 `Driver.WriteText` 发送并清空预编辑。网格没有文本选区，所以 replacement range 参数被忽略；预编辑文本绘制在网格光标处。
 - **颜色来源**：单元格**内容色**由 `Palette` 决定——`Color` 零值为默认色（前景/背景分别落到 `Palette.Foreground`/`Background`），`PaletteColor` 的 0–15 号索引查 `Palette.ANSI`（零项用内置 xterm 表），16–255 号恒用 xterm 色立方与灰阶公式，`TrueColor` 为 24 位 sRGB。网格**外观色**来自 `ui.Theme` token：光标在 `Palette.Cursor` 留零时用 `Text`，默认背景/前景在 `Palette` 留零时用 `Background`/`Text`，预编辑背景与文字恒用 `Field`/`Accent`。零值 `Metrics` 由主题 caption 字号推导：格宽 0.6 em、行高 1.6 em。
-- **渲染的属性**：`Bold`、`Underline`、`Strikethrough`、`Inverse`、`Hidden` 与宽字符 `WideHead`/`WideTail` 会被绘制；`Dim`/`Italic`/`Blink` 仅为完整性保留，视图不渲染（Kite 等宽文字批次除 bold 外没有其他字重）。光标形状支持 `CursorBlock`、`CursorUnderline`、`CursorBar`。
+- **渲染的属性**：`Bold`、`Underline`、`Strikethrough`、`Inverse`、`Hidden` 与宽字符 `WideHead`/`WideTail` 直接绘制；`Dim` 把前景色向该格背景色混一半（在 `Inverse` 交换颜色之后），`Italic` 以基线为轴做 0.2 的水平切变合成斜体——Kite 等宽文字批次没有更轻的字重，也没有斜体字面；`Blink` 仅为完整性保留，视图不渲染。背景、下划线、删除线各按连续同色单元格合成一个矩形绘制；连续宽字符不合并，每个宽字符自成一个 span、从自己的列起画。光标形状支持 `CursorBlock`、`CursorUnderline`、`CursorBar`。
 - **无障碍与焦点**：节点为 `AXTextArea` 角色、以可见文本（各行去掉尾部空白后按行拼接）为无障碍值，指针按下时取得键盘焦点。
 - **未提供**：鼠标选区/复制/搜索与滚轮回看（wheel scrollback）——Kite 核心尚无公开的滚轮事件与拖拽选区契约；本包也不包含进程/PTY 管理、ANSI 解析或终端状态机，屏幕内容完全由嵌入方提供。
 

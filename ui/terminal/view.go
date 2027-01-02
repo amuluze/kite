@@ -58,6 +58,7 @@ type View struct {
 	lineH   float64
 	font    float64
 	spans   []ui.MonoSpan
+	batches []monoBatch
 
 	// Resize protocol state: one request in flight at a time, and an identical
 	// request is not repeated until the content box or the screen size changes.
@@ -275,7 +276,8 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 	if blockCursor {
 		c.FillRect(ui.Rect{X: r.X + float64(cur.X)*v.cellW, Y: r.Y + float64(cur.Y)*v.lineH, W: v.cellW, H: v.lineH}, cursorColor)
 	}
-	if v.spans == nil {
+	// Batches alias into spans, so the buffer must never grow mid-row.
+	if cap(v.spans) < cols {
 		v.spans = make([]ui.MonoSpan, 0, cols)
 	}
 	for y := range rows {
@@ -285,6 +287,8 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 		}
 		baseline := top + v.lineH*0.8
 		spans := v.spans[:0]
+		batches := v.batches[:0]
+		start, batchItalic := 0, false
 		lastWide := false
 		background := cellRun{c: c, x0: r.X, cw: v.cellW, y: top, h: v.lineH}
 		underline := cellRun{c: c, x0: r.X, cw: v.cellW, y: top + v.lineH - 1.5, h: 1.5}
@@ -314,6 +318,9 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 				fg, bg = bg, fg
 				hasBG = true
 			}
+			if cell.Attr&Dim != 0 {
+				fg = dimmed(fg, bg)
+			}
 			n := 1
 			if cell.Attr&WideHead != 0 {
 				n = 2
@@ -327,6 +334,7 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 				background.add(x, n, bg)
 			}
 			bold := cell.Attr&Bold != 0
+			italic := cell.Attr&Italic != 0
 			if cell.Attr&Underline != 0 {
 				underline.add(x, n, fg)
 			}
@@ -337,21 +345,40 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 			// with natural advances, and Menlo's CJK fallback glyph is 1em
 			// wide against 1.2em for two cells, so merged wide text drifts off
 			// the grid. Every wide rune therefore starts its own span.
-			if last := len(spans) - 1; last >= 0 {
+			if last := len(spans) - 1; last >= start {
 				s := &spans[last]
-				if s.Col+s.Cells == x && s.Color == fg && s.Bold == bold && !wide && !lastWide {
+				if s.Col+s.Cells == x && s.Color == fg && s.Bold == bold && italic == batchItalic && !wide && !lastWide {
 					s.Text += string(rn)
 					s.Cells += n
 					continue
 				}
 			}
+			if len(spans) > start && italic != batchItalic {
+				batches = append(batches, monoBatch{spans: spans[start:], italic: batchItalic})
+				start = len(spans)
+			}
+			batchItalic = italic
 			lastWide = wide
 			spans = append(spans, ui.MonoSpan{Col: x, Cells: n, Text: string(rn), Color: fg, Bold: bold})
+		}
+		if len(spans) > start {
+			batches = append(batches, monoBatch{spans: spans[start:], italic: batchItalic})
 		}
 		background.close()
 		underline.close()
 		strike.close()
-		c.DrawMonoLine(r.X, baseline, v.lineH, v.cellW, v.font, spans)
+		for _, b := range batches {
+			if b.italic {
+				// Screen y grows downward, so a negative shear moves the glyph
+				// tops to the right: a forward lean with the baseline fixed.
+				c.PushTransform(ui.AffineTransform{A: 1, D: 1, C: -italicSlant, Tx: italicSlant * baseline})
+			}
+			c.DrawMonoLine(r.X, baseline, v.lineH, v.cellW, v.font, b.spans)
+			if b.italic {
+				c.PopTransform()
+			}
+		}
+		v.batches = batches
 	}
 	if cur.Visible && live && !blockCursor {
 		cx := r.X + float64(cur.X)*v.cellW
@@ -370,6 +397,25 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 		c.DrawText(v.preedit, cx, cy+v.lineH*0.8, v.font, th.Accent, true)
 		c.FillRect(ui.Rect{X: cx, Y: cy + v.lineH - 1.5, W: n * v.cellW, H: 1.5}, th.Accent)
 	}
+}
+
+// italicSlant is the horizontal shear of the synthesized oblique, in points per
+// point of height above the baseline: the mono batch has no italic face, and
+// Menlo Italic slants by about 11 degrees.
+const italicSlant = 0.2
+
+// monoBatch is one DrawMonoLine call: a stretch of spans that share the
+// italic flag, since the synthesized oblique wraps the whole batch.
+type monoBatch struct {
+	spans  []ui.MonoSpan
+	italic bool
+}
+
+// dimmed halves a foreground's distance to its background: VT "dim" is reduced
+// intensity, and the mono batch has no lighter weight, so the view dims by
+// color. Alpha is kept so a translucent foreground stays translucent.
+func dimmed(fg, bg ui.Color) ui.Color {
+	return ui.Color{R: (fg.R + bg.R) / 2, G: (fg.G + bg.G) / 2, B: (fg.B + bg.B) / 2, A: fg.A}
 }
 
 // cellRun is one rectangle stretched over consecutive cells of a row: a

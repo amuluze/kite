@@ -5,8 +5,9 @@ type Attr uint16
 
 // Cell attributes. WideHead marks a glyph that occupies its own cell and the
 // next one; WideTail marks the continuation cell, which the view never paints.
-// Dim, Italic and Blink are carried for completeness; the view does not render
-// them because the Kite mono text batch has no weight other than bold.
+// Dim halves the foreground's distance to the background and Italic draws a
+// synthesized oblique, because the Kite mono text batch has no lighter weight
+// and no italic face; Blink is carried for completeness and not rendered.
 const (
 	Bold Attr = 1 << iota
 	Dim
