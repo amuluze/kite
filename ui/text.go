@@ -279,20 +279,7 @@ func (e *Engine) measureTextMode(text string, size float64, weight FontWeight, m
 	if m, ok := e.textCache[k]; ok {
 		return m
 	}
-	m := e.textMeasure
-	if m == nil {
-		m = heuristicMeasurer{}
-	}
-	var v TextMetrics
-	if mono {
-		if mm, ok := m.(MonospaceMeasurer); ok {
-			v = mm.MeasureMonospace(text, size, weight)
-		} else {
-			v = heuristicMeasurer{}.MeasureMonospace(text, size, weight)
-		}
-	} else {
-		v = m.Measure(text, size, weight)
-	}
+	v := e.rawMeasureMode(text, size, weight, mono)
 	if e.textCache == nil {
 		e.textCache = make(map[textKey]TextMetrics)
 	} else if len(e.textCache) >= maxTextCache {
@@ -300,6 +287,68 @@ func (e *Engine) measureTextMode(text string, size float64, weight FontWeight, m
 	}
 	e.textCache[k] = v
 	return v
+}
+
+// rawMeasureMode measures without the cache. A measurer that lacks
+// MeasureMonospace gets the deterministic mono heuristic.
+func (e *Engine) rawMeasureMode(text string, size float64, weight FontWeight, mono bool) TextMetrics {
+	m := e.textMeasure
+	if m == nil {
+		m = heuristicMeasurer{}
+	}
+	if !mono {
+		return m.Measure(text, size, weight)
+	}
+	if mm, ok := m.(MonospaceMeasurer); ok {
+		return mm.MeasureMonospace(text, size, weight)
+	}
+	return heuristicMeasurer{}.MeasureMonospace(text, size, weight)
+}
+
+// maxMonoFitCache bounds the memoized mono fits the way maxTextCache bounds
+// measurements.
+const maxMonoFitCache = 4096
+
+// fitKey identifies one mono fit: a text at a size drawn into a reserved width.
+type fitKey struct {
+	text   string
+	size   float64
+	width  float64
+	weight FontWeight
+}
+
+// monoFitSize returns the size text is drawn at so that its monospaced
+// advance fits width: size itself when it already fits. A fallback glyph's
+// advance is a step function of the size — Apple Color Emoji snaps to whole
+// points — so an oversized text is bisected rather than scaled by its
+// overshoot: lo fits, hi does not, and nine halvings settle within size/512.
+// Fits are memoized apart from the text cache because a grid repaints the
+// same cells every frame.
+func (e *Engine) monoFitSize(text string, size, width float64, weight FontWeight) float64 {
+	k := fitKey{text: text, size: size, width: width, weight: weight}
+	if s, ok := e.monoFit[k]; ok {
+		return s
+	}
+	s := size
+	if e.rawMeasureMode(text, size, weight, true).Width > width {
+		lo, hi := 0.0, size
+		for range 9 {
+			mid := (lo + hi) / 2
+			if e.rawMeasureMode(text, mid, weight, true).Width <= width {
+				lo = mid
+			} else {
+				hi = mid
+			}
+		}
+		s = lo
+	}
+	if e.monoFit == nil {
+		e.monoFit = make(map[fitKey]float64)
+	} else if len(e.monoFit) >= maxMonoFitCache {
+		clear(e.monoFit)
+	}
+	e.monoFit[k] = s
+	return s
 }
 
 // measureNodeText measures text with the node's font size, weight and

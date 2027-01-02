@@ -50,6 +50,7 @@ type Engine struct {
 	width, height float64
 	textMeasure   TextMeasurer
 	textCache     map[textKey]TextMetrics
+	monoFit       map[fitKey]float64
 	// wrapAppend keeps recent wrap layouts so streaming text that only grew at
 	// the end wraps from its last line instead of wrapping the whole text.
 	wrapAppend    [4]wrapAppendEntry
@@ -194,8 +195,9 @@ func (e *Engine) SetTextMeasurer(m TextMeasurer) {
 	if m != nil {
 		e.textMeasure = m
 	}
-	// Cached metrics belong to the measurer that produced them.
+	// Cached metrics and fits belong to the measurer that produced them.
 	clear(e.textCache)
+	clear(e.monoFit)
 	e.measureEpoch++
 	e.markAllLayoutDirty()
 }

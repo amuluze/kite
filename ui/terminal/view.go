@@ -238,15 +238,17 @@ func (v *View) setPreedit(text string) {
 	}
 }
 
-// metrics resolves the cell geometry against the theme.
-func (v *View) metrics(th *ui.Theme) (cellW, lineH, font float64) {
+// metrics resolves the cell geometry against the theme. A cell holds one
+// glyph of the mono font the grid is drawn with, so an unspecified CellWidth
+// is that font's advance at the font size.
+func (v *View) metrics(th *ui.Theme, c *ui.Canvas) (cellW, lineH, font float64) {
 	font = v.opts.Metrics.FontSize
 	if font <= 0 {
 		font = th.Metrics.FontSizeCaption
 	}
 	cellW = v.opts.Metrics.CellWidth
 	if cellW <= 0 {
-		cellW = font * 0.6
+		cellW = c.MonoAdvance(font)
 	}
 	lineH = v.opts.Metrics.LineHeight
 	if lineH <= 0 {
@@ -257,7 +259,7 @@ func (v *View) metrics(th *ui.Theme) (cellW, lineH, font float64) {
 
 func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 	th := c.Theme()
-	v.cellW, v.lineH, v.font = v.metrics(th)
+	v.cellW, v.lineH, v.font = v.metrics(th, c)
 	v.content = r
 	v.scheduleResize(r)
 	if v.screen == nil {
@@ -342,9 +344,11 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 				strike.add(x, n, fg)
 			}
 			// Only narrow cells merge: a span is laid out from its own column
-			// with natural advances, and Menlo's CJK fallback glyph is 1em
-			// wide against 1.2em for two cells, so merged wide text drifts off
-			// the grid. Every wide rune therefore starts its own span.
+			// with natural advances, and the mono font's CJK fallback glyph is
+			// 1em wide against 1.24em for two cells, so merged wide text drifts
+			// off the grid. Every wide rune therefore starts its own span; one
+			// whose fallback glyph is wider than its cells, a color emoji at
+			// 1.46em, DrawMonoLine draws smaller to fit.
 			if last := len(spans) - 1; last >= start {
 				s := &spans[last]
 				if s.Col+s.Cells == x && s.Color == fg && s.Bold == bold && italic == batchItalic && !wide && !lastWide {

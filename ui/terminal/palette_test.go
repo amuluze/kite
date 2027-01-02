@@ -63,14 +63,21 @@ func TestPaletteOverridesWinOverThemeDefaults(t *testing.T) {
 	}
 }
 
+// TestMetricsDeriveFromCaptionSizeWhenZero covers zero Metrics: the font and
+// line height derive from the theme caption size and the cell width from the
+// mono font's advance at that size — the headless heuristic's 0.6 em here —
+// while explicit metrics win.
 func TestMetricsDeriveFromCaptionSizeWhenZero(t *testing.T) {
-	th := &ui.Theme{Metrics: ui.ThemeMetrics{FontSizeCaption: 10}}
-	cellW, lineH, font := (&View{opts: Options{}}).metrics(th)
-	if font != 10 || cellW != 6 || lineH != 16 {
-		t.Fatalf("derived metrics = %.2f x %.2f @ %.2f, want 6 x 16 @ 10", cellW, lineH, font)
+	h := newHarness(t, nil)
+	h.eng.SetTheme(ui.Theme{Metrics: ui.ThemeMetrics{FontSizeCaption: 10}})
+	h.v.SetMetrics(Metrics{})
+	h.paint()
+	if h.v.font != 10 || h.v.lineH != 16 || !near(h.v.cellW, 6) {
+		t.Fatalf("derived metrics = %.2f x %.2f @ %.2f, want 6 x 16 @ 10", h.v.cellW, h.v.lineH, h.v.font)
 	}
-	cellW, lineH, font = (&View{opts: Options{Metrics: Metrics{FontSize: 12, CellWidth: 8, LineHeight: 18}}}).metrics(th)
-	if font != 12 || cellW != 8 || lineH != 18 {
-		t.Fatalf("explicit metrics = %.2f x %.2f @ %.2f, want 8 x 18 @ 12", cellW, lineH, font)
+	h.v.SetMetrics(Metrics{FontSize: 12, CellWidth: 8, LineHeight: 18})
+	h.paint()
+	if h.v.font != 12 || h.v.cellW != 8 || h.v.lineH != 18 {
+		t.Fatalf("explicit metrics = %.2f x %.2f @ %.2f, want 8 x 18 @ 12", h.v.cellW, h.v.lineH, h.v.font)
 	}
 }

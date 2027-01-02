@@ -22,6 +22,7 @@ type Canvas struct {
 	bounds Rect
 	th     *Theme
 	stack  []OpKind
+	eng    *Engine // measures the mono batch; nil on a Canvas no engine built
 }
 
 // Bounds returns the node's content rectangle in local layout coordinates
@@ -229,7 +230,7 @@ func (e *Engine) runCanvasCallback(n *Node, s *Scene, fn func(*Canvas, Rect)) {
 		return
 	}
 	cr := n.contentRect()
-	c := &Canvas{s: s, node: n, bounds: cr, th: n.resolvedTheme(), stack: make([]OpKind, 0, 4)}
+	c := &Canvas{s: s, node: n, bounds: cr, th: n.resolvedTheme(), stack: make([]OpKind, 0, 4), eng: e}
 	paintCallbackDepth++
 	defer func() {
 		paintCallbackDepth--
