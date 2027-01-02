@@ -286,6 +286,9 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 		baseline := top + v.lineH*0.8
 		spans := v.spans[:0]
 		lastWide := false
+		background := cellRun{c: c, x0: r.X, cw: v.cellW, y: top, h: v.lineH}
+		underline := cellRun{c: c, x0: r.X, cw: v.cellW, y: top + v.lineH - 1.5, h: 1.5}
+		strike := cellRun{c: c, x0: r.X, cw: v.cellW, y: top + v.lineH*0.5, h: 1}
 		for x := range cols {
 			cell := v.screen.Cell(y, x)
 			if cell.Attr&WideTail != 0 {
@@ -320,24 +323,34 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 				fg = base // keep the glyph readable on the cursor block
 				hasBG = false
 			}
+			if hasBG {
+				background.add(x, n, bg)
+			}
 			bold := cell.Attr&Bold != 0
 			if cell.Attr&Underline != 0 {
-				c.FillRect(ui.Rect{X: px, Y: top + v.lineH - 1.5, W: v.cellW * float64(n), H: 1.5}, fg)
+				underline.add(x, n, fg)
 			}
 			if cell.Attr&Strikethrough != 0 {
-				c.FillRect(ui.Rect{X: px, Y: top + v.lineH*0.5, W: v.cellW * float64(n), H: 1}, fg)
+				strike.add(x, n, fg)
 			}
+			// Only narrow cells merge: a span is laid out from its own column
+			// with natural advances, and Menlo's CJK fallback glyph is 1em
+			// wide against 1.2em for two cells, so merged wide text drifts off
+			// the grid. Every wide rune therefore starts its own span.
 			if last := len(spans) - 1; last >= 0 {
 				s := &spans[last]
-				if s.Col+s.Cells == x && s.Color == fg && s.BG == bg && s.HasBG == hasBG && s.Bold == bold && lastWide == wide {
+				if s.Col+s.Cells == x && s.Color == fg && s.Bold == bold && !wide && !lastWide {
 					s.Text += string(rn)
 					s.Cells += n
 					continue
 				}
 			}
 			lastWide = wide
-			spans = append(spans, ui.MonoSpan{Col: x, Cells: n, Text: string(rn), Color: fg, BG: bg, HasBG: hasBG, Bold: bold})
+			spans = append(spans, ui.MonoSpan{Col: x, Cells: n, Text: string(rn), Color: fg, Bold: bold})
 		}
+		background.close()
+		underline.close()
+		strike.close()
 		c.DrawMonoLine(r.X, baseline, v.lineH, v.cellW, v.font, spans)
 	}
 	if cur.Visible && live && !blockCursor {
@@ -356,6 +369,38 @@ func (v *View) draw(c *ui.Canvas, r ui.Rect) {
 		c.FillRect(ui.Rect{X: cx, Y: cy, W: n * v.cellW, H: v.lineH}, th.Field)
 		c.DrawText(v.preedit, cx, cy+v.lineH*0.8, v.font, th.Accent, true)
 		c.FillRect(ui.Rect{X: cx, Y: cy + v.lineH - 1.5, W: n * v.cellW, H: 1.5}, th.Accent)
+	}
+}
+
+// cellRun is one rectangle stretched over consecutive cells of a row: a
+// background, an underline or a strikethrough. Painting the stretch as a
+// single rect avoids the anti-aliased seams that per-cell or per-span rects
+// leave at fractional cell edges.
+type cellRun struct {
+	c                *ui.Canvas
+	x0, cw, y, h     float64
+	startCol, endCol int
+	color            ui.Color
+	on               bool
+}
+
+// add extends the run over n cells from column col; a gap or a color change
+// paints the pending stretch first.
+func (d *cellRun) add(col, n int, color ui.Color) {
+	if d.on && (d.endCol != col || d.color != color) {
+		d.close()
+	}
+	if !d.on {
+		d.startCol, d.color, d.on = col, color, true
+	}
+	d.endCol = col + n
+}
+
+// close paints the pending stretch, if any.
+func (d *cellRun) close() {
+	if d.on {
+		d.c.FillRect(ui.Rect{X: d.x0 + float64(d.startCol)*d.cw, Y: d.y, W: float64(d.endCol-d.startCol) * d.cw, H: d.h}, d.color)
+		d.on = false
 	}
 }
 
