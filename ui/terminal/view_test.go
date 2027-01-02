@@ -573,3 +573,69 @@ func TestViewAccessibilityValueIsVisibleText(t *testing.T) {
 		t.Fatalf("AX value rows = %q, want visible text with wide glyphs once", rows[:2])
 	}
 }
+
+// gridMeasurer is a platform mono font for the grid: ASCII advances by em,
+// wide runes are 1 em and a color-emoji rune is 1.4615 em.
+type gridMeasurer struct{ em float64 }
+
+func (m gridMeasurer) Measure(text string, size float64, weight ui.FontWeight) ui.TextMetrics {
+	return m.MeasureMonospace(text, size, weight)
+}
+
+func (m gridMeasurer) MeasureMonospace(text string, size float64, weight ui.FontWeight) ui.TextMetrics {
+	w := 0.0
+	for _, r := range text {
+		switch {
+		case r == '👍':
+			w += size * 1.4615
+		case r >= 0x2E80:
+			w += size
+		default:
+			w += size * m.em
+		}
+	}
+	return ui.TextMetrics{Width: w, Ascent: size * 0.8, Descent: size * 0.2}
+}
+
+// textOp returns the mono op drawing text.
+func textOp(t *testing.T, sc ui.Scene, text string) ui.Op {
+	t.Helper()
+	for _, op := range sc.Ops {
+		if op.Kind == ui.OpTextMono && op.Text == text {
+			return op
+		}
+	}
+	t.Fatalf("no mono op for %q; painted %q", text, opTexts(sc, ui.OpTextMono))
+	return ui.Op{}
+}
+
+// TestViewDefaultCellWidthIsTheMonoAdvance guards the grid contract: a cell
+// holds one glyph of the mono font the grid is drawn with, so an unspecified
+// CellWidth is that font's advance and the cursor follows the same grid.
+func TestViewDefaultCellWidthIsTheMonoAdvance(t *testing.T) {
+	h := newHarness(t, func(o *Options) { o.Palette = Palette{Cursor: ui.RGB(0, 0, 200)} })
+	h.eng.SetTextMeasurer(gridMeasurer{em: 0.6182})
+	h.scr.put(0, 0, "ab", Cell{})
+	h.scr.cells[[2]int{0, 2}] = Cell{R: '👍', Attr: WideHead}
+	h.scr.cells[[2]int{0, 3}] = Cell{Attr: WideTail}
+	h.scr.put(0, 4, "cdefghijklmnop", Cell{})
+	h.scr.cur = Cursor{X: 18, Y: 0, Visible: true, Style: CursorBlock} // the cell after the text
+	sc := h.tester.Scene()
+	wantCell := h.v.font * 0.6182
+	if !near(h.v.cellW, wantCell) {
+		t.Fatalf("cell width = %v, want the mono advance %v", h.v.cellW, wantCell)
+	}
+	want := ui.Rect{X: h.v.content.X + 18*wantCell, Y: h.v.content.Y, W: wantCell, H: h.v.lineH}
+	if !hasRect(sc, want, ui.RGB(0, 0, 200)) {
+		t.Fatalf("cursor rect for column 18 not painted at %+v", want)
+	}
+	// The emoji head is drawn smaller so its 1.4615 em glyph stays inside its
+	// two cells, and the span after it still starts at its own column.
+	emoji := textOp(t, sc, "👍")
+	if w := 1.4615 * emoji.FontSize; w > 2*wantCell || emoji.FontSize < 0.75*h.v.font {
+		t.Fatalf("emoji drawn at size %v, advancing %v, want within two cells %v", emoji.FontSize, w, 2*wantCell)
+	}
+	if x := textOp(t, sc, "cdefghijklmnop").X; !near(x, h.v.content.X+4*wantCell) {
+		t.Fatalf("span after the wide head starts at %v, want column 4 at %v", x, h.v.content.X+4*wantCell)
+	}
+}

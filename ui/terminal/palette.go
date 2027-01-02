@@ -18,8 +18,8 @@ type Palette struct {
 }
 
 // Experimental: Metrics is the glyph cell geometry in logical pixels. Zero
-// fields derive from the theme caption size: cell width 0.6 em and line
-// height 1.6 em.
+// fields derive from the theme caption size: the cell width is the monospaced
+// font's advance at that size and the line height is 1.6 em.
 type Metrics struct {
 	FontSize   float64
 	CellWidth  float64
