@@ -351,15 +351,17 @@ func TestViewDrawMergesRunsSplitsWideAndPaintsCursor(t *testing.T) {
 	h.scr.put(0, 0, "abc", Cell{FG: PaletteColor(2)})
 	h.scr.put(1, 0, "中", Cell{Attr: WideHead})
 	h.scr.cells[[2]int{1, 1}] = Cell{Attr: WideTail}
-	h.scr.put(1, 2, "x", Cell{})
+	h.scr.put(1, 2, "文", Cell{Attr: WideHead})
+	h.scr.cells[[2]int{3, 1}] = Cell{Attr: WideTail}
+	h.scr.put(1, 4, "x", Cell{})
 	h.scr.put(2, 0, "h", Cell{Attr: Hidden})
 	h.scr.put(2, 1, "i", Cell{Attr: Inverse})
 	h.scr.put(2, 2, "u", Cell{Attr: Underline})
 	h.scr.put(3, 0, "b", Cell{Attr: Bold, BG: TrueColor(1, 2, 3)})
 	sc := h.tester.Scene()
 
-	if got := opTexts(sc, ui.OpTextMono); !slices.Equal(got, []string{"abc", "中", "x", "i", "u", "b"}) {
-		t.Fatalf("mono runs = %q, want merged abc, split 中|x, hidden h dropped", got)
+	if got := opTexts(sc, ui.OpTextMono); !slices.Equal(got, []string{"abc", "中", "文", "x", "i", "u", "b"}) {
+		t.Fatalf("mono runs = %q, want merged abc, one span per wide rune 中|文, hidden h dropped", got)
 	}
 	ox, oy, cw, lh := h.v.content.X, h.v.content.Y, h.v.cellW, h.v.lineH
 	cellRect := func(col, row int) ui.Rect {
@@ -387,6 +389,70 @@ func TestViewDrawMergesRunsSplitsWideAndPaintsCursor(t *testing.T) {
 				t.Fatal("regular cell must use the regular weight")
 			}
 		}
+	}
+}
+
+// TestViewGridRectsPaintOncePerRun guards the pixel review of the standalone
+// grid: an underline, a strikethrough or a background over consecutive cells
+// is a single rect, so no anti-aliased seams appear at fractional cell edges
+// where spans change color, weight or width, and a cell without the
+// decoration splits the stretch.
+func TestViewGridRectsPaintOncePerRun(t *testing.T) {
+	h := newHarness(t, func(o *Options) {
+		o.Palette = Palette{Foreground: ui.RGB(10, 10, 10), Background: ui.RGB(20, 20, 20)}
+	})
+	h.scr.cols, h.scr.rows = 40, 4
+	h.scr.cur = Cursor{Visible: false}
+	h.scr.put(0, 0, "abcde", Cell{Attr: Underline})
+	h.scr.put(0, 5, "fg", Cell{})
+	h.scr.put(0, 7, "hij", Cell{Attr: Underline})
+	h.scr.put(0, 10, "中", Cell{Attr: Underline | WideHead})
+	h.scr.cells[[2]int{11, 0}] = Cell{Attr: WideTail}
+	h.scr.put(0, 12, "k", Cell{})
+	h.scr.put(1, 2, "xyz", Cell{Attr: Strikethrough})
+	// One inverse stretch across a weight and a width change, then a plain
+	// cell; one colored-background stretch across a foreground, weight and
+	// width change, a plain cell, then a lone colored-background cell.
+	h.scr.put(2, 0, "abcde", Cell{Attr: Inverse})
+	h.scr.put(2, 5, "中", Cell{Attr: Inverse | WideHead | Bold})
+	h.scr.cells[[2]int{6, 2}] = Cell{Attr: WideTail}
+	h.scr.put(2, 7, "fg", Cell{Attr: Inverse})
+	h.scr.put(2, 9, "h", Cell{})
+	h.scr.put(3, 0, "abc", Cell{BG: TrueColor(1, 2, 3)})
+	h.scr.put(3, 3, "d", Cell{BG: TrueColor(1, 2, 3), FG: PaletteColor(3)})
+	h.scr.put(3, 4, "中", Cell{BG: TrueColor(1, 2, 3), Attr: WideHead | Bold})
+	h.scr.cells[[2]int{5, 3}] = Cell{BG: TrueColor(1, 2, 3), Attr: WideTail}
+	h.scr.put(3, 6, "ef", Cell{BG: TrueColor(1, 2, 3)})
+	h.scr.put(3, 8, "h", Cell{})
+	h.scr.put(3, 10, "k", Cell{BG: TrueColor(1, 2, 3)})
+	sc := h.tester.Scene()
+
+	ox, oy, cw, lh := h.v.content.X, h.v.content.Y, h.v.cellW, h.v.lineH
+	fg, tc := ui.RGB(10, 10, 10), ui.RGB(1, 2, 3)
+	var underlines, strikes, inverses, colored []float64
+	for _, op := range sc.Ops {
+		switch {
+		case op.Kind == ui.OpRect && op.Color == fg && near(op.Rect.H, 1.5) && near(op.Rect.Y, oy+lh-1.5):
+			underlines = append(underlines, op.Rect.X-ox, op.Rect.W)
+		case op.Kind == ui.OpRect && op.Color == fg && near(op.Rect.H, 1) && near(op.Rect.Y, oy+lh+lh*0.5):
+			strikes = append(strikes, op.Rect.X-ox, op.Rect.W)
+		case op.Kind == ui.OpRect && op.Color == fg && near(op.Rect.H, lh) && near(op.Rect.Y, oy+2*lh):
+			inverses = append(inverses, op.Rect.X-ox, op.Rect.W)
+		case op.Kind == ui.OpRect && op.Color == tc && near(op.Rect.H, lh) && near(op.Rect.Y, oy+3*lh):
+			colored = append(colored, op.Rect.X-ox, op.Rect.W)
+		}
+	}
+	if len(underlines) != 4 || !near(underlines[0], 0) || !near(underlines[1], 5*cw) || !near(underlines[2], 7*cw) || !near(underlines[3], 5*cw) {
+		t.Fatalf("underline rects (x offset, width) = %v, want one over cols 0-4 and one over cols 7-11 (wide cell included)", underlines)
+	}
+	if len(strikes) != 2 || !near(strikes[0], 2*cw) || !near(strikes[1], 3*cw) {
+		t.Fatalf("strikethrough rects (x offset, width) = %v, want one over cols 2-4", strikes)
+	}
+	if len(inverses) != 2 || !near(inverses[0], 0) || !near(inverses[1], 9*cw) {
+		t.Fatalf("inverse background rects (x offset, width) = %v, want one over cols 0-8 across every span change", inverses)
+	}
+	if len(colored) != 4 || !near(colored[0], 0) || !near(colored[1], 8*cw) || !near(colored[2], 10*cw) || !near(colored[3], cw) {
+		t.Fatalf("colored background rects (x offset, width) = %v, want one over cols 0-7 across every span change and one over col 10", colored)
 	}
 }
 
